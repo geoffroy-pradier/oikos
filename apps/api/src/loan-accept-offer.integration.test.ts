@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ensureInitialConfig, INITIAL_CONFIG, type GameConfig } from '@oikos/config';
-import { dailyCloseAt, gameDayAt } from '@oikos/sim';
+import { dailyCloseAt, gameDayAt, houseWealth } from '@oikos/sim';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -81,6 +81,30 @@ describe('loan.acceptOffer', () => {
       houseId: borrower.houseId,
       collateral: { quantity: 20 },
     });
+    // La base et la simulation comptent le prêt de même (#1093, D12) : créance de la banque, dette de l'emprunteur.
+    const { rows } = await sql<{
+      house_id: string;
+      treasury: string;
+      stock_value: string;
+      wealth: string;
+    }>`
+      select house_id, treasury::text, stock_value::text, wealth::text from game.house_wealth(null)
+      where house_id in (${bank.houseId}, ${borrower.houseId})`.execute(db);
+    const wealthOf = (id: string, terms: { vault?: bigint; lent?: bigint; debt?: bigint }) => {
+      const row = rows.find((r) => r.house_id === id);
+      const stocks = [{ quantity: 1n, unitPrice: BigInt(row?.stock_value ?? 0) }];
+      const sim = houseWealth({
+        treasury: BigInt(row?.treasury ?? 0),
+        escrow: 0n,
+        stocks,
+        ...terms,
+      });
+      return [sim.wealth, BigInt(row?.wealth ?? -1)];
+    };
+    const [simBank, baseBank] = wealthOf(bank.houseId, { vault: 3_000n, lent: 2_020n });
+    expect(simBank).toBe(baseBank);
+    const [simBorrower, baseBorrower] = wealthOf(borrower.houseId, { debt: 2_020n });
+    expect(simBorrower).toBe(baseBorrower);
   });
 
   it('un logement se gage, une fois', async () => {

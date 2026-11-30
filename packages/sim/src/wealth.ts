@@ -6,12 +6,15 @@
 import type { Fraction } from './price-index';
 
 /**
- * Un stock de la maison : quantité, part réservée par les ventes en attente comprise, et prix observé de sa cité ; ou
- * la cargaison d'un voyage en mer, au prix observé de sa cité d'arrivée (#719).
+ * Un stock de la maison, part réservée par les ventes en attente comprise, ou la cargaison d'un voyage en mer (#719) :
+ * quantité, et prix de référence du bien dans la configuration en vigueur, quelle que soit la cité (#1093).
  */
 export interface WealthStock {
   quantity: bigint;
-  /** Prix de référence observé du bien dans la cité du stock (5.3), `null` s'il n'en a jamais eu. */
+  /**
+   * Prix de référence du bien dans la configuration en vigueur (5.3), `null` s'il n'est pas au catalogue. Jamais le
+   * prix observé d'un marché, qu'un seul échange d'une unité suffit à fixer.
+   */
   unitPrice: bigint | null;
 }
 
@@ -33,14 +36,19 @@ export interface HouseWealthInput {
   vault?: bigint;
   /** Dépôts de la maison dans les banques (#727), intérêts compris, en oboles : une créance, comptée dans sa fortune. */
   deposits?: bigint;
+  /**
+   * Reste dû des prêts que la banque de la maison a consentis (#728), intérêts compris, en oboles ; nul sans banque. Une
+   * créance : un prêt de banque compte une fois de chaque côté, en `debt` pour l'emprunteur.
+   */
+  lent?: bigint;
 }
 
 export interface HouseWealth {
   treasury: bigint;
   escrow: bigint;
-  /** Valeur des stocks qui ont un prix observé. */
+  /** Valeur des stocks qui ont un prix de référence. */
   stockValue: bigint;
-  /** Nombre de stocks non vides sans prix observé, que la valeur ignore. */
+  /** Nombre de stocks non vides sans prix de référence, que la valeur ignore. */
   unpricedStocks: number;
   /** Reste dû des prêts de la maison. */
   debt: bigint;
@@ -48,17 +56,18 @@ export interface HouseWealth {
   vault: bigint;
   /** Ses dépôts dans les banques. */
   deposits: bigint;
-  /** Trésorerie, séquestre, valeur des stocks, coffre net et dépôts, moins le reste dû. */
+  /** Reste dû des prêts de sa banque. */
+  lent: bigint;
+  /** Trésorerie, séquestre, valeur des stocks, coffre net, dépôts et prêts de sa banque, moins le reste dû. */
   wealth: bigint;
 }
 
 /**
- * Fortune d'une maison, comme son bilan (4.1) : trésorerie, séquestre et stocks valorisés au prix observé de
- * leur cité, cargaisons en mer comprises (#719), que le bilan ignore, coffre de sa banque net des dépôts qu'elle doit
- * (#726, #727) et dépôts de la maison (#727), moins le reste dû de ses prêts (#724). Un dépôt compte une fois : pour le
- * déposant, et en moins dans le coffre de sa banque. Un stock
- * vide ne compte pas ; un stock sans prix n'a pas de valeur, aucun prix n'est inventé, et il est compté à part. Sites,
- * navires et biens immobiliers n'y entrent pas.
+ * Fortune d'une maison (4.1) : trésorerie, séquestre et stocks valorisés au prix de référence de la configuration en
+ * vigueur (#1093), cargaisons en mer comprises (#719), coffre de sa banque net des dépôts qu'elle doit (#726, #727),
+ * dépôts de la maison (#727) et reste dû des prêts de sa banque (#728), moins le reste dû de ses prêts (#724). Un dépôt
+ * et un prêt de banque comptent une fois de chaque côté. Un stock vide ne compte pas ; un stock sans prix n'a pas de
+ * valeur, aucun prix n'est inventé, et il est compté à part. Sites, navires et biens immobiliers n'y entrent pas.
  */
 export function houseWealth({
   treasury,
@@ -67,9 +76,11 @@ export function houseWealth({
   debt = 0n,
   vault = 0n,
   deposits = 0n,
+  lent = 0n,
 }: HouseWealthInput): HouseWealth {
   if (debt < 0n) throw new RangeError('debt must not be negative');
   if (deposits < 0n) throw new RangeError('deposits must not be negative');
+  if (lent < 0n) throw new RangeError('lent must not be negative');
   let [stockValue, unpricedStocks] = [0n, 0];
   for (const { quantity, unitPrice } of stocks) {
     if (quantity <= 0n) continue;
@@ -84,7 +95,8 @@ export function houseWealth({
     debt,
     vault,
     deposits,
-    wealth: treasury + escrow + stockValue + vault + deposits - debt,
+    lent,
+    wealth: treasury + escrow + stockValue + vault + deposits + lent - debt,
   };
 }
 

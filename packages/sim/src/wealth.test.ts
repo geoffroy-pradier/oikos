@@ -17,7 +17,7 @@ function naive(xs: readonly bigint[]): [bigint, bigint] {
 }
 
 describe('fortune d’une maison', () => {
-  it('exemples : trésorerie, séquestre et stocks au prix observé ; un stock sans prix compté à part', () => {
+  it('exemples : trésorerie, séquestre et stocks au prix de référence ; un stock sans prix compté à part', () => {
     const stocks = [
       { quantity: 100n, unitPrice: 8n },
       { quantity: 5n, unitPrice: null },
@@ -33,6 +33,7 @@ describe('fortune d’une maison', () => {
       debt: 0n,
       vault: 0n,
       deposits: 0n,
+      lent: 0n,
       wealth: 3_189n,
     });
     // Solde nul partout : fortune nulle, sans stock sans prix.
@@ -44,6 +45,7 @@ describe('fortune d’une maison', () => {
       debt: 0n,
       vault: 0n,
       deposits: 0n,
+      lent: 0n,
       wealth: 0n,
     });
     // Un prêt (#724) : le reste dû se déduit, jusqu'à une fortune négative ; une dette négative n'a pas de sens.
@@ -68,6 +70,14 @@ describe('fortune d’une maison', () => {
     });
     expect(houseWealth({ treasury: 10n, escrow: 0n, stocks: [], vault: -40n }).wealth).toBe(-30n);
     expect(() => houseWealth({ treasury: 0n, escrow: 0n, stocks: [], deposits: -1n })).toThrow(
+      RangeError,
+    );
+    // Un prêt de sa banque (#728) : une créance, comptée ; un reste dû négatif n'a pas de sens.
+    expect(houseWealth({ treasury: 10n, escrow: 0n, stocks: [], lent: 1_100n })).toMatchObject({
+      lent: 1_100n,
+      wealth: 1_110n,
+    });
+    expect(() => houseWealth({ treasury: 0n, escrow: 0n, stocks: [], lent: -1n })).toThrow(
       RangeError,
     );
   });
@@ -145,6 +155,34 @@ describe('fortune d’une maison', () => {
           // L'intérêt : la créance monte, la dette de la banque aussi ; la somme des deux fortunes ne change pas.
           const before = depositor(treasury, held) + banker(vault, owed);
           expect(depositor(treasury, held + moved) + banker(vault, owed + moved)).toBe(before);
+        },
+      ),
+    );
+  });
+});
+
+describe('fortune d’une maison : prêt de banque', () => {
+  it('propriété : un prêt de banque compte une fois de chaque côté ; seul l’intérêt passe de l’emprunteur au banquier (#728)', () => {
+    fc.assert(
+      fc.property(
+        fc.bigInt({ min: 0n, max: 2n ** 50n }),
+        fc.bigInt({ min: 0n, max: 2n ** 50n }),
+        fc.bigInt({ min: 0n, max: 2n ** 40n }),
+        fc.bigInt({ min: 0n, max: 2n ** 40n }),
+        fc.bigInt({ min: 0n, max: 2n ** 30n }),
+        (cash, vault, lent, principal, interest) => {
+          // Le coffre verse le principal à l'emprunteur ; le reste dû, principal et intérêts, est sa dette et la
+          // créance de la banque.
+          const banker = (v: bigint, l: bigint) =>
+            houseWealth({ treasury: cash, escrow: 0n, stocks: [], vault: v, lent: l }).wealth;
+          const borrower = (c: bigint, d: bigint) =>
+            houseWealth({ treasury: c, escrow: 0n, stocks: [], debt: d }).wealth;
+          const owed = principal + interest;
+          expect(banker(vault - principal, lent + owed)).toBe(banker(vault, lent) + interest);
+          expect(borrower(cash + principal, owed)).toBe(borrower(cash, 0n) - interest);
+          expect(banker(vault - principal, lent + owed) + borrower(cash + principal, owed)).toBe(
+            banker(vault, lent) + borrower(cash, 0n),
+          );
         },
       ),
     );
