@@ -1,21 +1,33 @@
 import { sql } from 'kysely';
-import { cash, recipeOf, setOwedToLevy, wageOf, worstLodging, type City, type House } from './city';
+import { shipUpkeepDue, type Carrier } from './carrier';
+import {
+  cash,
+  recipeOf,
+  setCashGoal,
+  setOwedToLevy,
+  wageOf,
+  worstLodging,
+  type City,
+  type House,
+} from './city';
 import { upkeepOf } from './strategy';
 
 /*
- * Liturgies de la stratégie scriptée (#721, docs/specs/06-cites-politique-communaute.md 6.4 et 5.5) : une maison que la
- * clôture a désignée accomplit sa liturgie (`liturgy.perform`) si sa trésorerie, hors séquestre, couvre le dû et garde
- * `RESERVE_DAYS` jours de ses dépenses courantes ; sinon, ou si la maison est de celles qui se dérobent toujours
- * (`EVADE_EVERY`), elle s'y dérobe, et la clôture de l'échéance prélève d'office ce que la trésorerie couvre
- * (`liturgy.levy`). Le seuil et la part des maisons qui se dérobent sont des choix de stratégie, pas de l'équilibrage
- * du jeu.
+ * Liturgies de la stratégie scriptée (#721, #1093, docs/specs/06-cites-politique-communaute.md 6.4 et 5.5), en joueur
+ * rationnel : dès sa désignation, une maison qui doit garder son dû et ses dépenses jusqu'à la clôture suivante vend du
+ * stock pour les couvrir (`liquidate`), le bien le moins utile à son activité d'abord ; un armateur vend son stock de
+ * port. Elle accomplit sa liturgie (`liturgy.perform`) le premier matin où sa trésorerie couvre le dû et ces dépenses ;
+ * au matin de l'échéance, elle y renonce, et la clôture prélève d'office ce que la trésorerie couvre (`liturgy.levy`).
+ * Une maison sur `EVADE_EVERY` s'est donné pour règle de se dérober toujours : elle vend aussi de quoi laisser au
+ * prélèvement son dû et garder ses dépenses. Ce sont des choix de stratégie, pas de l'équilibrage du jeu.
  */
-/** Jours d'entretien, de salaires et d'hébergement (au pire prix) qu'une maison garde après avoir accompli une liturgie. */
-const RESERVE_DAYS = 3;
 /** Faste ajouté au dû : aucun, le banc ne joue pas la surenchère. */
 const SPLENDOR = 0;
 /** Une maison sur `EVADE_EVERY`, dans l'ordre des maisons du banc, s'est donné pour règle de se dérober toujours. */
 export const EVADE_EVERY = 4;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Trésorerie d'un armateur à sa désignation, par liturgie : son fonds de roulement, qu'il garde tant qu'il peut. */
+const workingCapital = new Map<string, number>();
 
 /** Ce que les maisons du banc ont payé aux liturgies, par voie. */
 export interface Liturgies {
@@ -66,7 +78,21 @@ async function atRealTime<T>(city: City, liturgyId: string, now: Date, body: () 
   }
 }
 
-/** Matinée d'une maison : ses liturgies désignées, accomplies ou laissées au prélèvement d'office. */
+/** Dépenses de la maison jusqu'à la clôture suivante : entretien, salaires, hébergement au pire prix, navire. */
+const expensesOf = (city: City, house: House, now: Date) =>
+  house.sites.reduce(
+    (sum, site) =>
+      sum +
+      upkeepOf(site.recipeId) +
+      recipeOf(site.recipeId).workers * (wageOf(city) + worstLodging(city)),
+    'home' in house ? shipUpkeepDue(house as Carrier, now) : 0,
+  );
+
+/**
+ * Matinée d'une maison : ses liturgies désignées, accomplies dès que sa trésorerie couvre le dû et ses dépenses
+ * jusqu'à la clôture suivante, ou laissées au prélèvement d'office ; tant qu'il en reste, le but de trésorerie de la
+ * maison (`setCashGoal`) lui fait vendre du stock.
+ */
 export async function liturgyMorning(
   city: City,
   house: House,
@@ -75,48 +101,44 @@ export async function liturgyMorning(
   known: Set<string>,
   evades: boolean,
 ) {
+  setOwedToLevy(house.houseId, 0);
   const open = await city.db
     .selectFrom('game.liturgies')
-    .select(['id', 'due'])
+    .select(['id', 'due', 'due_at'])
     .where('house_id', '=', house.houseId)
     .where('status', '=', 'assigned')
     .orderBy('due_at')
     .execute();
+  const expenses = expensesOf(city, house, now);
+  let [owed, goal] = [0, 0];
   for (const liturgy of open) {
-    if (known.has(liturgy.id)) continue;
-    known.add(liturgy.id);
     const due = Number(liturgy.due);
-    const perWorker = wageOf(city) + worstLodging(city);
-    const reserve =
-      RESERVE_DAYS *
-      house.sites.reduce(
-        (sum, site) => sum + upkeepOf(site.recipeId) + recipeOf(site.recipeId).workers * perWorker,
-        0,
+    const first = !known.has(liturgy.id);
+    known.add(liturgy.id);
+    const treasury = (await cash(city, house.houseId)) - owed;
+    // Un armateur lève tout son dû sur son stock de port et garde son fonds de roulement, sauf au matin de l'échéance.
+    const last = liturgy.due_at.getTime() - now.getTime() < DAY_MS;
+    if (first && 'home' in house) workingCapital.set(liturgy.id, treasury);
+    const kept = last ? expenses : Math.max(expenses, workingCapital.get(liturgy.id) ?? 0);
+    if (!evades && treasury >= due + SPLENDOR + kept) {
+      const done = await atRealTime(city, liturgy.id, now, () =>
+        city.send(house.user, 'liturgy.perform', {
+          liturgyId: liturgy.id,
+          expectedDue: due,
+          splendor: SPLENDOR,
+        }),
       );
-    if (evades || (await cash(city, house.houseId)) < due + SPLENDOR + reserve) {
-      liturgies.evaded += 1;
+      if (!done.ok) throw new Error(`liturgy.perform: ${done.error?.code}`);
+      liturgies.performed += 1;
+      liturgies.performedOboles += due + SPLENDOR;
       continue;
     }
-    const done = await atRealTime(city, liturgy.id, now, () =>
-      city.send(house.user, 'liturgy.perform', {
-        liturgyId: liturgy.id,
-        expectedDue: due,
-        splendor: SPLENDOR,
-      }),
-    );
-    if (!done.ok) throw new Error(`liturgy.perform: ${done.error?.code}`);
-    liturgies.performed += 1;
-    liturgies.performedOboles += due + SPLENDOR;
+    // Éludée : à la désignation pour qui se dérobe toujours, au matin de l'échéance pour qui n'a pas pu lever son dû.
+    if (evades ? first : last) liturgies.evaded += 1;
+    owed += due;
+    goal = Math.max(goal, kept);
   }
-  // Ce qui reste désigné est éludé : le prélèvement d'office le prendra à l'échéance, la maison ne le dépense pas.
-  const left = await city.db
-    .selectFrom('game.liturgies')
-    .select('due')
-    .where('house_id', '=', house.houseId)
-    .where('status', '=', 'assigned')
-    .execute();
-  setOwedToLevy(
-    house.houseId,
-    left.reduce((sum, liturgy) => sum + Number(liturgy.due), 0),
-  );
+  // Le dû qui reste n'est pas dépensé ; la maison garde, en plus, ses dépenses jusqu'à la clôture suivante.
+  setOwedToLevy(house.houseId, owed);
+  setCashGoal(house.houseId, owed > 0 ? goal : 0);
 }

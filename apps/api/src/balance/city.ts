@@ -307,6 +307,15 @@ export async function move(city: City, houseId: string, goodId: string, delta: n
 const owedToLevy = new Map<string, number>();
 export const setOwedToLevy = (houseId: string, oboles: number) => owedToLevy.set(houseId, oboles);
 /**
+ * Maisons désignées qui lèvent leur dû (#1093) : trésorerie, hors dû, à garder pour leurs dépenses jusqu'à la clôture
+ * suivante. Tant qu'elle manque, la maison vend du stock (`liquidate`, `balance/strategy.ts`).
+ */
+const cashGoals = new Map<string, number>();
+export const setCashGoal = (houseId: string, oboles: number) => cashGoals.set(houseId, oboles);
+export const cashGoalOf = (houseId: string) => cashGoals.get(houseId) ?? 0;
+/** Ordres de vente placés pour lever un dû : annulés chaque matin, ils ne comptent pas dans les ventes de la veille. */
+export const liquidationOrders = new Set<string>();
+/**
  * Trésorerie de la maison, en oboles, moins ce que le prélèvement d'office des liturgies qu'elle élude lui prendra
  * (`owedToLevy`). Toute décision de dépense du banc (sites, intrants, logement, cargaisons) lit cette trésorerie : sans
  * cette déduction, une maison qui élude dépenserait le dû avant l'échéance, le prélèvement viderait sa trésorerie et

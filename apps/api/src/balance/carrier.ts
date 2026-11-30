@@ -10,6 +10,7 @@ import {
   cash,
   config,
   harvest,
+  liquidationOrders,
   recipeOf,
   referenceOf,
   wageOf,
@@ -18,7 +19,7 @@ import {
 } from './city';
 import { dateShip } from './dates';
 import { stormyDuration } from './events';
-import { assertAdmitted, place, upkeepOf, type Seller } from './strategy';
+import { assertAdmitted, liquidate, place, upkeepOf, type Seller } from './strategy';
 import { stewardPrice } from './steward';
 
 /*
@@ -109,6 +110,7 @@ async function cancelIn(city: City, carrier: Carrier, side?: 'buy' | 'sell') {
     .orderBy('seq')
     .execute();
   for (const order of open) {
+    liquidationOrders.delete(order.id);
     const cancelled = await city.send(carrier.user, 'market.cancelOrder', { orderId: order.id });
     if (!cancelled.ok) throw new Error(`market.cancelOrder: ${cancelled.error?.code}`);
   }
@@ -255,9 +257,13 @@ async function relist(carrier: Carrier, city: City) {
   const harvested = new Set(
     carrier.sites.flatMap((site) => recipeOf(site.recipeId).outputs.map((stack) => stack.goodId)),
   );
-  for (const goodId of (carrier.deliver.get(city.cityId) ?? new Map<string, number>()).keys()) {
+  const delivered = carrier.deliver.get(city.cityId) ?? new Map<string, number>();
+  // Désigné à court (#1093) : il vend son stock de port, la récolte qu'il ne porte pas d'abord, pour lever son dû.
+  const forLiturgy = await liquidate(city, carrier, stocks, new Set(delivered.keys()));
+  for (const goodId of delivered.keys()) {
     const price = harvested.has(goodId) ? stewardPrice(goodId) : postedPrice(goodId, 'sell');
-    await place(city, carrier, goodId, 'sell', price, stocks.get(goodId) ?? 0);
+    const quantity = (stocks.get(goodId) ?? 0) - (forLiturgy.get(goodId) ?? 0);
+    await place(city, carrier, goodId, 'sell', price, quantity);
   }
 }
 

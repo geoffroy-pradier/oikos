@@ -2,9 +2,11 @@ import { dailyUpkeep } from '@oikos/sim';
 import {
   backdate,
   cash,
+  cashGoalOf,
   config,
   free,
   harvest,
+  liquidationOrders,
   recipeOf,
   referenceOf,
   wageOf,
@@ -35,6 +37,10 @@ const INPUT_DAYS_KEPT = 2;
 const UPKEEP_DAYS_KEPT = 3;
 /** Mêmes dépenses, en jours, qu'une maison garde hors séquestre quand elle achète ses intrants. */
 const UPKEEP_DAYS_BEFORE_BUYING = 2;
+/** Prix du stock vendu pour lever un dû de liturgie, en multiple de la référence : sous `ASK_FLOOR`, il passe d'abord. */
+const LIQUIDATION_PRICE = 0.6;
+/** Part du produit d'une vente que la maison compte toucher, taxe de marché (au plus 10 %) déduite, avec une marge. */
+const NET_OF_TAX = 0.85;
 
 /** Entretien quotidien d'un site, en oboles, coefficient d'entretien compris (5.5). */
 export const upkeepOf = (recipeId: string) =>
@@ -138,7 +144,7 @@ export async function cancelOpen(city: City, house: Seller) {
   house.listed.clear();
   for (const order of open) {
     if (order.side === 'sell' && house.delegated?.has(order.good_id)) continue;
-    if (order.side === 'sell')
+    if (order.side === 'sell' && !liquidationOrders.delete(order.id))
       sold.set(order.good_id, (sold.get(order.good_id) ?? 0) - Number(order.remaining));
     const cancelled = await city.send(house.user, 'market.cancelOrder', { orderId: order.id });
     if (!cancelled.ok) throw new Error(`market.cancelOrder: ${cancelled.error?.code}`);
@@ -173,6 +179,59 @@ export async function place(
 export function assertAdmitted(reply: Reply, shortOfFundsAllowed: boolean, command: string) {
   if (!reply.ok && !(shortOfFundsAllowed && reply.error?.code === 'INSUFFICIENT_FUNDS'))
     throw new Error(`${command}: ${reply.error?.code}`);
+}
+
+/**
+ * Ventes qui lèvent `short` oboles (#1093) : au prix `LIQUIDATION_PRICE` de la référence, taxe de marché comptée
+ * (`NET_OF_TAX`), les biens hors de `useful` d'abord, puis la plus grande valeur en stock. `stocks` : quantité libre par
+ * bien. Rend `[bien, prix, quantité]`, rien quand rien ne manque.
+ */
+export function liquidationPlan(
+  stocks: ReadonlyMap<string, number>,
+  useful: ReadonlySet<string>,
+  short: number,
+): [string, number, number][] {
+  const order = [...stocks].sort(
+    ([a, n], [b, m]) =>
+      Number(useful.has(a)) - Number(useful.has(b)) || m * referenceOf(b) - n * referenceOf(a),
+  );
+  const plan: [string, number, number][] = [];
+  for (const [goodId, available] of order) {
+    if (short <= 0) break;
+    const price = Math.max(1, Math.floor(referenceOf(goodId) * LIQUIDATION_PRICE));
+    const quantity = Math.min(available, Math.ceil(short / (price * NET_OF_TAX)));
+    if (quantity <= 0) continue;
+    plan.push([goodId, price, quantity]);
+    short -= quantity * price * NET_OF_TAX;
+  }
+  return plan;
+}
+
+/**
+ * Vente de stock pour lever un dû de liturgie : tant que sa trésorerie, hors dû, n'atteint pas ce qu'elle doit garder
+ * (`cashGoalOf`), la maison met en vente ce que `liquidationPlan` choisit. Rend la quantité mise en vente par bien.
+ */
+export async function liquidate(
+  city: City,
+  house: House,
+  stocks: ReadonlyMap<string, number>,
+  useful: ReadonlySet<string>,
+) {
+  const short = cashGoalOf(house.houseId) - (await cash(city, house.houseId));
+  const listed = new Map<string, number>();
+  for (const [goodId, price, quantity] of liquidationPlan(stocks, useful, short)) {
+    const placed = await city.send(house.user, 'market.placeOrder', {
+      cityId: city.cityId,
+      goodId,
+      side: 'sell',
+      price,
+      quantity,
+    });
+    assertAdmitted(placed, false, 'market.placeOrder');
+    liquidationOrders.add(placed.data.orderId);
+    listed.set(goodId, quantity);
+  }
+  return listed;
 }
 
 /**
@@ -271,6 +330,24 @@ export async function morning(city: City, house: Seller, now: Date) {
     }
   }
   const distressed = (await cash(city, house.houseId)) < reserve;
+  // Désignée à court d'un dû (#1093) : elle reprend à son intendant les ventes qu'elle lui a confiées.
+  const short = (await cash(city, house.houseId)) < cashGoalOf(house.houseId);
+  if (short && house.delegated?.size) {
+    const steward = await city.db
+      .selectFrom('game.orders')
+      .select('id')
+      .where('house_id', '=', house.houseId)
+      .where('status', '=', 'open')
+      .where('side', '=', 'sell')
+      .where('good_id', 'in', [...house.delegated])
+      .execute();
+    for (const order of steward)
+      assertAdmitted(
+        await city.send(house.user, 'market.cancelOrder', { orderId: order.id }),
+        false,
+        'market.cancelOrder',
+      );
+  }
   // Ventes : tout le stock libre, moins `INPUT_DAYS_KEPT` jours d'intrants, au prix demandé du jour.
   const stocks = await city.db
     .selectFrom('game.inventories')
@@ -278,6 +355,14 @@ export async function morning(city: City, house: Seller, now: Date) {
     .where('house_id', '=', house.houseId)
     .orderBy('good_id')
     .execute();
+  // Maison désignée à court : d'abord le stock vendu pour son dû, ses intrants en dernier.
+  const owned = stocks
+    .filter((stock) => short || !house.delegated?.has(stock.good_id))
+    .map((stock): [string, number] => [
+      stock.good_id,
+      Number(stock.quantity) - Number(stock.reserved) - (house.kept?.get(stock.good_id) ?? 0),
+    ]);
+  const forLiturgy = await liquidate(city, house, new Map(owned), new Set(needs.keys()));
   for (const stock of stocks) {
     if (house.delegated?.has(stock.good_id)) continue;
     const reference = referenceOf(stock.good_id);
@@ -305,7 +390,8 @@ export async function morning(city: City, house: Seller, now: Date) {
       Number(stock.quantity) -
       Number(stock.reserved) -
       INPUT_DAYS_KEPT * (needs.get(stock.good_id) ?? 0) -
-      (house.kept?.get(stock.good_id) ?? 0);
+      (house.kept?.get(stock.good_id) ?? 0) -
+      (forLiturgy.get(stock.good_id) ?? 0);
     if (await place(city, house, stock.good_id, 'sell', price, quantity))
       house.listed.set(stock.good_id, quantity);
   }
