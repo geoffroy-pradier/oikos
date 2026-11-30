@@ -69,7 +69,12 @@ const run = (provider: ReturnType<typeof scripted>, enabled = true) =>
 async function instructed(words: string) {
   const player = await newPlayer();
   const stewardId = await hire(player.user, player.field);
-  const text = `${words} (${randomUUID().slice(0, 8)})`;
+  // Un seul mot sans chiffre, qui commence par « z » : un suffixe hexadécimal (« 1e3 ») ou un mot du hasard (« half »)
+  // rendraient la consigne ambiguë au hasard (#1093).
+  const suffix = randomUUID()
+    .slice(0, 8)
+    .replace(/\d/g, (digit) => 'ghijklmnop'.charAt(Number(digit)));
+  const text = `${words} (z${suffix})`;
   const sent = await send(
     player.user,
     'steward.submitInstruction',

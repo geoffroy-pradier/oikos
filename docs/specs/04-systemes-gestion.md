@@ -346,8 +346,14 @@ Raisons des choix :
   Le moteur traduit chaque consigne en attente une fois, par la passerelle IA (8.4), le texte du joueur passé comme donnée ; la réponse doit tenir dans la grammaire, sur les biens de la configuration et les intrants du site, sans quoi elle est rejetée.
   Décision (#280) : le modèle ne décide d'aucun nombre (règle 6, dérogation de l'ADR 0005) ; il recopie chaque prix avec l'unité écrite à côté par le joueur (obole ou drachme, en français ou en anglais), et chaque quantité.
   Le code lit dans le texte les paires (nombre, unité) et les quantités, et rejette une réponse dont un prix n'est pas l'une de ces paires, valeur et unité, ou dont une quantité n'y figure pas ; une réserve que la consigne ne dit pas vaut 0.
+  Une vente qui garde 0 est pourtant rejetée quand la consigne parle de garder (garder, conserver, réserve, sauf, laisser, keep, hold…) sans écrire 0, ou écrit une quantité qu'aucune règle proposée n'emploie (#1093).
   Un prix sans unité ne se distingue pas d'une quantité : aucune règle proposée ne peut le porter.
-  Un nombre décimal ou un prix composé (« 1 drachme 3 oboles ») rend la consigne ambiguë : refus `AMBIGUOUS`, décidé par le code sans appel.
+  Rendent la consigne ambiguë, par un refus `AMBIGUOUS` décidé par le code sans appel :
+  un nombre décimal ;
+  un prix composé, c'est-à-dire deux prix d'unités différentes que ne séparent que des signes ou des mots de liaison (« 1 drachme 3 oboles », « 2 drachmes, 3 oboles », « 2 drachmes + 3 oboles », « 3 oboles et 2 drachmes ») ;
+  un nombre joint à un autre par un signe (« 1/2 », « 12e3 », « 1’500 », « 2-3 », « 2+3 ») ;
+  une fraction, écrite en un signe (« ½ ») ou en mot (demi, moitié, quart, tiers, half, third).
+  Décision (#1093) : la règle est large, et refuse dans le doute ; le joueur garde le formulaire.
   Le code convertit les prix en oboles.
   Les règles proposées sont simulées à blanc sur l'état présent du site et des stocks de la maison : chacune est menée une fois, dans l'ordre, par le cœur de la commande (ADR 0009), dans une transaction toujours annulée, et la fiche dit ce qu'elle ferait maintenant (rien, l'ordre ou la récolte, ou le refus et sa raison).
   La proposition, ou un refus motivé (IA indisponible, réponse rejetée, consigne hors de la grammaire, consigne ambiguë), est gardée avec la consigne ; ni l'une ni l'autre ne change ensuite.
