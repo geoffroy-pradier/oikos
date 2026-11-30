@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(18);
 
 -- Jeu d'essai : un monde à lui, deux cités (Kallistè, Halos). Alice (métèque de Kallistè), Bob (de Halos), une
 -- maison PNJ de secours à Kallistè et Chloé, sans citoyenneté ni séquestre. Un second monde a la maison de Dion.
@@ -98,6 +98,12 @@ select is(pg_temp.wealths('01900000-0000-7000-8000-0000000718f0'),
   'a1:c1:f:2960:40:1130:1:4130 b1:c2:f:1200:0:140:0:1340 c1::f:0:0:0:1:0 e1:c1:t:50000:0:7200:0:57200',
   'fortune de chaque maison du monde, la maison PNJ marquée comme telle');
 select is(pg_temp.wealths('01900000-0000-7000-8000-0000000718f9'), 'd1:c9:f:999:0:0:0:999', 'un monde : ses seules maisons');
+-- Fortune liquide, assiette des liturgies (#1093) : trésorerie et séquestre, sans aucun stock ; au seul service.
+select is((select string_agg(r, ' ') from pg_temp.as_service($q$select concat_ws(':', right(house_id::text, 2), liquid)
+  from game.house_liquid_wealth('01900000-0000-7000-8000-0000000718f0')$q$) r),
+  'a1:3000 b1:1200 c1:0 e1:50000', 'fortune liquide : trésorerie et séquestre, stocks exclus');
+select ok(not has_function_privilege('authenticated', 'game.house_liquid_wealth(uuid)', 'execute')
+  and not has_function_privilege('anon', 'game.house_liquid_wealth(uuid)', 'execute'), 'ni joueur ni visiteur ne la lisent');
 select is((select count(*)::integer from pg_temp.as_service($$select house_id::text from game.house_wealth(null)
   where house_id::text like '00000000-0000-7000-8000-0000000718%'$$)), 5, 'sans monde : les maisons de tous les mondes');
 -- Accord avec le bilan de chaque maison, que la fonction ne recopie pas.
@@ -112,27 +118,28 @@ select is((select string_agg(kind, ' ' order by name) from game.houses where wor
 select throws_ok($$update game.houses set kind = 'god' where id = '00000000-0000-7000-8000-0000000718a1'$$, '23514', null, 'nature hors de la liste refusée');
 select ok(not has_column_privilege('oikos_service', 'game.houses', 'kind', 'update'), 'le service ne change pas la nature d''une maison');
 
--- Aucune lecture exposée au client ne rend la fortune. Une fuite passerait par une vue ou une vue matérialisée lisible
--- par un joueur ou un visiteur qui appelle la fonction, par une colonne de fortune ou de Gini d'une telle relation, ou
+-- Aucune lecture exposée au client ne rend la fortune, ni la fortune liquide (#1093). Une fuite passerait par une vue ou une vue matérialisée lisible
+-- par un joueur ou un visiteur qui appelle l'une des deux fonctions, par une colonne de fortune, de fortune liquide ou de
+-- Gini d'une telle relation, ou
 -- par une fonction qu'ils exécutent et dont le corps (texte ou corps SQL standard) cite la fonction. Les objets
 -- temporaires du test sont écartés : `pg_temp.leaks` elle-même cite la fonction.
 create function pg_temp.leaks() returns text language sql as $$
   select string_agg(item, ' ' order by item) from (
     select 'relation:' || n.nspname || '.' || c.relname as item
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    where c.relkind in ('v', 'm') and n.nspname !~ '^pg_temp' and pg_get_viewdef(c.oid) like '%house\_wealth%'
+    where c.relkind in ('v', 'm') and n.nspname !~ '^pg_temp' and pg_get_viewdef(c.oid) ~ 'house_(liquid_)?wealth'
       and (has_table_privilege('authenticated', c.oid, 'select') or has_table_privilege('anon', c.oid, 'select'))
     union all
     select 'column:' || n.nspname || '.' || c.relname || '.' || a.attname
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
       join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-    where c.relkind in ('v', 'm') and n.nspname !~ '^pg_temp' and a.attname ~ '(wealth|fortune|gini)'
+    where c.relkind in ('v', 'm') and n.nspname !~ '^pg_temp' and a.attname ~ '(wealth|fortune|gini|liquid)'
       and (has_column_privilege('authenticated', c.oid, a.attnum, 'select') or has_column_privilege('anon', c.oid, a.attnum, 'select'))
     union all
     select 'function:' || n.nspname || '.' || p.proname
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname !~ '^pg_temp' and p.prokind in ('f', 'p')
-      and (p.prosrc || coalesce(pg_get_function_sqlbody(p.oid), '')) like '%house\_wealth%'
+      and (p.prosrc || coalesce(pg_get_function_sqlbody(p.oid), '')) ~ 'house_(liquid_)?wealth'
       and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))
   ) l
 $$;
@@ -150,9 +157,15 @@ create function public.leak_atomic() returns bigint language sql security define
 -- Les droits par défaut du schéma `public` ne donnent rien aux clients (migration 1) : la fuite est un droit accordé.
 grant execute on function public.leak_text() to authenticated;
 grant execute on function public.leak_atomic() to anon;
+create view public.leak_liquid as select house_id, liquid from game.house_liquid_wealth(null);
+grant select on public.leak_liquid to authenticated;
+create function public.leak_liquid_text() returns bigint language sql security definer set search_path = '' as
+  'select sum(liquid)::bigint from game.house_liquid_wealth(null)';
+grant execute on function public.leak_liquid_text() to anon;
 select is(pg_temp.leaks(),
-  'column:public.leak_matview.gini column:public.leak_view.wealth function:public.leak_atomic function:public.leak_text relation:public.leak_view',
-  'le contrôle voit une vue, une vue matérialisée et une fonction, au corps texte ou SQL standard');
+  'column:public.leak_liquid.liquid column:public.leak_matview.gini column:public.leak_view.wealth function:public.leak_atomic '
+    || 'function:public.leak_liquid_text function:public.leak_text relation:public.leak_liquid relation:public.leak_view',
+  'le contrôle voit une vue, une vue matérialisée et une fonction, au corps texte ou SQL standard, des deux fonctions');
 
 select * from finish();
 rollback;

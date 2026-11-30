@@ -13,8 +13,9 @@ import type { CloseStep } from '../close';
 /**
  * Désignation des liturgies (docs/specs/06-cites-politique-communaute.md, 6.4 ; #719) : la première clôture jouée
  * d'une saison (celle de la bascule, le lundi, ou la suivante si elle a manqué) confie à chaque cité une dépense
- * publique pour ses `housesPerCity` maisons les plus riches dont la fortune (`game.house_wealth`, 4.1) atteint le
- * plancher, à égalité la plus ancienne, puis le plus petit identifiant (`designateLiturgies`). Seules comptent les
+ * publique pour ses `housesPerCity` maisons les plus riches dont la fortune liquide (`game.house_liquid_wealth`, 4.1 :
+ * trésorerie, séquestre et dépôts, qu'aucun échange entre d'autres maisons ne déplace, #1093) atteint le plancher, à
+ * égalité la plus ancienne, puis le plus petit identifiant (`designateLiturgies`). Seules comptent les
  * maisons de joueur qui ont leur foyer dans la cité et dont le compte n'est pas exclu. Le dû (`liturgyDue`) et le
  * genre (`liturgyGenre`) sont fixés à la désignation ; l'échéance est la clôture `dueDays` jours de jeu plus tard. La
  * base n'admet qu'une liturgie par maison et par saison : rejouée, l'étape n'en écrit pas de seconde. Les lignes
@@ -44,9 +45,9 @@ export const liturgyAssignment: CloseStep = {
       city_id: string;
       wealth: string;
       seniority: number;
-    }>`select w.house_id, w.city_id, w.wealth::text,
+    }>`select w.house_id, w.city_id, w.liquid::text as wealth,
         (row_number() over (order by h.created_at, h.id) - 1)::integer as seniority
-      from game.house_wealth(${worldId}) w
+      from game.house_liquid_wealth(${worldId}) w
       join game.houses h on h.id = w.house_id
       where not w.npc and h.kind = 'player' and w.city_id is not null and ${notExcluded(sql.ref('h.user_id'))}`.execute(
       trx,

@@ -507,7 +507,7 @@ Les biens offerts sortent de la circulation vers l'extrémité système `offerin
 Rien n'est créé en face : une offrande ne rapporte que de la Charis, qui n'est pas de la monnaie et ne s'échange pas.
 Offrir n'est jamais obligatoire : ce puits ne pèse sur la masse monétaire qu'autant que les joueurs le choisissent.
 
-Liturgies (#719, 6.4) : la première clôture de chaque saison désigne les maisons les plus riches de chaque cité et fixe leur dû, une part bornée de leur fortune (4.1).
+Liturgies (#719, 6.4) : la première clôture de chaque saison désigne les maisons les plus riches de chaque cité et fixe leur dû, une part bornée de leur fortune liquide (4.1).
 Cette désignation ne fait bouger aucune monnaie : c'est l'accomplissement ou le prélèvement d'office (#720) qui verse le dû à un puits, proportionnel à la richesse comme l'attend la borne de masse (#721).
 Puits des liturgies (`sink_liturgies`, #720) : il détruit le dû et le faste d'une liturgie accomplie (écriture `liturgy.perform`) et ce que le prélèvement d'office prend à l'échéance (écriture `liturgy.levy`).
 Décision (#720) : un puits à part de celui des offrandes, pour que le tableau de bord distingue ce que les joueurs donnent de ce que la cité leur impose.
@@ -730,17 +730,17 @@ Calibrage des liturgies (#721, 6.4) : le banc à douze cités tient de −5 % à
 Le banc à quatre cités garde sa borne de moins de 200 % ; il joue la même configuration, et sa masse croît de 16,4 % (692 658 à 781 268 oboles) au lieu de 167,1 %.
 Le banc à une cité joue les liturgies sans stratégie d'accomplissement : toutes ses maisons sont prélevées d'office, sa masse finale tombe à 1 837 291 oboles au lieu de 2 819 234 et `sink_liturgies` pèse 72,8 % de la monnaie détruite ; ses bornes tiennent, mais il ne couvre pas l'accomplissement.
 
-- **Configuration.** La configuration initiale désigne, à la première clôture de chaque saison, les dix maisons les plus riches de chaque cité dont la fortune atteint 20 000 oboles (`housesPerCity`, `wealthFloor`).
-  Le dû est 45 % de la fortune (`dueShareBps`), entre 6 000 et 600 000 oboles, à régler en trois jours de jeu (`dueDays`).
+- **Configuration.** La configuration initiale désigne, à la première clôture de chaque saison, les dix maisons les plus riches de chaque cité dont la fortune liquide atteint 20 000 oboles (`housesPerCity`, `wealthFloor`).
+  Le dû est 45 % de la fortune liquide (`dueShareBps`), entre 6 000 et 600 000 oboles, à régler en trois jours de jeu (`dueDays`).
   Une liturgie accomplie rapporte 100 Timè et 300 Charis, de l'ordre du seuil d'une grâce (300 à 600 Charis) ; une dérobade coûte 300 Timè (`honorGain`, `charisGain`, `evasionHonorLoss`).
   Le faste reste borné à autant que le dû (`maxSplendorBps` à 10 000).
 - **Revenu public.** Le revenu public baisse en même temps : les parts publiques des classes passent à 70 % de celles d'avant (7 000, 6 083, 5 364 et 4 467 points), et Delphis, Emporion et Myrrhinè gardent 80 % de leur revenu d'avant (`npcPublicIncomeBps` de ces trois cités à 11 430 points).
   Raison : à 70 % partout, les bourses des PNJ de ces trois cités, que les salaires et l'hébergement des maisons ne remplissent pas assez, se vident, et la couverture des besoins vitaux y tombe de 92 à 96 % à partir du vingt-huitième jour.
   À quatre cités, 40 % du revenu d'avant fait tomber la couverture à 53 %, et 65 % la fait passer sous 98 % : le calibrage ne descend pas sous 70 %.
 - **Poids des liturgies.** Le banc ne dépense pas sa fortune : ses maisons gardent en trésorerie ce que les PNJ leur paient, et la masse croît de ce que le revenu public crée moins ce que les puits détruisent.
-  Les liturgies doivent donc détruire, chaque semaine, près de la moitié de la fortune des maisons désignées.
-  Banc à quatre cités, revenu public à 70 %, plancher de 20 000 oboles : un dû de 15 % de la fortune laisse la masse croître de 77 %, 35 % de 28 %, 45 % de 18 %.
-  Décision : 45 % de la fortune par saison, et un plancher à 20 000 oboles.
+  Les liturgies doivent donc détruire, chaque semaine, près de la moitié de la fortune liquide des maisons désignées.
+  Banc à quatre cités, revenu public à 70 %, plancher de 20 000 oboles : un dû de 15 % de la fortune liquide laisse la masse croître de 77 %, 35 % de 28 %, 45 % de 18 %.
+  Décision : 45 % de la fortune liquide par saison, et un plancher à 20 000 oboles.
   Un plancher de 5 000 oboles désigne des armateurs, dont la trésorerie est le fonds de roulement : le premier essai (20 % de la fortune) a désarmé le navire de l'un d'eux.
   Ces chiffres sont ceux d'un banc dont les maisons ne réinvestissent pas ; une partie réelle, où les joueurs acquièrent sites, navires et logements, appelle un dû moins lourd, que le tableau de bord de la phase 3 mesurera.
 - **Stratégie du banc.** Une maison scriptée désignée accomplit sa liturgie le matin de la désignation si sa trésorerie, hors séquestre, couvre le dû et trois jours de dépenses ; sinon elle s'y dérobe.
@@ -797,8 +797,8 @@ Le banc à une cité joue les liturgies sans stratégie d'accomplissement : tout
   Coût du panier inchangé dans chaque cité, besoins vitaux couverts à 98,1 % au moins (comme avant : les hippeis d'Agrotera) et à 98,9 % à Chalkeia, pour une borne de 98 %, population de 14 833 à 15 167 habitants (15 167 au dernier jour avant), aucun site arrêté, marges des ateliers inchangées.
   Durée du banc : 37,9 minutes en local, pour une limite de 45.
   Le rapport du simulateur, configuration d'avant contre configuration d'après, est joint à la demande de fusion de #721.
-- **Limite connue.** La fortune compte les marchandises en mer au prix de leur cité d'arrivée (6.4) : un départ juste avant la désignation vers une cité sans prix observé les fait disparaître de la fortune.
-  Le banc ne mesure pas ce départ, ses armateurs ne sortant pas de leurs routes : sa rentabilité reste à suivre (6.4).
+- **Limite levée (#1093).** La fortune compte les marchandises en mer au prix de leur cité d'arrivée : un départ juste avant la désignation vers une cité sans prix observé les faisait disparaître de la fortune.
+  Depuis #1093, la désignation et le dû se règlent sur la fortune liquide (6.4), où ni stocks ni cargaisons ne comptent.
 - **Limite connue (prélèvement non couvert).** En vraie partie, rien ne retient une maison de dépenser le dû d'une liturgie qu'elle élude : le prélèvement d'office, joué à la clôture avant l'entretien, peut alors vider sa trésorerie.
   Ses sites, dont l'entretien reste impayé, peuvent s'arrêter, et un prêt du Trésor du temple dont l'échéance est prise juste après le prélèvement (`loanCollection`) peut tomber en défaut.
   Le banc ne le montre pas : ses maisons qui éludent gardent le dû en trésorerie (`owedToLevy`, déduit par `cash`), et le banc échoue si un site s'arrête.
