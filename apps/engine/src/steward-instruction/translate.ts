@@ -90,19 +90,19 @@ const JOINT = new RegExp(
   'iu',
 );
 // Un nombre joint à un autre par un signe (fraction, exposant, opération, intervalle, séparateur de milliers autre
-// qu'une espace), ou une fraction écrite en un seul signe : le code n'en lirait qu'un fragment. Un nombre collé à un
-// mot par un point ou une virgule (« drachmes,3 oboles ») n'est pas lu : son mot de monnaie le trahit (`CURRENCY`).
+// qu'une espace), un nombre collé après un point ou une virgule hors d'un nombre (« drachmes,40 », « .5 »), que
+// `WRITTEN` ne lit pas, ou une fraction écrite en un seul signe : le code n'en lirait qu'un fragment.
 const JOINED =
-  /\d\s*[/\u2044\u2215\u00f7\u00d7xX*^+\u2212]\s*\d|\d['\u2019_\u2010-\u2015-]\d|\d[eE][+-]?\d|[\u00bc-\u00be\u2150-\u215f\u2189]/u;
-// Un mot de monnaie : radical de la drachme, de l'obole, du talent, ou abréviation « dr ». Il n'est sûr que comme
+  /\d\s*[/\u2044\u2215\u00f7\u00d7xX*^+\u2212]\s*\d|\d['\u2019_\u2010-\u2015-]\d|\d[eE][+-]?\d|(?<!\d)[.,]\d|[\u00bc-\u00be\u2150-\u215f\u2189]/u;
+// Un mot de monnaie : radical de la drachme, de l'obole, du talent, ou abréviation « dr », « drs », « ob ». Il n'est sûr que comme
 // unité d'un nombre écrit en chiffres (« une drachme et 3 oboles », « 2 drachmes et trois oboles » : ambiguës).
-const CURRENCY = /drachm|obol|talent|(?<!\p{L})dr(?!\p{L})/giu;
+const CURRENCY = /drachm|obol|talent|(?<!\p{L})(?:dr|drs|ob)(?!\p{L})/giu;
 // Un mot qui change la valeur d'un nombre écrit à côté : fraction (« demi », « moitié », « un cinquième », « half »),
-// pourcentage (« % », « pour cent »), ou multiple (« cent », « mille », « douzaine », « thousand »).
+// pourcentage (« % », « pour cent »), ou multiple (« cent », « mille », « douzaine », « double », « paire », « twice »).
 const NUMBER_WORD = new RegExp(
   String.raw`%|(?<!\p{L})(?:demi|moiti|quart|tiers|cinqui|sixi|septi|huiti|neuvi|dixi|half|halv|third|fifth|` +
     String.raw`sixth|seventh|eighth|ninth|tenth|percent|cent|mille(?!\p{L})|millier|million|milliard|thousand|` +
-    String.raw`billion|hundred|douzaine|dozen)`,
+    String.raw`billion|hundred|douzaine|dozen|double|triple|twice|paire(?!\p{L})|pair(?!\p{L}))`,
   'iu',
 );
 

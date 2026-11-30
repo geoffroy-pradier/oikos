@@ -124,7 +124,7 @@ describe('traduction d’une consigne d’intendant (4.4, 8.4, #280)', () => {
 describe('nombres et prix confrontés au texte de la consigne (règle 6)', () => {
   it('lit les prix avec leur unité, fr et en, et les quantités ; jamais les lettres', () => {
     const read = readNumbers(
-      '12 drachmes l’huile, 9 Oboles les olives, 2 drachmas wine, 1 obol wheat, 3 drachms figs, 1 000 sacs, 2 500 amphores, 007, douze',
+      '12 drachmes l’huile, 9 Oboles les olives, 2 drachmas wine, 1 obol wheat, 3 drachms figs, 4 drachm wool, 1 000 sacs, 2 500 amphores, 007, douze',
     );
     expect(read.prices).toEqual([
       { amount: 12, unit: 'drachma' },
@@ -132,6 +132,7 @@ describe('nombres et prix confrontés au texte de la consigne (règle 6)', () =>
       { amount: 2, unit: 'drachma' },
       { amount: 1, unit: 'obol' },
       { amount: 3, unit: 'drachma' },
+      { amount: 4, unit: 'drachma' },
     ]);
     expect([...read.quantities]).toEqual([1000, 2500, 7]);
     expect(read.ambiguous).toBe(false);
@@ -261,6 +262,10 @@ describe('nombres et prix confrontés au texte de la consigne (règle 6)', () =>
       'sell the oil at 12 drachmas, keep 2 thousand amphorae',
       'vends l’huile à 2x3 oboles',
       'vends l’huile à 2 x 3 oboles',
+      'vends l’huile à 12 drachmes,40 minimum en stock',
+      'vends l’huile à 12 drachmes.40 en stock',
+      'vends l’huile à 12 drachmes, stock mini.40',
+      'vends l’huile à .5 drachme',
     ])
       await ambiguous(text);
     // Une espace sépare les milliers, un tiret deux membres de phrase : rien d'ambigu.
@@ -270,6 +275,64 @@ describe('nombres et prix confrontés au texte de la consigne (règle 6)', () =>
       'le 3e jour, vends l’huile à 12 drachmes',
     ])
       expect(refusalBeforeCall(text), text).toBeNull();
+  });
+
+  it('chaque mot qui change la valeur d’un nombre, et chaque mot de monnaie hors d’un prix : AMBIGUOUS', () => {
+    const numberWords = [
+      'demi',
+      'moitié',
+      'quart',
+      'tiers',
+      'cinquième',
+      'sixième',
+      'septième',
+      'huitième',
+      'neuvième',
+      'dixième',
+      'half',
+      'halves',
+      'third',
+      'fifth',
+      'sixth',
+      'seventh',
+      'eighth',
+      'ninth',
+      'tenth',
+      'percent',
+      '%',
+      'cent',
+      'mille',
+      'millier',
+      'million',
+      'milliard',
+      'thousand',
+      'billion',
+      'hundred',
+      'douzaine',
+      'dozen',
+      'double',
+      'triple',
+      'twice',
+      'paire',
+      'pair',
+    ];
+    for (const word of numberWords) {
+      const text = `vends l’huile à 12 drachmes ${word}`;
+      expect(refusalBeforeCall(text), text).toBe('AMBIGUOUS');
+    }
+    // Un mot de monnaie sans nombre en chiffres devant lui ; « drachm » seul est une unité (lue plus haut).
+    for (const word of ['drachme', 'drachm', 'obole', 'talent', 'dr', 'drs', 'ob']) {
+      const text = `vends l’huile à 12 oboles ou une ${word}`;
+      expect(refusalBeforeCall(text), text).toBe('AMBIGUOUS');
+    }
+    for (const word of ['dr', 'drs', 'ob']) {
+      const text = `vends l’huile à 2 ${word} 3 oboles`;
+      expect(refusalBeforeCall(text), text).toBe('AMBIGUOUS');
+    }
+    // Ces mots dans un autre mot ne sont pas des mots de monnaie : « drap », « obtenir », « cadre ».
+    expect(
+      refusalBeforeCall('vends le drap à 12 drachmes, sans obtenir moins, cadre 40'),
+    ).toBeNull();
   });
 
   it('un mot de monnaie sans nombre en chiffres : refus AMBIGUOUS sans appel (#1093)', async () => {
@@ -325,6 +388,20 @@ describe('nombres et prix confrontés au texte de la consigne (règle 6)', () =>
       'sell the oil at 12 drachmas but keep some',
       'vends 100 amphores d’huile à 12 drachmes',
       'pendant 3 jours, vends l’huile à 12 drachmes',
+      ...[
+        'garde',
+        'conserve',
+        'réserve',
+        'reserve',
+        'sauf',
+        'hormis',
+        'excepté',
+        'laisse',
+        'keep',
+        'kept',
+      ]
+        .concat(['retain', 'hold', 'held', 'leave'])
+        .map((word) => `vends l’huile à 12 drachmes, ${word} un peu`),
     ])
       await refused(priced(12, 'drachma'), text);
     const sellWheat = { ...sellOil, good: 'wheat', price: { amount: 3, unit: 'obol' } };
@@ -333,6 +410,9 @@ describe('nombres et prix confrontés au texte de la consigne (règle 6)', () =>
       ['vends l’huile à 12 drachmes, garde 0 amphore', [sellOil]],
       ['vends l’huile à 12 drachmes sans rien garder', [sellOil]],
       ['sell the oil at 12 drachmas and keep nothing', [sellOil]],
+      ...['rien', 'aucun', 'aucune', 'nothing', 'none', 'zéro', 'zero'].map(
+        (word) => [`vends l’huile à 12 drachmes, n’en garde ${word}`, [sellOil]] as const,
+      ),
       ['sell the oil above 12 drachmas, otherwise store it', [sellOil]],
       [
         'vends l’huile à 12 drachmes ; rachète des olives à 9 oboles, 40 en stock',

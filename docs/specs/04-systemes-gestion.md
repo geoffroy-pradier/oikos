@@ -353,9 +353,9 @@ Raisons des choix :
   Rendent la consigne ambiguë, par un refus `AMBIGUOUS` décidé par le code sans appel :
   un nombre décimal ;
   un prix composé, c'est-à-dire deux prix d'unités différentes que ne séparent que des signes ou des mots de liaison (« 1 drachme 3 oboles », « 2 drachmes, 3 oboles », « 2 drachmes + 3 oboles », « 3 oboles et 2 drachmes ») ;
-  un mot de monnaie (drachme, obole, talent, « dr », en français ou en anglais) qui n'est pas l'unité d'un nombre écrit en chiffres (« une drachme et 3 oboles », « 2 drachmes et trois oboles ») ;
-  un nombre joint à un autre par un signe (« 1/2 », « 12e3 », « 1’500 », « 2-3 », « 2+3 », « 2x3 ») ;
-  un mot qui change la valeur d'un nombre : fraction, en un signe (« ½ ») ou en mot (demi, moitié, quart, tiers, cinquième…, half, third, fifth…), pourcentage (« % », « pour cent »), ou multiple (cent, mille, douzaine, hundred, thousand, dozen…).
+  un mot de monnaie (drachme, obole, talent, « dr », « drs », « ob », en français ou en anglais) qui n'est pas l'unité d'un nombre écrit en chiffres (« une drachme et 3 oboles », « 2 drachmes et trois oboles ») ;
+  un nombre joint à un autre par un signe (« 1/2 », « 12e3 », « 1’500 », « 2-3 », « 2+3 », « 2x3 »), ou collé après un point ou une virgule hors d'un nombre (« drachmes,40 », « .5 ») ;
+  un mot qui change la valeur d'un nombre : fraction, en un signe (« ½ ») ou en mot (demi, moitié, quart, tiers, cinquième…, half, third, fifth…), pourcentage (« % », « pour cent »), ou multiple (cent, mille, douzaine, double, triple, paire, hundred, thousand, dozen, twice, pair…).
   Décision (#1093) : la règle est large, et refuse dans le doute ; le joueur garde le formulaire.
   Le code convertit les prix en oboles.
   Les règles proposées sont simulées à blanc sur l'état présent du site et des stocks de la maison : chacune est menée une fois, dans l'ordre, par le cœur de la commande (ADR 0009), dans une transaction toujours annulée, et la fiche dit ce qu'elle ferait maintenant (rien, l'ordre ou la récolte, ou le refus et sa raison).
