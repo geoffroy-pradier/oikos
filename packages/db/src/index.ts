@@ -1058,6 +1058,8 @@ export interface GameDatabase {
     arrived_at: ColumnType<Date | null, never, Date>;
     /** Risque de perte de la cargaison fixé au départ, en points de base (#730) ; nul par défaut. */
     loss_risk_bps: ColumnType<number, number | undefined, never>;
+    /** Voyage de tête qu'escorte ce voyage d'une galère (#740), écrit au départ ; nul hors escorte. */
+    escorted_voyage_id: ColumnType<string | null, string | null | undefined, never>;
   };
   /** Cargaison d'un voyage, écrite à son départ et jamais modifiée. */
   'game.voyage_cargo': {
