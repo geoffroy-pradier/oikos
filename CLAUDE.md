@@ -87,7 +87,9 @@ fusionner une fusion `sensible` sans cette relecture.
 Cela ne change rien au travail `sensible` ni à sa relecture.
 
 - Un ticket ordinaire, tu peux l'écrire toi-même ou le déléguer à un agent générique réglé sur un modèle plus léger (`model: sonnet`). Sa relecture va à un agent générique `sonnet`, qui n'est jamais la session qui a écrit le code.
-- Ne dépasse jamais trois chantiers actifs (au plus deux `sensible`), chacun dans son répertoire de travail, avec ses propres bases locales et des numéros de migration qui ne se recouvrent pas.
+- Ne dépasse jamais cinq chantiers actifs (au plus trois `sensible`), chacun dans son répertoire de travail, avec ses propres bases locales et des numéros de migration qui ne se recouvrent pas.
+  Au-delà de trois, n'ouvre un chantier que s'il ne touche aucun fichier d'un chantier actif, ni ses listes figées (droits du service en pgTAP, modèles de décret, ordre des étapes de clôture) :
+  sinon, attends que ce chantier soit fusionné, car un conflit coûte plus de temps qu'il n'en fait gagner.
 - Une seule relecture par demande de fusion ordinaire, et une nouvelle seulement après une correction bloquante. N'ouvre pas de demande de fusion en brouillon qui regroupe plusieurs parties sans besoin précis.
 - Au plus une relance par job de `ci` sans nouveau commit, après lecture du journal ; une correction poussée n'en est pas une.
 - Écris des consignes d'agent courtes, qui pointent les fichiers à lire.
