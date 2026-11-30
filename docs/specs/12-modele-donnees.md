@@ -34,6 +34,12 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
 
 - Identifiants UUID v7, horodatages en UTC, montants en entiers (oboles) pour éviter les arrondis.
 - Toute écriture de monnaie crée une écriture équilibrée : la somme des lignes vaut zéro, contrôlée par contrainte.
+  Une écriture validée est close (#1099) : une ligne ne s'insère que dans une écriture créée par la même transaction, quel que soit le rôle.
+  La base pose sur chaque écriture l'identifiant de la transaction qui la crée (`ledger_entries.created_xact`, sur 64 bits, celui de la transaction principale même dans une sous-transaction) ; l'appelant ne le choisit pas, un joueur ne le lit pas, et les écritures d'avant la migration 400 n'en ont pas : elles sont toutes closes.
+  Le contrôle part avant l'insertion de chaque ligne (`ledger_lines_open_entry`, au nom du propriétaire) : `set constraints` ne le diffère pas.
+  Décision : l'identifiant de transaction plutôt que la date de l'écriture (`created_at`), que l'appelant peut fixer et que les jeux d'essai antidatent.
+  Il ne se recycle pas tant que la base garde son compteur de transactions (sauvegarde physique, infra/README.md) ; une restauration logique le remettrait à zéro et rouvrirait une ancienne écriture à la transaction de même identifiant.
+  Les contrôles d'écriture entière ne se rejouent donc que dans la transaction de l'écriture ; une ligne ajoutée après des contrôles différés forcés (`set constraints all immediate`) n'y est relue que par les contrôles qui partent sur elle, ce que chaque nature traite (#1095).
   La création et la destruction de monnaie passent par des comptes système nommés (un par robinet et par puits), créés avec le monde à partir d'un catalogue ;
   le service de jeu ne peut pas en créer. Chaque maison a une trésorerie et, dès son premier achat en attente à l'agora, un compte de séquestre : la base contrôle à chaque validation que ce compte retient exactement la somme des restes à payer (prix × reste) des achats ouverts de la maison.
   Ce contrôle, comme les deux suivants, s'exécute au nom du propriétaire de la base : ce que le rôle appelant peut lire n'y change rien.

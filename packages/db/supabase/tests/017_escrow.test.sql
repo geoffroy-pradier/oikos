@@ -1,5 +1,5 @@
 begin;
-select plan(35);
+select plan(37);
 
 -- Jeu d'essai : Alice (acheteuse, 1 000 oboles) et Bob (vendeur, 100 blés), chacun sa trésorerie.
 insert into auth.users (id, email) values
@@ -128,6 +128,19 @@ set constraints all deferred;
 select pg_temp.post('00000000-0000-7000-8000-0000000000ae', '00000000-0000-7000-8000-0000000000aa', 144);
 select lives_ok('set constraints all immediate', 'reste rendu à la trésorerie : valide');
 set constraints all deferred;
+-- Une écriture validée est close (#1099) : ce retour, validé par une transaction antérieure (sa transaction de création
+-- reculée, gardes levées), ne prend plus de ligne, pas même d'une trésorerie à une autre, que le contrôle du séquestre
+-- ne relirait pas.
+set local session_replication_role = replica;
+update game.ledger_entries set created_xact = (pg_current_xact_id()::text::bigint - 1)::text::xid8
+where id = (select entry_id from game.ledger_lines where account_id = '00000000-0000-7000-8000-0000000000ae' and amount = -144);
+set local session_replication_role = origin;
+select throws_like($$select pg_temp.as_service($s$insert into game.ledger_lines (entry_id, account_id, amount)
+  select entry_id, unnest(array['00000000-0000-7000-8000-0000000000bb', '00000000-0000-7000-8000-0000000000aa']::uuid[]),
+    unnest(array[100, -100]) from game.ledger_lines where account_id = '00000000-0000-7000-8000-0000000000ae' and amount = -144;
+  set constraints all immediate$s$)$$,
+  'ledger entry % is closed: a line joins only an entry of its own transaction', 'ce retour validé ne prend plus de ligne');
+select is(pg_temp.balances(), 'house:904 house:96 escrow:0 escrow:50', 'rien n''a bougé');
 
 -- L'ancienneté décide du prix : le service ne la choisit pas, et elle est unique.
 select throws_ok($$select pg_temp.as_service($s$insert into game.orders (seq, world_id, city_id, house_id, good_id, side, price, quantity, remaining)

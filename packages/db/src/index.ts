@@ -178,6 +178,8 @@ export interface GameDatabase {
     kind: string;
     meta: ColumnType<unknown, string | undefined, never>;
     created_at: Generated<Date>;
+    /** Transaction qui a créé l'écriture (`xid8`, lu en texte), posée par la base : une ligne ne s'ajoute que dans celle-ci (#1099). */
+    created_xact: ColumnType<string | null, never, never>;
   };
   /** Montant en oboles : positif pour un crédit, négatif pour un débit. */
   'game.ledger_lines': {

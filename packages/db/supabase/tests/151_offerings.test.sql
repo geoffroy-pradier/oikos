@@ -1,5 +1,5 @@
 begin;
-select plan(31);
+select plan(32);
 
 -- Jeu d'essai : un monde à lui, deux cités, Alice et Bob citoyens de la première, dotés de 1 000 oboles ;
 -- Alice a 50 blés dans sa cité et 10 dans l'autre, Bob 5. Chaque offrande est écrite sous le rôle de
@@ -156,6 +156,17 @@ select throws_ok(pg_temp.svc($s$insert into game.stock_ledger (world_id, good_id
   '23514', null, 'et rien n''en revient');
 select is(row(pg_temp.charis(), pg_temp.stock(), pg_temp.stock('a4'), pg_temp.stock('b3'))::text, '(130,35,10,5)',
   'aucune offrande refusée n''a rien laissé');
+
+-- Une écriture validée est close (#1099) : l'offrande de 30 oboles, validée par une transaction antérieure (sa transaction de
+-- création reculée, gardes levées), ne prend plus de ligne, même du puits des offrandes à la trésorerie de Bob.
+set local session_replication_role = replica;
+update game.ledger_entries set created_xact = (pg_current_xact_id()::text::bigint - 1)::text::xid8
+where id = (select ledger_entry_id from game.offerings where oboles = 30);
+set local session_replication_role = origin;
+select throws_like(pg_temp.svc(format('insert into game.ledger_lines (entry_id, account_id, amount) values (%1$L, %2$L, -30), (%1$L, %3$L, 30);',
+    (select ledger_entry_id from game.offerings where oboles = 30),
+    (select id from game.accounts where world_id = '01900000-0000-7000-8000-0000000151f0' and system_key = 'sink_offerings'), '00000000-0000-7000-8000-0000000151b2')),
+  'ledger entry % is closed: a line joins only an entry of its own transaction', 'l''écriture `temple.offering` validée ne se reprend pas');
 
 -- Une offrande ne se modifie ni ne se supprime ; le journal n'admet sa Charis que par elle.
 select throws_ok($$update game.offerings set charis = 1$$, '23001', null, 'une offrande ne se modifie pas');
