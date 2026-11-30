@@ -1,5 +1,5 @@
 begin;
-select plan(32);
+select plan(33);
 
 -- Jeu d'essai, monde de test (Kallistè 101, Elaia 103). Alice est archonte de Kallistè ; ses décrets sont posés
 -- garde levée, déjà adoptés : `1` et `3` de grands travaux (600), `2` de fête (300), `4` de taux, `5` de grands
@@ -9,6 +9,7 @@ insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000140aa
 insert into game.houses (id, world_id, user_id, name, blazon) values
   ('00000000-0000-7000-8000-0000000140a1', '01900000-0000-7000-8000-000000000001', '00000000-0000-4000-8000-0000000140aa', 'Alcméonides', '{}'),
   ('00000000-0000-7000-8000-0000000140b1', '01900000-0000-7000-8000-000000000001', '00000000-0000-4000-8000-0000000140ab', 'Philaïdes', '{}');
+insert into game.accounts (world_id, kind, house_id) values ('01900000-0000-7000-8000-000000000001', 'house', '00000000-0000-7000-8000-0000000140a1');
 alter table game.elections disable trigger elections_guard;
 alter table game.offices disable trigger offices_guard;
 insert into game.elections (id, world_id, city_id, office, candidacy_opens_at, voting_opens_at, voting_closes_at, term_ends_at, tallied_at)
@@ -140,6 +141,19 @@ select lives_ok($$select pg_temp.as_service('insert into game.domain_events (typ
 select throws_ok($$select pg_temp.as_service('insert into game.domain_events (type, payload)
   values (''DecreeLapsed'', ''{"decreeId": "00000000-0000-7000-8000-0000000140d3"}'')')$$, '23505', null,
   'une seule fois par décret (index unique)');
+-- Une écriture validée est close (#1099) : la dépense du décret 1, validée par une transaction antérieure (sa
+-- transaction de création reculée, gardes levées), ne prend plus de ligne, même du puits vers la maison d'Alice.
+set local session_replication_role = replica;
+update game.ledger_entries set created_xact = (pg_current_xact_id()::text::bigint - 1)::text::xid8
+where kind = 'city.public_works' and meta ->> 'decreeId' = '00000000-0000-7000-8000-0000000140d1';
+set local session_replication_role = origin;
+select throws_like(pg_temp.check($s$insert into game.ledger_lines (entry_id, account_id, amount)
+  select e.id, a.id, case when a.system_key = 'sink_public_works' then -600 else 600 end
+  from game.ledger_entries e, game.accounts a
+  where e.kind = 'city.public_works' and e.meta ->> 'decreeId' = '00000000-0000-7000-8000-0000000140d1'
+    and ((a.world_id = '01900000-0000-7000-8000-000000000001' and a.system_key = 'sink_public_works')
+      or (a.house_id = '00000000-0000-7000-8000-0000000140a1' and a.kind = 'house'));$s$),
+  'ledger entry % is closed: a line joins only an entry of its own transaction', 'la dépense validée ne se reprend pas');
 select is((select count(*) from game.account_balance_check where not ok), 0::bigint,
   'solde = cumul des lignes pour tous les comptes');
 

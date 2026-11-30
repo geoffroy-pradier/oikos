@@ -1,5 +1,5 @@
 begin;
-select plan(75);
+select plan(77);
 
 -- Jeu d'essai : un monde à lui. Alice (a) et Bob (b) y ont leur maison de joueur, les Greniers (e) une maison PNJ sans
 -- compte ; Dion (d) a sa maison dans un autre monde. Trésoreries : Alice 2 000, Bob 1 000. Configuration en vigueur : taux
@@ -217,6 +217,23 @@ select lives_ok($$select pg_temp.repay(pg_temp.loan('b'), 1, 3000)$$, 'Bob en re
 select is(pg_temp.state(pg_temp.loan('b')), 'defaulted:3650:1:3000:1:650', 'il reste en défaut tant qu''il reste dû');
 select lives_ok($$select pg_temp.repay(pg_temp.loan('b'), 0, 650)$$, 'puis le solde');
 select is(pg_temp.state(pg_temp.loan('b')), 'repaid:3650:1:3650:1:0', 'il est remboursé');
+-- Une écriture validée est close (#1099) : décaissement et remboursements de Bob, validés par une transaction antérieure
+-- (leur transaction de création reculée, gardes levées), ne prennent plus de ligne, même du robinet des prêts à Bob.
+create function pg_temp.extend(entry uuid, amount bigint) returns text language sql as $$
+  select format('select pg_temp.as_service(%L)', format($q$insert into game.ledger_lines (entry_id, account_id, amount)
+    select %L, id, case when kind = 'house' then %s else -%s end from game.accounts
+    where house_id = %L and kind = 'house' or (world_id = %L and system_key = 'faucet_temple_loans');
+    set constraints all immediate$q$, entry, amount, amount, pg_temp.house('b'), '01900000-0000-7000-8000-0000000724f0'))
+$$;
+set local session_replication_role = replica;
+update game.ledger_entries set created_xact = (pg_current_xact_id()::text::bigint - 1)::text::xid8 where id in (select disbursement_entry_id from game.loans where id = pg_temp.loan('b')
+  union all select ledger_entry_id from game.loan_repayments where loan_id = pg_temp.loan('b'));
+set local session_replication_role = origin;
+select throws_like(pg_temp.extend((select disbursement_entry_id from game.loans where id = pg_temp.loan('b')), 5000),
+  'ledger entry % is closed: a line joins only an entry of its own transaction', 'le décaissement validé ne grossit plus');
+select throws_like(pg_temp.extend((select ledger_entry_id from game.loan_repayments where loan_id = pg_temp.loan('b')
+    and principal = 650), 650), 'ledger entry % is closed: a line joins only an entry of its own transaction',
+  'un remboursement validé ne se reprend pas');
 
 -- La base tient le reste dû : décaissement et intérêts moins les remboursements, pour chaque prêt du monde.
 select is(

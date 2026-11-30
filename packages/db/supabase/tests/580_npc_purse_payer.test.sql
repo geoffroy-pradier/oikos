@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(31);
 
 -- Qui paie chaque crédit d'une bourse des PNJ (migration 1300 ; ticket 655). Contrôle différé de l'écriture entière :
 -- chaque essai est joué sous le rôle de service, comme le moteur et l'API, ou au nom du propriétaire, puis les
@@ -158,6 +158,21 @@ select throws_like($$select pg_temp.post_as_owner('lodging.restart', pg_temp.hou
 select throws_like($$select pg_temp.post_as_owner('npc.public_income', pg_temp.income('101', 20776), array['bob', 'purse:101'],
   array[-100, 100])$$, 'NPC public income entry % is paid only by the NPC public income faucet',
   'propriétaire : ni un revenu public payé par une maison');
+
+-- Une écriture validée est close (#1099) : le revenu public du jour, validé par une transaction antérieure (sa
+-- transaction de création reculée, gardes levées), ne prend plus de ligne, même de son seul robinet à sa bourse.
+create function pg_temp.income_entry() returns uuid language sql as $$
+  select id from game.ledger_entries where kind = 'npc.public_income' and meta = pg_temp.income('101', 20771)
+$$;
+set local session_replication_role = replica;
+update game.ledger_entries set created_xact = (pg_current_xact_id()::text::bigint - 1)::text::xid8 where id = pg_temp.income_entry();
+set local session_replication_role = origin;
+select throws_like(format($q$do $d$ begin
+    perform set_config('role', 'oikos_service', true);
+    insert into game.ledger_lines (entry_id, account_id, amount) values (%1$L, %2$L, 5000), (%1$L, %3$L, -5000);
+    set constraints all immediate;
+  end $d$$q$, pg_temp.income_entry(), pg_temp.acc('purse:101'), pg_temp.acc('faucet_npc_public_income')),
+  'ledger entry % is closed: a line joins only an entry of its own transaction', 'le revenu public validé ne grossit plus');
 
 -- Le contrôle porte sur l'écriture entière, à la validation.
 select ok((select tgdeferrable and tginitdeferred and tgconstraint <> 0 and tgtype & 4 = 4 and tgtype & 1 = 1

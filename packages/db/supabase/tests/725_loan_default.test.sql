@@ -1,5 +1,5 @@
 begin;
-select plan(37);
+select plan(38);
 
 -- Jeu d'essai : un monde à lui. Alice (a) et Cimon (c), sans trésorerie, et Bob (b), doté de 1 000 oboles, y ont leur
 -- maison de joueur. Configuration en vigueur : l'horloge (clôture à 4 h, heure de Paris) et le Trésor du temple à 10 %.
@@ -149,6 +149,17 @@ select lives_ok($$select pg_temp.collect('a', 1, 499)$$, 'Alice : sa trésorerie
 select is(pg_temp.state('a'), 'active:1:499:1:0', 'il lui reste 1 obole due, sa trésorerie est vide');
 select lives_ok($$select pg_temp.collect('b', 1, 500)$$, 'Bob : son reste dû entier');
 select is(pg_temp.state('b'), 'repaid:1:500:0:999', 'son prêt est remboursé');
+-- Une écriture validée est close (#1099) : ce prélèvement, validé par une transaction antérieure (sa transaction de
+-- création reculée, gardes levées), ne se reprend pas par deux lignes de plus, du robinet des prêts à Bob.
+set local session_replication_role = replica;
+update game.ledger_entries set created_xact = (pg_current_xact_id()::text::bigint - 1)::text::xid8 where id in (select ledger_entry_id from game.loan_repayments where loan_id = pg_temp.loan('b'));
+set local session_replication_role = origin;
+select throws_like(format('select pg_temp.as_service(%L)', format($q$insert into game.ledger_lines (entry_id, account_id, amount)
+    select %L, id, case when kind = 'house' then 500 else -500 end from game.accounts
+    where house_id = %L and kind = 'house' or (world_id = %L and system_key = 'faucet_temple_loans')$q$,
+    (select ledger_entry_id from game.loan_repayments where loan_id = pg_temp.loan('b')), pg_temp.house('b'),
+    '01900000-0000-7000-8000-0000000725f0')),
+  'ledger entry % is closed: a line joins only an entry of its own transaction', 'le prélèvement validé ne se reprend pas');
 select throws_ok($$select pg_temp.collect('b', 0, 1)$$, '23505', null, 'un prélèvement par prêt et par jour, même rejoué');
 select throws_ok('set constraints game.loan_repayments_collect_on_close immediate', '23001',
   'a loan is collected by the close of its day', 'à la validation, la clôture de son jour est enregistrée');

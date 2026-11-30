@@ -1,5 +1,5 @@
 begin;
-select plan(34);
+select plan(35);
 
 -- Jeu d'essai : un monde à lui, deux cités ; Alice et Bob citoyens de Kallistè, dotés de 1 000 oboles, Alice avec
 -- 10 blés. Événements planifiés par le service au jour 100 (clôture enregistrée ensuite) : une sécheresse à
@@ -198,6 +198,17 @@ select throws_ok(pg_temp.svc(replace(replace(pg_temp.consult('''{}'''), 'oracle_
 select throws_ok(pg_temp.svc($$update game.oracle_consultations set oracle_ids = '{}';$$), '42501', null,
   'le service ne modifie pas une consultation');
 select throws_ok($$delete from game.oracle_consultations$$, '23001', null, 'personne ne la supprime');
+
+-- Une écriture validée est close (#1099) : la consultation d'Alice, validée par une transaction antérieure (sa transaction de
+-- création reculée, gardes levées), ne prend plus de ligne, même du puits des offrandes à la trésorerie de Bob.
+set local session_replication_role = replica;
+update game.ledger_entries set created_xact = (pg_current_xact_id()::text::bigint - 1)::text::xid8
+where id = (select ledger_entry_id from game.offerings where house_id = '00000000-0000-7000-8000-0000000200a1' and oboles = 60);
+set local session_replication_role = origin;
+select throws_like(pg_temp.svc(format('insert into game.ledger_lines (entry_id, account_id, amount) values (%1$L, %2$L, -60), (%1$L, %3$L, 60);',
+    (select ledger_entry_id from game.offerings where house_id = '00000000-0000-7000-8000-0000000200a1' and oboles = 60),
+    (select id from game.accounts where world_id = '01900000-0000-7000-8000-0000000200f0' and system_key = 'sink_offerings'), '00000000-0000-7000-8000-0000000200b2')),
+  'ledger entry % is closed: a line joins only an entry of its own transaction', 'l''écriture `temple.oracle` validée ne se reprend pas');
 
 select * from finish();
 rollback;
