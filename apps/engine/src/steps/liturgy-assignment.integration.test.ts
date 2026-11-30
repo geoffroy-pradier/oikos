@@ -22,8 +22,11 @@ const owner = createDb(DATABASE_URL);
 const initial = INITIAL_CONFIG as GameConfig;
 const clock = { tickMinutes: 10, dailyCloseHour: 4, timezone: 'Europe/Paris', seasonDays: 7 };
 const at = (day: number) => dailyCloseAt(day, clock);
-/** Lundi qui ouvre la saison précédant celle d'aujourd'hui : ses jours sont tous passés. */
-const MONDAY = 4 + 7 * (seasonOfGameDay(gameDayAt(new Date(), clock), 7) - 1);
+/**
+ * Lundi qui ouvre l'avant-dernière saison : ses jours et ceux de la saison suivante, que les tests jouent aussi
+ * (jusqu'au mercredi), sont tous passés, quel que soit le jour de la semaine où les tests tournent.
+ */
+const MONDAY = 4 + 7 * (seasonOfGameDay(gameDayAt(new Date(), clock), 7) - 2);
 const SEASON = seasonOfGameDay(MONDAY, 7);
 type Rules = NonNullable<GameConfig['liturgies']>;
 const RULES: Rules = {
