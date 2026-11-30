@@ -92,16 +92,42 @@ const order = (
     );
     if (!placed.ok) throw new Error(placed.error.code);
   });
-/** Bouzyges achète, puis chaque vendeur vend ce qu'on lui donne : des échanges de blé à l'agora de Kallistè. */
-async function trade(
-  world: { worldId: string; cityId: string; buyer: string },
-  sales: [houseId: string, quantity: number][],
-) {
-  const total = sales.reduce((sum, [, quantity]) => sum + quantity, 0);
-  await order(world.buyer, world.cityId, 'buy', total);
+/**
+ * Ventes de blé à la demande des PNJ de Kallistè : chaque vendeur pose sa vente par le cœur de la commande, puis les PNJ
+ * l'achètent comme la demande du moteur, sous le verrou de l'agora (échange sans ordre d'achat, écriture `npc.purchase`
+ * payée par le robinet des achats des PNJ que la base admet encore, consommation au journal des stocks).
+ */
+async function trade(world: { worldId: string; cityId: string }, sales: [string, number][]) {
   for (const [houseId, quantity] of sales) {
     await harvest(world.worldId, houseId, world.cityId, quantity);
     await order(houseId, world.cityId, 'sell', quantity);
+    await owner.transaction().execute(async (trx) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`market:${world.worldId}`}, 0))`.execute(
+        trx,
+      );
+      const ask = await sql<{ id: string; price: string }>`select id, price from game.orders
+        where house_id = ${houseId} and side = 'sell' and status = 'open' order by seq desc limit 1`.execute(
+        trx,
+      );
+      const { id: askId = '', price = '0' } = ask.rows[0] ?? {};
+      const gross = Number(price) * quantity;
+      const { rows } = await sql<{ id: string }>`insert into game.ledger_entries (world_id, kind)
+        values (${world.worldId}, 'npc.purchase') returning id`.execute(trx);
+      const entryId = rows[0]?.id ?? '';
+      await sql`insert into game.ledger_lines (entry_id, account_id, amount)
+        select ${entryId}, id, case when house_id is null then ${-gross} else ${gross} end::bigint
+        from game.accounts where world_id = ${world.worldId}
+          and (system_key = 'faucet_npc_purchases' or house_id = ${houseId} and kind = 'house')`.execute(
+        trx,
+      );
+      await sql`insert into game.trades (world_id, sell_order_id, buy_order_id, price, quantity, ledger_entry_id)
+        values (${world.worldId}, ${askId}, null, ${price}, ${quantity}, ${entryId})`.execute(trx);
+      await sql`insert into game.stock_ledger (world_id, good_id, quantity, from_inventory_id, to_system, kind, ledger_entry_id)
+        select ${world.worldId}, 'wheat', ${quantity}, id, 'npc_consumption', 'npc.purchase', ${entryId}
+        from game.inventories where house_id = ${houseId} and city_id = ${world.cityId} and good_id = 'wheat'`.execute(
+        trx,
+      );
+    });
   }
 }
 /** Sites de la maison PNJ, dans l'ordre de création, et sa mémoire du retrait. */
@@ -195,6 +221,45 @@ describe('retrait des maisons PNJ de secours (#717)', () => {
     }>`select cycle_started_at > ${dailyCloseAt(D + 2, clock)} as fresh
       from game.sites where id = ${state.sites[1]?.id ?? ''}`.execute(owner);
     expect(rows).toEqual([{ fresh: true }]);
+  });
+
+  it('deux maisons qui s’échangent le même stock ne la font pas se retirer ; des ventes aux PNJ, si (#1093)', async () => {
+    const world = await founded();
+    const other = await playerHouse(world.worldId, world.cityId, 'Kérykes', 1_000);
+    // Le même blé fait trois allers-retours à une obole entre Kérykes et Bouzyges ; les PNJ achètent 10 blés à la
+    // maison PNJ, et rien aux joueurs.
+    await harvest(world.worldId, other, world.cityId, 100);
+    for (let lap = 0; lap < 3; lap += 1)
+      for (const [from, to] of [
+        [other, world.buyer],
+        [world.buyer, other],
+      ] as const) {
+        await order(to, world.cityId, 'buy', 100, 1);
+        await order(from, world.cityId, 'sell', 100, 1);
+      }
+    await trade(world, [[world.npc.houseId, 10]]);
+    const { rows } = await sql<{ swapped: string }>`select coalesce(sum(quantity), 0) as swapped
+      from game.trades where world_id = ${world.worldId} and buy_order_id is not null`.execute(
+      owner,
+    );
+    expect(rows).toEqual([{ swapped: '600' }]);
+    expect(await close(world.worldId, D + 1, secours(), steps, more())).toEqual([D + 1]);
+    let state = await stateOf(world.npc.houseId);
+    expect(state.sites.map((site) => site.closed)).toEqual([false, false]);
+    expect(state.memory).toMatchObject({ sales: [[0, 10]], above_days: 0 });
+    expect(await eventsOf(world.worldId, 'NpcHouseRetreated')).toEqual([]);
+    // Les mêmes joueurs vendent 90 blés aux PNJ, la maison PNJ 10 : elle se retire toujours.
+    await trade(world, [
+      [other, 90],
+      [world.npc.houseId, 10],
+    ]);
+    expect(await close(world.worldId, D + 2, secours(), steps, more())).toEqual([D + 2]);
+    state = await stateOf(world.npc.houseId);
+    expect(state.sites.map((site) => site.closed)).toEqual([false, true]);
+    expect(state.memory).toMatchObject({ sales: [[90, 100]], above_days: 1 });
+    expect(await eventsOf(world.worldId, 'NpcHouseRetreated')).toMatchObject([
+      { shareBps: 9_000, openSites: 1, gameDay: D + 2 },
+    ]);
   });
 
   it('entre les seuils, rien ne bouge ; sans section `npcRetreat`, rien ne se retire', async () => {
