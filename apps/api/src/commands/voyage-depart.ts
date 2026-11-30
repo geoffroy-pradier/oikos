@@ -3,6 +3,7 @@ import {
   routeLossRiskBps,
   routeProvisionsOboles,
   routeStormLossRiskBps,
+  shipLossRiskReductionBps,
   shipRoute,
 } from '@oikos/config';
 import {
@@ -13,11 +14,12 @@ import {
 import { cityRatesOf } from '@oikos/db';
 import {
   cargoUnits,
+  convoyDurationSeconds,
+  convoyLossRiskReductionBps,
   departureCost,
   fairWindSeconds,
   graceToConsume,
   stormDurationSeconds,
-  voyageDurationSeconds,
   voyageLossRiskBps,
 } from '@oikos/sim';
 import { sql } from 'kysely';
@@ -44,6 +46,11 @@ const NO_STOCK = { code: 'INSUFFICIENT_STOCK', message: 'Not enough free stock t
  * Un vent favorable en attente de la maison (7.1, #266), le plus ancien, raccourcit ensuite le trajet
  * (`fairWindSeconds`, sur la durée que la tempête a fixée) et se consomme ; s'il ne retire pas une seconde, il reste
  * en attente. Les grâces en attente sont verrouillées en dernier, après les stocks, comme par une récolte.
+ * Escorte (#740) : des galères de la maison (classes sans cargaison), à quai et armées dans la cité de départ, partent
+ * avec le navire. Chacune a son voyage, sans cargaison ni risque, qui désigne celui qu'elle escorte ; le convoi va à la
+ * vitesse du plus lent, et la meilleure réduction de ses navires réduit le risque du navire escorté. L'écriture
+ * `voyage.departure` du voyage escorté paie les provisions et le droit de port de chaque navire, arrondis pour sa
+ * classe ; le coût vu est celui de tout le convoi.
  */
 export const voyageDepart = defineCommand({
   name: 'voyage.depart',
@@ -79,7 +86,8 @@ export const voyageDepart = defineCommand({
       return refuse('GOOD_NOT_FOUND', 'Unknown good.');
 
     // Ordre des verrous : l'agora du monde (ses échanges touchent stocks et trésoreries de plusieurs
-    // maisons), la trésorerie, le navire, puis les stocks dans l'ordre des biens. La clôture prend le même
+    // maisons), la trésorerie, le navire, ses galères d'escorte par identifiant, puis les stocks dans l'ordre des
+    // biens. La clôture prend le même
     // verrou d'agora d'abord : un départ ne s'intercale pas dans son prélèvement. `ship.acquire` et
     // `site.restart` ne verrouillent rien après la trésorerie que ce départ tienne avant elle.
     await sql`select pg_advisory_xact_lock(hashtextextended(${`market:${owned.world_id}`}, 0))`.execute(
@@ -106,6 +114,32 @@ export const voyageDepart = defineCommand({
 
     const shipClass = config.ships.classes.find((candidate) => candidate.id === owned.class_id);
     if (!shipClass) return refuse('SHIP_CLASS_RETIRED', 'This ship class is no longer in service.');
+    const escortIds = input.escortShipIds ?? [];
+    const escorts =
+      escortIds.length === 0
+        ? []
+        : await trx
+            .selectFrom('game.ships')
+            .select(['id', 'class_id', 'docked_city_id', 'laid_up_at'])
+            .where('id', 'in', escortIds)
+            .where('house_id', '=', owned.house_id)
+            .orderBy('id')
+            .forUpdate()
+            .execute();
+    // La galère d'un autre joueur est indiscernable d'une galère inexistante.
+    if (escorts.length !== escortIds.length)
+      return refuse('ESCORT_NOT_FOUND', 'Unknown escort galley.');
+    if (escorts.some((row) => row.docked_city_id !== input.fromCityId || row.laid_up_at !== null))
+      return refuse('ESCORT_NOT_READY', 'An escort galley is not docked and manned here.');
+    // Galères dans l'ordre de la commande, chacune d'une classe en vigueur qui ne porte aucune cargaison.
+    const galleys = escortIds.flatMap((id) => {
+      const classId = escorts.find((row) => row.id === id)?.class_id;
+      const galley = config.ships.classes.find((candidate) => candidate.id === classId);
+      return galley?.capacityUnits === 0 ? [{ id, shipClass: galley }] : [];
+    });
+    if (galleys.length !== escortIds.length)
+      return refuse('ESCORT_NOT_GALLEY', 'Only a galley that carries no cargo escorts a ship.');
+    const convoy = [{ id: owned.id, shipClass }, ...galleys];
     const fromSlug = slugOf(input.fromCityId) ?? '';
     const route = shipRoute(config, fromSlug, toSlug);
     if (!route) return refuse('NO_ROUTE', 'No sea route links these cities.');
@@ -114,12 +148,26 @@ export const voyageDepart = defineCommand({
     // Coefficient de la cité d'arrivée (5.6) : dernier décret appliqué, sinon la configuration, lu sous le
     // verrou de l'agora, que prend aussi la clôture qui applique un décret.
     const arrival = await cityRatesOf(trx, owned.world_id, input.toCityId, config);
-    const cost = departureCost({
-      provisionsOboles: routeProvisionsOboles(route, shipClass.id),
-      portDuesBaseOboles: portDuesBaseOboles(config, shipClass.id),
-      cityCoefficientBps: arrival.portDuesCoefficientBps,
-      burnShareBps: config.ships.portDues.burnShareBps,
-    });
+    // Le coût du convoi : celui de chaque navire, aux tarifs de sa classe, arrondi pour lui seul.
+    const costs = convoy.map((member) =>
+      departureCost({
+        provisionsOboles: routeProvisionsOboles(route, member.shipClass.id),
+        portDuesBaseOboles: portDuesBaseOboles(config, member.shipClass.id),
+        cityCoefficientBps: arrival.portDuesCoefficientBps,
+        burnShareBps: config.ships.portDues.burnShareBps,
+      }),
+    );
+    const sum = (part: (one: (typeof costs)[number]) => number) =>
+      costs.reduce((total, one) => total + part(one), 0);
+    const cost = {
+      provisionsOboles: sum((one) => one.provisionsOboles),
+      portDues: {
+        oboles: sum((one) => one.portDues.oboles),
+        burned: sum((one) => one.portDues.burned),
+        treasury: sum((one) => one.portDues.treasury),
+      },
+      totalOboles: sum((one) => one.totalOboles),
+    };
     // Le coût affiché fait foi : un autre tarif (configuration activée entre-temps) n'est pas prélevé.
     if (input.expectedCostOboles !== cost.totalOboles)
       return refuse('PRICE_CHANGED', `This voyage now costs ${cost.totalOboles} oboles.`);
@@ -165,7 +213,10 @@ export const voyageDepart = defineCommand({
       .orderBy('id')
       .limit(1)
       .executeTakeFirst();
-    const calm = voyageDurationSeconds(route.hours, shipClass.speedBps);
+    const calm = convoyDurationSeconds(
+      route.hours,
+      convoy.map((member) => member.shipClass.speedBps),
+    );
     const stormy = storm ? stormDurationSeconds(calm, storm.magnitude_bps) : calm;
     const pending = await trx
       .selectFrom('game.graces_used')
@@ -187,6 +238,9 @@ export const voyageDepart = defineCommand({
       routeRiskBps: routeLossRiskBps(route),
       stormRiskBps: routeStormLossRiskBps(route),
       storm: storm !== undefined,
+      escortReductionBps: convoyLossRiskReductionBps(
+        convoy.map((member) => shipLossRiskReductionBps(member.shipClass)),
+      ),
     });
     const voyage = await trx
       .insertInto('game.voyages')
@@ -201,6 +255,26 @@ export const voyageDepart = defineCommand({
       })
       .returning(['id', 'departed_at', 'arrives_at'])
       .executeTakeFirstOrThrow();
+    // Les escortes, après le voyage qu'elles escortent, à la même arrivée prévue (même expression, même `now()`).
+    const escortVoyages =
+      galleys.length === 0
+        ? []
+        : await trx
+            .insertInto('game.voyages')
+            .values(
+              galleys.map((galley) => ({
+                world_id: owned.world_id,
+                house_id: owned.house_id,
+                ship_id: galley.id,
+                from_city_id: input.fromCityId,
+                to_city_id: input.toCityId,
+                arrives_at: sql<Date>`now() + ${seconds} * interval '1 second'`,
+                escorted_voyage_id: voyage.id,
+              })),
+            )
+            .returning(['id as voyageId', 'ship_id as shipId'])
+            .execute();
+    const convoyVoyageIds = [voyage.id, ...escortVoyages.map((escort) => escort.voyageId)];
     if (input.cargo.length > 0) {
       await trx
         .insertInto('game.voyage_cargo')
@@ -231,7 +305,11 @@ export const voyageDepart = defineCommand({
     await trx
       .updateTable('game.ships')
       .set({ docked_city_id: null })
-      .where('id', '=', owned.id)
+      .where(
+        'id',
+        'in',
+        convoy.map((member) => member.id),
+      )
       .execute();
     const fairWind = wind && {
       graceUseId: wind.id,
@@ -252,13 +330,15 @@ export const voyageDepart = defineCommand({
     if (storm && delaySeconds > 0)
       await trx
         .insertInto('game.event_effects')
-        .values({
-          world_id: owned.world_id,
-          event_id: storm.id,
-          kind: 'voyage_delay',
-          voyage_id: voyage.id,
-          delay_seconds: delaySeconds,
-        })
+        .values(
+          convoyVoyageIds.map((voyageId) => ({
+            world_id: owned.world_id,
+            event_id: storm.id,
+            kind: 'voyage_delay',
+            voyage_id: voyageId,
+            delay_seconds: delaySeconds,
+          })),
+        )
         .execute();
 
     const dues = cost.portDues;
@@ -290,6 +370,7 @@ export const voyageDepart = defineCommand({
             voyageId: voyage.id,
             provisionsOboles: cost.provisionsOboles,
             portDues: dues,
+            ...(escortVoyages.length > 0 && { escorts: escortVoyages }),
           }),
         })
         .returning('id')
@@ -322,6 +403,7 @@ export const voyageDepart = defineCommand({
       arrivesAt: voyage.arrives_at.toISOString(),
       cargo: input.cargo,
       provisionsOboles: cost.provisionsOboles,
+      ...(escortVoyages.length > 0 && { escorts: escortVoyages }),
     };
     emit({
       type: 'VoyageDeparted',

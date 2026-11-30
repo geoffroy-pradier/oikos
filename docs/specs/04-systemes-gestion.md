@@ -568,6 +568,16 @@ Galère d'escorte et escorte, dans la phase 3 (#740) :
   Décision : la réduction est une part du risque, comme l'ampleur d'une tempête ou d'un vent favorable est une part de la durée, et non des points retirés au risque.
   Décision : seule la meilleure galère compte, les autres ne s'ajoutent pas ; un risque non nul le reste, arrondi au point supérieur, tant que la réduction n'est pas de 10 000.
 - Un convoi part et arrive ensemble, à la vitesse du plus lent : sa durée est la plus longue de celles de ses navires (`convoyDurationSeconds`).
+- `voyage.depart` accepte des galères d'escorte (`escortShipIds`) : des navires de la maison, à quai et armés dans la cité de départ, d'une classe en vigueur de capacité nulle.
+  Sinon le départ est refusé sans rien payer ni faire partir : `ESCORT_NOT_FOUND` (inconnue ou d'une autre maison, indiscernables), `ESCORT_NOT_READY` (en mer, à quai ailleurs, désarmée), `ESCORT_NOT_GALLEY` (classe qui porte une cargaison, ou retirée).
+  Les galères sont verrouillées après le navire escorté, par identifiant ; deux départs qui veulent la même galère : un seul l'emmène.
+  Chaque galère a son voyage, sans cargaison ni risque, qui désigne le voyage escorté (`escorted_voyage_id`), à la même arrivée prévue ; le convoi part à la vitesse du plus lent, et la tempête retarde chacun de ses voyages.
+  Le risque du voyage escorté est réduit par la meilleure réduction des navires du convoi, le sien compris : une galère seule, sur lest, n'a rien à protéger.
+  Chaque navire paie les provisions et le droit de port de sa classe, arrondis pour lui seul ; le coût vu et l'écriture `voyage.departure` du voyage escorté sont ceux de tout le convoi.
+  Décision : une seule écriture et un seul `VoyageDeparted` par départ, comme avant ; ils nomment les escortes (`escorts`), et la réponse aussi.
+  Décision : un convoi a un seul navire de commerce, le navire escorté ; deux navires de commerce qui partent ensemble ont chacun leurs galères.
+- Une cargaison sur un navire de capacité nulle est refusée par la commande (`CARGO_OVER_CAPACITY`, comme toute cargaison au-delà de la capacité).
+  Décision : la base, qui ne lit pas la configuration, ne la refuse que pour une escorte (`an escort carries no cargo`) ; une galère seule, sur lest, n'est tenue que par la commande.
 
 ## 4.7 Le savoir
 
