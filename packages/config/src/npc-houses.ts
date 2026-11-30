@@ -55,8 +55,8 @@ export const npcChainSchema = z.strictObject({
    */
   rules: z.record(id, z.array(npcRuleSchema).max(20)).optional(),
   /**
-   * Bien de la filière (#717), sorti d'une de ses recettes : la part des maisons de joueurs dans ses ventes aux PNJ à
-   * l'agora de la cité (#1093) décide du retrait (`npcRetreat`). Absent : la filière ne se retire jamais.
+   * Bien de la filière (#717), sorti d'une de ses recettes : la part des maisons de joueurs dans ses ventes à l'agora
+   * de la cité décide du retrait (`npcRetreat`, 8.3 et #1093). Absent : la filière ne se retire jamais.
    */
   goodId: id.optional(),
 });
@@ -83,9 +83,9 @@ const bps = z.number().int().min(0).max(10_000);
 const days = z.number().int().min(1).max(30);
 /**
  * Retrait des maisons PNJ devant les joueurs (8.3, #717). À chaque clôture, la part des maisons de joueurs dans les
- * ventes aux PNJ du bien d'une filière (`goodId`, #1093), sur les `windowDays` dernières clôtures, se compare à deux
- * seuils, en points de base : au-dessus de `highShareBps` depuis `days` clôtures de suite, la maison PNJ ferme un site ;
- * sous `lowShareBps`, elle en rouvre un, dans la limite de sa filière. L'écart entre les seuils évite les allers-retours.
+ * ventes du bien d'une filière (`goodId`), sur les `windowDays` dernières clôtures, se compare à deux seuils, en points
+ * de base : au-dessus de `highShareBps` depuis `days` clôtures de suite, la maison PNJ ferme un site ; sous
+ * `lowShareBps`, elle en rouvre un, dans la limite de sa filière. L'écart entre les seuils évite les allers-retours.
  */
 export const npcRetreatSchema = z.strictObject({
   highShareBps: bps,

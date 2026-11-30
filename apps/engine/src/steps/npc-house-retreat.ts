@@ -140,9 +140,9 @@ async function liquidate(
 /**
  * Retrait des maisons PNJ de secours devant les joueurs (docs/specs/08-ia.md, 8.3 ; 05-economie.md, 5.5 ; #717). Pour
  * chaque maison PNJ non dissoute dont la filière est dans la configuration et nomme son bien (`goodId`) : ses ventes du
- * jour sont les unités de ce bien vendues aux PNJ à l'agora de sa cité depuis la clôture précédente (rang des échanges,
- * lu sous le verrou de l'agora, qui ordonne tout échange), par des maisons de joueurs et en tout ; une vente d'une
- * maison à une autre ne compte pas (#1093) ; `npcHouseRetreat` décide d'au plus un site : fermer le plus récent des
+ * jour sont les unités de ce bien vendues à l'agora de sa cité depuis la clôture précédente (rang des échanges, lu
+ * sous le verrou de l'agora, qui ordonne tout échange), par des maisons de joueurs aux PNJ, et en tout, avec celles de
+ * la maison PNJ à tout acheteur (#1093) ; `npcHouseRetreat` décide d'au plus un site : fermer le plus récent des
  * ouverts (`NpcHouseRetreated`), ou rouvrir le plus ancien des fermés qui a encore sa place dans la filière, sur un
  * cycle neuf (`NpcHouseReturned`). La première clôture d'une maison ne fait que poser sa mémoire.
  * Sans site ouvert, la maison se liquide : achats annulés, stock libre en vente au prix de référence ; une fois rien
@@ -213,18 +213,18 @@ export const npcHouseRetreatStep: CloseStep = {
       }
       if (house.game_day >= gameDay) continue;
       summary.houses += 1;
-      // Seule la demande finale des PNJ compte : un échange sans ordre d'achat, que la base règle en écriture
-      // `npc.purchase`. Deux maisons qui s'échangent le même stock ne vendent rien à la cité (#1093).
+      // Un joueur ne compte que ses ventes à la demande finale des PNJ : un échange sans ordre d'achat, que la base règle
+      // en écriture `npc.purchase` ; deux maisons qui s'échangent le même stock ne vendent rien à la cité. La maison PNJ
+      // compte ses ventes quel que soit l'acheteur : un joueur qui revend sa production ne la remplace pas (#1093).
       const sold = await sql<{ player: string; total: string }>`
-        select coalesce(sum(t.quantity) filter (where h.kind = 'player'), 0) as player,
-          coalesce(sum(t.quantity), 0) as total
+        select
+          coalesce(sum(t.quantity) filter (where h.kind = 'player' and t.buy_order_id is null), 0) as player,
+          coalesce(sum(t.quantity) filter (where h.kind <> 'player' or t.buy_order_id is null), 0) as total
         from game.trades t
         join game.orders o on o.id = t.sell_order_id
         join game.houses h on h.id = o.house_id
         where t.world_id = ${worldId} and t.seq > ${house.trade_seq} and t.seq <= ${lastSeq}
-          and o.city_id = ${house.city_id} and o.good_id = ${house.goodId} and t.buy_order_id is null`.execute(
-        trx,
-      );
+          and o.city_id = ${house.city_id} and o.good_id = ${house.goodId}`.execute(trx);
       const today: NpcSales = {
         playerUnits: Number(sold.rows[0]?.player ?? 0),
         totalUnits: Number(sold.rows[0]?.total ?? 0),

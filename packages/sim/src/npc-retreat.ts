@@ -1,8 +1,8 @@
 /**
  * Retrait des maisons PNJ de secours devant les joueurs (docs/specs/08-ia.md, 8.3 ; #717), sans entrée-sortie.
- * À chaque clôture, la part des maisons de joueurs dans les ventes aux PNJ du bien d'une filière (#1093), sur une
- * fenêtre de clôtures, se compare à deux seuils : au-dessus du seuil haut depuis assez de clôtures, la maison PNJ ferme
- * un site ; sous le seuil bas, elle en rouvre un, dans la limite de sa filière. Entre les deux, elle ne bouge pas.
+ * À chaque clôture, la part des maisons de joueurs dans les ventes du bien d'une filière, sur une fenêtre de clôtures, se
+ * compare à deux seuils : au-dessus du seuil haut depuis assez de clôtures, la maison PNJ ferme un site ; sous le seuil
+ * bas, elle en rouvre un, dans la limite de sa filière. Entre les deux, elle ne bouge pas.
  */
 
 /** Réglages du retrait (`npcRetreat` de la configuration) : seuils en points de base, fenêtre et durée en clôtures. */
@@ -13,7 +13,10 @@ export interface NpcRetreatSettings {
   days: number;
 }
 
-/** Unités du bien de la filière vendues à l'agora de la cité entre deux clôtures : par les joueurs, et en tout. */
+/**
+ * Unités du bien de la filière vendues à l'agora de la cité entre deux clôtures : par les joueurs aux PNJ, et en tout,
+ * avec celles de la maison PNJ à tout acheteur (8.3, #1093). Une vente entre maisons de joueurs ne compte pas.
+ */
 export interface NpcSales {
   playerUnits: number;
   totalUnits: number;

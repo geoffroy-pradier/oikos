@@ -262,6 +262,42 @@ describe('retrait des maisons PNJ de secours (#717)', () => {
     ]);
   });
 
+  it('un joueur qui rachète toute sa production et la revend aux PNJ ne la fait pas se retirer (#1093)', async () => {
+    const world = await founded();
+    // Les champs vendent tout leur blé à 6 oboles, par les règles de la maison PNJ.
+    const ruled = secours();
+    const chain = ruled['kalliste']?.chains[0];
+    if (chain)
+      chain.rules = {
+        grow_wheat: [{ kind: 'sell', goodId: 'wheat', minPriceOboles: 6, keepUnits: 0 }],
+      };
+    const relay = await playerHouse(world.worldId, world.cityId, 'Kérykes', 20_000);
+    const index = 9_000_000_000 + Math.floor(Math.random() * 1_000_000);
+    for (const day of [1, 2]) {
+      // Kérykes tient un achat de toute la récolte au prix de la maison PNJ, que sa règle de vente sert à l'arrivée ;
+      // il revend ensuite un seul blé aux PNJ.
+      await order(relay, world.cityId, 'buy', 480, 6);
+      await harvest(world.worldId, world.npc.houseId, world.cityId, 480);
+      const tick = {
+        worldId: world.worldId,
+        index: index + day,
+        configVersionId: versionId,
+        config: configWith(ruled, more()),
+      };
+      expect((await runNpcHouseRules(db, tick)).acted).toBe(1);
+      await trade(world, [[relay, 1]]);
+      expect(await close(world.worldId, D + day, ruled, steps, more())).toEqual([D + day]);
+    }
+    const { rows } = await sql<{ bought: string }>`select coalesce(sum(t.quantity), 0) as bought
+      from game.trades t join game.orders o on o.id = t.buy_order_id
+      where t.world_id = ${world.worldId} and o.house_id = ${relay}`.execute(owner);
+    expect(rows).toEqual([{ bought: '960' }]);
+    const state = await stateOf(world.npc.houseId);
+    expect(state.sites.map((site) => site.closed)).toEqual([false, false]);
+    expect(state.memory).toMatchObject({ sales: [[1, 481]], above_days: 0 });
+    expect(await eventsOf(world.worldId, 'NpcHouseRetreated')).toEqual([]);
+  });
+
   it('entre les seuils, rien ne bouge ; sans section `npcRetreat`, rien ne se retire', async () => {
     const world = await founded();
     await trade(world, [
