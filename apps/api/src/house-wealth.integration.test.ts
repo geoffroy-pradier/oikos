@@ -408,6 +408,7 @@ it('la base et la simulation rendent la même fortune, stocks sans prix comptés
         debt: expected.debt,
         vault: expected.vault,
         deposits: expected.deposits,
+        lent: expected.lent,
         wealth: BigInt(row?.wealth ?? -1),
       }).toEqual(expected);
     }
