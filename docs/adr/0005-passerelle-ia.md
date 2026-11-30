@@ -23,8 +23,9 @@ Aucun fournisseur n'est encore choisi ni payé : le propriétaire a reporté tou
 - **Obligations des tickets d'usage** : consignes constantes, écrites dans le code de l'usage, jamais construites avec un texte de joueur ; aucun chiffre que le jeu appliquerait dans le schéma de sortie (règle 6) ; un repli développé en même temps.
 - **Dérogation de l'usage `steward` (#280)** : sa sortie porte des prix et des quantités, ceux des règles qu'il propose, à ces conditions toutes réunies.
   Le modèle ne fait que recopier les nombres écrits en chiffres dans la consigne du joueur, avec l'unité écrite à côté de chaque prix (obole ou drachme).
-  Le code lit lui-même ces paires (nombre, unité) et ces quantités dans le texte, et rejette toute réponse dont un prix n'est pas l'une de ces paires, valeur et unité, ou dont une quantité n'y figure pas (seule une réserve de 0 peut manquer).
-  Un nombre décimal ou un prix composé de drachmes et d'oboles rend la consigne ambiguë : le code la refuse sans appel.
+  Le code lit lui-même ces paires (nombre, unité) et ces quantités dans le texte, et rejette toute réponse dont un prix n'est pas l'une de ces paires, valeur et unité, ou dont une quantité n'y figure pas.
+  Il rejette aussi une réponse qui laisse sans règle un prix écrit, et une réserve de 0 quand une quantité écrite n'est employée par aucune règle, ou quand la consigne parle de garder sans écrire de quantité ni dire « rien » (#1093).
+  Un nombre décimal, un prix composé de drachmes et d'oboles, un mot de monnaie qui n'est pas l'unité d'un nombre en chiffres, un nombre joint à un autre par un signe ou un mot qui en change la valeur rendent la consigne ambiguë : le code la refuse sans appel.
   La conversion en oboles est faite par le code, jamais par le modèle.
   Les règles proposées sont simulées à blanc et montrées au joueur avec leurs montants convertis.
   Rien n'est appliqué sans la commande `steward.setRules` du joueur, qui refait toutes ses vérifications : la proposition seule ne change ni règle, ni stock, ni trésorerie.

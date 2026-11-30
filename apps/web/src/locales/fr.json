@@ -1471,7 +1471,7 @@
     "instruction": {
       "title": "Consigne",
       "label": "Votre consigne à {{name}}, en vos mots",
-      "hint": "Par exemple : « vends l'huile au-dessus de 12 drachmes, sinon stocke ». Écrivez prix et quantités en chiffres, chaque prix entier et dans une seule unité (oboles ou drachmes) ; vous validerez les règles proposées.",
+      "hint": "Par exemple : « vends l'huile au-dessus de 12 drachmes, sinon stocke ». Écrivez chaque prix en chiffres, entier, en oboles seules ou en drachmes seules (« 15 oboles », pas « 2 drachmes 3 oboles ») ; les quantités en chiffres aussi, et « garde 0 » pour tout vendre ; vous validerez les règles proposées.",
       "send": "Traduire en règles",
       "sent": "{{name}} étudie votre consigne : sa proposition suit sous peu.",
       "quote": "Votre consigne : « {{text}} »",
@@ -1492,9 +1492,9 @@
       "toForm": "Aller au formulaire des règles",
       "refusals": {
         "AI_UNAVAILABLE": "L'IA est coupée pour l'instant : {{name}} ne peut pas traduire votre consigne. Donnez les règles par le formulaire.",
-        "INVALID_PROPOSAL": "{{name}} n'a pas su traduire cette consigne en règles valables. Reformulez-la, ou donnez les règles par le formulaire.",
+        "INVALID_PROPOSAL": "{{name}} n'a pas su traduire cette consigne en règles valables. Reformulez-la : chaque prix et chaque quantité écrits en chiffres doivent servir à une règle, et une vente qui ne garde rien s'écrit « garde 0 ». Ou donnez les règles par le formulaire.",
         "OUT_OF_GRAMMAR": "{{name}} sait récolter, vendre et racheter, rien d'autre : cette consigne demande autre chose.",
-        "AMBIGUOUS": "Cette consigne est ambiguë : il y manque un bien, un prix ou une quantité écrits en chiffres, ou un prix n'y est pas entier dans une seule unité (pas « 12,5 drachmes » ni « 1 drachme 3 oboles »). Précisez-la, ou donnez les règles par le formulaire."
+        "AMBIGUOUS": "Cette consigne est ambiguë : il y manque un bien, un prix ou une quantité, ou un prix n'y est pas écrit en chiffres, entier, en oboles seules ou en drachmes seules (« 15 oboles », pas « 2 drachmes 3 oboles », « 2 drachmes et demie » ni « une drachme »). Précisez-la, ou donnez les règles par le formulaire."
       },
       "open": "Consigne…",
       "openFor": "Consigne à {{name}}…",

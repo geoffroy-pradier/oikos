@@ -1471,7 +1471,7 @@
     "instruction": {
       "title": "Instruction",
       "label": "Your instruction to {{name}}, in your own words",
-      "hint": "For example: “sell the oil above 12 drachmas, otherwise keep it”. Write prices and quantities in digits, each price whole and in a single unit (obols or drachmas); you will approve the proposed rules.",
+      "hint": "For example: “sell the oil above 12 drachmas, otherwise store it”. Write each price in digits, whole, in obols only or in drachmas only (“15 obols”, not “2 drachmas 3 obols”); quantities in digits too, and “keep 0” to sell everything; you will approve the proposed rules.",
       "send": "Translate into rules",
       "sent": "{{name}} is studying your instruction: the proposal follows shortly.",
       "quote": "Your instruction: “{{text}}”",
@@ -1492,9 +1492,9 @@
       "toForm": "Go to the rules form",
       "refusals": {
         "AI_UNAVAILABLE": "The AI is off for now: {{name}} cannot translate your instruction. Give the rules with the form.",
-        "INVALID_PROPOSAL": "{{name}} could not turn this instruction into valid rules. Rephrase it, or give the rules with the form.",
+        "INVALID_PROPOSAL": "{{name}} could not turn this instruction into valid rules. Rephrase it: each price and quantity written in digits must serve a rule, and a sale that keeps nothing is written “keep 0”. Or give the rules with the form.",
         "OUT_OF_GRAMMAR": "{{name}} can harvest, sell and buy back, nothing else: this instruction asks for something else.",
-        "AMBIGUOUS": "This instruction is ambiguous: it lacks a good, a price or a quantity written in digits, or a price is not whole in a single unit (not “12.5 drachmas” nor “1 drachma 3 obols”). Make it precise, or give the rules with the form."
+        "AMBIGUOUS": "This instruction is ambiguous: it lacks a good, a price or a quantity, or a price is not written in digits, whole, in obols only or in drachmas only (“15 obols”, not “2 drachmas 3 obols”, “2 and a half drachmas” nor “a drachma”). Make it precise, or give the rules with the form."
       },
       "open": "Instruction…",
       "openFor": "Instruction to {{name}}…",

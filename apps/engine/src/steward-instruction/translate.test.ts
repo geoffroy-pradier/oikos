@@ -124,15 +124,16 @@ describe('traduction d’une consigne d’intendant (4.4, 8.4, #280)', () => {
 describe('nombres et prix confrontés au texte de la consigne (règle 6)', () => {
   it('lit les prix avec leur unité, fr et en, et les quantités ; jamais les lettres', () => {
     const read = readNumbers(
-      '12 drachmes l’huile, 9 Oboles les olives, 2 drachmas wine, 1 obol wheat, 1 000 sacs, 2 500 amphores, 007, douze, 5 drachmées',
+      '12 drachmes l’huile, 9 Oboles les olives, 2 drachmas wine, 1 obol wheat, 3 drachms figs, 1 000 sacs, 2 500 amphores, 007, douze',
     );
     expect(read.prices).toEqual([
       { amount: 12, unit: 'drachma' },
       { amount: 9, unit: 'obol' },
       { amount: 2, unit: 'drachma' },
       { amount: 1, unit: 'obol' },
+      { amount: 3, unit: 'drachma' },
     ]);
-    expect([...read.quantities]).toEqual([1000, 2500, 7, 5]);
+    expect([...read.quantities]).toEqual([1000, 2500, 7]);
     expect(read.ambiguous).toBe(false);
   });
 
@@ -140,7 +141,8 @@ describe('nombres et prix confrontés au texte de la consigne (règle 6)', () =>
     await refused(priced(12, 'drachma'), 'vends l’huile à 12 oboles');
     await refused(priced(12, 'obol'), 'vends l’huile à 12 drachmes');
     await refused(priced(72, 'obol'), 'vends l’huile à 12 drachmes');
-    await refused(priced(12, 'drachma'), 'vends l’huile au-dessus de douze drachmes');
+    // Un prix en lettres n'est pas lu : son mot de monnaie rend la consigne ambiguë.
+    await refused(priced(12, 'drachma'), 'vends l’huile au-dessus de douze drachmes', 'AMBIGUOUS');
     // Un prix sans unité ne se distingue pas d'une quantité : aucune règle ne le porte.
     for (const unit of ['obol', 'drachma']) await refused(priced(12, unit), 'vends l’huile à 12');
     // Le nombre d'un prix n'est pas une quantité ; une quantité absente non plus, sauf une réserve de 0.
@@ -248,6 +250,17 @@ describe('nombres et prix confrontés au texte de la consigne (règle 6)', () =>
       'sell the oil at 2 drachmas and a half',
       'sell half the oil at 12 drachmas',
       'sell the oil at 2 and a third drachmas',
+      'vends l’huile à 1 drachme et un cinquième',
+      'sell the oil at 1 drachma and a fifth',
+      'sell halves of the oil at 12 drachmas',
+      'vends l’huile 10 % au-dessus de 12 drachmes',
+      'vends l’huile à 12 drachmes plus 10 pour cent',
+      'vends l’huile à 12 drachmes, garde 2 mille amphores',
+      'vends l’huile à 12 drachmes, garde 2 cents amphores',
+      'vends l’huile à 12 drachmes, garde 2 douzaines d’amphores',
+      'sell the oil at 12 drachmas, keep 2 thousand amphorae',
+      'vends l’huile à 2x3 oboles',
+      'vends l’huile à 2 x 3 oboles',
     ])
       await ambiguous(text);
     // Une espace sépare les milliers, un tiret deux membres de phrase : rien d'ambigu.
@@ -259,26 +272,79 @@ describe('nombres et prix confrontés au texte de la consigne (règle 6)', () =>
       expect(refusalBeforeCall(text), text).toBeNull();
   });
 
+  it('un mot de monnaie sans nombre en chiffres : refus AMBIGUOUS sans appel (#1093)', async () => {
+    // Le tableau de la seconde relecture : chaque réponse y était acceptée.
+    for (const [text, reply] of [
+      ['vends l’huile à une drachme et 3 oboles', priced(3, 'obol')],
+      ['sell the oil at a drachma and 3 obols', priced(3, 'obol')],
+      ['vends l’huile à 2 drachmes et une obole', priced(2, 'drachma')],
+      ['vends l’huile à 2 drachmes et trois oboles', priced(2, 'drachma')],
+    ] as const) {
+      expect(refusalBeforeCall(text), text).toBe('AMBIGUOUS');
+      await refused(reply, text, 'AMBIGUOUS');
+    }
+    for (const text of [
+      'vends l’huile à 2 drachmes ,3 oboles',
+      'vends l’huile à 2 drachmes..3 oboles',
+      'vends l’huile à 2 drachmes 3obolos',
+      'sell the oil at 2 drachms and 3 obols',
+      'vends l’huile à 5 drachmées',
+      'vends l’huile à 2 dr 3 oboles',
+      'vends l’huile à 1 talent',
+      'vends l’huile à 12 drachmes, jamais moins d’un tétradrachme',
+      'vends l’huile au prix de 12 DRACHMES, pas une obole de moins',
+    ])
+      await ambiguous(text);
+  });
+
+  it('chaque prix écrit sert à une règle : le modèle n’en choisit pas un parmi d’autres (#1093)', async () => {
+    for (const text of [
+      'vends l’huile à 2 drachmes moins 1 obole',
+      'vends l’huile à 2 drachmes ainsi que 3 oboles',
+      'vends l’huile à 2 drachmes et encore 3 oboles',
+      'vends l’huile à 2 drachmes additionnées de 3 oboles',
+    ]) {
+      expect(refusalBeforeCall(text), text).toBeNull();
+      for (const { amount, unit } of readNumbers(text).prices)
+        await refused(priced(amount, unit), text);
+    }
+    await refused({ rules: [{ kind: 'collect' }] }, 'récolte, puis vends l’huile à 12 drachmes');
+  });
+
   it('une réserve écrite ne peut pas manquer : une vente qui garde 0 est rejetée (#1093)', async () => {
     const keeping = 'vends l’huile à 12 drachmes en gardant 50 amphores';
     await refused(priced(12, 'drachma'), keeping);
     expect((await translate(priced(12, 'drachma', 50), keeping)).translation).toEqual({
       rules: [{ kind: 'sell', goodId: 'olive_oil', minPriceOboles: 72, keepUnits: 50 }],
     });
-    // La consigne parle de garder, sans quantité écrite ; ou écrit une quantité, sans parler de garder.
+    // La consigne parle de garder sans quantité écrite ni « rien » ; ou écrit une quantité qu'aucune règle n'emploie,
+    // même un nombre qui n'est pas une réserve : seule la consigne sait ce qu'il compte.
     for (const text of [
       'vends l’huile à 12 drachmes, garde-en un peu',
       'vends l’huile à 12 drachmes, sauf de quoi tenir',
       'sell the oil at 12 drachmas but keep some',
       'vends 100 amphores d’huile à 12 drachmes',
+      'pendant 3 jours, vends l’huile à 12 drachmes',
     ])
       await refused(priced(12, 'drachma'), text);
-    // Une réserve de 0 écrite, ou une quantité employée par une autre règle : la vente garde 0.
+    const sellWheat = { ...sellOil, good: 'wheat', price: { amount: 3, unit: 'obol' } };
+    // Une réserve de 0 écrite ou dite, ou chaque quantité employée par une autre règle : la vente garde 0.
     for (const [text, rules] of [
-      ['vends l’huile à 12 drachmes, garde 0 amphore', [priced(12, 'drachma').rules[0]]],
+      ['vends l’huile à 12 drachmes, garde 0 amphore', [sellOil]],
+      ['vends l’huile à 12 drachmes sans rien garder', [sellOil]],
+      ['sell the oil at 12 drachmas and keep nothing', [sellOil]],
+      ['sell the oil above 12 drachmas, otherwise store it', [sellOil]],
       [
         'vends l’huile à 12 drachmes ; rachète des olives à 9 oboles, 40 en stock',
         [sellOil, buyOlives],
+      ],
+      [
+        'vends l’huile à 12 drachmes ; rachète des olives à 9 oboles, garde 40 en stock',
+        [sellOil, buyOlives],
+      ],
+      [
+        'vends l’huile à 12 drachmes en gardant 50 ; vends le blé à 3 oboles',
+        [{ ...sellOil, keep: 50 }, sellWheat],
       ],
     ] as const)
       expect((await translate({ rules }, text)).result.source, text).toBe('ai');
