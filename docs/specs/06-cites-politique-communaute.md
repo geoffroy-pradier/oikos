@@ -139,8 +139,10 @@ Une maison PNJ de secours (8.3) n'est jamais désignée, ni une maison dont le c
 Décision (la règle la plus simple) : la clôture de bascule est la première clôture jouée d'une saison, celle du lundi ou, si elle a manqué, la suivante ; aucune autre clôture de la saison ne désigne.
 Le dû est la part `dueShareBps` de la fortune lue à l'ouverture de la clôture, avant ses loyers et son entretien, arrondie à l'obole supérieure et ramenée entre `minDue` et `maxDue` (`liturgyDue`).
 La configuration exige `minDue` au plus `wealthFloor` : le dû ne dépasse jamais la fortune de la maison désignée.
-Décision (#719, 4.1) : les marchandises en mer comptent dans la fortune, au prix de leur cité d'arrivée : un départ juste avant la désignation ne les fait plus disparaître de la fortune.
-Il peut encore la faire baisser, vers une cité où le bien est moins cher ou n'a pas de prix observé (la cargaison n'y vaut rien) ; le calibrage (#721) mesure si ce départ est rentable et le suit.
+Décision (#719, 4.1) : les marchandises en mer comptent dans la fortune : un départ juste avant la désignation ne les fait plus disparaître de la fortune.
+Décision (#1093, 4.1) : la fortune vaut stocks et cargaisons au prix de référence de la configuration en vigueur, et non au prix observé.
+Un seul échange d'une unité entre deux maisons complices fixait le prix observé d'un marché peu actif, donc la désignation et le dû d'une maison tierce, ou effaçait les leurs ; aucun échange ne déplace plus la fortune d'une maison qui n'y prend pas part.
+Un départ vers une cité où le bien est moins cher, ou sans prix observé, ne fait donc plus baisser la fortune.
 L'échéance est la clôture `dueDays` jours de jeu après la désignation ; le genre (fête, triérarchie, chorégie) est tiré dans `genres` par une graine du monde, de la saison et de la maison, et ne change que le libellé.
 Une maison n'a qu'une liturgie par saison (index unique) : rejouée, ou jouée par deux moteurs à la fois, la désignation n'en écrit pas de seconde.
 Les liturgies d'une clôture s'écrivent dans l'ordre des identifiants de maison, et les joueurs n'en lisent ni l'identifiant ni la date : rien de ce qu'ils lisent ne suit le classement des fortunes (4.1).
