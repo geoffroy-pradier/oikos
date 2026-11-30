@@ -176,8 +176,10 @@ const FOUR_SETTLEMENTS: Record<string, Role[]> = {
  * Armateurs (#283) : des maisons de la cité qu'elles ravitaillent, qui y naissent avec son site de départ, arment
  * chacune un caboteur et font la navette avec leur cité source. Vers leur cité, elles portent ce qu'elle ne produit pas ;
  * vers la source, ce que leur cité produit pour elle (le poisson d'Halos pour Elaia). Trois caboteurs pour chaque cité
- * importatrice, qui en demande près de 900 unités par jour, à quatre ou huit heures de mer ; un pour le vin d'Elaia
- * et d'Halos ; un pour le sel, d'Elaia vers Kallistè et d'Halos vers Ampélos (#714).
+ * importatrice, qui en demande près de 900 unités par jour, à quatre ou huit heures de mer ; quatre pour Halos à douze cités, à neuf
+ * heures d'Elaia : ses trois navires, qui font le trajet en 24 ou 25 heures, arrivent par grappes et ne portent que
+ * 860 des 900 unités (soute de 300), de sorte que son blé tombait à zéro quelques heures avant chaque grappe, et sa
+ * couverture sous 98 % au vingt-deuxième jour du banc à douze cités (#1058) ; un pour le vin d'Elaia et d'Halos ; un pour le sel d'Halos vers Ampélos (#714), celui d'Elaia vers Kallistè portant le sel au retour du vin (#1058).
  */
 export interface CarrierSpec {
   home: Slug;
@@ -203,9 +205,8 @@ const FOUR_CARRIERS: CarrierSpec[] = [
     toHome: ['wheat', 'bread', 'olive_oil'],
     toSource: ['fish'],
   },
-  { home: 'elaia', source: 'kalliste', count: 1, toHome: ['wine'], toSource: [] },
+  { home: 'elaia', source: 'kalliste', count: 1, toHome: ['wine'], toSource: ['salt'] },
   { home: 'halos', source: 'kalliste', count: 1, toHome: ['wine'], toSource: [] },
-  { home: 'kalliste', source: 'elaia', count: 1, toHome: ['salt'], toSource: [] },
   { home: 'ampelos', source: 'halos', count: 1, toHome: ['salt'], toSource: [] },
 ];
 export const CARRIER: Role = { name: 'armateur', count: 1, sites: [] };
@@ -278,8 +279,12 @@ const TWELVE_SETTLEMENTS: Record<string, Role[]> = {
  * relais porte pour une autre cité ce qu'un second armateur y apporte (le sel d'Elaia pour Dikaia, par Delphis) : la
  * demande de la cité de relais compte celle de la cité servie (`run.ts`).
  */
+/** Navires de Halos à douze cités : un quatrième, voir `CarrierSpec` (#1058). */
+const HALOS_SHIPS = 4;
 const TWELVE_CARRIERS: CarrierSpec[] = [
-  ...FOUR_CARRIERS,
+  ...FOUR_CARRIERS.map((spec) =>
+    spec.home === 'halos' && spec.source === 'elaia' ? { ...spec, count: HALOS_SHIPS } : spec,
+  ),
   {
     home: 'delphis',
     source: 'dikaia',

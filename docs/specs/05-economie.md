@@ -754,12 +754,37 @@ Le banc à une cité joue les liturgies sans stratégie d'accomplissement : tout
   Décision : un armateur part quand sa soute est à moitié pleine ou après six heures d'attente, jamais pour avoir seulement fait ses achats.
   Après : 912 départs pour 71 466 unités (78 par départ), variation moyenne de +55 oboles par jour (de −137 à +435), le moins riche des dix armateurs finissant à 6 079 oboles ; coût du panier inchangé dans chaque cité, besoins vitaux couverts à 98,9 % au moins (le premier jour mesuré, 100 % ensuite), masse du monde à +16,4 % au lieu de +18,4 %, aucun site ni navire arrêté.
   Le banc borne désormais la variation moyenne de la trésorerie des armateurs : de zéro au moins sur les dix derniers jours mesurés.
+  Décision (#1058) : la borne porte sur la fortune de négoce de l'armateur, non sur sa seule trésorerie.
+  La fortune de négoce est sa trésorerie, plus sa marchandise de négoce au prix de référence (son stock dans les deux ports et sa cargaison en mer), hors la récolte de son site d'attache, qui ne se vend pas.
+  Elle remet aussi en compte les liturgies que l'armateur a versées : c'est un devoir civique tiré sur les maisons riches, non une perte de négoce.
+  Une seule, de 9 506 oboles, tombée sur un armateur de Halos dans les dix derniers jours mesurés du banc à quatre cités, faisait passer la moyenne de +71 à −34 oboles par jour.
+  C'est une mesure plus juste du gain, non un relâchement : le seuil reste zéro, et la trésorerie reste publiée dans le rapport, à côté de la fortune.
+  La trésorerie seule mélange le gain et le moment des achats.
+  Elle variait de +21 à −13 oboles par jour en moyenne selon la durée jouée : le −13,1 vient du run nocturne à douze cités (run 44958652403), le +21 d'une mesure à quatre cités.
+  Pour un armateur, elle variait de ±700 oboles par jour selon le stock qu'il tenait le soir.
+  Un armateur qui a acheté avant la clôture a moins de monnaie et plus de marchandise, sans avoir rien perdu.
+  Le nouveau test ne laisse pas passer une perte réelle : un armateur qui ne gagne pas ses frais (environ 85 oboles par jour pour son navire et son site, et 60 de départs) voit sa fortune baisser.
+  Les autres bornes du banc, la couverture des besoins vitaux comprise, sont inchangées.
+  Mesure à douze cités avant : trésorerie de −13,1 oboles par jour en moyenne (run 44958652403, f9e02e7).
+  Cause mesurée : chaque armateur paie environ 85 oboles par jour de frais fixes et environ 60 de départs, la récolte de son site d'attache ne se vend pas, et sa marge de négoce est d'environ −42 par jour avec des départs à vide.
+  Correction du scénario du banc : l'armateur de sel d'Elaia vers Kallistè rejoint celui de vin de Kallistè vers Elaia, qui porte le sel au retour (un navire de moins, chargé dans les deux sens).
+  Cause mesurée de la couverture de Halos à douze cités : au vingt-deuxième jour, la couverture des thètes y tombait à 74,8 %, parce que le blé du quai arrivait à zéro pendant une à cinq heures avant chaque grappe de navires.
+  Halos est à neuf heures de mer d'Elaia, ses trois navires font l'aller et retour en 24 ou 25 heures, et leurs soutes de 300 unités portent 860 des quelque 900 unités demandées par jour : aucune marge.
+  Par ailleurs, l'armateur calculait sa cargaison d'après le stock du quai au départ, sans compter ce que la cité consomme pendant la traversée.
+  Correction : un stock visé à l'arrivée qui ajoute la consommation de la traversée (`stockTarget`), et, à douze cités seulement, quatre navires pour Halos.
+  Un seul des deux ne suffisait pas : le quatrième navire seul laissait 93,5 % de couverture au vingt-deuxième jour.
+  Avec les deux, le banc de nuit à douze cités est vert (run 46503719797, c03cf7d, 31 minutes) : couverture des besoins vitaux à 98 % au moins chaque jour mesuré, dont Halos.
+  Sa fortune de négoce moyenne est de +35,2 oboles par jour pour 27 armateurs (de −134 à +461), et sa trésorerie de +28,9.
+  Le banc à quatre cités garde trois navires pour Halos.
+  Le banc à quatre cités, sur 30 jours mesurés : fortune de négoce de +71 oboles par jour en moyenne (de −134 à +346, avec les liturgies remises en compte), contre −27 à −38 sans attente de sept heures, le départ à vide interdit ou le scénario retouché ; couverture des besoins vitaux inchangée.
+  Essai écarté : vendre la récolte du site d'attache, sans effet sur la marge, et qui désarme un navire (`SHIP_LAID_UP`).
   Essais écartés, à quatre cités : un fret de 5 % sur les prix de vente (arrondis à l'obole, le blé et le sel n'y gagnent rien) enrichit les armateurs de pains, d'huile et de poisson, mais la couverture d'Ampélos tombe à 91,9 % au trente-cinquième jour ; 10 % de fret la font passer à 95,1 % en 20 jours ; une attente de 12 heures avec 5 % de fret, à 85,4 %.
   La demande des PNJ baisse avec le prix (5.2) : sans marge de couverture au-dessus de 98 %, l'armateur ne peut pas se payer par un fret plus cher.
-  Limite connue : les armateurs de sel (Elaia vers Kallistè, Halos vers Ampélos) restent déficitaires, de 123 et 137 oboles par jour ; 175 oboles de marchandise par jour ne paient pas 80 oboles de frais fixes.
-  Ils finissent les 40 jours à 7 389 et 6 900 oboles, de quoi tenir au moins 50 jours de plus.
+  Limite connue : l'armateur de sel d'Halos vers Ampélos reste déficitaire en trésorerie, de 137 oboles par jour ; 175 oboles de marchandise par jour ne paient pas 80 oboles de frais fixes.
+  Il finissait les 40 jours à 6 900 oboles, de quoi tenir au moins 50 jours de plus.
+  Celui d'Elaia vers Kallistè (123 oboles par jour avant #1058) a rejoint l'armateur de vin, qui porte son sel au retour.
   Un armateur du jeu réel qui ne porte qu'un bien rare doit lui adjoindre d'autres cargaisons, ce que le banc ne joue pas.
-  Le banc à douze cités n'a pas été rejoué avec ce réglage dans cette demande de fusion : le job `balance` de `ci` le fait, avec la même borne.
+  Le banc de nuit à douze cités tient la même borne (run 46503719797, ci-dessus).
 - **Mesure à douze cités.** Masse du monde de 2 050 041 oboles au premier jour mesuré à 2 335 288 au dernier jour mesuré, soit +15,4 % ; avant, 6 695 725 oboles au dernier jour mesuré (+163,9 % dans la mesure de #717, qui n'avait pas le fonds de roulement des armateurs).
   Cette mesure comptait les 52 000 oboles de fonds de roulement des 26 armateurs, que le banc ne verse plus depuis #1026.
   Création nette quotidienne des dix derniers jours à 50 % de celle des dix premiers (14 061 contre 27 984 oboles par jour).
