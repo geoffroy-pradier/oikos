@@ -161,8 +161,8 @@ export const adminScheduleConfig = defineCommand({
     }
     const changed = clockChanges(stored.config.clock, config.clock);
     if (changed.length > 0) return clockChanged(changed);
-    // Un bien retiré alors qu'une maison le détient ou qu'un ordre ouvert le porte ne se vendrait plus
-    // (#191) : refusé. Ce qui est acquis entre la programmation et la clôture relève du repli (05, 5.1).
+    // Un bien retiré alors qu'une maison le détient, en stock ou en mer, ou qu'un ordre ouvert le porte ne
+    // se vendrait plus (#191, #1093) : refusé. Ce qui est acquis entre la programmation et la clôture relève du repli (05, 5.1).
     // Recettes et classes : seules comptent celles que la version en vigueur connaît encore (#234). Elle
     // est aussi celle que la clôture visée remplacera : on ne programme que la prochaine clôture, et la
     // dernière programmée pour une clôture l'emporte sur les précédentes, qu'elle rend sans effet.
@@ -177,7 +177,8 @@ export const adminScheduleConfig = defineCommand({
         ok: false,
         error: {
           code: 'CONFIG_GOOD_IN_USE',
-          message: 'The version retires goods still held in stock or carried by open orders.',
+          message:
+            'The version retires goods still held in stock, at sea or carried by open orders.',
           fields: retired.goods.map((good) => `goods.${good.goodId}`),
         },
       };

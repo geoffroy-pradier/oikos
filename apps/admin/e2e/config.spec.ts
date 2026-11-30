@@ -199,7 +199,14 @@ test('paramètres : rachat d’un bien retiré encore détenu, au clavier, à 36
     const body = (await response.json()) as {
       data: { versions: { retiredInUse: { goods: unknown[] } }[]; buybacks?: unknown[] };
     };
-    const held = { goodId: good, houses: 12, quantity: 1234567, openOrders: 3, escrowOboles: 45 };
+    const held = {
+      goodId: good,
+      houses: 12,
+      quantity: 1234567,
+      openOrders: 3,
+      escrowOboles: 45,
+      atSea: 0,
+    };
     body.data.versions[0]?.retiredInUse.goods.push(held);
     body.data.buybacks = [
       ...(body.data.buybacks ?? []),

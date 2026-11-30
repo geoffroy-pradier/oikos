@@ -138,7 +138,7 @@ Déclenchement manuel, création d'événements et propositions du maître du je
 
 L'annonce paraît dans la chronique publiée à la clôture où la version entre en vigueur (6.6, décision de #271) : la clôture a lu une autre version que la précédente ; une programmation annulée n'est pas annoncée.
 
-Avant la programmation (étape 4), Olympe dit sous chaque version ce qu'elle retire et que l'état du monde porte encore, tous mondes confondus : les biens détenus ou portés par un ordre ouvert (la programmation est alors refusée : 5.1), les recettes que des sites exploitent encore, avec le nombre de sites et de maisons (ces sites seront à l'arrêt faute de recette : 4.2), et les classes de PNJ qui ont encore un état de population, avec le nombre de cités et d'habitants gardés (5.2).
+Avant la programmation (étape 4), Olympe dit sous chaque version ce qu'elle retire et que l'état du monde porte encore, tous mondes confondus : les biens détenus, en stock ou en mer sur un voyage pas encore arrivé, ou portés par un ordre ouvert (la programmation est alors refusée : 5.1), les recettes que des sites exploitent encore, avec le nombre de sites et de maisons (ces sites seront à l'arrêt faute de recette : 4.2), et les classes de PNJ qui ont encore un état de population, avec le nombre de cités et d'habitants gardés (5.2).
 Une recette ou une classe en usage ne refuse pas la programmation (décision de #97) mais la soumet à une confirmation explicite (#200) : une case à cocher sous la version, sans laquelle le bouton de programmation reste inactif ;
 l'API, elle, refuse une programmation non confirmée (`CONFIG_RETIRED_UNCONFIRMED`, qui nomme chaque recette et chaque classe ;
 drapeau `confirmRetiredInUse` de `admin.scheduleConfig`). La case vaut pour la liste lue à l'écran, et pour elle seule : si la liste relue nomme d'autres recettes ou classes, elle se décoche.
@@ -161,6 +161,7 @@ Un bien retiré encore détenu se reprend par un rachat (5.1, décision de #229)
 Sous l'avertissement d'un tel bien, si la configuration en vigueur le connaît encore, le super-administrateur, et lui seul, voit un bouton « Racheter le stock de … ».
 Sa confirmation dit les totaux lus (unités, prix de référence, maisons de tous les mondes, oboles créées, ordres ouverts annulés), pose le foyer sur « Ne pas racheter », et une touche Entrée tenue ne rachète rien.
 Les totaux confirmés partent avec la commande : si l'état du monde a changé depuis la lecture, rien n'est racheté et l'écran le dit ; on relit les totaux, puis on confirme de nouveau.
+Tant que du bien est en mer (#1093), l'avertissement compte ses unités en mer, à part du stock, et le rachat est refusé sans rien faire (`GOOD_AT_SEA`, 5.1) : l'écran le dit, et on rachète après l'arrivée des voyages.
 Après le rachat, la version qui retire le bien se programme, si rien n'a été acquis entre-temps.
 
 Quand le schéma refuse une configuration, l'écran désigne chaque valeur fautive en clair, dans la langue de l'écran : la table, la ligne et le champ (« Biens › wheat › élasticité »), suivis du chemin rendu par l'API, qui situe la valeur dans le texte JSON, et de son diagnostic (en anglais).
@@ -242,7 +243,7 @@ une version dont le contenu ne respecte plus le schéma est refusée, comme une 
 un fuseau inconnu de la base n'ajoute aucun refus : différent de celui en vigueur, il change l'horloge, et celui en vigueur n'est jamais refusé comme inconnu, si bien qu'aucune commande ne produit `CONFIG_TIMEZONE_UNKNOWN`, que seule rencontre la configuration initiale, au démarrage sur une base vide : 3 ;
 une version qui retire une recette qu'un site exploite encore ne l'est pas, ce site étant alors à l'arrêt faute de recette jusqu'à ce que sa maison en change : 4.2 ;
 elle demande en revanche une confirmation explicite, comme une version qui retire une classe de PNJ qui a encore un état de population, si la version en vigueur connaît encore cette recette ou cette classe (`CONFIG_RETIRED_UNCONFIRMED` sans elle : 15.2) ;
-une version qui retire un bien qu'une maison détient encore en stock, ou qu'un ordre ouvert porte, est refusée (`CONFIG_GOOD_IN_USE`, chaque bien nommé : 5.1)).
+une version qui retire un bien qu'une maison détient encore en stock ou en mer, ou qu'un ordre ouvert porte, est refusée (`CONFIG_GOOD_IN_USE`, chaque bien nommé : 5.1)).
 Une troisième, `admin.cancelActivation`, annule une programmation à venir, désignée par l'identifiant d'une activation : elle annule toutes les programmations encore en attente pour la même clôture, si bien que la version en vigueur le reste à cette clôture (annuler la seule dernière programmée aurait remis en jeu, sans le dire, une programmation antérieure).
 Le journal des activations reste en ajout seul : chaque annulation est une ligne de plus, que la lecture de la version en vigueur prend en compte ;
 les versions restent enregistrées et se reprogramment. Une programmation ne s'annule plus à moins d'une minute de son échéance, ni après (`CONFIG_ACTIVATION_PAST`) ;
@@ -317,7 +318,7 @@ une fenêtre partielle est signalée à côté de l'indice et dans l'alerte ;
 avec plusieurs mondes, ceux qui sont hors de la cible sont rappelés en tête de page, avec un lien vers chacun ;
 un net négatif est affiché avec son signe. Un « Actualiser » en échec laisse les chiffres précédents à l'écran et dit qu'ils sont anciens.
 L'écran se lit à 360 px, même avec une clé de compte inconnue et longue.
-Le module Paramètres liste les versions de configuration, signale celle en vigueur et les programmations à venir, dit sous chaque version les biens qu'elle retire et que le monde porte encore (par bien, tous mondes confondus : nombre de maisons, unités en stock, ordres ouverts, oboles sous séquestre ;
+Le module Paramètres liste les versions de configuration, signale celle en vigueur et les programmations à venir, dit sous chaque version les biens qu'elle retire et que le monde porte encore (par bien, tous mondes confondus : nombre de maisons, unités en stock, unités en mer s'il y en a, ordres ouverts, oboles sous séquestre ;
 l'avertissement est lu avec le bouton de programmation, que l'API refusera), puis les recettes et les classes de PNJ qu'elle retire et que le monde porte encore, dont la programmation se confirme par une case à cocher, et une seule fois, en tête de la liste, sans case, celles que la version en vigueur a déjà retirées (15.2), ouvre une version sous forme de texte JSON, affiche ses différences avec la version en vigueur (listes comparées par identifiant), enregistre le texte modifié comme nouvelle version, programme une version à la prochaine clôture et annule, après confirmation, une programmation à venir (l'écran prévient que toutes celles de la même clôture le seront) ;
 l'observateur consulte et compare sans pouvoir modifier. Une action renvoyée après une panne réutilise sa clé d'idempotence : elle n'est pas exécutée deux fois.
 

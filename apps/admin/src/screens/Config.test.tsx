@@ -690,7 +690,10 @@ it('double validation : le refus de programmer sa propre version est expliqué',
 
 it('bien retiré encore détenu : dit sous la version avant la programmation, et le refus est expliqué', async () => {
   const retiredInUse = {
-    goods: [{ goodId: 'wheat', houses: 3, quantity: 1200, openOrders: 2, escrowOboles: 45 }],
+    goods: [
+      { goodId: 'wheat', houses: 3, quantity: 1200, openOrders: 2, escrowOboles: 45, atSea: 0 },
+      { goodId: 'amphora', houses: 1, quantity: 0, openOrders: 0, escrowOboles: 0, atSea: 30 },
+    ],
   };
   const [v3, ...rest] = LISTING.versions;
   api.adminGet.mockResolvedValue({
@@ -707,6 +710,10 @@ it('bien retiré encore détenu : dit sous la version avant la programmation, et
   expect(notice?.textContent?.replace(/\s/g, ' ')).toContain(
     'wheat — maisons : 3 ; unités en stock : 1 200 ; ordres ouverts : 2 ; séquestre : 45 oboles',
   );
+  // Une cargaison en mer (#1093) est nommée, et seulement s'il y en a.
+  expect(notice?.textContent?.replace(/\s/g, ' ')).toContain(
+    'amphora — maisons : 1 ; unités en stock : 0 ; unités en mer : 30 ; ordres ouverts : 0 ;',
+  );
   // Lu avec le bouton de programmation ; une version qui ne retire rien n'a pas d'avertissement.
   expect(schedule.getAttribute('aria-describedby')).toBe(notice?.id);
   expect(item(2).textContent).not.toContain('encore détenus');
@@ -718,7 +725,9 @@ it('bien retiré encore détenu : dit sous la version avant la programmation, et
 
 it('bien retiré encore détenu : le super-administrateur seul le rachète, après une confirmation qui dit les totaux', async () => {
   const retiredInUse = {
-    goods: [{ goodId: 'wheat', houses: 3, quantity: 1200, openOrders: 2, escrowOboles: 45 }],
+    goods: [
+      { goodId: 'wheat', houses: 3, quantity: 1200, openOrders: 2, escrowOboles: 45, atSea: 0 },
+    ],
   };
   const totals = { houses: 3, units: 1200, cancelledOrders: 2, oboles: 7200 };
   const [v3, ...rest] = LISTING.versions;
@@ -769,6 +778,13 @@ it('bien retiré encore détenu : le super-administrateur seul le rachète, apr�
   fireEvent.click(button('Confirmer le rachat'));
   await waitFor(() =>
     expect(screen.getByRole('alert').textContent).toMatch(/^Du stock de ce bien garantit/),
+  );
+  // Refus : du bien est en mer (#1093), rien n'est racheté avant l'arrivée.
+  api.adminCommand.mockResolvedValueOnce({ ok: false, code: 'GOOD_AT_SEA' });
+  fireEvent.click(button(name));
+  fireEvent.click(button('Confirmer le rachat'));
+  await waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toMatch(/^Du stock de ce bien est en mer/),
   );
 
   // Rachat fait : la lecture ne nomme plus le bien, le foyer va au titre.

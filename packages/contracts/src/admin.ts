@@ -71,8 +71,8 @@ export const ADMIN_SCHEDULE_CONFIG_ERROR_CODES = [
   /** La prochaine clôture tombe dans moins d'une minute, ou elle est passée avant la validation. */
   'CONFIG_ACTIVATION_TOO_LATE',
   /**
-   * La version retire un bien encore détenu en stock ou porté par un ordre ouvert (#191) : `fields`
-   * nomme chaque bien (`goods.wheat`).
+   * La version retire un bien encore détenu en stock, porté par un ordre ouvert (#191) ou chargé sur un
+   * voyage pas encore arrivé (#1093) : `fields` nomme chaque bien (`goods.wheat`).
    */
   'CONFIG_GOOD_IN_USE',
   /**
@@ -87,8 +87,9 @@ export const ADMIN_SCHEDULE_CONFIG_ERROR_CODES = [
 const count = z.number().int().nonnegative();
 /**
  * Ce que l'état du monde, tous mondes confondus, porte encore d'un bien (#191) : maisons qui en
- * détiennent ou qui ont un ordre ouvert dessus, unités en stock (réservées comprises), ordres ouverts
- * des deux côtés, oboles sous séquestre pour les achats ouverts.
+ * détiennent, en stock ou en mer, ou qui ont un ordre ouvert dessus, unités en stock (réservées
+ * comprises), ordres ouverts des deux côtés, oboles sous séquestre pour les achats ouverts, et unités
+ * chargées sur un voyage pas encore arrivé (#1093), qui reviennent au stock à l'arrivée.
  */
 export const goodUsageSchema = z.object({
   goodId: z.string(),
@@ -96,6 +97,7 @@ export const goodUsageSchema = z.object({
   quantity: count,
   openOrders: count,
   escrowOboles: count,
+  atSea: count,
 });
 export type GoodUsage = z.infer<typeof goodUsageSchema>;
 /** Sites qui exploitent encore une recette (#200), et maisons qui les possèdent. */
@@ -189,6 +191,8 @@ export const ADMIN_BUY_BACK_GOOD_ERROR_CODES = [
   'BUYBACK_CHANGED',
   /** Du stock du bien garantit un prêt de banque non remboursé (#728) : rien n'est racheté avant le solde. */
   'GOOD_PLEDGED',
+  /** Du bien est chargé sur un voyage pas encore arrivé (#1093) : rien n'est racheté avant l'arrivée. */
+  'GOOD_AT_SEA',
 ] as const;
 
 /** Rachat d'une maison : un événement par maison concernée, même sans unité (ordre d'achat seul). */

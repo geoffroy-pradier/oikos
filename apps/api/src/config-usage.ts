@@ -34,7 +34,8 @@ export function commonIds(versions: readonly ConfigIds[]): ConfigIds {
 /**
  * Ce que l'état du monde porte encore, tous mondes confondus, des éléments absents de `kept` (#191, #200).
  * La base ne lit que ceux-là : les éléments connus de `kept` ne sont ni lus ni agrégés. Lecture seule.
- * - Bien : stock non nul, ou ordre ouvert d'achat (séquestre) ou de vente (réservation).
+ * - Bien : stock non nul, ordre ouvert d'achat (séquestre) ou de vente (réservation), ou cargaison d'un
+ *   voyage pas encore arrivé (#1093), sortie du stock au départ et qui y revient à l'arrivée.
  * - Recette : sites qui l'exploitent (à l'arrêt faute de recette une fois retirée : 04, 4.2).
  * - Classe de PNJ : état de population par cité, gardé même à zéro habitant (05, 5.2).
  */
@@ -45,16 +46,22 @@ export async function readWorldUsage(db: Db, kept: ConfigIds): Promise<RetiredUs
     quantity: string;
     open_orders: number;
     escrow: string;
+    at_sea: string;
   }>`
     select good_id, count(distinct house_id)::int as houses, sum(quantity)::text as quantity,
-           sum(open_orders)::int as open_orders, sum(escrow)::text as escrow
+           sum(open_orders)::int as open_orders, sum(escrow)::text as escrow,
+           sum(at_sea)::text as at_sea
     from (
-      select good_id, house_id, quantity, 0 as open_orders, 0::numeric as escrow
+      select good_id, house_id, quantity, 0 as open_orders, 0::numeric as escrow, 0 as at_sea
       from game.inventories where quantity > 0 and good_id <> all(${[...kept.goods]}::text[])
       union all
       select good_id, house_id, 0, 1,
-             case when side = 'buy' then price::numeric * remaining else 0 end
+             case when side = 'buy' then price::numeric * remaining else 0 end, 0
       from game.orders where status = 'open' and good_id <> all(${[...kept.goods]}::text[])
+      union all
+      select c.good_id, v.house_id, 0, 0, 0, c.quantity
+      from game.voyage_cargo c join game.voyages v on v.id = c.voyage_id
+      where v.arrived_at is null and c.good_id <> all(${[...kept.goods]}::text[])
     ) as held
     group by good_id
     order by good_id`.execute(db);
@@ -75,6 +82,7 @@ export async function readWorldUsage(db: Db, kept: ConfigIds): Promise<RetiredUs
       quantity: Number(row.quantity),
       openOrders: row.open_orders,
       escrowOboles: Number(row.escrow),
+      atSea: Number(row.at_sea),
     })),
     recipes: recipes.rows.map((row): RecipeUsage => ({
       recipeId: row.recipe_id,
