@@ -1,5 +1,5 @@
 begin;
-select plan(49);
+select plan(56);
 
 -- Jeu d'essai : un monde à lui, une cité, Kallistè. Alice (a), Bob (b), Chloé (c) et Phédon (f) y ont leur foyer et
 -- une liturgie désignée au jour 100 ; Dion (d) a sa maison dans un autre monde. Trésoreries : Alice 2 000, Bob 300,
@@ -174,6 +174,58 @@ values ('01900000-0000-7000-8000-0000000720f0', 103, now() - interval '1 hour', 
 select lives_ok('set constraints game.liturgies_levy_on_close, game.honor_ledger_on_close immediate',
   'avec elle, prélèvements et pertes sont admis');
 set constraints all deferred;
+
+-- Forme exacte d'une écriture de liturgie (relecture D12, #1099) : toute ligne d'une écriture `liturgy.perform` ou
+-- `liturgy.levy`, quel que soit son signe, fait relire l'écriture entière. Une paire inverse qui rendrait à la maison ce
+-- qu'elle a payé est refusée dans la transaction du règlement, après ses contrôles, et plus tard (la garde générale, qui
+-- l'y refuse d'abord, levée).
+create function pg_temp.refund(house text) returns text language sql as $$
+  select format('select pg_temp.as_service(%L)', format('set constraints all immediate;
+    insert into game.ledger_lines (entry_id, account_id, amount) select %L, id, case when kind = %L then %s else -%s end
+    from game.accounts where (house_id = %L and kind = %L) or (world_id = %L and system_key = %L)',
+    l.ledger_entry_id, 'house', l.paid, l.paid, l.house_id, 'house', l.world_id, 'sink_liturgies'))
+  from game.liturgies l where l.id = pg_temp.lit(house)
+$$;
+select throws_ok(pg_temp.refund('a'), '23001', 'a liturgy is paid by its own entry, from its house treasury to sink_liturgies',
+  'même transaction : l''accomplissement d''Alice ne se rembourse pas');
+select throws_ok(pg_temp.refund('f'), '23001', 'a liturgy is paid by its own entry, from its house treasury to sink_liturgies',
+  'ni le prélèvement de Phédon');
+set constraints all immediate;
+set local session_replication_role = replica;
+update game.ledger_entries set created_xact = (pg_current_xact_id()::text::bigint - 1)::text::xid8
+where id in (select ledger_entry_id from game.liturgies where id in (pg_temp.lit('a'), pg_temp.lit('f')));
+set local session_replication_role = origin;
+alter table game.ledger_lines disable trigger ledger_lines_open_entry;
+select throws_ok(pg_temp.refund('a'), '23001', 'a liturgy is paid by its own entry, from its house treasury to sink_liturgies',
+  'plus tard : l''accomplissement validé ne se rembourse pas');
+select throws_ok(pg_temp.refund('f'), '23001', 'a liturgy is paid by its own entry, from its house treasury to sink_liturgies',
+  'ni le prélèvement validé');
+alter table game.ledger_lines enable trigger ledger_lines_open_entry;
+-- Garde du règlement levée, le contrôle des lignes tient seul : Chloé, prélevée de rien, se voit attribuer après coup une
+-- écriture de 100 oboles qui ne va pas de sa trésorerie au puits des liturgies.
+create function pg_temp.acc(name text) returns uuid language sql as $$
+  select id from game.accounts where (name = 'chloe' and kind = 'house' and house_id = '00000000-0000-7000-8000-0000000720c1')
+    or (world_id = '01900000-0000-7000-8000-0000000720f0' and system_key = name)
+$$;
+create function pg_temp.forged(debited text, credited text) returns text language sql as $$
+  select format($f$set constraints all deferred; do $d$ declare e uuid; begin
+      insert into game.ledger_entries (world_id, kind) values (%1$L, 'test.seed') returning id into e;
+      insert into game.ledger_lines (entry_id, account_id, amount) values (e, %2$L, 100), (e, %3$L, -100);
+      insert into game.ledger_entries (world_id, kind, meta) values (%1$L, 'liturgy.levy', jsonb_build_object('liturgyId', %4$L))
+        returning id into e;
+      insert into game.ledger_lines (entry_id, account_id, amount) values (e, %5$L, -100), (e, %6$L, 100);
+      update game.liturgies set paid = 100, ledger_entry_id = e where id = %4$L;
+    end $d$; set constraints all immediate$f$, '01900000-0000-7000-8000-0000000720f0', pg_temp.acc('chloe'),
+    pg_temp.acc('faucet_starting_grant'), pg_temp.lit('c'), pg_temp.acc(debited), pg_temp.acc(credited))
+$$;
+alter table game.liturgies disable trigger liturgies_settle;
+select throws_ok(pg_temp.forged('faucet_starting_grant', 'sink_liturgies'), '23001',
+  'a liturgy is paid by its own entry, from its house treasury to sink_liturgies', 'ni payée d''un autre compte que sa trésorerie');
+select throws_ok(pg_temp.forged('chloe', 'sink_offerings'), '23001',
+  'a liturgy is paid by its own entry, from its house treasury to sink_liturgies', 'ni versée à un autre puits');
+alter table game.liturgies enable trigger liturgies_settle;
+set constraints all deferred;
+select is(array[pg_temp.treasury('a'), pg_temp.treasury('f')], array[1300, 400]::bigint[], 'rien n''est rendu');
 
 -- Lectures : Bob lit l'état des liturgies de son monde, et ses seuls flux ; ni le faste, ni ce qui est payé d'une autre.
 set local role authenticated;

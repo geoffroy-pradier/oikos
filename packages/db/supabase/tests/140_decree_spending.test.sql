@@ -1,5 +1,5 @@
 begin;
-select plan(33);
+select plan(42);
 
 -- Jeu d'essai, monde de test (Kallistè 101, Elaia 103). Alice est archonte de Kallistè ; ses décrets sont posés
 -- garde levée, déjà adoptés : `1` et `3` de grands travaux (600), `2` de fête (300), `4` de taux, `5` de grands
@@ -31,7 +31,8 @@ from (values ('1', 'public_works', '{"amountOboles": 600}', '01900000-0000-7000-
              ('3', 'public_works', '{"amountOboles": 600}', '01900000-0000-7000-8000-000000000101'),
              ('4', 'market_tax_rate', '{"rateBps": 700}', '01900000-0000-7000-8000-000000000101'),
              ('5', 'public_works', '{"amountOboles": 600}', '01900000-0000-7000-8000-000000000103'),
-             ('6', 'public_works', '{"amountOboles": 5000}', '01900000-0000-7000-8000-000000000101')) v (d, model, params, city);
+             ('6', 'public_works', '{"amountOboles": 5000}', '01900000-0000-7000-8000-000000000101'),
+             ('7', 'public_works', '{"amountOboles": 600}', '01900000-0000-7000-8000-000000000101')) v (d, model, params, city);
 alter table game.decrees enable trigger decrees_guard;
 with e as (insert into game.ledger_entries (world_id, kind) values ('01900000-0000-7000-8000-000000000001', 'test.treasury') returning id)
 insert into game.ledger_lines (entry_id, account_id, amount)
@@ -154,6 +155,58 @@ select throws_like(pg_temp.check($s$insert into game.ledger_lines (entry_id, acc
     and ((a.world_id = '01900000-0000-7000-8000-000000000001' and a.system_key = 'sink_public_works')
       or (a.house_id = '00000000-0000-7000-8000-0000000140a1' and a.kind = 'house'));$s$),
   'ledger entry % is closed: a line joins only an entry of its own transaction', 'la dépense validée ne se reprend pas');
+-- Forme exacte d'une dépense (relecture D7, B1) : toute ligne d'une écriture de dépense, quel que soit son signe, fait
+-- relire l'écriture entière. Deux lignes exactement, du trésor de la cité du décret au puits de son modèle, dans la
+-- transaction qui applique le décret ; pour les deux scénarios « plus tard », la garde générale ci-dessus est levée.
+create function pg_temp.acc(name text) returns uuid language sql as $$
+  select id from game.accounts where (name = 'alice' and kind = 'house' and house_id = '00000000-0000-7000-8000-0000000140a1')
+    or (name = 'treasury' and kind = 'treasury' and not npc_purse and bank_id is null and city_id = '01900000-0000-7000-8000-000000000101')
+    or (world_id = '01900000-0000-7000-8000-000000000001' and system_key = name)
+$$;
+-- Deux lignes ajoutées à la dépense du décret, au nom du service : `amount` oboles du compte `debited` au compte `credited`.
+create function pg_temp.extend(decree text, amount bigint, debited text, credited text) returns text language sql as $$
+  select pg_temp.check(format('insert into game.ledger_lines (entry_id, account_id, amount) values (%1$L, %2$L, %4$s), (%1$L, %3$L, -%4$s);',
+    (select id from game.ledger_entries where meta ->> 'decreeId' = '00000000-0000-7000-8000-0000000140d' || decree),
+    pg_temp.acc(credited), pg_temp.acc(debited), amount))
+$$;
+-- Décret payé validé plus tôt : son écriture et son application sont reculées, gardes levées.
+create function pg_temp.settled_before(decree text) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update game.ledger_entries set created_xact = (pg_current_xact_id()::text::bigint - 1)::text::xid8
+  where meta ->> 'decreeId' = '00000000-0000-7000-8000-0000000140d' || decree;
+  update game.decrees set applied_at = now() - interval '1 day' where id = ('00000000-0000-7000-8000-0000000140d' || decree)::uuid;
+  set local session_replication_role = origin;
+end $$;
+select throws_ok(pg_temp.extend('2', 300, 'sink_festivals', 'alice'), '23514', pg_temp.refused(),
+  'même transaction, contrôles forcés après le règlement : la fête ne prend pas deux lignes de plus');
+set constraints all deferred;
+select lives_ok(pg_temp.check(pg_temp.pay('7', 50) || pg_temp.settle('7', 'applied', 40002)), 'le décret 7 est payé 50 sur 600');
+select pg_temp.settled_before(d) from unnest(array['1', '7']) d;
+alter table game.ledger_lines disable trigger ledger_lines_open_entry;
+select throws_ok(pg_temp.extend('1', 600, 'sink_public_works', 'alice'), '23514', pg_temp.refused(),
+  'plus tard : la dépense validée ne passe pas du puits à une maison');
+select throws_ok(pg_temp.extend('7', 50, 'treasury', 'sink_public_works'), '23514', pg_temp.refused(),
+  'ni ne débite une seconde fois le trésor, même sous le montant voté');
+alter table game.ledger_lines enable trigger ledger_lines_open_entry;
+select throws_ok('drop index game.ledger_entries_decree_spending_once; ' || pg_temp.check(pg_temp.pay('1', 50)), '23514',
+  pg_temp.refused(), 'sans l''index d''unicité, une seconde dépense d''un décret appliqué plus tôt est refusée');
+-- La garde du trésor tient seule, garde des décrets levée : ni une dépense d'une autre nature que le modèle du décret,
+-- ni le trésor d'une autre cité que celle du décret.
+alter table game.decrees disable trigger decrees_guard;
+set constraints all deferred;
+select throws_ok(pg_temp.check(pg_temp.pay('6', 10, 'city.festival') || pg_temp.settle('6', 'applied', 40003)), '23514',
+  pg_temp.refused(), 'une écriture de fête ne paie pas des grands travaux');
+set constraints all deferred;
+select throws_ok(pg_temp.check(pg_temp.pay('5', 10) || pg_temp.settle('5', 'applied', 40003)), '23514',
+  'the treasury of city 01900000-0000-7000-8000-000000000103 pays only the spending of its applied decrees',
+  'le trésor de Kallistè ne paie pas un décret d''Elaia');
+alter table game.decrees enable trigger decrees_guard;
+-- Le débit ajouté à une écriture équilibrée vient toujours avec une ligne négative : la seule différence est de forme.
+select doesnt_match((select pg_get_triggerdef(oid) from pg_trigger where tgname = 'ledger_lines_treasury_debit'), ' WHEN ',
+  'le contrôle part à chaque ligne, quel que soit son signe');
+select is(array[pg_temp.balance('01900000-0000-7000-8000-000000000101'), pg_temp.balance('sink_public_works'),
+  pg_temp.balance('sink_festivals')], array[50, 650, 300]::bigint[], 'rien n''a bougé depuis le décret 7');
 select is((select count(*) from game.account_balance_check where not ok), 0::bigint,
   'solde = cumul des lignes pour tous les comptes');
 
