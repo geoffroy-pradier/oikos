@@ -96,7 +96,8 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   `houses` garde ses colonnes (ADR 0006) : la fiche d'une maison (6.6) lit les deux vues.
   Une maison PNJ naît métèque de sa cité et la garde de la citoyenneté refuse qu'elle devienne citoyenne : elle ne se présente, ne vote et n'entre dans aucun électorat, que la base réserve aux citoyens.
 - Fortune d'une maison (4.1, #718) : `game.house_wealth(p_world)`, au nom du propriétaire, est exécutable par le seul service ; aucune vue, vue matérialisée ni fonction exposée à un joueur ou à un visiteur ne l'appelle ni n'a de colonne de fortune (pgTAP 718).
-  Décision (#719, migration 9719) : la fonction compte la cargaison des voyages en mer (`arrived_at` nul) dans la valeur des stocks, au prix observé de la cité d'arrivée, sans changer ses colonnes (pgTAP 719).
+  Décision (#719, migration 9719) : la fonction compte la cargaison des voyages en mer (`arrived_at` nul) dans la valeur des stocks, sans changer ses colonnes (pgTAP 719).
+  Décision (#1093, migration 20261130000501) : stocks et cargaisons valent le prix de référence du catalogue de la version de configuration en vigueur (`config.active_version_at(now())`), jamais le prix observé (pgTAP 1093).
   Fortune liquide (#1093, migration 20261130000500) : `game.house_liquid_wealth(p_world)`, au nom du propriétaire, exécutable par le seul service : trésorerie, séquestre, dépôts en banque et fonds propres du coffre de sa banque, assiette de la désignation et du dû des liturgies (pgTAP 718, 727).
 - Comptes de la maison (4.1) : un joueur lit les lignes du grand livre de ses propres comptes, trésorerie et séquestre (compte, montant, nature de la ligne), la nature et la date des écritures où il a une ligne, et le prix et la quantité des échanges dont il est le vendeur, pour séparer le brut de la taxe.
   Il ne lit ni les autres lignes de ces écritures (contrepartie, taxe), ni leur détail (`meta`), ni les échanges où il achète.
