@@ -9,7 +9,7 @@ type City = Inequality['cities'][number];
 /**
  * Inégalité des fortunes d'un monde (15.1 ; 4.1, 5.5 ; #718) : Gini du monde et de ses maisons comptées, puis le
  * tableau triable des cités. Le coefficient est écrit de 0 (fortunes égales) à 1 ; sans maison, il est dit
- * inconnu, jamais nul. Les stocks sans prix observé, que les fortunes ignorent, sont comptés à côté.
+ * inconnu, jamais nul. Les stocks sans prix de référence (#1093), que les fortunes ignorent, sont comptés à côté.
  */
 export function WealthInequality({ inequality, slug }: { inequality: Inequality; slug: string }) {
   const { t, i18n } = useTranslation();
