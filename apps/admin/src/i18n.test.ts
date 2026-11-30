@@ -1,4 +1,5 @@
 import {
+  ADMIN_BUY_BACK_GOOD_ERROR_CODES,
   ADMIN_CANCEL_ACTIVATION_ERROR_CODES,
   ADMIN_CONFIRM_EXCLUSION_ERROR_CODES,
   ADMIN_DECIDE_APPEAL_ERROR_CODES,
@@ -64,6 +65,7 @@ describe('traductions du back-office', () => {
       ...ADMIN_PUBLISH_CONFIG_ERROR_CODES,
       ...ADMIN_SCHEDULE_CONFIG_ERROR_CODES,
       ...ADMIN_CANCEL_ACTIVATION_ERROR_CODES,
+      ...ADMIN_BUY_BACK_GOOD_ERROR_CODES,
     ];
     const listed = codes.filter((code) => code !== 'CONFIG_INVALID');
     expect(listed).toEqual(

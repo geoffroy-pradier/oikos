@@ -21,7 +21,9 @@ describe('lecture des usages retirés (#191, #200)', () => {
 
   it('répartit la lecture : chaque version ne garde que ce qu’elle ne connaît pas', () => {
     const usage = {
-      goods: [{ goodId: 'bread', houses: 1, quantity: 3, openOrders: 0, escrowOboles: 0 }],
+      goods: [
+        { goodId: 'bread', houses: 1, quantity: 3, openOrders: 0, escrowOboles: 0, atSea: 0 },
+      ],
       recipes: [
         { recipeId: 'bake', sites: 2, houses: 1 },
         { recipeId: 'mill', sites: 1, houses: 1 },
@@ -38,7 +40,9 @@ describe('lecture des usages retirés (#191, #200)', () => {
 
   it('sépare ce que la version retire de ce que la version en vigueur avait déjà retiré (#234)', () => {
     const usage = {
-      goods: [{ goodId: 'bread', houses: 1, quantity: 3, openOrders: 0, escrowOboles: 0 }],
+      goods: [
+        { goodId: 'bread', houses: 1, quantity: 3, openOrders: 0, escrowOboles: 0, atSea: 0 },
+      ],
       recipes: [
         { recipeId: 'bake', sites: 2, houses: 1 },
         { recipeId: 'mill', sites: 1, houses: 1 },

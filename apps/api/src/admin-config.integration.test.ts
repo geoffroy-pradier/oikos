@@ -1001,7 +1001,7 @@ describe('bien retiré encore détenu ou porté par un ordre ouvert (#191)', () 
     const [without, withRelic] = [await publish(SAME_CLOCK), await publish(WITH_RELIC)];
     await player(7);
     expect(await retiredInUse(without)).toEqual([
-      { goodId: RELIC, houses: 1, quantity: 7, openOrders: 0, escrowOboles: 0 },
+      { goodId: RELIC, houses: 1, quantity: 7, openOrders: 0, escrowOboles: 0, atSea: 0 },
     ]);
     expect(await retiredInUse(withRelic)).toEqual([]);
     const refused = await send(root, 'admin.scheduleConfig', { versionId: without });
@@ -1024,7 +1024,7 @@ describe('bien retiré encore détenu ou porté par un ordre ouvert (#191)', () 
     expect(placed.status).toBe(200);
     // Seul le séquestre porte le bien : aucune maison n'en détient une unité.
     expect(await retiredInUse(without)).toEqual([
-      { goodId: RELIC, houses: 1, quantity: 0, openOrders: 1, escrowOboles: 40 },
+      { goodId: RELIC, houses: 1, quantity: 0, openOrders: 1, escrowOboles: 40, atSea: 0 },
     ]);
     expect(await send(root, 'admin.scheduleConfig', { versionId: without })).toMatchObject({
       status: 409,
@@ -1046,7 +1046,7 @@ describe('bien retiré encore détenu ou porté par un ordre ouvert (#191)', () 
     expect((await order(buyer.user, 'buy', 9, 5)).status).toBe(200);
     expect(await balances(buyer.houseId)).toEqual({ house: GRANT - 45, escrow: 45 });
     expect(await retiredInUse(without)).toEqual([
-      { goodId: RELIC, houses: 2, quantity: 4, openOrders: 2, escrowOboles: 45 },
+      { goodId: RELIC, houses: 2, quantity: 4, openOrders: 2, escrowOboles: 45, atSea: 0 },
     ]);
     expect(await send(root, 'admin.scheduleConfig', { versionId: without })).toMatchObject({
       status: 409,
@@ -1087,7 +1087,7 @@ describe('bien retiré encore détenu ou porté par un ordre ouvert (#191)', () 
     expect(stock).toEqual({ quantity: '4', reserved: '0' });
     // Le stock libéré reste détenu : la version qui retire le bien reste refusée tant qu'il l'est.
     expect(await retiredInUse(without)).toEqual([
-      { goodId: RELIC, houses: 1, quantity: 4, openOrders: 0, escrowOboles: 0 },
+      { goodId: RELIC, houses: 1, quantity: 4, openOrders: 0, escrowOboles: 0, atSea: 0 },
     ]);
     await clearRelic();
     expect((await send(root, 'admin.scheduleConfig', { versionId: without })).status).toBe(200);

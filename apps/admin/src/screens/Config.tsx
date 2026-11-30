@@ -411,12 +411,14 @@ export function Config({ accessToken, role }: { accessToken: string; role: Admin
                   <ul>
                     {retired.map((good) => (
                       <li key={good.goodId}>
-                        {t('config.goodInUse', {
+                        {/* En mer (#1093) : nommée seulement s'il y en a, et ni rachetée ni retirée avant l'arrivée. */}
+                        {t(good.atSea > 0 ? 'config.goodInUseAtSea' : 'config.goodInUse', {
                           good: good.goodId,
                           houses: count.format(good.houses),
                           quantity: count.format(good.quantity),
                           orders: count.format(good.openOrders),
                           escrow: count.format(good.escrowOboles),
+                          atSea: count.format(good.atSea),
                         })}
                       </li>
                     ))}

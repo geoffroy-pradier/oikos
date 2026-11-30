@@ -20,7 +20,7 @@ const KIND = 'admin.good_buyback';
  * réservation levée), puis chaque maison est payée de son stock au prix de référence, depuis le robinet
  * de son monde, et ce stock passe à l'extrémité système `good_buyback`. Rien n'est fait si l'état n'est
  * plus celui qu'Olympe a montré (`BUYBACK_CHANGED`), ni tant que du stock du bien est gagé par un prêt de banque non
- * remboursé (`GOOD_PLEDGED`, #728).
+ * remboursé (`GOOD_PLEDGED`, #728), ni tant que du bien est en mer (`GOOD_AT_SEA`, #1093).
  */
 export const adminBuyBackGood = defineCommand({
   name: 'admin.buyBackGood',
@@ -45,9 +45,12 @@ export const adminBuyBackGood = defineCommand({
         locked.add(worldId);
       }
     };
+    // Les mondes où du bien est en mer aussi : le départ et l'arrivée d'un voyage prennent ce verrou.
     const concerned = await sql<{ world_id: string }>`
       select world_id from game.inventories where good_id = ${goodId} and quantity > 0
-      union select world_id from game.orders where good_id = ${goodId} and status = 'open'`.execute(
+      union select world_id from game.orders where good_id = ${goodId} and status = 'open'
+      union select world_id from game.voyage_cargo c where good_id = ${goodId}
+        and exists (select 1 from game.voyages v where v.id = c.voyage_id and v.arrived_at is null)`.execute(
       trx,
     );
     await lockWorlds(concerned.rows.map((row) => row.world_id));
@@ -92,6 +95,21 @@ export const adminBuyBackGood = defineCommand({
       const message =
         'Some of this good secures bank loans: it is bought back once they are repaid.';
       return { ok: false, error: { code: 'GOOD_PLEDGED', message } };
+    }
+    // Une cargaison en mer est sortie du stock au départ et y revient à l'arrivée (#1093) : rachetée sans
+    // elle, elle rendrait à l'arrivée un stock qu'aucune version ne pourrait plus retirer. Refus avant toute
+    // écriture, lu sous le verrou d'agora des mondes où elle était, que le départ et l'arrivée prennent.
+    const atSea = await trx
+      .selectFrom('game.voyage_cargo')
+      .innerJoin('game.voyages', 'game.voyages.id', 'game.voyage_cargo.voyage_id')
+      .select('game.voyage_cargo.voyage_id')
+      .where('game.voyage_cargo.good_id', '=', goodId)
+      .where('game.voyages.arrived_at', 'is', null)
+      .executeTakeFirst();
+    if (atSea) {
+      const message =
+        'Some of this good is at sea: it is bought back once its voyages have arrived.';
+      return { ok: false, error: { code: 'GOOD_AT_SEA', message } };
     }
 
     const plan = planBuyback(
