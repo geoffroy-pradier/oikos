@@ -56,7 +56,7 @@ export const npcChainSchema = z.strictObject({
   rules: z.record(id, z.array(npcRuleSchema).max(20)).optional(),
   /**
    * Bien de la filière (#717), sorti d'une de ses recettes : la part des maisons de joueurs dans ses ventes à l'agora
-   * de la cité décide du retrait (`npcRetreat`). Absent : la filière ne se retire jamais.
+   * de la cité décide du retrait (`npcRetreat`, 8.3 et #1093). Absent : la filière ne se retire jamais.
    */
   goodId: id.optional(),
 });

@@ -13,7 +13,10 @@ export interface NpcRetreatSettings {
   days: number;
 }
 
-/** Unités du bien de la filière vendues à l'agora de la cité entre deux clôtures : par les joueurs, et en tout. */
+/**
+ * Unités du bien de la filière vendues à l'agora de la cité entre deux clôtures : par les joueurs aux PNJ, et en tout,
+ * avec celles de la maison PNJ à tout acheteur (8.3, #1093). Une vente entre maisons de joueurs ne compte pas.
+ */
 export interface NpcSales {
   playerUnits: number;
   totalUnits: number;
