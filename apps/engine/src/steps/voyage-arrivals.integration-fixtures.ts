@@ -63,7 +63,8 @@ export async function newHouse(world: World, ships = 1) {
  * Un navire part de Kallistè vers Elaia avec sa cargaison, chargée depuis l'entrepôt de Kallistè, puis son
  * départ et son échéance sont antidatés (arrivée prévue : `arrivesAt`), gardes des voyages levées le temps
  * de les réécrire, dans une seconde transaction : le départ lui-même passe toutes les gardes. `lossRiskBps` :
- * le risque de perte fixé au départ (#730).
+ * le risque de perte fixé au départ (#730). `escorts` : les galères qui partent avec lui (#740), chacune avec son
+ * voyage, antidaté avec le sien.
  */
 export async function sail(
   world: World,
@@ -72,6 +73,7 @@ export async function sail(
   arrivesAt: Date,
   cargo: Record<string, number> = {},
   lossRiskBps = 0,
+  escorts: string[] = [],
 ) {
   const voyageId = await owner.transaction().execute(async (trx) => {
     const { rows } = await sql<{ id: string }>`insert into game.voyages
@@ -88,7 +90,11 @@ export async function sail(
         trx,
       );
     }
-    await sql`update game.ships set docked_city_id = null where id = ${shipId}`.execute(trx);
+    await sql`insert into game.voyages (world_id, house_id, ship_id, from_city_id, to_city_id, arrives_at, escorted_voyage_id)
+      select world_id, house_id, galley, from_city_id, to_city_id, arrives_at, id
+      from game.voyages, unnest(${escorts}::uuid[]) galley where id = ${id}`.execute(trx);
+    await sql`update game.ships set docked_city_id = null
+      where id = ${shipId} or id = any(${escorts}::uuid[])`.execute(trx);
     return id;
   });
   await owner.transaction().execute(async (trx) => {
@@ -96,7 +102,9 @@ export async function sail(
       trx,
     );
     await sql`update game.voyages set departed_at = ${arrivesAt}::timestamptz - interval '1 hour',
-      arrives_at = ${arrivesAt} where id = ${voyageId}`.execute(trx);
+      arrives_at = ${arrivesAt} where id = ${voyageId} or escorted_voyage_id = ${voyageId}`.execute(
+      trx,
+    );
     await sql`alter table game.voyages enable trigger voyages_guard, enable trigger voyages_settled`.execute(
       trx,
     );

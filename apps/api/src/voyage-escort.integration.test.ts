@@ -18,6 +18,8 @@ import {
   WORLD,
   type Shipowner,
 } from './voyage.integration-fixtures';
+import { blessed } from './grace.integration-fixtures';
+import { planEvent, waitUntil } from './world-events.integration-fixtures';
 
 // Galère d'escorte et escorte au départ (4.6, #740), contre Supabase local.
 afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
@@ -140,6 +142,27 @@ describe('escorte au départ (#740)', () => {
     expect(await balanceOf({ houseId: player.houseId })).toBe(balance - 34);
   });
 
+  it('une galère s’achète comme un navire, puis part seule, sur lest : elle ne porte aucune cargaison', async () => {
+    const player = await newShipowner();
+    const [balance, sink] = [
+      await balanceOf({ houseId: player.houseId }),
+      await balanceOf({ key: 'sink_ship_purchase' }),
+    ];
+    const trireme = await buy(player, 'trireme');
+    // Son prix est détruit, comme celui de tout navire ; elle naît armée, à quai dans la cité de la maison.
+    expect(await balanceOf({ houseId: player.houseId })).toBe(balance - 100);
+    expect(await balanceOf({ key: 'sink_ship_purchase' })).toBeGreaterThanOrEqual(sink + 100);
+    expect(await shipOf(trireme)).toEqual({ docked_city_id: KALLISTE, laid_up_at: null });
+    const alone = { shipId: trireme, expectedCostOboles: 10 };
+    const loaded = await depart(player, alone, undefined, app);
+    expect(loaded.body.error?.code).toBe('CARGO_OVER_CAPACITY');
+    const sailed = await depart(player, { ...alone, cargo: [] }, undefined, app);
+    // Elle n'a rien à protéger : le risque fixé est le sien, réduit par elle-même.
+    expect(sailed.body.data).toMatchObject({ costOboles: 10, lossRiskBps: 150, cargo: [] });
+    expect(sailed.body.data).not.toHaveProperty('escorts');
+    expect(await shipOf(trireme)).toEqual({ docked_city_id: null, laid_up_at: null });
+  });
+
   it('refuse, sans rien payer ni faire partir, une escorte inconnue, d’une autre maison, indisponible ou qui n’est pas une galère', async () => {
     const [player, rival] = [await newShipowner(), await newShipowner()];
     const [galley, rivalGalley] = [await buy(player, 'galley'), await buy(rival, 'galley')];
@@ -189,5 +212,95 @@ describe('escorte au départ (#740)', () => {
     expect(codes).toEqual(['ESCORT_NOT_READY', 'ok']);
     expect(await balanceOf({ houseId: player.houseId })).toBe(balance - 24);
     expect(await voyagesOf(galley)).toHaveLength(1);
+  });
+});
+
+describe('convoi, tempête et vent favorable (#740)', () => {
+  it('une galère à quai dans une autre cité n’escorte pas : refusée sans rien payer', async () => {
+    const player = await newShipowner();
+    const away = (
+      await owner
+        .insertInto('game.ships')
+        .values({
+          world_id: WORLD,
+          house_id: player.houseId,
+          class_id: 'galley',
+          docked_city_id: HALOS,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+    ).id;
+    const balance = await balanceOf({ houseId: player.houseId });
+    expect((await convoy(player, [away])).body.error?.code).toBe('ESCORT_NOT_READY');
+    await untouched(player, balance);
+    expect(await shipOf(away)).toEqual({ docked_city_id: HALOS, laid_up_at: null });
+  });
+
+  it('la tempête retarde chaque voyage du convoi, le vent favorable raccourcit le convoi une fois', async () => {
+    // Un monde à lui, pour que sa tempête ne touche que lui.
+    const worldId = crypto.randomUUID();
+    await owner
+      .insertInto('game.worlds')
+      .values({ id: worldId, slug: `escort-${worldId.slice(0, 12)}`, name: 'Escorte' })
+      .execute();
+    const cities = await owner
+      .insertInto('game.cities')
+      .values(['kalliste', 'elaia'].map((slug) => ({ world_id: worldId, slug, name: slug })))
+      .returning(['id', 'slug'])
+      .execute();
+    const [kalliste, elaia] = ['kalliste', 'elaia'].map(
+      (slug) => cities.find((city) => city.slug === slug)?.id ?? '',
+    ) as [string, string];
+    const player = await newShipowner(kalliste);
+    const galley = await buy(player, 'galley');
+    const storm = await planEvent(owner, {
+      worldId,
+      model: 'storm',
+      cityId: elaia,
+      otherCityId: kalliste,
+      magnitudeBps: 1_000,
+      inMs: 1_000,
+      lastsMs: 86_400_000,
+    });
+    // Le vent de Poséidon des grâces d'essai retire 25 % au trajet.
+    const offering = { godId: 'poseidon', oboles: 300, goods: [], expectedCharis: 300 };
+    expect((await send(player.user, 'temple.makeOffering', offering)).status).toBe(200);
+    const invoked = await send(
+      player.user,
+      'temple.invokeGrace',
+      { graceId: 'poseidon_wind', expectedCharisSpent: 150 },
+      undefined,
+      blessed,
+    );
+    expect(invoked.status).toBe(200);
+    await waitUntil(db, storm.startsAt);
+    const trip = { fromCityId: kalliste, toCityId: elaia, cargo: [], expectedCostOboles: 24 };
+    const sailed = await convoy(player, [galley], trip);
+    expect(sailed.body.ok).toBe(true);
+    // 4 h à la vitesse de la galère (8 000) : 18 000 s ; la tempête (+10 %) : 19 800 s ; le vent (−25 %) : 14 850 s.
+    const { data } = sailed.body;
+    expect(Date.parse(data.arrivesAt) - Date.parse(data.departedAt)).toBe(14_850_000);
+    expect(data.fairWind).toMatchObject({ savedSeconds: 4_950 });
+    const delays = await owner
+      .selectFrom('game.event_effects')
+      .select(['voyage_id', 'delay_seconds'])
+      .where('event_id', '=', storm.eventId)
+      .execute();
+    expect(delays.map((row) => [row.voyage_id, row.delay_seconds]).sort()).toEqual(
+      [
+        [data.voyageId, 1_800],
+        [data.escorts[0].voyageId, 1_800],
+      ].sort(),
+    );
+    // Une seule grâce consommée, rattachée au voyage escorté ; la galère arrive avec lui.
+    const used = await owner
+      .selectFrom('game.graces_used')
+      .select(['voyage_id'])
+      .where('house_id', '=', player.houseId)
+      .where('consumed_at', 'is not', null)
+      .execute();
+    expect(used).toEqual([{ voyage_id: data.voyageId }]);
+    const [escort] = await voyagesOf(galley);
+    expect(escort?.arrives_at.toISOString()).toBe(data.arrivesAt);
   });
 });
