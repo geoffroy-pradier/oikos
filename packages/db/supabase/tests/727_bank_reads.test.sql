@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(26);
 
 -- Jeu d'essai : un monde à lui. Alice (a) y fonde sa banque, 1 000 oboles de capital ; Bob (b) y dépose 10 001 oboles,
 -- Chloé (c) 5 000, qu'elle retire. Dion (d), d'un autre monde, a sa banque et le dépôt d'Eudore (e). Trésoreries :
@@ -94,6 +94,11 @@ select is(
   (select string_agg(right(house_id::text, 2) || ':' || treasury || ':' || wealth, ' ' order by house_id)
    from game.house_wealth('01900000-0000-7000-8000-0000000727e0')),
   'a2:49000:50000 b2:39999:50000 c2:50000:50000', 'chaque fortune reste de 50 000 : la créance compte, la dette se déduit');
+-- Fortune liquide, assiette des liturgies (#1093) : le dépôt de Bob y compte ; le coffre de la banque d'Alice, non.
+select is(
+  (select string_agg(right(house_id::text, 2) || ':' || liquid, ' ' order by house_id)
+   from game.house_liquid_wealth('01900000-0000-7000-8000-0000000727e0')),
+  'a2:49000 b2:50000 c2:50000', 'fortune liquide : trésorerie et dépôts, sans le coffre de sa banque');
 select is((select sum(balance)::bigint from game.bank_vaults() where world_id = '01900000-0000-7000-8000-0000000727e0'),
   11001::bigint, 'le coffre d''Alice tient capital et dépôts, que la masse monétaire compte');
 

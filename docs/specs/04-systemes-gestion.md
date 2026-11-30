@@ -59,11 +59,15 @@ La maison se gère sur sept systèmes qui partagent les mêmes stocks, la même 
   Fortune d'une maison (#718) : trésorerie, séquestre et valeur des stocks qui ont un prix, en oboles, avec à côté le nombre de stocks sans prix qu'elle ignore, plus les marchandises en mer (#719, ci-dessous).
   Décision (#1093, relecture du domaine D12) : la fortune vaut chaque stock au prix de référence du bien dans la version de configuration en vigueur à l'horloge de la base, quelle que soit sa cité, et non au prix observé du bilan.
   Un seul échange d'une unité entre deux maisons complices suffit à fixer le prix observé d'un marché peu actif (5.3) : il déplaçait la fortune d'une maison tierce, donc sa désignation et son dû de liturgie (6.4), son prélèvement d'office, sa jauge d'Hybris (7) et le Gini (5.5).
+  Fortune liquide d'une maison (#1093) : sa trésorerie, son séquestre et ses dépôts en banque, intérêts compris, sans stocks, cargaisons, biens ni créances, ni le coffre de sa banque, ni ses dettes (`game.house_liquid_wealth`, accordée au seul service).
+  Décision (#1093) : la désignation et le dû des liturgies (6.4) se règlent sur la fortune liquide ; la fortune au prix de référence sert à l'Hybris, au Gini et aux lectures.
+  Raison : au prix de référence, des maisons riches de stocks invendables (argile, raisins, poisson d'un marché saturé) ne pouvaient payer leur dû, et le banc à quatre cités arrêtait leurs sites ; la fortune liquide est ce que le banc mesurait quand #721 a calibré les liturgies.
+  Limite connue : une maison peut convertir sa monnaie en stock pour échapper aux liturgies ; cette conversion paie d'autres maisons, qui deviennent candidates à leur tour.
   Le prix de référence, qu'aucun échange ne déplace, ne change qu'avec une nouvelle version de la configuration.
   Un bien absent du catalogue en vigueur n'a pas de prix : son stock compte au nombre des stocks sans prix, et aucun prix n'est inventé.
   La fortune n'est donc plus le total du bilan : trésorerie et séquestre sont les mêmes, la valeur des stocks diffère dès que le prix observé s'écarte du prix de référence.
   Limite connue : une clôture jouée en retard lit la configuration en vigueur quand elle se joue, et non à son instant de jeu ; seule une activation tombée entre les deux les distingue.
-  Une seule définition sert au Gini du tableau de bord (5.5), puis aux liturgies et à l'Hybris, calculée à l'identique par `houseWealth` (`packages/sim`) et par `game.house_wealth` (base, accordée au seul service), ce qu'un test d'intégration vérifie sur des scénarios tirés au sort.
+  Une seule définition sert au Gini du tableau de bord (5.5) et à l'Hybris, calculée à l'identique par `houseWealth` (`packages/sim`) et par `game.house_wealth` (base, accordée au seul service), ce qu'un test d'intégration vérifie sur des scénarios tirés au sort.
   Comme au bilan, sites, navires et biens immobiliers n'y entrent pas ; chaque ticket qui ajoute une créance ou une dette (prêts, dépôts) l'ajoute à la fortune.
   Décision (#724) : la fortune déduit le reste dû des prêts de la maison, principal et intérêts, en cours ou en défaut, et peut être négative ; le bilan, qui ne la porte pas, se lit avec `my_loans`.
   Emprunter ne change donc la fortune que de ses intérêts.
@@ -72,7 +76,7 @@ La maison se gère sur sept systèmes qui partagent les mêmes stocks, la même 
   Déposer ou retirer ne change aucune fortune ; l'intérêt passe de la fortune du banquier à celle du déposant.
   Décision (#719) : les marchandises en mer (cargaison d'un voyage, à l'extrémité `in_transit` du journal des stocks, 4.6) y comptent, au prix de référence du bien (#1093), comme à quai.
   Elles s'ajoutent à la valeur des stocks, une cargaison sans prix au nombre des stocks sans prix ; le bilan les ignore.
-  Sans elles, une maison mettrait son stock en mer juste avant la désignation des liturgies (6.4), dont le dû est une part de la fortune, et le Gini perdrait la richesse des négociants au moment où ils naviguent.
+  Sans elles, le Gini et l'Hybris perdraient la richesse des négociants au moment où ils naviguent.
   Une cargaison arrivée compte une fois, au stock de la cité d'arrivée (pgTAP 719).
   Aucune vue ni fonction exposée au client ne rend la fortune d'une autre maison, ni un total ou un classement de fortunes (pgTAP 718).
 - **Famille** : conjoint, héritiers, parents, chacun avec 2 ou 3 traits. Un membre peut être placé à la tête d'un site ou envoyé en ambassade. Les mariages entre maisons de joueurs créent une alliance formelle (accès croisé aux entrepôts, clause d'entraide).

@@ -331,8 +331,8 @@ Limite connue : une bourse que ces achats vident réduit le budget de chaque bie
   Une étape du tick, après celle des chandeliers, recalcule ainsi le prix observé de chaque marché et remplace sa ligne.
   Rien du jeu ne se règle sur ce prix : ni la demande, ni le budget, ni le prix de réserve des PNJ ne le lisent.
   Il sert à l'affichage et au tableau de bord économique ; les PNJ, eux, achètent selon le prix de référence de la configuration, qui reste caché.
-  Décision (#1093) : la fortune (4.1), donc la désignation et le dû des liturgies (6.4), le prélèvement d'office, la jauge d'Hybris et le Gini, ne le lit pas non plus.
-  Elle vaut stocks et cargaisons au prix de référence de la configuration en vigueur : un seul échange d'une unité entre deux maisons complices fixait ce prix et déplaçait la fortune d'une maison tierce.
+  Décision (#1093) : la fortune (4.1), donc la jauge d'Hybris et le Gini, ne le lit pas non plus, ni la désignation et le dû des liturgies, réglés sur la fortune liquide (6.4).
+  La fortune vaut stocks et cargaisons au prix de référence de la configuration en vigueur : un seul échange d'une unité entre deux maisons complices fixait ce prix et déplaçait la fortune d'une maison tierce.
   Une ligne par marché (table `observed_prices` : prix, unités sur lesquelles il s'appuie, durée de la fenêtre, instant du calcul), dont le moteur remplace les valeurs ;
   un marché sans échange récent garde son dernier prix observé, daté.
   Donnée publique comme l'historique : tout joueur connecté la lit (vue `observed_prices`), un visiteur anonyme ne lit rien.
@@ -772,7 +772,7 @@ Le banc à une cité joue les liturgies sans stratégie d'accomplissement : tout
   Durée du banc : 37,9 minutes en local, pour une limite de 45.
   Le rapport du simulateur, configuration d'avant contre configuration d'après, est joint à la demande de fusion de #721.
 - **Limite levée (#1093).** La fortune comptait les marchandises en mer au prix observé de leur cité d'arrivée : un départ juste avant la désignation vers une cité sans prix observé les faisait disparaître de la fortune.
-  Elle les compte désormais au prix de référence de la configuration (4.1), qu'aucun départ ni échange ne déplace.
+  Depuis #1093, la désignation et le dû se règlent sur la fortune liquide (6.4), où ni stocks ni cargaisons ne comptent.
 - **Limite connue (prélèvement non couvert).** En vraie partie, rien ne retient une maison de dépenser le dû d'une liturgie qu'elle élude : le prélèvement d'office, joué à la clôture avant l'entretien, peut alors vider sa trésorerie.
   Ses sites, dont l'entretien reste impayé, peuvent s'arrêter, et un prêt du Trésor du temple dont l'échéance est prise juste après le prélèvement (`loanCollection`) peut tomber en défaut.
   Le banc ne le montre pas : ses maisons qui éludent gardent le dû en trésorerie (`owedToLevy`, déduit par `cash`), et le banc échoue si un site s'arrête.

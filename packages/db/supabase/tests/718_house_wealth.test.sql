@@ -1,5 +1,5 @@
 begin;
-select plan(17);
+select plan(19);
 
 -- Jeu d'essai : un monde à lui, deux cités (Kallistè, Halos). Alice (métèque de Kallistè), Bob (de Halos), une
 -- maison PNJ de secours à Kallistè et Chloé, sans citoyenneté ni séquestre. Un second monde a la maison de Dion.
@@ -102,6 +102,12 @@ select is(pg_temp.wealths('01900000-0000-7000-8000-0000000718f0'),
   'a1:c1:f:2960:40:825:0:3825 b1:c2:f:1200:0:63:0:1263 c1::f:0:0:0:1:0 e1:c1:t:50000:0:5400:0:55400',
   'fortune de chaque maison du monde, la maison PNJ marquée comme telle');
 select is(pg_temp.wealths('01900000-0000-7000-8000-0000000718f9'), 'd1:c9:f:999:0:0:0:999', 'un monde : ses seules maisons');
+-- Fortune liquide, assiette des liturgies (#1093) : trésorerie et séquestre, sans aucun stock ; au seul service.
+select is((select string_agg(r, ' ') from pg_temp.as_service($q$select concat_ws(':', right(house_id::text, 2), liquid)
+  from game.house_liquid_wealth('01900000-0000-7000-8000-0000000718f0')$q$) r),
+  'a1:3000 b1:1200 c1:0 e1:50000', 'fortune liquide : trésorerie et séquestre, stocks exclus');
+select ok(not has_function_privilege('authenticated', 'game.house_liquid_wealth(uuid)', 'execute')
+  and not has_function_privilege('anon', 'game.house_liquid_wealth(uuid)', 'execute'), 'ni joueur ni visiteur ne la lisent');
 select is((select count(*)::integer from pg_temp.as_service($$select house_id::text from game.house_wealth(null)
   where house_id::text like '00000000-0000-7000-8000-0000000718%'$$)), 5, 'sans monde : les maisons de tous les mondes');
 -- Accord avec le bilan de chaque maison, que la fonction ne recopie pas : mêmes trésorerie et séquestre ; le bilan, un
