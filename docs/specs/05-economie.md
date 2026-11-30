@@ -745,7 +745,8 @@ Le banc à une cité joue les liturgies sans stratégie d'accomplissement : tout
   Par ailleurs, l'armateur calculait sa cargaison d'après le stock du quai au départ, sans compter ce que la cité consomme pendant la traversée.
   Correction : un stock visé à l'arrivée qui ajoute la consommation de la traversée (`stockTarget`), et, à douze cités seulement, quatre navires pour Halos.
   Un seul des deux ne suffisait pas : le quatrième navire seul laissait 93,5 % de couverture au vingt-deuxième jour.
-  Avec les deux, sur 13 jours mesurés à douze cités, la couverture de Halos reste à 100 % au vingt-deuxième jour et la fortune de négoce moyenne est de +41,5 oboles par jour pour 27 armateurs.
+  Avec les deux, le banc de nuit à douze cités est vert (run 46503719797, c03cf7d, 31 minutes) : couverture des besoins vitaux à 98 % au moins chaque jour mesuré, dont Halos.
+  Sa fortune de négoce moyenne est de +35,2 oboles par jour pour 27 armateurs (de −134 à +461), et sa trésorerie de +28,9.
   Le banc à quatre cités garde trois navires pour Halos : fortune de négoce de +71 oboles par jour en moyenne (de −134 à +346), couverture vitale inchangée.
   Le banc à quatre cités, sur 30 jours mesurés : fortune de négoce de +71 oboles par jour en moyenne (de −134 à +346, avec les liturgies remises en compte), contre −27 à −38 sans attente de sept heures, le départ à vide interdit ou le scénario retouché ; couverture des besoins vitaux inchangée.
   Essai écarté : vendre la récolte du site d'attache, sans effet sur la marge, et qui désarme un navire (`SHIP_LAID_UP`).
