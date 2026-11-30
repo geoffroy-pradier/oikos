@@ -7,6 +7,7 @@ import {
   INITIAL_CONFIG,
   routeLossRiskBps,
   routeStormLossRiskBps,
+  shipLossRiskReductionBps,
   validateConfig,
 } from './index';
 
@@ -762,6 +763,9 @@ describe('jeu de valeurs initial', () => {
     // Pertes en mer (#730), paramètres neutres : aucune route ne fait rien perdre, même pendant une tempête.
     for (const route of config.ships.routes)
       expect([routeLossRiskBps(route), routeStormLossRiskBps(route)]).toEqual([0, 0]);
+    // Galère d'escorte (#740), paramètres neutres : aucune classe sans cargaison ni réduction du risque.
+    for (const shipClass of config.ships.classes)
+      expect([shipClass.capacityUnits > 0, shipLossRiskReductionBps(shipClass)]).toEqual([true, 0]);
   });
 
   it('le blé a une demande finale : la première tranche jouable vend du blé aux PNJ (ticket 9)', () => {

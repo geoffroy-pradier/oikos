@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { voyageLoss, voyageLossRiskBps } from './voyage-loss';
+import { convoyLossRiskReductionBps, voyageLoss, voyageLossRiskBps } from './voyage-loss';
 
 const bps = fc.oneof(fc.constantFrom(0, 1, 9_999, 10_000), fc.integer({ min: 0, max: 10_000 }));
 const seed = fc.string({ minLength: 16, maxLength: 64 });
@@ -35,6 +35,97 @@ describe('risque de perte fixé au départ', () => {
       expect(() => voyageLossRiskBps({ routeRiskBps: 0, stormRiskBps: bad, storm: false })).toThrow(
         RangeError,
       );
+    }
+  });
+});
+
+describe('escorte : réduction du risque par la meilleure galère du convoi (#740)', () => {
+  /** Vrai si `risk` est exactement ⌈base × (10 000 − réduction) ÷ 10 000⌉, vérifié en entiers longs. */
+  const isCeiling = (risk: number, base: number, reduction: number) => {
+    const exact = BigInt(base) * BigInt(10_000 - reduction);
+    return BigInt(risk) * 10_000n >= exact && (BigInt(risk) - 1n) * 10_000n < exact;
+  };
+
+  it('exemples : réduction en points de base du risque, arrondie au point supérieur', () => {
+    const risk = (escortReductionBps: number, storm = false) =>
+      voyageLossRiskBps({ routeRiskBps: 300, stormRiskBps: 1_200, storm, escortReductionBps });
+    expect([risk(0), risk(5_000), risk(5_000, true), risk(10_000, true)]).toEqual([
+      300, 150, 750, 0,
+    ]);
+    // 300 × 0,0001 = 0,03 : un risque non nul le reste tant que la réduction n'est pas pleine.
+    expect([risk(9_999), risk(3_333)]).toEqual([1, 201]);
+    // Le risque borné à 10 000 est réduit après la borne.
+    expect(
+      voyageLossRiskBps({
+        routeRiskBps: 9_000,
+        stormRiskBps: 5_000,
+        storm: true,
+        escortReductionBps: 2_500,
+      }),
+    ).toBe(7_500);
+  });
+
+  it('propriété : ⌈risque × (10 000 − réduction) ÷ 10 000⌉, jamais au-dessus du risque sans escorte', () => {
+    fc.assert(
+      fc.property(bps, bps, fc.boolean(), bps, (routeRiskBps, stormRiskBps, storm, reduction) => {
+        const base = voyageLossRiskBps({ routeRiskBps, stormRiskBps, storm });
+        const risk = voyageLossRiskBps({
+          routeRiskBps,
+          stormRiskBps,
+          storm,
+          escortReductionBps: reduction,
+        });
+        expect(isCeiling(risk, base, reduction)).toBe(true);
+        expect(Number.isSafeInteger(risk) && risk >= 0 && risk <= base).toBe(true);
+        // Aucune réduction : le risque d'avant l'escorte. Pleine : aucun risque. Un risque non nul le reste sinon.
+        if (reduction === 0) expect(risk).toBe(base);
+        if (reduction === 10_000) expect(risk).toBe(0);
+        if (base > 0 && reduction < 10_000) expect(risk).toBeGreaterThan(0);
+      }),
+    );
+  });
+
+  it('propriété : la meilleure galère seule compte, et une meilleure réduit au moins autant', () => {
+    fc.assert(
+      fc.property(fc.array(bps, { maxLength: 6 }), bps, bps, (galleys, extra, routeRiskBps) => {
+        const best = convoyLossRiskReductionBps(galleys);
+        expect(best).toBe(galleys.length === 0 ? 0 : Math.max(...galleys));
+        const risk = (reductions: number[]) =>
+          voyageLossRiskBps({
+            routeRiskBps,
+            stormRiskBps: 0,
+            storm: false,
+            escortReductionBps: convoyLossRiskReductionBps(reductions),
+          });
+        // Une galère de plus ne rend jamais le voyage plus risqué ; moins bonne que la meilleure, elle n'y change rien.
+        expect(risk([...galleys, extra])).toBeLessThanOrEqual(risk(galleys));
+        if (extra <= best) expect(risk([...galleys, extra])).toBe(risk(galleys));
+      }),
+    );
+  });
+
+  it('propriété : une cargaison escortée n’est jamais perdue quand elle ne l’aurait pas été sans escorte', () => {
+    fc.assert(
+      fc.property(draw, bps, bps, (voyage, routeRiskBps, reduction) => {
+        const riskBps = (escortReductionBps: number) =>
+          voyageLossRiskBps({ routeRiskBps, stormRiskBps: 0, storm: false, escortReductionBps });
+        if (voyageLoss({ ...voyage, riskBps: riskBps(reduction) }))
+          expect(voyageLoss({ ...voyage, riskBps: riskBps(0) })).toBe(true);
+      }),
+    );
+  });
+
+  it('refuse une réduction hors des points de base entiers', () => {
+    for (const bad of [-1, 10_001, 0.5, Number.NaN]) {
+      expect(() =>
+        voyageLossRiskBps({
+          routeRiskBps: 0,
+          stormRiskBps: 0,
+          storm: false,
+          escortReductionBps: bad,
+        }),
+      ).toThrow(RangeError);
+      expect(() => convoyLossRiskReductionBps([0, bad])).toThrow(RangeError);
     }
   });
 });

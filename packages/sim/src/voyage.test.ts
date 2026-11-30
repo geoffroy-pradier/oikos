@@ -1,6 +1,12 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { cargoUnits, departureCost, portDues, voyageDurationSeconds } from './voyage';
+import {
+  cargoUnits,
+  convoyDurationSeconds,
+  departureCost,
+  portDues,
+  voyageDurationSeconds,
+} from './voyage';
 
 const BPS = 10_000n;
 const bps = fc.oneof(fc.constantFrom(0, 1, 9_999, 10_000), fc.integer({ min: 0, max: 10_000 }));
@@ -51,6 +57,32 @@ describe('durée d’un trajet', () => {
       [2, 0.5],
     ] as const)
       expect(() => voyageDurationSeconds(hours, speed)).toThrow(RangeError);
+  });
+});
+
+describe('durée du trajet d’un convoi (#740)', () => {
+  it('exemple : un caboteur et une galère plus lente arrivent à la vitesse de la galère', () => {
+    expect(convoyDurationSeconds(4, [10_000])).toBe(4 * 3_600);
+    expect(convoyDurationSeconds(4, [20_000, 8_000])).toBe(5 * 3_600);
+  });
+
+  it('propriété : la durée du plus lent, jamais plus courte que celle d’aucun navire', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 1_000 }),
+        fc.array(fc.integer({ min: 1, max: 100_000 }), { minLength: 1, maxLength: 8 }),
+        (hours, speeds) => {
+          const seconds = convoyDurationSeconds(hours, speeds);
+          expect(seconds).toBe(voyageDurationSeconds(hours, Math.min(...speeds)));
+          for (const speed of speeds)
+            expect(seconds).toBeGreaterThanOrEqual(voyageDurationSeconds(hours, speed));
+        },
+      ),
+    );
+  });
+
+  it('refuse un convoi sans navire', () => {
+    expect(() => convoyDurationSeconds(4, [])).toThrow(RangeError);
   });
 });
 

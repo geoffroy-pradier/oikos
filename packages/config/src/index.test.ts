@@ -7,6 +7,7 @@ import {
   routeLossRiskBps,
   routeProvisionsOboles,
   routeStormLossRiskBps,
+  shipLossRiskReductionBps,
   shipRoute,
   DEFAULT_AI,
   DEFAULT_CHAT,
@@ -1368,13 +1369,15 @@ describe('navires (4.6)', () => {
     expect(Object.isFrozen(DEFAULT_SHIPS.portDues.byClassOboles)).toBe(true);
   });
 
-  it('une classe : capacité, vitesse et prix entiers positifs bornés, entretien entier positif ou nul', () => {
+  it('une classe : vitesse et prix entiers positifs bornés, capacité et entretien entiers positifs ou nuls', () => {
     const field = (patch: Record<string, unknown>) =>
       errorsOf(withClass(patch)).map((error) => error.split(':')[0]);
     expect(field({ dailyUpkeepOboles: 0 })).toEqual([]);
     expect(field({ speedBps: 1_000, capacityUnits: 1_000_000, purchaseCostOboles: 1 })).toEqual([]);
+    // Une galère d'escorte (#740) ne porte rien.
+    expect(field({ capacityUnits: 0 })).toEqual([]);
     for (const [key, values] of [
-      ['capacityUnits', [0, 1.5, 1_000_001]],
+      ['capacityUnits', [-1, 1.5, 1_000_001]],
       ['speedBps', [999, 100_001, 10_000.5]],
       ['purchaseCostOboles', [0, -1, 2.5, 1_000_000_001]],
       ['dailyUpkeepOboles', [-1, 0.5]],
@@ -1393,6 +1396,25 @@ describe('navires (4.6)', () => {
         (e) => e.split(':')[0],
       ),
     ).toEqual(['ships.classes[0].purchaseCostOboles']);
+  });
+
+  it('escorte (#740) : réduction du risque de perte de 0 à 10 000 points de base, nulle si absente', () => {
+    // Une version publiée avant l'escorte n'en a pas : la version validée reste égale à celle écrite.
+    const written = withClass({});
+    const before = validateConfig(written);
+    if (!before.ok) throw new Error(before.errors.join('\n'));
+    const [plain] = before.config.ships.classes;
+    if (!plain) throw new Error('class missing');
+    expect(plain).not.toHaveProperty('lossRiskReductionBps');
+    expect(shipLossRiskReductionBps(plain)).toBe(0);
+    expect(before.config.ships).toEqual((written as GameConfig).ships);
+    const galley = validateConfig(withClass({ capacityUnits: 0, lossRiskReductionBps: 10_000 }));
+    if (!galley.ok) throw new Error(galley.errors.join('\n'));
+    expect(galley.config.ships.classes.map(shipLossRiskReductionBps)).toEqual([10_000]);
+    for (const bad of [-1, 10_001, 2.5, '5000'])
+      expect(
+        errorsOf(withClass({ lossRiskReductionBps: bad })).map((e) => e.split(':')[0]),
+      ).toEqual(['ships.classes[0].lossRiskReductionBps']);
   });
 
   it('identifiant sans doublon, section sans autre clé, au plus vingt classes', () => {

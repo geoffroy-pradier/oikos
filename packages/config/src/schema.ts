@@ -304,14 +304,24 @@ export const sitesSchema = z.strictObject({
  */
 export const shipClassSchema = z.strictObject({
   id,
-  /** Cargaison au plus, en unités de biens, tous biens confondus. */
-  capacityUnits: z.number().int().positive().max(1_000_000),
+  /**
+   * Cargaison au plus, en unités de biens, tous biens confondus. Nulle : le navire ne porte rien, comme une
+   * galère d'escorte (#740), qui part sur lest ou escorte les navires de sa maison.
+   */
+  capacityUnits: z.number().int().min(0).max(1_000_000),
   /** Vitesse en points de base : 10 000 tient la durée de référence d'une route, 20 000 la divise par deux. */
   speedBps: z.number().int().min(1_000).max(100_000),
   /** Prix d'achat d'un navire neuf, en oboles. La monnaie est détruite (puits `sink_ship_purchase`). */
   purchaseCostOboles: z.number().int().positive().max(1_000_000_000),
   /** Entretien par jour de jeu, en oboles, prélevé à la clôture (#252). Nul : pas d'entretien. */
   dailyUpkeepOboles: upkeepDailyObolesSchema,
+  /**
+   * Réduction du risque de perte des voyages qu'escorte un navire de la classe (4.6, #740), en points de base du
+   * risque : 10 000 l'annule. Seule la meilleure du convoi compte. Absente (version publiée avant l'escorte, ou
+   * configuration initiale) : nulle ; facultative sans valeur par défaut, pour qu'une version relue reste égale à
+   * celle écrite, et lue par `shipLossRiskReductionBps`.
+   */
+  lossRiskReductionBps: z.number().int().min(0).max(10_000).optional(),
 });
 
 /** Montant d'un tarif du transport, en oboles. Nul : rien à payer. */
@@ -961,6 +971,11 @@ export function shipRoute(
 /** Une table de tarifs par identifiant : vide, rien à payer ; un identifiant absent ne paie rien non plus. */
 const feeOf = (fees: Record<string, number>, key: string) =>
   Object.hasOwn(fees, key) ? (fees[key] ?? 0) : 0;
+
+/** Réduction du risque de perte qu'apporte un navire de la classe à son convoi (#740) : nulle si absente. */
+export const shipLossRiskReductionBps = (
+  shipClass: Pick<ShipClass, 'lossRiskReductionBps'>,
+): number => shipClass.lossRiskReductionBps ?? 0;
 
 /** Risque de perte de la cargaison sur la route, en points de base (#730) : nul s'il est absent. */
 export const routeLossRiskBps = (route: Pick<ShipRoute, 'lossRiskBps'>): number =>
