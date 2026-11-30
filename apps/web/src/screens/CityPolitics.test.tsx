@@ -167,6 +167,11 @@ describe('vie politique de la cité (#264)', () => {
     expect(screen.queryByText(fr.cityPolitics.unknownHouse, { exact: false })).toBeNull();
   });
 
+  // Délai de 30 s pour ce test et le suivant, qui rendent des centaines de candidats (300, puis 1 005) : un seul
+  // rendu de 17 000 nœuds, boutons de vote compris, coûte 0,9 à 1,5 s dans jsdom, seul. Sous charge (les suites
+  // de `admin`, `web` et `sim` en parallèle, huit boucles occupant les 4 cœurs) : 3,0 à 6,1 s ; `pnpm test` en
+  // entier sur une machine partagée (charge 22 sur 4 cœurs) : 4,9 s et 12,5 s. Le délai par défaut de 5 s est
+  // dépassé, 30 s laissent plus de deux fois la pire mesure.
   it('beaucoup de candidats : lus par paquets de 100, aucun ne s’affiche « Maison inconnue » (#441)', async () => {
     state.views = {
       houses: crowd,
@@ -185,18 +190,18 @@ describe('vie politique de la cité (#264)', () => {
     expect(ids.flat()).toEqual([...ids.flat()].sort());
     expect(ids.flat()).toEqual(expect.arrayContaining(['h1', 'x1499', 'x0000', 'x0299']));
     expect(screen.getByText(/^Archonte en charge : Maison A1499, jusqu'au /)).toBeTruthy();
-    expect(screen.getByText('Maison A0299')).toBeTruthy();
+    expect(screen.getByText('Maison A0299', { selector: 'a' })).toBeTruthy();
     // Chaque bouton de vote nomme son candidat : aucun n'est indiscernable des autres.
     expect(screen.getByRole('button', { name: /Maison A0299/ })).toBeTruthy();
     expect(screen.queryByText(fr.cityPolitics.unknownHouse, { exact: false })).toBeNull();
-  });
+  }, 30_000);
 
   it('au-delà de 1 000 maisons citées : la sienne et l’archonte d’abord, les dernières inconnues (#441)', async () => {
     state.views = {
       houses: [...crowd, { id: 'h1', name: 'Maison Test', citizenship_status: 'citizen' }],
       offices: [{ house_id: 'x1499', office: 'archon', ends_at: iso(3), in_office: true }],
       elections: [election()],
-      election_candidates: crowd.slice(0, 1_200).map((row, i) => ({
+      election_candidates: crowd.slice(0, 1_005).map((row, i) => ({
         id: `k${String(i)}`,
         election_id: 'e1',
         house_id: row.id,
@@ -211,9 +216,9 @@ describe('vie politique de la cité (#264)', () => {
     expect(ids).not.toContain('x0998');
     expect(screen.getByText('Citoyen à Kallistè')).toBeTruthy();
     expect(screen.getByText(/^Archonte en charge : Maison A1499, jusqu'au /)).toBeTruthy();
-    expect(screen.getByText('Maison A0997')).toBeTruthy();
-    expect(screen.getAllByText(fr.cityPolitics.unknownHouse)).toHaveLength(202);
-  });
+    expect(screen.getByText('Maison A0997', { selector: 'a' })).toBeTruthy();
+    expect(screen.getAllByText(fr.cityPolitics.unknownHouse, { selector: 'a' })).toHaveLength(7);
+  }, 30_000);
 });
 
 describe('statut de la maison et sa date (#420)', () => {

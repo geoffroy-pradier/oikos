@@ -107,5 +107,9 @@ it('soixante biens : une saisie ne rend à nouveau que son champ, et le texte ga
   ])
     expect(screen.getByText((_, node) => node?.tagName === 'LI' && node.textContent === change));
   expect(field('goods-0-elasticity').value).toBe('0.75');
-  // Rendre soixante biens dans jsdom prend 2 s seul, plus de 5 s sur un runner chargé : le test compte des rendus, il ne mesure aucune durée.
-}, 20_000);
+  // Délai propre au test, avec sa mesure : seul, 1,9 à 2,3 s (l'ouverture des soixante biens, 500 champs et leur
+  // différence, 1,0 s ; chaque saisie 0,1 à 0,2 s). Sous charge (les suites de `admin`, `web` et `sim` en
+  // parallèle, huit boucles occupant les 4 cœurs) : 11,7 à 13,4 s ; `pnpm test` en entier sur une machine partagée
+  // (charge 22 sur 4 cœurs) : plus de 23,7 s. Le délai par défaut de 5 s est dépassé, 45 s laissent près de deux
+  // fois la pire mesure. Le test compte des rendus, il ne mesure aucune durée.
+}, 45_000);
