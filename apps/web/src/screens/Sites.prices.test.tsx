@@ -187,9 +187,9 @@ describe('prix envoyés par la carte des sites', () => {
     expect(screen.queryByRole('button', { name: /^Relancer/ })).toBeNull();
   });
 
-  // Même délai de 30 s : deux affichages de l'écran et trois relances. Seul : 0,3 à 0,5 s ; sous charge (huit boucles
-  // sur 4 cœurs) : 2,3 à 2,8 s ; `pnpm test` en entier sur une machine partagée (charge 22 sur 4 cœurs) : 6,0 s,
-  // au-delà des 5 s par défaut.
+  // Délai de 30 s, justifié comme celui d'« acquisition » ci-dessous : deux affichages de l'écran et trois relances.
+  // Seul : 0,3 à 0,5 s ; sous charge (huit boucles sur 4 cœurs) : 2,3 s au pire ; `pnpm test` en entier sur une
+  // machine partagée (charge 22 sur 4 cœurs) : 6,0 s, au-delà des 5 s par défaut.
   it('relance : le prix affiché, puis le même sous la clé en attente ; après « prix changé », le nouveau sous une clé neuve', async () => {
     api.restartSite.mockResolvedValueOnce(LOST).mockResolvedValueOnce(CHANGED);
     api.restartSite.mockResolvedValue(LOST);
