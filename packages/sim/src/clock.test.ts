@@ -22,11 +22,27 @@ const PARIS: ClockSettings = {
   seasonDays: 7,
 };
 const at = (iso: string) => tickIndexAt(new Date(iso), PARIS.tickMinutes);
+/**
+ * `isDailyClose` sur l'horloge de Paris, retenu par tick. Les parcours d'une année (52 560 ticks, chacun lit
+ * l'heure locale par `Intl`) se recouvrent d'un test à l'autre : chaque tick n'est calculé qu'une fois pour
+ * tout le fichier. Mesure : quatre parcours de l'année à 0,3 à 0,6 s chacun seul, jusqu'à 3,5 s sous charge
+ * (suites des trois paquets en parallèle, huit boucles occupant les 4 cœurs) ; un seul parcours reste à payer.
+ */
+const parisCloses = new Map<number, boolean>();
+const isParisClose = (index: number) => {
+  let close = parisCloses.get(index);
+  if (close === undefined) {
+    close = isDailyClose(index, PARIS);
+    parisCloses.set(index, close);
+  }
+  return close;
+};
 /** Ticks de clôture trouvés sur une plage, rendus en heure UTC. */
 const closesBetween = (fromIso: string, toIso: string, clock = PARIS) => {
   const found: string[] = [];
   for (let index = at(fromIso); index < at(toIso); index++) {
-    if (isDailyClose(index, clock)) found.push(tickStart(index, clock.tickMinutes).toISOString());
+    const close = clock === PARIS ? isParisClose(index) : isDailyClose(index, clock);
+    if (close) found.push(tickStart(index, clock.tickMinutes).toISOString());
   }
   return found;
 };
@@ -34,15 +50,9 @@ const closesBetween = (fromIso: string, toIso: string, clock = PARIS) => {
 /** Nombre de clôtures entre deux ticks (borne basse comprise, borne haute exclue). */
 const closesBetweenIndexes = (from: number, to: number) => {
   let count = 0;
-  for (let index = from; index < to; index++) if (isDailyClose(index, PARIS)) count += 1;
+  for (let index = from; index < to; index++) if (isParisClose(index)) count += 1;
   return count;
 };
-
-/**
- * Délai des tests qui parcourent une année tick par tick (52 560 ticks de 10 minutes) : le délai par défaut
- * de vitest (5 s) a été dépassé en `ci`, où les tests de tous les paquets tournent en même temps.
- */
-const YEAR_SCAN_TIMEOUT_MS = 30_000;
 
 describe('ticks', () => {
   it('un instant appartient au tick qui commence à ou avant lui, et les ticks se suivent sans trou', () => {
@@ -74,22 +84,18 @@ describe('clôture quotidienne à 04 h 00, heure de Paris', () => {
     ]);
   });
 
-  it(
-    'exactement une clôture par jour, y compris les jours de changement d’heure',
-    () => {
-      // 29 mars 2026 : passage à l'heure d'été. 25 octobre 2026 : retour à l'heure d'hiver.
-      expect(closesBetween('2026-03-28T12:00:00Z', '2026-03-30T12:00:00Z')).toEqual([
-        '2026-03-29T02:00:00.000Z',
-        '2026-03-30T02:00:00.000Z',
-      ]);
-      expect(closesBetween('2026-10-24T12:00:00Z', '2026-10-26T12:00:00Z')).toEqual([
-        '2026-10-25T03:00:00.000Z',
-        '2026-10-26T03:00:00.000Z',
-      ]);
-      expect(closesBetween('2026-01-01T00:00:00Z', '2027-01-01T00:00:00Z')).toHaveLength(365);
-    },
-    YEAR_SCAN_TIMEOUT_MS,
-  );
+  it('exactement une clôture par jour, y compris les jours de changement d’heure', () => {
+    // 29 mars 2026 : passage à l'heure d'été. 25 octobre 2026 : retour à l'heure d'hiver.
+    expect(closesBetween('2026-03-28T12:00:00Z', '2026-03-30T12:00:00Z')).toEqual([
+      '2026-03-29T02:00:00.000Z',
+      '2026-03-30T02:00:00.000Z',
+    ]);
+    expect(closesBetween('2026-10-24T12:00:00Z', '2026-10-26T12:00:00Z')).toEqual([
+      '2026-10-25T03:00:00.000Z',
+      '2026-10-26T03:00:00.000Z',
+    ]);
+    expect(closesBetween('2026-01-01T00:00:00Z', '2027-01-01T00:00:00Z')).toHaveLength(365);
+  });
 
   it('lit l’heure locale avec l’heure d’été', () => {
     expect(localTime(new Date('2026-07-15T02:00:00Z'), 'Europe/Paris')).toMatchObject({
@@ -133,22 +139,18 @@ describe('bascule de saison', () => {
     expect(seasonIndexAt(at('2026-11-15T22:00:00Z'), PARIS)).toBe(before + 1);
   });
 
-  it(
-    'suit la durée de saison de la configuration : avec 28 jours, une bascule toutes les 28 clôtures',
-    () => {
-      const clock = { ...PARIS, seasonDays: 28 };
-      const found: number[] = [];
-      for (let index = at('2026-01-01T00:00:00Z'); index < at('2027-01-01T00:00:00Z'); index++) {
-        if (isSeasonSwitch(index, clock)) found.push(index);
-      }
-      expect(found).toHaveLength(13);
-      const gaps = found
-        .slice(1)
-        .map((index, position) => closesBetweenIndexes(found[position] ?? 0, index));
-      expect(new Set(gaps)).toEqual(new Set([28]));
-    },
-    YEAR_SCAN_TIMEOUT_MS,
-  );
+  it('suit la durée de saison de la configuration : avec 28 jours, une bascule toutes les 28 clôtures', () => {
+    const clock = { ...PARIS, seasonDays: 28 };
+    const found: number[] = [];
+    for (let index = at('2026-01-01T00:00:00Z'); index < at('2027-01-01T00:00:00Z'); index++) {
+      if (isSeasonSwitch(index, clock)) found.push(index);
+    }
+    expect(found).toHaveLength(13);
+    const gaps = found
+      .slice(1)
+      .map((index, position) => closesBetweenIndexes(found[position] ?? 0, index));
+    expect(new Set(gaps)).toEqual(new Set([28]));
+  });
 
   it('avec une saison d’un jour, chaque clôture est une bascule', () => {
     const clock = { ...PARIS, seasonDays: 1 };
@@ -158,15 +160,11 @@ describe('bascule de saison', () => {
     }
   });
 
-  it(
-    '52 ou 53 bascules par an, jamais deux le même jour',
-    () => {
-      const year = switches('2026-01-01T00:00:00Z', '2027-01-01T00:00:00Z');
-      expect(year).toHaveLength(52);
-      expect(new Set(year.map((iso) => iso.slice(0, 10))).size).toBe(year.length);
-    },
-    YEAR_SCAN_TIMEOUT_MS,
-  );
+  it('52 ou 53 bascules par an, jamais deux le même jour', () => {
+    const year = switches('2026-01-01T00:00:00Z', '2027-01-01T00:00:00Z');
+    expect(year).toHaveLength(52);
+    expect(new Set(year.map((iso) => iso.slice(0, 10))).size).toBe(year.length);
+  });
 });
 
 /** Premier tick qui commence à l'instant donné ou après. */

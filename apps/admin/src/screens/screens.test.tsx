@@ -129,11 +129,16 @@ describe('Vigie', () => {
     ]);
   });
 
-  it('chaque compteur porte son intitulé, le tableau des ticks son nom et sa durée', async () => {
+  // Chaque rendu de la Vigie (une trentaine de tuiles, le tableau des ticks) se paie : le test du fuseau en
+  // rendait quinze, et mesurait jusqu'à 3,1 s sous charge (5,2 s en `ci`). Chaque test en rend peu : la pire
+  // mesure sous charge est de 0,8 s.
+  /** Valeur (`dd`) de la tuile qui porte `label`, une fois la Vigie rendue. */
+  const figure = async (label: string) =>
+    (await screen.findByText(label)).parentElement?.querySelector('dd')?.textContent;
+
+  it('chaque compteur porte son intitulé et sa valeur', async () => {
     adminGet.mockResolvedValue({ ok: true, data: VIGIE });
     render(<Vigie accessToken="token" />);
-    const figure = async (label: string) =>
-      (await screen.findByText(label)).parentElement?.querySelector('dd')?.textContent;
     expect(await figure('Commandes des joueurs réussies (24 h)')).toBe('300');
     expect(await figure('Commandes des joueurs refusées (24 h)')).toBe('41');
     expect(await figure('Commandes des joueurs en panne (24 h)')).toBe('7');
@@ -155,7 +160,21 @@ describe('Vigie', () => {
     expect(await figure('Lectures du back-office (24 h)')).toBe('58');
     expect(await figure('Double validation des paramètres')).toBe('Exigée');
     expect(screen.queryByText(/^Double validation levée/)).toBeNull();
-    // Sans configuration en vigueur lisible, le compte des voyages est inconnu ; API antérieure : absent.
+  });
+
+  it('le tableau des ticks a son nom et sa durée', async () => {
+    adminGet.mockResolvedValue({ ok: true, data: VIGIE });
+    render(<Vigie accessToken="token" />);
+    const table = await screen.findByRole('table', { name: 'Dernières exécutions de tick' });
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map((cell) => cell.textContent);
+    expect(headers).toEqual(['Heure', 'Monde', 'Tick', 'État', 'Durée', 'Erreur']);
+    expect(within(table).getByText('120 ms')).toBeTruthy();
+    expect(within(table).getByText('Joué')).toBeTruthy();
+  });
+
+  it('voyages en retard : sans configuration lisible, le compte est inconnu ; API antérieure, absent', async () => {
     for (const [voyagesOverdue, shown] of [
       [null, 'Inconnu (aucune configuration en vigueur lisible)'],
       [undefined, undefined],
@@ -170,8 +189,10 @@ describe('Vigie', () => {
           ?.parentElement?.querySelector('dd')?.textContent,
       ).toBe(shown);
     }
+  });
+
+  it('double validation des paramètres : levée par le réglage de test, inconnue sinon, jamais « Exigée » à tort', async () => {
     // Réglage d'un monde de test actif sur l'API : la Vigie le montre.
-    cleanup();
     adminGet.mockResolvedValue({ ok: true, data: { ...VIGIE, selfReviewAllowed: true } });
     render(<Vigie accessToken="token" />);
     expect(await figure('Double validation des paramètres')).toBe('Levée (réglage de test)');
@@ -188,100 +209,99 @@ describe('Vigie', () => {
       );
       expect(screen.queryByText(/^Double validation levée/)).toBeNull();
     }
-    const table = screen.getByRole('table', { name: 'Dernières exécutions de tick' });
-    const headers = within(table)
-      .getAllByRole('columnheader')
-      .map((cell) => cell.textContent);
-    expect(headers).toEqual(['Heure', 'Monde', 'Tick', 'État', 'Durée', 'Erreur']);
-    expect(within(table).getByText('120 ms')).toBeTruthy();
-    expect(within(table).getByText('Joué')).toBeTruthy();
   });
 
-  it('dit le fuseau en vigueur de tous les mondes, et alerte s’il est inconnu de la base, en fr et en en', async () => {
+  describe('fuseau en vigueur de tous les mondes', () => {
     const show = async (clock: unknown) => {
       cleanup();
       adminGet.mockResolvedValue({ ok: true, data: { ...VIGIE, clock } });
       render(<Vigie accessToken="token" />);
       await screen.findByText(i18n.t('vigie.houses'));
     };
-    const figure = (label: string) =>
+    const tileOf = (label: string) =>
       screen.getByText(label).parentElement?.querySelector('dd')?.textContent;
     // Les alertes de la Vigie sont annoncées (`role="alert"`) : lues par leur rôle, dans l'ordre.
     const alerts = () => screen.queryAllByRole('alert').map((alert) => alert.textContent);
     const tile = 'Fuseau en vigueur (tous les mondes)';
+    const unknown = { timezone: 'US/Pacific-New', knownToDatabase: false, worlds: 1234 };
     const unknownFr =
-      'Fuseau en vigueur inconnu de la base : US/Pacific-New. Il vaut pour tous les mondes (1\u202f234) : ' +
+      'Fuseau en vigueur inconnu de la base : US/Pacific-New. Il vaut pour tous les mondes (1 234) : ' +
       "les comptes des maisons n'y ont plus ni jour de jeu ni saison. Il faut rendre ce fuseau à " +
       'PostgreSQL, sur le serveur (spécification 03).';
     const invalidFr =
       "La configuration en vigueur ne respecte plus le schéma : l'API et le moteur ne peuvent pas la " +
       "charger. Son fuseau est lu tel qu'enregistré.";
 
-    // Fuseau connu : nommé, sans alerte.
-    await show(VIGIE.clock);
-    expect(figure(tile)).toBe('Europe/Paris');
-    expect(alerts()).toEqual([]);
-    // Fuseau sorti de la base : la tuile le nomme, l'alerte dit sa portée et ce qu'il faut faire.
-    const unknown = { timezone: 'US/Pacific-New', knownToDatabase: false, worlds: 1234 };
-    await show(unknown);
-    expect(figure(tile)).toBe('US/Pacific-New (inconnu de la base)');
-    expect(alerts()).toEqual([unknownFr]);
-    // Un nom long ne déborde pas de sa tuile ni de l'alerte.
-    expect(screen.getByRole('alert').classList).toContain('wrap-anywhere');
-    expect(screen.getByText(/\(inconnu de la base\)$/).classList).toContain('wrap-anywhere');
-    // Aucun monde : jamais « tous les mondes (0) ».
-    await show({ ...unknown, worlds: 0 });
-    expect(alerts()).toEqual([
-      "Fuseau en vigueur inconnu de la base : US/Pacific-New. Aucun monde n'existe encore, mais les " +
-        "comptes des maisons de tout monde créé n'auraient ni jour de jeu ni saison. Il faut rendre ce " +
-        'fuseau à PostgreSQL, sur le serveur (spécification 03).',
-    ]);
-    // Version en vigueur hors du schéma : dite telle, fuseau lu tel qu'enregistré, ou absent.
-    await show({ ...unknown, invalidConfig: true });
-    expect(alerts()).toEqual([invalidFr, unknownFr]);
-    await show({ ...VIGIE.clock, invalidConfig: true });
-    expect(figure(tile)).toBe('Europe/Paris');
-    expect(alerts()).toEqual([invalidFr]);
-    await show({ timezone: null, knownToDatabase: null, worlds: 2, invalidConfig: true });
-    expect(figure(tile)).toBe('Absent de la configuration en vigueur');
-    expect(alerts()).toEqual([invalidFr]);
-    // Sans configuration en vigueur ; API antérieure au champ : rien à sa place.
-    await show(null);
-    expect(figure(tile)).toBe('Aucune configuration en vigueur');
-    expect(alerts()).toEqual([]);
-    await show(undefined);
-    expect(screen.queryByText(tile)).toBeNull();
-
-    await i18n.changeLanguage('en');
-    try {
-      const tileEn = 'Time zone in force (all worlds)';
+    it('dit le fuseau connu sans alerte, et alerte s’il est inconnu de la base, sur tous les mondes ou sur aucun', async () => {
+      // Fuseau connu : nommé, sans alerte.
       await show(VIGIE.clock);
-      expect(figure(tileEn)).toBe('Europe/Paris');
+      expect(tileOf(tile)).toBe('Europe/Paris');
       expect(alerts()).toEqual([]);
+      // Fuseau sorti de la base : la tuile le nomme, l'alerte dit sa portée et ce qu'il faut faire.
       await show(unknown);
-      expect(figure(tileEn)).toBe('US/Pacific-New (unknown to the database)');
-      expect(alerts()).toEqual([
-        'Time zone in force unknown to the database: US/Pacific-New. It applies to every world ' +
-          '(1,234): house accounts there no longer have a game day or season. This time zone must ' +
-          'be given back to PostgreSQL, on the server (specification 03).',
-      ]);
+      expect(tileOf(tile)).toBe('US/Pacific-New (inconnu de la base)');
+      expect(alerts()).toEqual([unknownFr]);
+      // Un nom long ne déborde pas de sa tuile ni de l'alerte.
+      expect(screen.getByRole('alert').classList).toContain('wrap-anywhere');
+      expect(screen.getByText(/\(inconnu de la base\)$/).classList).toContain('wrap-anywhere');
+      // Aucun monde : jamais « tous les mondes (0) ».
       await show({ ...unknown, worlds: 0 });
       expect(alerts()).toEqual([
-        'Time zone in force unknown to the database: US/Pacific-New. No world exists yet, but house ' +
-          'accounts in any world created would have no game day or season. This time zone must be ' +
-          'given back to PostgreSQL, on the server (specification 03).',
+        "Fuseau en vigueur inconnu de la base : US/Pacific-New. Aucun monde n'existe encore, mais les " +
+          "comptes des maisons de tout monde créé n'auraient ni jour de jeu ni saison. Il faut rendre ce " +
+          'fuseau à PostgreSQL, sur le serveur (spécification 03).',
       ]);
+    });
+
+    it('version en vigueur hors du schéma : dite telle, fuseau lu tel qu’enregistré, ou absent ; sans version, rien', async () => {
+      await show({ ...unknown, invalidConfig: true });
+      expect(alerts()).toEqual([invalidFr, unknownFr]);
+      await show({ ...VIGIE.clock, invalidConfig: true });
+      expect(tileOf(tile)).toBe('Europe/Paris');
+      expect(alerts()).toEqual([invalidFr]);
       await show({ timezone: null, knownToDatabase: null, worlds: 2, invalidConfig: true });
-      expect(figure(tileEn)).toBe('Missing from the configuration in force');
-      expect(alerts()).toEqual([
-        'The configuration in force no longer matches the schema: the API and the engine cannot ' +
-          'load it. Its time zone is read as stored.',
-      ]);
+      expect(tileOf(tile)).toBe('Absent de la configuration en vigueur');
+      expect(alerts()).toEqual([invalidFr]);
+      // Sans configuration en vigueur ; API antérieure au champ : rien à sa place.
       await show(null);
-      expect(figure(tileEn)).toBe('No configuration in force');
-    } finally {
-      await i18n.changeLanguage('fr');
-    }
+      expect(tileOf(tile)).toBe('Aucune configuration en vigueur');
+      expect(alerts()).toEqual([]);
+      await show(undefined);
+      expect(screen.queryByText(tile)).toBeNull();
+    });
+
+    it('en anglais : les mêmes états, dits dans la langue de l’interface', async () => {
+      await i18n.changeLanguage('en');
+      try {
+        const tileEn = 'Time zone in force (all worlds)';
+        await show(VIGIE.clock);
+        expect(tileOf(tileEn)).toBe('Europe/Paris');
+        expect(alerts()).toEqual([]);
+        await show(unknown);
+        expect(tileOf(tileEn)).toBe('US/Pacific-New (unknown to the database)');
+        expect(alerts()).toEqual([
+          'Time zone in force unknown to the database: US/Pacific-New. It applies to every world ' +
+            '(1,234): house accounts there no longer have a game day or season. This time zone must ' +
+            'be given back to PostgreSQL, on the server (specification 03).',
+        ]);
+        await show({ ...unknown, worlds: 0 });
+        expect(alerts()).toEqual([
+          'Time zone in force unknown to the database: US/Pacific-New. No world exists yet, but house ' +
+            'accounts in any world created would have no game day or season. This time zone must be ' +
+            'given back to PostgreSQL, on the server (specification 03).',
+        ]);
+        await show({ timezone: null, knownToDatabase: null, worlds: 2, invalidConfig: true });
+        expect(tileOf(tileEn)).toBe('Missing from the configuration in force');
+        expect(alerts()).toEqual([
+          'The configuration in force no longer matches the schema: the API and the engine cannot ' +
+            'load it. Its time zone is read as stored.',
+        ]);
+        await show(null);
+        expect(tileOf(tileEn)).toBe('No configuration in force');
+      } finally {
+        await i18n.changeLanguage('fr');
+      }
+    });
   });
 
   it('le tableau des ticks se trie au clavier par sa durée, et le tri est annoncé', async () => {

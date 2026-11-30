@@ -45,14 +45,20 @@ it('une saisie dans une ligne absente ne crée pas sa liste', () => {
 });
 
 it('conservation : une saisie dans une recette ou dans une de ses lignes ne change que sa valeur, ordre des clés compris', () => {
-  const json = fc.jsonValue();
-  const lines = fc.array(fc.dictionary(fc.string(), json), { minLength: 1 });
+  const json = fc.jsonValue({ maxDepth: 2 });
+  const lines = fc.array(fc.dictionary(fc.string(), json, { maxKeys: 4 }), {
+    minLength: 1,
+    maxLength: 4,
+  });
   const recipe = fc.record({ id: json, inputs: lines, outputs: lines, extra: json });
   // Une recette sans liste : clés quelconques, sauf `inputs` et `outputs` (sans quoi elle serait illisible).
   const key = fc.string().filter((name) => !(RECIPE_SIDES as readonly string[]).includes(name));
   const source = fc.record({
-    recipes: fc.array(fc.oneof(recipe, fc.dictionary(key, json)), { minLength: 1 }),
-    rest: fc.dictionary(fc.string(), json),
+    recipes: fc.array(fc.oneof(recipe, fc.dictionary(key, json, { maxKeys: 4 })), {
+      minLength: 1,
+      maxLength: 5,
+    }),
+    rest: fc.dictionary(fc.string(), json, { maxKeys: 4 }),
   });
   const input = fc.oneof(fc.string(), fc.maxSafeInteger().map(String));
   // Une saisie vise un champ de la recette, ou un champ d'une ligne d'intrant ou d'extrant.

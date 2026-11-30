@@ -187,6 +187,9 @@ describe('prix envoyés par la carte des sites', () => {
     expect(screen.queryByRole('button', { name: /^Relancer/ })).toBeNull();
   });
 
+  // Même délai de 30 s : deux affichages de l'écran et trois relances. Seul : 0,3 à 0,5 s ; sous charge (huit boucles
+  // sur 4 cœurs) : 2,3 à 2,8 s ; `pnpm test` en entier sur une machine partagée (charge 22 sur 4 cœurs) : 6,0 s,
+  // au-delà des 5 s par défaut.
   it('relance : le prix affiché, puis le même sous la clé en attente ; après « prix changé », le nouveau sous une clé neuve', async () => {
     api.restartSite.mockResolvedValueOnce(LOST).mockResolvedValueOnce(CHANGED);
     api.restartSite.mockResolvedValue(LOST);
@@ -209,8 +212,13 @@ describe('prix envoyés par la carte des sites', () => {
     expect([first?.price, second?.price, third?.price]).toEqual([30, 30, 36]);
     expect(second?.key).toBe(first?.key);
     expect(third?.key).not.toBe(first?.key);
-  });
+  }, 30_000);
 
+  // Délai de 30 s : trois passages par la feuille (ouverture, choix, récapitulatif, confirmation), rendus en mode
+  // développement de React dans jsdom (profil : 0,95 s de rendu et 0,35 s de requêtes par rôle sur 1,5 s). Seul :
+  // 1,2 à 1,4 s. Sous charge (les suites de `admin`, `web` et `sim` en parallèle, huit boucles occupant les 4
+  // cœurs) : 4,2 à 4,8 s ; `pnpm test` en entier sur une machine partagée (charge 22 sur 4 cœurs) : 11,0 s.
+  // Le délai par défaut de 5 s est trop juste, 30 s laissent près de trois fois la pire mesure.
   it('acquisition : de même, au prix d’acquisition affiché', async () => {
     api.acquireSite.mockResolvedValueOnce(LOST).mockResolvedValueOnce(CHANGED);
     api.acquireSite.mockResolvedValue(LOST);
@@ -239,5 +247,5 @@ describe('prix envoyés par la carte des sites', () => {
     expect([first?.price, second?.price, third?.price]).toEqual([600, 600, 660]);
     expect(second?.key).toBe(first?.key);
     expect(third?.key).not.toBe(first?.key);
-  });
+  }, 30_000);
 });
