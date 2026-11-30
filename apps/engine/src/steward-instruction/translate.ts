@@ -69,7 +69,11 @@ export interface WrittenNumbers {
   prices: WrittenPrice[];
   /** Nombres entiers écrits sans unité de monnaie : les quantités possibles. */
   quantities: Set<number>;
-  /** Un nombre décimal (« 12,5 ») ou un prix composé (« 1 drachme 3 oboles ») : la consigne est ambiguë. */
+  /**
+   * Un nombre décimal (« 12,5 »), un prix composé (« 1 drachme, 3 oboles »), un mot de monnaie sans nombre en
+   * chiffres (« une drachme »), un nombre joint à un autre par un signe (« 1/2 », « 12e3 », « 2-3 ») ou un mot qui en
+   * change la valeur (« ½ », « et demie », « mille ») : la consigne est ambiguë.
+   */
   ambiguous: boolean;
 }
 
@@ -77,35 +81,60 @@ export interface WrittenNumbers {
 // un autre nombre ; sa partie décimale éventuelle ; son unité de monnaie éventuelle, mot entier.
 const WRITTEN = new RegExp(
   String.raw`(?<![\d.,])(\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)|\d+)([.,]\d+)?` +
-    String.raw`(?:\s*(?:(drachm(?:es?|as?|ae))|(obol(?:es?|s)?))(?!\p{L}))?`,
+    String.raw`(?:\s*(?:(drachm(?:es?|as?|ae|s)?)|(obol(?:es?|s)?))(?!\p{L}))?`,
   'giu',
+);
+// Ce qui peut séparer les deux parts d'un même prix : des signes et des mots de liaison, sans aucun autre mot.
+const JOINT = new RegExp(
+  String.raw`^(?:[^\p{L}]|(?<!\p{L})(?:et|and|plus|ou|or|puis|then|avec|with|en|de|du|des|a|à|of)(?!\p{L}))*$`,
+  'iu',
+);
+// Un nombre joint à un autre par un signe (fraction, exposant, opération, intervalle, séparateur de milliers autre
+// qu'une espace), un nombre collé après un point ou une virgule hors d'un nombre (« drachmes,40 », « .5 »), que
+// `WRITTEN` ne lit pas, ou une fraction écrite en un seul signe : le code n'en lirait qu'un fragment.
+const JOINED =
+  /\d\s*[/\u2044\u2215\u00f7\u00d7xX*^+\u2212]\s*\d|\d['\u2019_\u2010-\u2015-]\d|\d[eE][+-]?\d|(?<!\d)[.,]\d|[\u00bc-\u00be\u2150-\u215f\u2189]/u;
+// Un mot de monnaie : radical de la drachme, de l'obole, du talent, ou abréviation « dr », « drs », « ob ». Il n'est sûr que comme
+// unité d'un nombre écrit en chiffres (« une drachme et 3 oboles », « 2 drachmes et trois oboles » : ambiguës).
+const CURRENCY = /drachm|obol|talent|(?<!\p{L})(?:dr|drs|ob)(?!\p{L})/giu;
+// Un mot qui change la valeur d'un nombre écrit à côté : fraction (« demi », « moitié », « un cinquième », « half »),
+// pourcentage (« % », « pour cent »), ou multiple (« cent », « mille », « douzaine », « double », « paire », « twice »).
+const NUMBER_WORD = new RegExp(
+  String.raw`%|(?<!\p{L})(?:demi|moiti|quart|tiers|cinqui|sixi|septi|huiti|neuvi|dixi|half|halv|third|fifth|` +
+    String.raw`sixth|seventh|eighth|ninth|tenth|percent|cent|mille(?!\p{L})|millier|million|milliard|thousand|` +
+    String.raw`billion|hundred|douzaine|dozen|double|triple|twice|paire(?!\p{L})|pair(?!\p{L}))`,
+  'iu',
 );
 
 /**
  * Lit les nombres d'une consigne. Un nombre écrit en lettres n'en est pas un ; un nombre suivi d'une unité de
- * monnaie est un prix, et seulement un prix. Une partie décimale, ou des drachmes suivies d'oboles (« 1 drachme
- * 3 oboles », « 1 drachme et 3 oboles »), rendent la consigne ambiguë : la grammaire ne porte qu'un prix entier
- * dans une seule unité.
+ * monnaie est un prix, et seulement un prix. La grammaire ne porte qu'un prix entier dans une seule unité : rendent
+ * la consigne ambiguë une partie décimale, deux prix d'unités différentes que seuls des signes ou des mots de liaison
+ * séparent (« 1 drachme 3 oboles », « 2 drachmes, 3 oboles », « 2 drachmes + 3 oboles »), un mot de monnaie qui
+ * n'est pas l'unité d'un nombre en chiffres (`CURRENCY`), un nombre joint à un autre par un signe (`JOINED`) et un
+ * mot qui change la valeur d'un nombre (`NUMBER_WORD`). Dans le doute, la consigne est ambiguë.
  */
 export function readNumbers(text: string): WrittenNumbers {
   const read: WrittenNumbers = { prices: [], quantities: new Set(), ambiguous: false };
+  if (JOINED.test(text)) read.ambiguous = true;
+  if (NUMBER_WORD.test(text)) read.ambiguous = true;
+  const units = new Set<number>();
   let previous: { unit: WrittenPrice['unit'] | null; end: number } | null = null;
   for (const match of text.matchAll(WRITTEN)) {
     const [whole, digits = '', decimals, drachma, obol] = match;
     const amount = Number(digits.replace(/\D/g, ''));
     const unit = drachma ? 'drachma' : obol ? 'obol' : null;
+    const unitWord = drachma ?? obol;
+    if (unitWord) units.add(match.index + whole.length - unitWord.length);
     if (decimals) read.ambiguous = true;
     else if (unit) read.prices.push({ amount, unit });
     else read.quantities.add(amount);
     const between = previous ? text.slice(previous.end, match.index) : '';
-    if (
-      previous?.unit === 'drachma' &&
-      unit === 'obol' &&
-      /^\s*(?:(?:et|and)\s+)?$/iu.test(between)
-    )
+    if (previous?.unit && unit && previous.unit !== unit && JOINT.test(between))
       read.ambiguous = true;
     previous = { unit, end: match.index + whole.length };
   }
+  for (const word of text.matchAll(CURRENCY)) if (!units.has(word.index)) read.ambiguous = true;
   return read;
 }
 
@@ -116,6 +145,12 @@ export function readNumbers(text: string): WrittenNumbers {
 export function refusalBeforeCall(text: string): StewardProposalRefusal | null {
   return readNumbers(text).ambiguous ? 'AMBIGUOUS' : null;
 }
+
+// Une consigne qui dit de ne rien garder (« sans rien garder », « keep nothing »).
+const NOTHING = /(?<!\p{L})(?:rien|aucune?|nothing|none|z[eé]ro)(?!\p{L})/iu;
+// Une consigne qui parle de garder une part du stock (« en gardant », « sauf », « keep », « hold »…).
+const KEEPING =
+  /(?<!\p{L})(?:gard|conserv|r[eé]serv|sauf|hormis|except|laiss|keep|kept|retain|hold|held|leav)/iu;
 
 const price: z.ZodType<WrittenPrice> = z.strictObject({
   amount: z.number().int().positive(),
@@ -144,7 +179,9 @@ const answer = z.union([
 /**
  * Schéma de la réponse, propre à une consigne et à un site : il rejette toute sorte hors de la grammaire, tout bien
  * inconnu, tout rachat qui ne vise pas un intrant du site, tout prix qui n'est pas écrit tel quel dans la consigne
- * (nombre et unité), toute quantité absente de la consigne, et ce que `stewardRulesSchema` refuse (bornes,
+ * (nombre et unité), toute quantité absente de la consigne, toute réponse qui laisse un prix écrit sans règle, toute
+ * réserve de 0 quand une quantité écrite n'est employée par aucune règle ou quand la consigne parle de garder
+ * (`KEEPING`) sans écrire de quantité ni dire de ne rien garder (`NOTHING`), et ce que `stewardRulesSchema` refuse (bornes,
  * doublons) ; il convertit les prix en oboles. Une consigne ambiguë par ses nombres est refusée quoi que le modèle
  * réponde. Un prix écrit sans unité ne se distingue pas d'une quantité : aucune règle ne peut le porter.
  */
@@ -162,6 +199,22 @@ export function translationSchema(text: string, site: StewardSite): z.ZodType<Tr
       return z.NEVER;
     };
     if (value.rules.length > site.maxRules) return issue('too many rules');
+    // Chaque prix écrit sert à une règle : sinon le modèle a choisi un prix parmi d'autres (« 2 drachmes moins
+    // 1 obole »). Une réserve de 0 ne peut manquer que si chaque quantité écrite sert à une règle, et si la consigne
+    // qui parle de garder sans écrire de quantité dit de ne rien garder (« sans rien garder »).
+    const priced = value.rules.flatMap((rule) => (rule.kind === 'collect' ? [] : [rule.price]));
+    if (
+      !written.prices.every((w) => priced.some((p) => p.amount === w.amount && p.unit === w.unit))
+    )
+      return issue('a price written in the instruction left out');
+    const used = new Set(
+      value.rules.flatMap((rule) =>
+        rule.kind === 'sell' ? [rule.keep] : rule.kind === 'buy' ? [rule.target] : [],
+      ),
+    );
+    const unread = [...written.quantities].some((quantity) => !used.has(quantity));
+    const keepWritten =
+      unread || (KEEPING.test(text) && written.quantities.size === 0 && !NOTHING.test(text));
     const rules: StewardRule[] = [];
     for (const rule of value.rules) {
       if (rule.kind === 'collect') {
@@ -174,6 +227,8 @@ export function translationSchema(text: string, site: StewardSite): z.ZodType<Tr
       if (!isWritten(rule.price)) return issue('a price not written as such in the instruction');
       if (!(written.quantities.has(units) || units === 0))
         return issue('a quantity absent from the instruction');
+      if (rule.kind === 'sell' && units === 0 && keepWritten)
+        return issue('a reserve written in the instruction left out');
       rules.push(
         rule.kind === 'sell'
           ? {
