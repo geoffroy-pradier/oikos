@@ -96,8 +96,8 @@ export const adminBuyBackGood = defineCommand({
         'Some of this good secures bank loans: it is bought back once they are repaid.';
       return { ok: false, error: { code: 'GOOD_PLEDGED', message } };
     }
-    // Une cargaison en mer est sortie du stock au départ et y revient à l'arrivée (#1093) : rachetée sans
-    // elle, elle rendrait à l'arrivée un stock qu'aucune version ne pourrait plus retirer. Refus avant toute
+    // Une cargaison en mer est sortie du stock au départ et y revient à l'arrivée (#1093) : si le bien était
+    // racheté sans elle, elle rendrait à l'arrivée un stock qu'aucune version ne pourrait plus retirer. Refus avant toute
     // écriture, lu sous le verrou d'agora des mondes où elle était, que le départ et l'arrivée prennent.
     const atSea = await trx
       .selectFrom('game.voyage_cargo')

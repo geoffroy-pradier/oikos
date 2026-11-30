@@ -21,7 +21,7 @@ Chaque maison concernée reçoit un événement de domaine `GoodBoughtBack` (bie
 La commande porte les totaux qu'Olympe a montrés (maisons, unités, ordres annulés, oboles) : si l'état du monde n'est plus celui-là (ordre placé, récolte, rachat déjà fait), elle est refusée sans rien faire (`BUYBACK_CHANGED`), comme un prix changé.
 Décision (#728) : un bien dont du stock garantit un prêt de banque non remboursé ne se rachète pas, et donc ne se retire pas, tant que son gage n'est pas libéré ; la commande est refusée sans rien faire (`GOOD_PLEDGED`).
 Décision (#1093) : de même, tant que du bien est en mer, sur un voyage pas encore arrivé, la commande est refusée sans rien faire (`GOOD_AT_SEA`).
-Rachetée sans cette cargaison, le bien reviendrait au stock à l'arrivée, invendable sous une version qui le retire et bloquant toute version suivante qui le retire aussi : on rachète après l'arrivée.
+Si le bien était racheté pendant le voyage, sa cargaison reviendrait au stock à l'arrivée, invendable sous une version qui le retire et bloquant toute version suivante qui le retire aussi : on rachète après l'arrivée.
 Dans les comptes de la maison (4.1), son paiement tombe parmi les autres flux, hors exploitation : ce n'est ni une vente à l'agora ni une dotation.
 Le rachat ne convertit le bien en aucun autre, et n'est pas annoncé dans la chronique.
 Le contrôle porte sur l'état du monde au moment de la programmation : ce qui est acquis entre elle et la clôture (production, achat) n'est pas rattrapé.
