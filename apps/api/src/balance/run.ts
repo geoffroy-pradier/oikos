@@ -28,6 +28,7 @@ import {
   carrierMorning,
   carrierStep,
   newVoyageCosts,
+  liturgiesPaid,
   shipUpkeepDue,
   tradeStockValue,
   type Carrier,
@@ -166,7 +167,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
   let measuredFrom = new Date(0);
   /** Trésorerie de chaque armateur à la fin de chaque jour de jeu, dans l'ordre de `carriers` (mise en route comprise). */
   const carrierCash: number[][] = [];
-  /** Trésorerie et marchandise de négoce de chaque armateur à la fin de chaque jour de jeu (`tradeStockValue`, #1058). */
+  /** Fortune de négoce de chaque armateur à la fin de chaque jour de jeu : trésorerie, marchandise de négoce (`tradeStockValue`) et liturgies versées (`liturgiesPaid`, #1058). */
   const carrierWorth: number[][] = [];
   /** Monnaie en circulation à la fin de la mise en route, par cité et pour le monde : la base des jours mesurés. */
   let supplyBefore: Record<string, number> = {};
@@ -253,7 +254,9 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
       await Promise.all(
         carriers.map(
           async (carrier, index) =>
-            (carrierCash.at(-1)?.[index] ?? 0) + (await tradeStockValue(carrier)),
+            (carrierCash.at(-1)?.[index] ?? 0) +
+            (await tradeStockValue(carrier)) +
+            (await liturgiesPaid(carrier)),
         ),
       ),
     );

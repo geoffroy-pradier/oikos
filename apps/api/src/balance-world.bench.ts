@@ -312,8 +312,8 @@ it(
     });
 
     // Le rôle d'armateur ne perd pas d'argent en moyenne (#1026) : sur les dix derniers jours mesurés, la fortune de négoce
-    // d'un armateur (trésorerie et marchandise au prix de référence, hors récolte invendable de son site, #1058) ne
-    // baisse pas, en moyenne. La trésorerie seule varie de centaines d'oboles par jour selon le stock du soir : la
+    // d'un armateur (trésorerie et marchandise au prix de référence, hors récolte invendable de son site, liturgies
+    // versées remises en compte : un devoir civique n'est pas une perte de négoce, #1058) ne baisse pas, en moyenne. La trésorerie seule varie de centaines d'oboles par jour selon le stock du soir : la
     // fortune est la mesure juste du gain, pas une borne plus lâche. La trésorerie reste publiée dans le rapport.
     expect(
       carrierWorthPerDay,

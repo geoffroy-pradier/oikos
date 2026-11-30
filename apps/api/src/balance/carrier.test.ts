@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { referenceOf } from './city';
-import { shouldDepart, tradeValueOf } from './carrier';
+import { deliversTo, shouldDepart, stockTarget, tradeValueOf } from './carrier';
 
 /*
  * Fortune de négoce de l'armateur et règle de départ du navire (#1058).
@@ -29,8 +29,24 @@ describe('valeur de la marchandise de négoce', () => {
   });
 });
 
+describe('cité où l’armateur est attendu avec une cargaison', () => {
+  const deliver = new Map([
+    ['halos', new Map([['wheat', 1]])],
+    ['elaia', new Map<string, number>()],
+  ]);
+
+  it('est vraie quand l’armateur y livre au moins un bien', () => {
+    expect(deliversTo(deliver, 'halos')).toBe(true);
+  });
+
+  it('est fausse quand il n’y livre rien, ou qu’il n’y va pas', () => {
+    expect(deliversTo(deliver, 'elaia')).toBe(false);
+    expect(deliversTo(deliver, 'kalliste')).toBe(false);
+  });
+});
+
 describe('règle de départ du navire', () => {
-  const ship = { capacityUnits: 100, waitedHours: 0, waitedAtOtherEnd: true };
+  const ship = { capacityUnits: 100, waitedHours: 0, otherEndExpectsCargo: true };
 
   it('part dès que la cargaison remplit la moitié de la soute, sans attendre', () => {
     expect(shouldDepart({ ...ship, cargoUnits: 50 })).toBe(true);
@@ -47,11 +63,28 @@ describe('règle de départ du navire', () => {
   });
 
   it('part à vide, le délai passé, quand l’autre bout n’attend rien', () => {
-    expect(shouldDepart({ ...ship, cargoUnits: 0, waitedHours: 8, waitedAtOtherEnd: false })).toBe(
-      true,
-    );
-    expect(shouldDepart({ ...ship, cargoUnits: 0, waitedHours: 7, waitedAtOtherEnd: false })).toBe(
-      false,
-    );
+    expect(
+      shouldDepart({ ...ship, cargoUnits: 0, waitedHours: 8, otherEndExpectsCargo: false }),
+    ).toBe(true);
+    expect(
+      shouldDepart({ ...ship, cargoUnits: 0, waitedHours: 7, otherEndExpectsCargo: false }),
+    ).toBe(false);
+  });
+});
+
+describe('stock visé à l’arrivée', () => {
+  it('compte deux jours de demande, sans traversée', () => {
+    expect(stockTarget(1, 500, 0)).toBe(1_000);
+    expect(stockTarget(0.25, 500, 0)).toBe(250);
+  });
+
+  it('ajoute ce que la cité consomme pendant la traversée', () => {
+    expect(stockTarget(1, 480, 12)).toBe(1_200);
+    expect(stockTarget(0.25, 480, 12)).toBe(300);
+    expect(stockTarget(0.25, 480, 12)).toBeGreaterThan(stockTarget(0.25, 480, 4));
+  });
+
+  it('ne vise rien pour un bien que la cité ne demande pas', () => {
+    expect(stockTarget(0.5, 0, 9)).toBe(0);
   });
 });

@@ -35,6 +35,7 @@ import { stewardPrice } from './steward';
 const SHIP_CLASS = 'coaster';
 /** Stock visé à chaque bout, en jours de la demande de la cité (part de l'armateur). */
 const TARGET_DAYS = 2;
+const HOURS_PER_DAY = 24;
 /**
  * Prix de vente affiché, en multiple de la référence, des biens qui ne se vendent pas à leur référence. Le vin, rare
  * hors de Kallistè, se vend 52 oboles : le budget d'un tick des PNJ d'une cité à sa population de départ en paie un
@@ -128,6 +129,23 @@ export async function tradeStockValue(carrier: Carrier) {
     .execute();
   return tradeValueOf([...held, ...sea], goods);
 }
+/**
+ * Monnaie que l'armateur a versée pour ses liturgies, en oboles (#1058). Une liturgie est un devoir civique, tiré sur
+ * les maisons les plus riches : une seule, de quelque 9 500 oboles, tombée sur un armateur dans les dix derniers
+ * jours mesurés faisait baisser sa fortune de 600 oboles par jour sans qu'il ait perdu au négoce. La fortune de négoce
+ * du banc la remet donc en compte.
+ */
+export async function liturgiesPaid(carrier: Carrier) {
+  const paid = await carrier.home.db
+    .selectFrom('game.ledger_lines as l')
+    .innerJoin('game.accounts as a', 'a.id', 'l.account_id')
+    .innerJoin('game.ledger_entries as e', 'e.id', 'l.entry_id')
+    .select((eb) => eb.fn.sum<string | null>('l.amount').as('paid'))
+    .where('a.house_id', '=', carrier.houseId)
+    .where('e.kind', '=', 'liturgy.perform')
+    .executeTakeFirst();
+  return -Number(paid?.paid ?? 0);
+}
 /** Valeur au prix de référence des lignes de stock dont le bien est dans `goods` (pure : `tradeStockValue` y lit la base). */
 export const tradeValueOf = (
   rows: { good_id: string; quantity: number | string }[],
@@ -137,19 +155,23 @@ export const tradeValueOf = (
     .filter((row) => goods.has(row.good_id))
     .reduce((sum, row) => sum + Number(row.quantity) * referenceOf(row.good_id), 0);
 
+/** Vrai si l'armateur livre au moins un bien dans la cité `cityId` : il y est attendu avec une cargaison (#1058). */
+export const deliversTo = (deliver: Carrier['deliver'], cityId: string) =>
+  (deliver.get(cityId)?.size ?? 0) > 0;
+
 /**
  * Le navire part quand sa cargaison remplit la moitié de la soute, ou après `MAX_WAIT_HOURS` d'attente ; passé ce
- * délai, il ne part sur lest que si l'autre bout n'attend rien de lui (#1058) : un départ à vide coûte autant qu'un
- * départ plein, et ne rapporte rien quand une cargaison est attendue là-bas.
+ * délai, il ne part sur lest que si l'autre bout n'attend rien de lui (`otherEndExpectsCargo`, #1058) : un départ à
+ * vide coûte autant qu'un départ plein, et ne rapporte rien quand une cargaison est attendue là-bas.
  */
 export const shouldDepart = (input: {
   cargoUnits: number;
   capacityUnits: number;
   waitedHours: number;
-  waitedAtOtherEnd: boolean;
+  otherEndExpectsCargo: boolean;
 }) =>
   input.cargoUnits * LOAD_SHARE >= input.capacityUnits ||
-  (input.waitedHours > MAX_WAIT_HOURS && (input.cargoUnits > 0 || !input.waitedAtOtherEnd));
+  (input.waitedHours > MAX_WAIT_HOURS && (input.cargoUnits > 0 || !input.otherEndExpectsCargo));
 
 /** Ordres ouverts de l'armateur dans une cité, annulés (d'un côté seulement si `side` est donné). */
 async function cancelIn(city: City, carrier: Carrier, side?: 'buy' | 'sell') {
@@ -244,19 +266,34 @@ async function depart(carrier: Carrier, from: City, to: City, cargo: CargoLine[]
 }
 
 /**
- * Ce que l'armateur doit porter à `target`, par bien : sa part de `TARGET_DAYS` jours de la demande de la cité, moins
- * son stock déjà sur place, en vente ou non.
+ * Stock que l'armateur vise à son arrivée dans une cité, pour sa part `share` de la demande quotidienne `dailyDemand` :
+ * `TARGET_DAYS` jours de demande, plus ce que la cité consomme pendant la traversée, `tripHours` heures (#1058). Sans
+ * cette avance, le stock du quai à l'arrivée est celui de la décision moins la consommation de la traversée : à neuf heures
+ * de mer, Halos tombait à zéro quelques heures avant chaque navire.
  */
-async function needsOf(carrier: Carrier, target: City, demandOf: Demand) {
+export const stockTarget = (share: number, dailyDemand: number, tripHours: number) =>
+  Math.ceil(share * dailyDemand * (TARGET_DAYS + tripHours / HOURS_PER_DAY));
+
+/** Durée de la traversée de `from` à `to`, par l'escale s'il y en a une, en heures de la configuration (4.6). */
+function tripHours(carrier: Carrier, from: City, to: City) {
+  const legs = carrier.via
+    ? [[from, carrier.via] as const, [carrier.via, to] as const]
+    : [[from, to] as const];
+  return legs.reduce((sum, [a, b]) => sum + (shipRoute(config, a.slug, b.slug)?.hours ?? 0), 0);
+}
+
+/**
+ * Ce que l'armateur doit porter à `target`, par bien : sa part du stock visé à l'arrivée (`stockTarget`), moins son stock
+ * déjà sur place, en vente ou non.
+ */
+async function needsOf(carrier: Carrier, from: City, target: City, demandOf: Demand) {
   const [there, demand] = [await stocksIn(target, carrier, true), await demandOf(target)];
+  const hours = tripHours(carrier, from, target);
   const needs = new Map<string, number>();
   for (const [goodId, share] of carrier.deliver.get(target.cityId) ?? [])
     needs.set(
       goodId,
-      Math.max(
-        0,
-        Math.ceil(TARGET_DAYS * share * (demand.get(goodId) ?? 0)) - (there.get(goodId) ?? 0),
-      ),
+      Math.max(0, stockTarget(share, demand.get(goodId) ?? 0, hours) - (there.get(goodId) ?? 0)),
     );
   return needs;
 }
@@ -368,7 +405,7 @@ export async function carrierStep(carrier: Carrier, now: Date, demandOf: Demand)
   if (!here) return;
   const there = here === carrier.home ? carrier.source : carrier.home;
   await relist(carrier, here);
-  const needs = await needsOf(carrier, there, demandOf);
+  const needs = await needsOf(carrier, here, there, demandOf);
   await buyFor(carrier, here, needs);
   const shipClass = shipClassOf();
   const stocks = await stocksIn(here, carrier);
@@ -388,7 +425,7 @@ export async function carrierStep(carrier: Carrier, now: Date, demandOf: Demand)
       cargoUnits: cargoUnits(cargo),
       capacityUnits: shipClass.capacityUnits,
       waitedHours: carrier.waitedHours,
-      waitedAtOtherEnd: (carrier.deliver.get(there.cityId)?.size ?? 0) > 0,
+      otherEndExpectsCargo: deliversTo(carrier.deliver, there.cityId),
     })
   ) {
     await depart(carrier, here, nextPort(carrier, here), cargo, now);
