@@ -25,6 +25,8 @@ import {
 import { sql } from 'kysely';
 import { defineCommand, type CommandResult } from '../registry';
 import { accountHouseId } from '@oikos/operations';
+import { checkBottomry, disburseBottomry } from './bottomry';
+import { lock, lockHouse } from './loan-borrow';
 
 const refuse = (code: string, message: string): CommandResult<never> => ({
   ok: false,
@@ -51,6 +53,9 @@ const NO_STOCK = { code: 'INSUFFICIENT_STOCK', message: 'Not enough free stock t
  * vitesse du plus lent, et la meilleure réduction de ses navires réduit le risque du navire escorté. L'écriture
  * `voyage.departure` du voyage escorté paie les provisions et le droit de port de chaque navire, arrondis pour sa
  * classe ; le coût vu est celui de tout le convoi.
+ * Prêt maritime (5.4, #731) : le départ accepte une offre de banque garantie par ce voyage (ce navire, cette route), aux
+ * conditions vues ; le principal est versé du coffre à la trésorerie dans la même transaction, et compte pour payer le
+ * départ. La maison et sa Timè sont verrouillées avant l'agora, comme par `loan.acceptOffer`.
  */
 export const voyageDepart = defineCommand({
   name: 'voyage.depart',
@@ -63,8 +68,14 @@ export const voyageDepart = defineCommand({
     inventories_reserved_within_quantity: NO_STOCK,
     inventories_quantity_check: NO_STOCK,
     voyages_one_at_sea_idx: { code: 'SHIP_AT_SEA', message: 'This ship is at sea.' },
+    loans_offer_open: { code: 'LOAN_OFFER_CLOSED', message: 'This offer is no longer open.' },
+    loans_offer_once: { code: 'LOAN_OFFER_CLOSED', message: 'This offer is no longer open.' },
+    loans_collateral_free: {
+      code: 'LOAN_NOT_FOR_VOYAGE',
+      message: 'This offer does not secure this voyage.',
+    },
   },
-  async handler({ trx, userId, emit, config }, input) {
+  async handler({ trx, userId, emit, config, configAt, now }, input) {
     const owned = await trx
       .selectFrom('game.ships')
       .select(['id', 'world_id', 'house_id', 'class_id'])
@@ -84,6 +95,10 @@ export const voyageDepart = defineCommand({
     if (toSlug === undefined) return refuse('CITY_NOT_FOUND', 'Unknown city.');
     if (input.cargo.some((line) => !config.goods.some((good) => good.id === line.goodId)))
       return refuse('GOOD_NOT_FOUND', 'Unknown good.');
+    if (input.bottomryLoan) {
+      await lockHouse(trx, userId);
+      await lock(trx, `honor:${owned.house_id}`);
+    }
 
     // Ordre des verrous : l'agora du monde (ses échanges touchent stocks et trésoreries de plusieurs
     // maisons), la trésorerie, le navire, ses galères d'escorte par identifiant, puis les stocks dans l'ordre des
@@ -193,7 +208,26 @@ export const voyageDepart = defineCommand({
       if (!stock || Number(stock.quantity) - Number(stock.reserved) < line.quantity)
         return refuse(NO_STOCK.code, NO_STOCK.message);
     }
-    if (Number(account.balance) < cost.totalOboles)
+    // Prêt maritime : l'offre et le coffre, sous l'agora, aux règles et à l'horloge de la version en vigueur à `now`.
+    const terms = input.bottomryLoan;
+    const lendingConfig = terms && (await configAt(now));
+    const lending =
+      terms &&
+      lendingConfig &&
+      (await checkBottomry(
+        trx,
+        lendingConfig,
+        now,
+        {
+          houseId: owned.house_id,
+          shipId: owned.id,
+          fromCityId: input.fromCityId,
+          toCityId: input.toCityId,
+        },
+        terms,
+      ));
+    if (lending && 'ok' in lending) return lending;
+    if (Number(account.balance) + (terms?.principal ?? 0) < cost.totalOboles)
       return refuse('INSUFFICIENT_FUNDS', 'Not enough money.');
 
     // L'arrivée prévue est comptée sur l'horloge de la base, celle du départ (`now()`).
@@ -255,6 +289,22 @@ export const voyageDepart = defineCommand({
       })
       .returning(['id', 'departed_at', 'arrives_at'])
       .executeTakeFirstOrThrow();
+    // Le principal, avant que l'écriture du départ ne débite la trésorerie.
+    const bottomryLoan =
+      terms && lendingConfig && lending
+        ? await disburseBottomry(
+            trx,
+            lendingConfig,
+            {
+              worldId: owned.world_id,
+              houseId: owned.house_id,
+              treasuryId: account.id,
+              voyageId: voyage.id,
+            },
+            terms,
+            lending,
+          )
+        : undefined;
     // Les escortes, après le voyage qu'elles escortent, à la même arrivée prévue (même expression, même `now()`).
     const escortVoyages =
       galleys.length === 0
@@ -416,6 +466,23 @@ export const voyageDepart = defineCommand({
         ...(fairWind && { fairWind }),
       },
     });
+    if (bottomryLoan && terms)
+      emit({
+        type: 'LoanOfferAccepted',
+        payload: {
+          ...bottomryLoan,
+          rateBps: terms.rateBps,
+          termDays: terms.termDays,
+          collateral: {
+            kind: 'voyage',
+            shipId: owned.id,
+            fromCityId: input.fromCityId,
+            toCityId: input.toCityId,
+          },
+          houseId: owned.house_id,
+          voyageId: voyage.id,
+        },
+      });
     return {
       ok: true,
       data: {
@@ -424,6 +491,7 @@ export const voyageDepart = defineCommand({
         costOboles: cost.totalOboles,
         lossRiskBps,
         ...(fairWind && { fairWind }),
+        ...(bottomryLoan && { bottomryLoan }),
       },
     };
   },

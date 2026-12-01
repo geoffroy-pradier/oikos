@@ -567,7 +567,13 @@
     "TERM_NOT_OFFERED": "Le temple n'admet plus cette durée : rien n'a été emprunté. Choisissez-en une autre.",
     "DISHONORED": "Votre maison porte une marque de déshonneur : elle ne peut pas emprunter.",
     "LOAN_OUTSTANDING": "Votre maison a déjà un prêt du temple en cours.",
-    "ABOVE_CAP": "Ce montant dépasse le plafond de votre Timè : rien n'a été emprunté."
+    "ABOVE_CAP": "Ce montant dépasse le plafond de votre Timè : rien n'a été emprunté.",
+    "LOAN_OFFER_NOT_FOUND": "Cette offre de prêt maritime n'est pas adressée à votre maison : le navire n'est pas parti.",
+    "LOAN_OFFER_CLOSED": "Cette offre de prêt maritime est retirée ou déjà acceptée : le navire n'est pas parti.",
+    "LOAN_TERMS_CHANGED": "Les conditions du prêt maritime ont changé depuis l'affichage : le navire n'est pas parti. Vérifiez l'offre puis réessayez.",
+    "LOAN_NOT_FOR_VOYAGE": "Ce prêt maritime garantit un autre navire ou une autre route : le navire n'est pas parti.",
+    "BANKS_CLOSED": "Les banques ne prêtent pas pour l'instant : rien n'a été emprunté.",
+    "RESERVE_SHORT": "La banque ne peut pas prêter autant sans passer sous sa réserve : rien n'a été emprunté."
   },
   "shell": {
     "skipToContent": "Aller au contenu",

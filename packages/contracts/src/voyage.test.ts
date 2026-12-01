@@ -237,3 +237,36 @@ describe('réponse de voyage.depart : risque fixé (#730)', () => {
       ]).toEqual([lossRiskBps, false]);
   });
 });
+
+describe('voyage.depart avec un prêt maritime (#731)', () => {
+  it('porte l’offre et les conditions vues, sans garantie : c’est le voyage', () => {
+    const bottomryLoan = {
+      offerId: '01900000-0000-7000-8000-0000000731d1',
+      principal: 1000,
+      rateBps: 1200,
+      termDays: 30,
+    };
+    const departure = {
+      shipId: SHIP,
+      fromCityId: KALLISTE,
+      toCityId: ELAIA,
+      cargo: [],
+      expectedCostOboles: 0,
+      bottomryLoan,
+    };
+    expect(voyageDepartInputSchema.parse(departure)).toEqual(departure);
+    for (const patch of [
+      { principal: 0 },
+      { termDays: 367 },
+      { rateBps: -1 },
+      { offerId: undefined },
+      { collateral: { kind: 'voyage' } },
+    ])
+      expect(
+        voyageDepartInputSchema.safeParse({
+          ...departure,
+          bottomryLoan: { ...bottomryLoan, ...patch },
+        }).success,
+      ).toBe(false);
+  });
+});

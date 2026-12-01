@@ -567,7 +567,13 @@
     "TERM_NOT_OFFERED": "The temple no longer offers this term: nothing was borrowed. Pick another.",
     "DISHONORED": "Your house bears a mark of dishonor: it cannot borrow.",
     "LOAN_OUTSTANDING": "Your house already has a temple loan outstanding.",
-    "ABOVE_CAP": "This amount is above your Timè ceiling: nothing was borrowed."
+    "ABOVE_CAP": "This amount is above your Timè ceiling: nothing was borrowed.",
+    "LOAN_OFFER_NOT_FOUND": "This bottomry loan offer was not made to your house: the ship did not sail.",
+    "LOAN_OFFER_CLOSED": "This bottomry loan offer was withdrawn or already accepted: the ship did not sail.",
+    "LOAN_TERMS_CHANGED": "The bottomry loan terms changed since they were shown: the ship did not sail. Check the offer and try again.",
+    "LOAN_NOT_FOR_VOYAGE": "This bottomry loan secures another ship or another route: the ship did not sail.",
+    "BANKS_CLOSED": "Banks are not lending at the moment: nothing was borrowed.",
+    "RESERVE_SHORT": "The bank cannot lend that much without falling below its reserve: nothing was borrowed."
   },
   "shell": {
     "skipToContent": "Skip to content",
