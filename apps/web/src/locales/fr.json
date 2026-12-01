@@ -1874,6 +1874,17 @@
       "OFFER_NOT_FOUND": "Cette offre n'est pas adressée à votre maison : rien n'a été emprunté.",
       "COLLATERAL_NOT_FREE": "Votre garantie n'est plus libre (stock insuffisant, logement offert ou déjà gagé) : rien n'a été emprunté.",
       "ACCEPTED_AT_DEPARTURE": "Un prêt maritime s'accepte au départ du navire, pas ici."
+    },
+    "mine": {
+      "title": "Votre banque",
+      "none": "Votre maison n'a pas de banque : fondez-la pour recevoir des dépôts et offrir des prêts gagés.",
+      "vault": "Coffre",
+      "reserve": "Réserve exigée",
+      "reserveHint": "Le plus grand du capital minimal et de la part des dépôts que la banque doit.",
+      "deposits": "Dépôts dus",
+      "depositors_one": "{{count}} déposant",
+      "depositors_other": "{{count}} déposants",
+      "loans": "Prêts en cours"
     }
   },
   "finances": {

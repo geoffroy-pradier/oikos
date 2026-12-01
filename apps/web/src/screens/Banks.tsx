@@ -22,6 +22,7 @@ import { noticeClass } from './CommandNotice';
 import { BankDepositSheet } from './BankDepositSheet';
 import { LoadProblem, Loading } from './LoadProblem';
 import { LoanOffers } from './LoanOffers';
+import { MyBank } from './MyBank';
 import { SectionTitle } from './SectionTitle';
 
 /**
@@ -166,6 +167,7 @@ export function BanksScreen() {
             </section>
           ))}
       </Card>
+      <MyBank />
       <LoanOffers onDone={announce} />
       {moved && moving && (
         <BankDepositSheet
