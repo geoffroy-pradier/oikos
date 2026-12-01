@@ -21,6 +21,8 @@ const TYPES: DomainEventType[] = [
   'LeagueFounded',
   'LeagueJoined',
   'LeagueLeft',
+  'ConflictDeclared',
+  'ConflictEnded',
 ];
 // Ce que l'étape de population écrit au journal de la clôture : avant et après, par classe et par cité. Un journal
 // illisible (un nombre négatif ou non entier compris) ne dit rien de la population : il ne bloque pas le monde.
@@ -154,6 +156,31 @@ export async function readChronicleDay(
         const { cityId, name, reason, dissolved } = event.payload;
         const change = reason === 'dissolved' ? 'dissolved' : dissolved ? 'leftDissolved' : 'left';
         return [{ type: 'league', cityId: slug(cityId), leagueName: name, change }];
+      }
+      case 'ConflictDeclared':
+      case 'ConflictEnded': {
+        // Chaque cité des deux camps (#741) : face à la cible pour le camp qui déclare, face à la cité qui déclare sinon.
+        const { kind, cityId, targetCityId, targetLeague, declarers, targets } = event.payload;
+        const change = event.type === 'ConflictDeclared' ? 'declared' : event.payload.outcome;
+        const fact = (city: string, opponentCityId: string | null, opponentLeague: string | null) =>
+          ({
+            type: 'conflict',
+            cityId: slug(city),
+            kind,
+            change,
+            opponentCityId,
+            opponentLeague,
+          }) as const;
+        return [
+          ...declarers.map((city) =>
+            fact(
+              city,
+              targetCityId && slug(targetCityId),
+              targetCityId ? null : (targetLeague?.name ?? null),
+            ),
+          ),
+          ...targets.map((city) => fact(city, slug(cityId), null)),
+        ];
       }
       default:
         return [];

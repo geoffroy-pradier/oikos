@@ -3,6 +3,7 @@ import {
   chronicleFacts,
   type ChronicleFacts,
   type ChronicleInputEvent,
+  type ChronicleConflictChange,
   type ChronicleLeagueChange,
 } from '@oikos/sim';
 import { describe, expect, it } from 'vitest';
@@ -123,6 +124,34 @@ describe('chronique de repli', () => {
     expect(composeChronicle(day, context)).toEqual({
       fr: "La cité fonde la ligue « Ligue de Délos » et en prend l'hégémonie. La cité quitte la ligue « Ligue de Naxos », qui se dissout.",
       en: 'The city founds the league “Ligue de Délos” and takes its hegemony. The city leaves the league “Ligue de Naxos”, which dissolves.',
+    });
+  });
+
+  it('conflits (#741) : la cité entre en conflit contre une cité ou une ligue, puis la paix ou le terme', () => {
+    const conflict = (kind: string, change: ChronicleConflictChange, league: boolean) =>
+      ({
+        type: 'conflict',
+        cityId: 'kalliste',
+        kind,
+        change,
+        opponentCityId: league ? null : 'elaia',
+        opponentLeague: league ? 'Ligue de Délos' : null,
+      }) as const;
+    const day = facts([
+      conflict('privateering', 'declared', true),
+      conflict('embargo', 'peace', false),
+      conflict('blockade', 'expired', false),
+    ]);
+    expect(isQuietDay(day)).toBe(false);
+    expect(composeChronicle(day, context)).toEqual({
+      fr:
+        'La cité entre en conflit contre la ligue « Ligue de Délos » : guerre de course. ' +
+        'Le conflit contre Elaia (embargo) prend fin : la paix est conclue. ' +
+        'Le conflit contre Elaia (blocus) prend fin à son terme.',
+      en:
+        'The city enters a conflict against the league “Ligue de Délos”: privateering war. ' +
+        'The conflict against Elaia (embargo) ends: peace is made. ' +
+        'The conflict against Elaia (blockade) ends at its term.',
     });
   });
 

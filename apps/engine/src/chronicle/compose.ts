@@ -31,6 +31,7 @@ export function isQuietDay(facts: ChronicleFacts): boolean {
     facts.decrees,
     facts.worldEvents,
     facts.leagues,
+    facts.conflicts,
   ];
   return lists.every((list) => list.length === 0) && facts.otherGoods === 0 && !facts.configChange;
 }
@@ -99,6 +100,16 @@ function compose(locale: ChronicleLocale, facts: ChronicleFacts, context: Chroni
     ),
     ...facts.leagues.map(({ leagueName, change }) =>
       render(locale, `league.${change}`, { league: leagueName }),
+    ),
+    // Conflits (#741) : l'adversaire est une cité, ou une ligue nommée.
+    ...facts.conflicts.map(({ kind, change, opponentCityId, opponentLeague }) =>
+      render(locale, `conflict.${change}`, {
+        kind: lookup(locale, `conflictKinds.${kind}`) ?? kind,
+        opponent:
+          opponentLeague === null
+            ? city(opponentCityId ?? '')
+            : render(locale, 'conflictLeague', { league: opponentLeague }),
+      }),
     ),
   ];
   const market = facts.goods.map((row) =>

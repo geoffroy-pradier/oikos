@@ -4,6 +4,7 @@ import {
   chronicleFacts,
   chronicleNumbers,
   roundedQuotient,
+  type ChronicleConflictChange,
   type ChronicleInput,
   type ChronicleInputEvent,
   type ChronicleLeagueChange,
@@ -53,9 +54,46 @@ describe('faits du jour d’une cité', () => {
       decrees: [],
       worldEvents: [],
       leagues: [],
+      conflicts: [],
       configChange: false,
     });
     expect(chronicleFacts(input([])).population).toBeNull();
+  });
+
+  it('conflits (#741) : ceux de la cité seule, par nature, genre et adversaire, sans nombre', () => {
+    const conflict = (
+      cityId: string,
+      kind: string,
+      change: ChronicleConflictChange,
+      opponent: string,
+    ) =>
+      ({
+        type: 'conflict',
+        cityId,
+        kind,
+        change,
+        opponentCityId: opponent.startsWith('Ligue') ? null : opponent,
+        opponentLeague: opponent.startsWith('Ligue') ? opponent : null,
+      }) as const;
+    const facts = chronicleFacts(
+      input([
+        conflict('kalliste', 'embargo', 'expired', 'elaia'),
+        conflict('kalliste', 'privateering', 'declared', 'Ligue de Délos'),
+        conflict('elaia', 'embargo', 'declared', 'kalliste'),
+        conflict('kalliste', 'blockade', 'declared', 'halos'),
+      ]),
+    );
+    expect(facts.conflicts).toEqual([
+      { kind: 'blockade', change: 'declared', opponentCityId: 'halos', opponentLeague: null },
+      {
+        kind: 'privateering',
+        change: 'declared',
+        opponentCityId: null,
+        opponentLeague: 'Ligue de Délos',
+      },
+      { kind: 'embargo', change: 'expired', opponentCityId: 'elaia', opponentLeague: null },
+    ]);
+    expect(chronicleNumbers(facts)).toEqual(new Set([0]));
   });
 
   it('ligues (#737) : les faits de la cité seule, par nature puis par nom de ligue', () => {

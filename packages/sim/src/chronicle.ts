@@ -12,6 +12,18 @@ export type ChronicleWorldEventModel = 'drought' | 'good_year' | 'storm' | 'cara
  * ligue se dissout autour d'elle, restée seule.
  */
 export type ChronicleLeagueChange = 'founded' | 'joined' | 'left' | 'leftDissolved' | 'dissolved';
+/** Fait de conflit d'une cité (#741) : elle entre dans un conflit, qui finit par la paix ou à son terme. */
+export type ChronicleConflictChange = 'declared' | 'peace' | 'expired';
+/**
+ * Conflit vu d'une cité d'un camp (#741) : son genre et son adversaire, une cité (`opponentCityId`, identifiant court) ou
+ * une ligue nommée (`opponentLeague`).
+ */
+export interface ChronicleConflict {
+  kind: string;
+  change: ChronicleConflictChange;
+  opponentCityId: string | null;
+  opponentLeague: string | null;
+}
 
 /** Un événement du journal, réduit à ce que la chronique en dit. */
 export type ChronicleInputEvent =
@@ -30,6 +42,7 @@ export type ChronicleInputEvent =
       votesAgainst?: number;
     }
   | { type: 'league'; cityId: string; leagueName: string; change: ChronicleLeagueChange }
+  | ({ type: 'conflict'; cityId: string } & ChronicleConflict)
   /** Programmation ou annulation d'une version de configuration, pour la clôture de l'instant `activateAt`. */
   | { type: 'configScheduled'; activateAt: number }
   | { type: 'configCancelled'; activateAt: number };
@@ -87,6 +100,8 @@ export interface ChronicleFacts {
   worldEvents: ChronicleWorldEvent[];
   /** Ligues que la cité fonde, rejoint ou quitte (#737). */
   leagues: { leagueName: string; change: ChronicleLeagueChange }[];
+  /** Conflits où la cité entre, ou qui finissent (#741). */
+  conflicts: ChronicleConflict[];
   /** Une version de configuration programmée pendant la période, et pas annulée, entre en vigueur. */
   configChange: boolean;
 }
@@ -100,6 +115,7 @@ const CHANGES: readonly ChronicleLeagueChange[] = [
   'leftDissolved',
   'dissolved',
 ];
+const CONFLICT_CHANGES: readonly ChronicleConflictChange[] = ['declared', 'peace', 'expired'];
 const nonNegative = (value: number) => Number.isSafeInteger(value) && value >= 0;
 const positive = (value: number) => Number.isSafeInteger(value) && value > 0;
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -115,7 +131,7 @@ export function roundedQuotient(numerator: number, denominator: number): number 
 /**
  * Faits du jour d'une cité. Déterministe : biens par volume puis montant décroissants, puis par identifiant ;
  * arrivées et pertes en mer par nombre décroissant, puis par cité ; élections par nom ; décrets par issue puis par modèle ;
- * événements du monde par modèle ; faits de ligue par nature puis par nom de ligue. Les échanges ne dépendent pas de leur ordre. Une somme hors des entiers sûrs
+ * événements du monde par modèle ; faits de ligue par nature puis par nom de ligue ; conflits par nature, genre et adversaire. Les échanges ne dépendent pas de leur ordre. Une somme hors des entiers sûrs
  * est refusée plutôt qu'arrondie.
  */
 export function chronicleFacts(input: ChronicleInput): ChronicleFacts {
@@ -127,6 +143,7 @@ export function chronicleFacts(input: ChronicleInput): ChronicleFacts {
   const elections: ChronicleFacts['elections'] = [];
   const decrees: ChronicleFacts['decrees'] = [];
   const leagues: ChronicleFacts['leagues'] = [];
+  const conflicts: ChronicleConflict[] = [];
   // État final de chaque clôture visée : la dernière programmation l'emporte, une annulation les annule toutes.
   const scheduled = new Map<number, boolean>();
 
@@ -158,6 +175,9 @@ export function chronicleFacts(input: ChronicleInput): ChronicleFacts {
       elections.push({ houseName: event.houseName, votes: event.votes });
     } else if (event.type === 'league') {
       leagues.push({ leagueName: event.leagueName, change: event.change });
+    } else if (event.type === 'conflict') {
+      const { kind, change, opponentCityId, opponentLeague } = event;
+      conflicts.push({ kind, change, opponentCityId, opponentLeague });
     } else {
       const { model, outcome, votesFor, votesAgainst } = event;
       const tallied = outcome === 'adopted' || outcome === 'rejected';
@@ -205,6 +225,15 @@ export function chronicleFacts(input: ChronicleInput): ChronicleFacts {
     leagues: leagues.sort(
       (a, b) =>
         CHANGES.indexOf(a.change) - CHANGES.indexOf(b.change) || byText(a.leagueName, b.leagueName),
+    ),
+    conflicts: conflicts.sort(
+      (a, b) =>
+        CONFLICT_CHANGES.indexOf(a.change) - CONFLICT_CHANGES.indexOf(b.change) ||
+        byText(a.kind, b.kind) ||
+        byText(
+          a.opponentCityId ?? a.opponentLeague ?? '',
+          b.opponentCityId ?? b.opponentLeague ?? '',
+        ),
     ),
     configChange: [...scheduled.values()].some(Boolean),
   };
