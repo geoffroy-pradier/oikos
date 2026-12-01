@@ -9,9 +9,9 @@ import { db, fund, give, newPlayer, owner, send } from './property.integration-f
 import { TEST_CONFIG } from './test-config';
 
 // Fortune d'assiette et prix observé (#1093, relecture du domaine D12), par les vraies commandes et les vraies étapes :
-// deux complices échangent une unité de blé à un prix aberrant, qui fixe le prix observé du blé. La fortune liquide d'une
-// maison tierce, qui seule fait sa désignation et son dû de liturgie, n'en bouge pas ; un stock énorme sans trésorerie
-// ne fait pas désigner. Un monde à lui : aucune autre maison, aucune clôture
+// deux complices échangent une unité de blé à un prix aberrant, qui fixe le prix observé du blé. La fortune d'une maison
+// tierce (au prix de référence) n'en bouge pas, ni sa fortune liquide, qui seule fait sa désignation et son dû de
+// liturgie ; un stock énorme sans trésorerie ne fait pas désigner. Un monde à lui : aucune autre maison, aucune clôture
 // d'un autre test.
 afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
 const clock = TEST_CONFIG.config.clock;
@@ -19,7 +19,7 @@ type Rules = NonNullable<GameConfig['liturgies']>;
 /** Lundi de l'avant-dernière saison : un jour passé, première clôture de sa saison. */
 const MONDAY = 4 + 7 * (seasonOfGameDay(gameDayAt(new Date(), clock), clock.seasonDays) - 2);
 
-it('un échange d’une unité ne change ni la fortune liquide ni la désignation d’un tiers ; un stock énorme sans trésorerie ne fait pas désigner', async () => {
+it('un échange d’une unité ne change ni la fortune ni la désignation d’un tiers ; un stock énorme sans trésorerie ne fait pas désigner', async () => {
   await ensureInitialConfig(db, INITIAL_CONFIG);
   const inForce = await createConfigLoader(db).at(new Date());
   const wheat = inForce.config.goods.find((good) => good.id === 'wheat');
@@ -78,8 +78,8 @@ it('un échange d’une unité ne change ni la fortune liquide ni la désignatio
   const hoarding = await wealthOf(hoarder.houseId);
   expect(hoarding.wealth).toBeGreaterThan(honestRich.wealth);
   expect(await trade(2_000)).toBeGreaterThan(100n * reference);
-  expect((await wealthOf(victim.houseId)).liquid).toBe(honest.liquid);
-  expect((await wealthOf(rich.houseId)).liquid).toBe(honestRich.liquid);
+  expect(await wealthOf(victim.houseId)).toEqual(honest);
+  expect(await wealthOf(rich.houseId)).toEqual(honestRich);
 
   // Clôture du lundi, plancher juste au-dessus de la fortune liquide de la victime : seule la maison riche en monnaie
   // est désignée, pour un dû tiré de sa fortune liquide ; ni la victime, ni l'accapareur, plus riche qu'elle en fortune.

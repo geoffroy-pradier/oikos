@@ -173,13 +173,15 @@ describe('présages et Némésis à la clôture (#735)', () => {
       await close(worldId, DAY, hubris(FIRE), steps);
       for (const day of [DAY + 1, DAY + 2, DAY + 3]) await close(worldId, day, quiet(FIRE), steps);
     }
-    // Excès de 69 960 : ampleur 500 + 2 500 × 0,6996 = 2 249 ; 150 × 2 249 / 10 000 = 33,7 : 33 blés.
-    expect(await omensOf(world)).toEqual(['0:warehouse_fire:0→3:struck@3:2249:69960:-:33']);
+    // Fortune de a : 90 000 et 200 blés au prix de référence (6), 91 200 ; l'huile (`oil`), hors du catalogue, ne compte
+    // pas (#1093). Jauge 882 000 − 4 × 10 de déclin = 881 960 à l'échéance, excès de 81 960 : ampleur 500 + 2 500 × 0,8196
+    // = 2 549 ; 150 × 2 549 / 10 000 = 38,2 : 38 blés.
+    expect(await omensOf(world)).toEqual(['0:warehouse_fire:0→3:struck@3:2549:81960:-:38']);
     const { rows } = await sql<{
       stock: string;
     }>`select good_id || ':' || quantity || ':' || reserved as stock
       from game.inventories where house_id = ${a} order by good_id`.execute(db);
-    expect(rows.map((row) => row.stock)).toEqual(['oil:120:0', 'wheat:167:50']);
+    expect(rows.map((row) => row.stock)).toEqual(['oil:120:0', 'wheat:162:50']);
     expect(await eventsOf(world)).toEqual([
       'OmenReceived:warehouse_fire',
       'NemesisStruck:warehouse_fire',

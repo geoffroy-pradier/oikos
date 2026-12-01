@@ -28,7 +28,7 @@ Les listes se filtrent : la file de modération par maison, les comptes de l'Acc
 | Conformité | Export et suppression des données d'un joueur, registre des demandes |
 | Accès et audit | Rôles, double authentification, journal d'audit consultable et non modifiable |
 
-Inégalité de fortune dans le module Économie (#718) : pour chaque monde, le coefficient de Gini des fortunes de ses maisons (4.1), en points de base et affiché de 0 à 1, le nombre de maisons comptées et celui des stocks sans prix observé, que ces fortunes ignorent.
+Inégalité de fortune dans le module Économie (#718) : pour chaque monde, le coefficient de Gini des fortunes de ses maisons (4.1), en points de base et affiché de 0 à 1, le nombre de maisons comptées et celui des stocks sans prix de référence (bien hors du catalogue en vigueur, #1093), que ces fortunes ignorent.
 Les mêmes mesures sont données pour chaque cité du monde, dans un tableau triable, une maison comptant dans sa cité de citoyenneté.
 Les maisons PNJ de secours (8.3) n'entrent dans aucun Gini ; sans maison, le Gini est dit inconnu, jamais nul, et aucune borne ne s'y applique encore.
 `GET /api/admin/economy` le rend dans `inequality`, lu dans le même instantané que la masse monétaire, par `game.house_wealth`.

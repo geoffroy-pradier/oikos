@@ -56,11 +56,17 @@ La maison se gère sur sept systèmes qui partagent les mêmes stocks, la même 
   Bilan (`my_balance_sheet`) : trésorerie, séquestre (nul tant que la maison n'a pas eu d'achat en attente), valeur des stocks qui ont un prix, et nombre de stocks sans prix, que cette valeur ignore.
   Décision (#726, ADR 0006) : le bilan, dont les colonnes sont figées, ne montre pas le coffre de la banque de la maison ; il se lit dans `my_bank`, comme une dette dans `my_loans`, et la fortune le compte.
   Les sites, les navires et les biens immobiliers n'y figurent pas : leur prix d'acquisition est détruit, ou versé au vendeur d'un bien revendu.
-  Fortune d'une maison (#718) : le total de son bilan, trésorerie, séquestre et valeur des stocks qui ont un prix, en oboles, avec à côté le nombre de stocks sans prix qu'elle ignore, plus les marchandises en mer (#719, ci-dessous).
+  Fortune d'une maison (#718) : trésorerie, séquestre et valeur des stocks qui ont un prix, en oboles, avec à côté le nombre de stocks sans prix qu'elle ignore, plus les marchandises en mer (#719, ci-dessous).
+  Décision (#1093, relecture du domaine D12) : la fortune vaut chaque stock au prix de référence du bien dans la version de configuration en vigueur à l'horloge de la base, quelle que soit sa cité, et non au prix observé du bilan.
+  Un seul échange d'une unité entre deux maisons complices suffit à fixer le prix observé d'un marché peu actif (5.3) : il déplaçait la fortune d'une maison tierce, donc sa désignation et son dû de liturgie (6.4), son prélèvement d'office, sa jauge d'Hybris (7) et le Gini (5.5).
+  Le prix de référence, qu'aucun échange ne déplace, ne change qu'avec une nouvelle version de la configuration.
+  Un bien absent du catalogue en vigueur n'a pas de prix : son stock compte au nombre des stocks sans prix, et aucun prix n'est inventé.
+  La fortune n'est donc plus le total du bilan : trésorerie et séquestre sont les mêmes, la valeur des stocks diffère dès que le prix observé s'écarte du prix de référence.
+  Limite connue : une clôture jouée en retard lit la configuration en vigueur quand elle se joue, et non à son instant de jeu ; seule une activation tombée entre les deux les distingue.
   Fortune liquide d'une maison (#1093) : sa trésorerie, son séquestre, ses dépôts en banque, intérêts compris, et les fonds propres du coffre de sa banque (le coffre moins les dépôts qu'elle doit, jamais sous zéro), sans stocks, cargaisons, biens ni prêts consentis, et sans déduire ses dettes (`game.house_liquid_wealth`, accordée au seul service).
   Verser sa trésorerie au coffre de sa banque ne la change pas, et un dépôt reçu accroît d'autant le coffre et ce qu'il doit.
   Décision (#1093, relecture du domaine D12) : la désignation et le dû des liturgies (6.4) se règlent sur la fortune liquide ; la fortune sert à l'Hybris, au Gini et aux lectures.
-  Raison : un seul échange d'une unité entre deux maisons complices fixe le prix observé d'un marché peu actif (5.3), donc la valeur des stocks d'une maison tierce, sa désignation et son dû ; aucun échange entre d'autres maisons ne déplace la fortune liquide, que le banc mesurait quand #721 a calibré les liturgies.
+  Raison : au prix observé, un seul échange d'une unité entre deux maisons complices déplaçait la désignation et le dû d'une maison tierce ; au prix de référence, des maisons riches de stocks invendables (argile, raisins, poisson d'un marché saturé) ne pouvaient payer leur dû, et le banc à quatre cités arrêtait leurs sites ; la fortune liquide est ce que le banc mesurait quand #721 a calibré les liturgies.
   Limite connue : une maison peut convertir sa monnaie en stock, en navires ou en biens pour échapper aux liturgies.
   Acheter à une autre maison de joueur rend celle-ci plus riche en monnaie ; acheter aux PNJ, à une maison PNJ ou à la cité sort la monnaie de l'assiette sans la donner à un autre candidat, et seules les dix maisons les plus riches de chaque cité sont désignées (6.4).
   Limite connue : un emprunt compte dans la fortune liquide sans sa dette ; une maison qui emprunte la veille de la désignation paie un dû sur l'argent emprunté. À revoir à l'ouverture des prêts du temple et des banques, aujourd'hui fermés par la configuration initiale.
@@ -71,8 +77,8 @@ La maison se gère sur sept systèmes qui partagent les mêmes stocks, la même 
   Décision (#726) : la fortune compte le coffre de la banque de la maison, net de ses dépôts ; verser du capital au coffre ne la change pas, le droit de fondation la baisse.
   Décision (#727) : la fortune compte les dépôts de la maison, intérêts compris, et déduit du coffre de sa banque ce qu'elle doit à ses déposants, si bien qu'un dépôt compte une fois et que le coffre net peut être négatif.
   Déposer ou retirer ne change aucune fortune ; l'intérêt passe de la fortune du banquier à celle du déposant.
-  Décision (#719) : les marchandises en mer (cargaison d'un voyage, à l'extrémité `in_transit` du journal des stocks, 4.6) y comptent, au prix observé du bien dans la cité d'arrivée, où elles entreront au stock de la maison.
-  Elles s'ajoutent à la valeur des stocks, une cargaison sans prix au nombre des stocks sans prix, et la fortune n'est plus le total du bilan, qui les ignore, tant qu'une cargaison est en mer.
+  Décision (#719) : les marchandises en mer (cargaison d'un voyage, à l'extrémité `in_transit` du journal des stocks, 4.6) y comptent, au prix de référence du bien (#1093), comme à quai.
+  Elles s'ajoutent à la valeur des stocks, une cargaison sans prix au nombre des stocks sans prix ; le bilan les ignore.
   Sans elles, le Gini et l'Hybris perdraient la richesse des négociants au moment où ils naviguent.
   Une cargaison arrivée compte une fois, au stock de la cité d'arrivée (pgTAP 719).
   Aucune vue ni fonction exposée au client ne rend la fortune d'une autre maison, ni un total ou un classement de fortunes (pgTAP 718).

@@ -126,6 +126,13 @@ export const sales = ({ worldId, city }: World, list: [string, number, Date][]) 
           values (${worldId}, ${houseId}, ${city}, 'wheat', 'sell', 1, ${quantity}, ${quantity}) returning id)
         insert into game.trades (world_id, sell_order_id, price, quantity, ledger_entry_id, created_at)
         select ${worldId}, o.id, 1, ${quantity}, ${entry}, ${when} from o`.execute(trx);
+      // Ordre exécuté, blé vendu sorti du stock comme dans `npcDemand` : la fortune ne le compte plus (#1093).
+      await sql`update game.orders set remaining = 0 where house_id = ${houseId} and remaining > 0`.execute(
+        trx,
+      );
+      await sql`insert into game.stock_ledger (world_id, good_id, quantity, from_inventory_id, to_system, kind)
+        select ${worldId}, 'wheat', ${quantity}, id, 'consumption', 'npc.purchase' from game.inventories
+        where house_id = ${houseId}`.execute(trx);
     }
     return [];
   });

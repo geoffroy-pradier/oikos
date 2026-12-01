@@ -142,6 +142,7 @@ La configuration exige `minDue` au plus `wealthFloor` : le dû ne dépasse jamai
 Décision (#1093, 4.1) : désignation et dû se règlent sur la fortune liquide (trésorerie, séquestre, dépôts en banque, fonds propres du coffre de sa banque), et non sur la fortune, qui compte les stocks.
 Au prix observé, un seul échange d'une unité entre deux maisons complices fixait la valeur des stocks d'une maison tierce, donc sa désignation et son dû, ou effaçait les leurs ; aucun échange entre d'autres maisons ne déplace la fortune liquide d'une maison.
 La fortune liquide est aussi ce que le banc mesurait quand #721 a calibré la configuration : ses désignations et ses dus ne changent pas.
+Au prix de référence, des maisons riches de stocks invendables devaient plus que leur trésorerie, et le prélèvement d'office arrêtait leurs sites (banc à quatre cités).
 Limite connue : une maison peut convertir sa monnaie en stock, en navires ou en biens pour échapper aux liturgies.
 Acheter à une autre maison de joueur rend celle-ci plus riche en monnaie ; acheter aux PNJ, à une maison PNJ ou à la cité sort la monnaie de l'assiette sans la donner à un autre candidat, et seules les dix maisons les plus riches de chaque cité sont désignées.
 Limite connue : un emprunt compte dans la fortune liquide sans sa dette ; une maison qui emprunte la veille de la désignation paie un dû sur l'argent emprunté, à revoir à l'ouverture des prêts.

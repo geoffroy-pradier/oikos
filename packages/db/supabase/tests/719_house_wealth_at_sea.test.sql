@@ -1,8 +1,10 @@
 begin;
 select plan(5);
 
--- Marchandises en mer (#719) : Alice a 100 blés à Kallistè (101, prix 8) et un navire ; Elaia (103) paie le blé 9 et n'a
--- jamais échangé d'olives. Elle part pour Elaia avec 30 blés et 4 olives, puis arrive.
+-- Marchandises en mer (#719) : Alice a 100 blés à Kallistè (101, prix observé 8) et un navire ; Elaia (103) paie le blé 9
+-- et n'a jamais échangé d'olives. Elle part pour Elaia avec 30 blés et 4 olives, puis arrive. La fortune les vaut au prix
+-- de référence de la configuration en vigueur (#1093) : blé 6, en toute cité comme en mer ; les olives, hors de son
+-- catalogue, n'ont pas de prix, à quai comme en mer.
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-0000000719aa', 'mer-alice@example.test');
 insert into game.houses (id, world_id, user_id, name, blazon) values
@@ -22,6 +24,9 @@ insert into game.observed_prices (world_id, city_id, good_id, price, volume, win
   ('01900000-0000-7000-8000-000000000001', '01900000-0000-7000-8000-000000000101', 'wheat', 8, 20, 86400, now()),
   ('01900000-0000-7000-8000-000000000001', '01900000-0000-7000-8000-000000000101', 'olives', 20, 20, 86400, now()),
   ('01900000-0000-7000-8000-000000000001', '01900000-0000-7000-8000-000000000103', 'wheat', 9, 20, 86400, now());
+insert into config.versions (id, payload) values ('00000000-0000-7000-8000-00000000c719',
+  '{"goods": [{"id": "wheat", "referencePriceOboles": 6}]}');
+insert into config.activations (version_id) values ('00000000-0000-7000-8000-00000000c719');
 
 create function pg_temp.as_service(statement text) returns setof text language plpgsql as $$
 begin
@@ -43,7 +48,7 @@ create function pg_temp.alice() returns text language sql as $$
     from game.house_wealth('01900000-0000-7000-8000-000000000001') where house_id = '00000000-0000-7000-8000-0000000719a1'$q$) r
 $$;
 
-select is(pg_temp.alice(), '880:0:880', 'à quai : 100 blés à 8 et 4 olives à 20 à Kallistè');
+select is(pg_temp.alice(), '600:1:600', 'à quai : 100 blés à 6, olives sans prix');
 select lives_ok($$select pg_temp.settled($s$
   insert into game.voyages (world_id, house_id, ship_id, from_city_id, to_city_id, arrives_at) values
     ('01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000719a1', '00000000-0000-7000-8000-0000000719a5',
@@ -58,9 +63,9 @@ select lives_ok($$select pg_temp.settled($s$
   where v.ship_id = '00000000-0000-7000-8000-0000000719a5';
   update game.ships set docked_city_id = null where id = '00000000-0000-7000-8000-0000000719a5'$s$)$$,
   'Alice prend la mer avec 30 blés et 4 olives');
--- En mer : la cargaison compte au prix de la cité d'arrivée (30 × 9), les olives sans prix à Elaia comptées à part ;
--- son départ ne fait donc pas tomber la fortune sous un plancher de liturgie.
-select is(pg_temp.alice(), '830:1:830', 'en mer : 70 blés à 8 à quai, 30 blés à 9 d''Elaia en mer, olives sans prix à Elaia');
+-- En mer : la cargaison compte au même prix de référence, quelle que soit la cité d'arrivée ;
+-- son départ ne change donc pas la fortune, que lisent l'Hybris et le Gini.
+select is(pg_temp.alice(), '600:1:600', 'en mer : 70 blés à quai et 30 en mer à 6 ; la cargaison d''olives, sans prix, comptée à part');
 do $$ begin perform pg_sleep(0.01); end $$;
 select lives_ok($$select pg_temp.settled($s$
   update game.voyages set arrived_at = arrives_at where ship_id = '00000000-0000-7000-8000-0000000719a5';
@@ -74,10 +79,11 @@ select lives_ok($$select pg_temp.settled($s$
                                ('olives', 4, '00000000-0000-7000-8000-0000000719d2'::uuid)) g (good, quantity, inventory)
   where v.ship_id = '00000000-0000-7000-8000-0000000719a5'$s$)$$,
   'Alice arrive à Elaia et décharge');
--- Arrivée : la cargaison ne compte plus en mer, une seule fois au stock d'Elaia, et la fortune redevient le bilan.
+-- Arrivée : la cargaison ne compte plus en mer, une seule fois au stock d'Elaia ; le bilan, lui, garde les prix
+-- observés (70 × 8 + 30 × 9, olives sans prix à Elaia).
 select is(pg_temp.alice() || ' ' || (select concat_ws(':', stock_value, unpriced_stocks) from public.my_balance_sheet
     where house_id = '00000000-0000-7000-8000-0000000719a1'),
-  '830:1:830 830:1', 'arrivée : la cargaison au stock d''Elaia, comptée une fois ; fortune et bilan égaux');
+  '600:1:600 830:1', 'arrivée : la cargaison au stock d''Elaia, comptée une fois ; le bilan au prix observé');
 
 select * from finish();
 rollback;

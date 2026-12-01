@@ -408,8 +408,8 @@ export const adminEconomySchema = z.object({
       }),
       /**
        * Inégalité des fortunes (4.1, 5.5 ; #718) : Gini en points de base (0 : fortunes égales), `null` sans
-       * maison ; maisons comptées, sans les maisons PNJ de secours ; stocks sans prix observé, que leurs fortunes
-       * ignorent. Le monde, puis chacune de ses cités, une maison comptant dans sa cité de citoyenneté.
+       * maison ; maisons comptées, sans les maisons PNJ de secours ; stocks sans prix de référence (bien hors du
+       * catalogue en vigueur, #1093), que leurs fortunes ignorent. Le monde, puis chacune de ses cités, une maison comptant dans sa cité de citoyenneté.
        */
       inequality: inequality.extend({
         cities: z.array(inequality.extend({ cityId: z.uuid(), slug: z.string() })),

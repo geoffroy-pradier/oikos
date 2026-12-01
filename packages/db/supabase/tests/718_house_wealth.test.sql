@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(19);
 
 -- Jeu d'essai : un monde à lui, deux cités (Kallistè, Halos). Alice (métèque de Kallistè), Bob (de Halos), une
 -- maison PNJ de secours à Kallistè et Chloé, sans citoyenneté ni séquestre. Un second monde a la maison de Dion.
@@ -48,8 +48,9 @@ insert into game.orders (world_id, city_id, house_id, good_id, side, price, quan
   ('01900000-0000-7000-8000-0000000718f0', '01900000-0000-7000-8000-0000000718c1', '00000000-0000-7000-8000-0000000718a1', 'wheat', 'buy', 5, 8, 8);
 select pg_temp.post('01900000-0000-7000-8000-0000000718f0', 'market.escrow_hold',
   array['00000000-0000-7000-8000-0000000718aa', '00000000-0000-7000-8000-000000718aae']::uuid[], array[-40, 40]);
--- Stocks : Alice 100 blés à Kallistè (prix 8), 30 blés à Halos (prix 11), 5 olives à Kallistè (jamais échangées) et un
--- stock de sel vidé ; Bob 7 olives à Halos (prix 20) ; Chloé 4 laines (sans prix) ; la maison PNJ 900 blés à Kallistè.
+-- Stocks : Alice 100 blés à Kallistè (prix observé 8), 30 blés à Halos (11), 5 olives à Kallistè (jamais échangées) et
+-- un stock de sel vidé ; Bob 7 olives à Halos (20) ; Chloé 4 laines ; la maison PNJ 900 blés à Kallistè. La fortune les
+-- vaut au prix de référence de la configuration en vigueur (#1093) : blé 6, olives 9, sel 7 ; la laine n'y est pas.
 insert into game.inventories (id, world_id, house_id, city_id, good_id)
 select ('00000000-0000-7000-8000-00000718' || s.tag)::uuid, '01900000-0000-7000-8000-0000000718f0',
        ('00000000-0000-7000-8000-0000000718' || left(s.tag, 1) || '1')::uuid, ('01900000-0000-7000-8000-0000000718' || s.city)::uuid, s.good
@@ -66,6 +67,9 @@ insert into game.observed_prices (world_id, city_id, good_id, price, volume, win
   ('01900000-0000-7000-8000-0000000718f0', '01900000-0000-7000-8000-0000000718c2', 'wheat', 11, 20, 86400, now()),
   ('01900000-0000-7000-8000-0000000718f0', '01900000-0000-7000-8000-0000000718c2', 'olives', 20, 3, 86400, now()),
   ('01900000-0000-7000-8000-0000000718f0', '01900000-0000-7000-8000-0000000718c1', 'salt', 2, 3, 86400, now());
+insert into config.versions (id, payload) values ('00000000-0000-7000-8000-00000000c718', '{"goods": [
+  {"id": "wheat", "referencePriceOboles": 6}, {"id": "olives", "referencePriceOboles": 9}, {"id": "salt", "referencePriceOboles": 7}]}');
+insert into config.activations (version_id) values ('00000000-0000-7000-8000-00000000c718');
 select lives_ok('set constraints all immediate', 'jeu d''essai valide : écritures équilibrées, séquestre égal au reste à payer');
 set constraints all deferred;
 
@@ -92,10 +96,10 @@ select throws_ok($$select * from game.house_wealth('01900000-0000-7000-8000-0000
 select throws_ok('select kind from game.houses', '42501', null, 'un joueur connecté ne lit pas la nature d''une maison');
 reset role;
 
--- Valeurs : trésorerie, séquestre, stocks au prix de leur cité (Alice : 800 + 330, le sel vidé ne compte pas),
--- stocks sans prix comptés à part ; Chloé, sans séquestre ni citoyenneté, a une fortune nulle.
+-- Valeurs : trésorerie, séquestre, stocks au prix de référence, quelle que soit leur cité (Alice : 130 × 6 + 5 × 9, le
+-- sel vidé ne compte pas), stocks sans prix comptés à part ; Chloé, sans séquestre ni citoyenneté, a une fortune nulle.
 select is(pg_temp.wealths('01900000-0000-7000-8000-0000000718f0'),
-  'a1:c1:f:2960:40:1130:1:4130 b1:c2:f:1200:0:140:0:1340 c1::f:0:0:0:1:0 e1:c1:t:50000:0:7200:0:57200',
+  'a1:c1:f:2960:40:825:0:3825 b1:c2:f:1200:0:63:0:1263 c1::f:0:0:0:1:0 e1:c1:t:50000:0:5400:0:55400',
   'fortune de chaque maison du monde, la maison PNJ marquée comme telle');
 select is(pg_temp.wealths('01900000-0000-7000-8000-0000000718f9'), 'd1:c9:f:999:0:0:0:999', 'un monde : ses seules maisons');
 -- Fortune liquide, assiette des liturgies (#1093) : trésorerie et séquestre, sans aucun stock ; au seul service.
@@ -106,11 +110,13 @@ select ok(not has_function_privilege('authenticated', 'game.house_liquid_wealth(
   and not has_function_privilege('anon', 'game.house_liquid_wealth(uuid)', 'execute'), 'ni joueur ni visiteur ne la lisent');
 select is((select count(*)::integer from pg_temp.as_service($$select house_id::text from game.house_wealth(null)
   where house_id::text like '00000000-0000-7000-8000-0000000718%'$$)), 5, 'sans monde : les maisons de tous les mondes');
--- Accord avec le bilan de chaque maison, que la fonction ne recopie pas.
+-- Accord avec le bilan de chaque maison, que la fonction ne recopie pas : mêmes trésorerie et séquestre ; le bilan, un
+-- affichage, garde le prix observé (Alice : 800 + 330, olives sans prix).
 select is((select count(*)::integer from public.my_balance_sheet b
   join game.house_wealth('01900000-0000-7000-8000-0000000718f0') w on w.house_id = b.house_id
-  where (b.treasury, b.escrow, b.stock_value, b.unpriced_stocks) is distinct from (w.treasury, w.escrow, w.stock_value, w.unpriced_stocks::bigint)), 0,
-  'trésorerie, séquestre, valeur des stocks et stocks sans prix égaux à ceux du bilan');
+  where (b.treasury, b.escrow) is distinct from (w.treasury, w.escrow)), 0, 'trésorerie et séquestre égaux à ceux du bilan');
+select is((select concat_ws(':', stock_value, unpriced_stocks) from public.my_balance_sheet
+  where house_id = '00000000-0000-7000-8000-0000000718a1'), '1130:1', 'le bilan vaut les stocks au prix observé');
 
 -- Nature d'une maison : `player` par défaut, une liste fermée, que le service ne change pas.
 select is((select string_agg(kind, ' ' order by name) from game.houses where world_id = '01900000-0000-7000-8000-0000000718f0'),

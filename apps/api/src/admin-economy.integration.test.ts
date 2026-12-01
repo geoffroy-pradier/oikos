@@ -574,7 +574,7 @@ it('inégalité des fortunes par monde et par cité, sans les maisons PNJ de sec
     (await send(await newUser(), 'house.create', { cityId, name, blazon })).houseId;
   const [a, b] = [await found(kalliste, 'Alpha'), await found(kalliste, 'Beta')];
   await found(halos, 'Gamma');
-  // Alpha reçoit 3 000 oboles de plus ; Beta a un stock de blé sans prix observé, qui ne compte pas.
+  // Alpha reçoit 3 000 oboles de plus ; Beta a un stock d'un bien hors du catalogue en vigueur, sans prix (#1093).
   await owner.transaction().execute(async (trx) => {
     const { rows } = await sql<{ id: string }>`insert into game.ledger_entries (world_id, kind)
       values (${world}, 'quest.reward') returning id`.execute(trx);
@@ -584,11 +584,11 @@ it('inégalité des fortunes par monde et par cité, sans les maisons PNJ de sec
       trx,
     );
     const { rows: stock } = await sql<{ id: string }>`insert into game.inventories
-      (world_id, house_id, city_id, good_id) values (${world}, ${b}, ${kalliste}, 'wheat') returning id`.execute(
+      (world_id, house_id, city_id, good_id) values (${world}, ${b}, ${kalliste}, 'void') returning id`.execute(
       trx,
     );
     await sql`insert into game.stock_ledger (world_id, good_id, quantity, from_system, to_inventory_id, kind)
-      values (${world}, 'wheat', 12, 'production', ${stock[0]?.id}, 'site.collect')`.execute(trx);
+      values (${world}, 'void', 12, 'production', ${stock[0]?.id}, 'site.collect')`.execute(trx);
   });
   // Une maison PNJ de secours à Kallistè, sans compte (#715), bien plus riche : elle n'entre dans aucun Gini.
   const npc = randomUUID();
@@ -611,6 +611,10 @@ it('inégalité des fortunes par monde et par cité, sans les maisons PNJ de sec
   });
 
   const { world: seen } = await read(world);
+  // Le stock hors du catalogue lu, il est consommé : tant qu'une maison le détient, aucune version ne se programmerait.
+  await sql`insert into game.stock_ledger (world_id, good_id, quantity, from_inventory_id, to_system, kind)
+    select world_id, good_id, quantity, id, 'consumption', 'npc.consume' from game.inventories
+    where world_id = ${world} and good_id = 'void' and quantity > 0`.execute(owner);
   const rich = BigInt(GRANT + 3000);
   expect(seen.inequality).toEqual({
     giniBps: giniBps([rich, BigInt(GRANT), BigInt(GRANT)]),

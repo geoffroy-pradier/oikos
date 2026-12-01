@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ensureInitialConfig, INITIAL_CONFIG } from '@oikos/config';
+import { createConfigLoader, ensureInitialConfig, INITIAL_CONFIG } from '@oikos/config';
 import { createDb, serviceRoleUrl } from '@oikos/db';
 import {
   createRng,
@@ -13,7 +13,9 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 // Fortune d'une maison (#718) : la fonction de la base `game.house_wealth` et la fonction pure `houseWealth`
-// rendent la même valeur sur les mêmes données, contre Supabase local. Chaque essai fonde son propre monde.
+// rendent la même valeur sur les mêmes données, contre Supabase local. Chaque essai fonde son propre monde. Les stocks
+// valent le prix de référence de la configuration en vigueur (#1093), lu ici par le chargeur de configuration ; les prix
+// observés tirés au sort, qui en diffèrent, ne comptent pas.
 const DATABASE_URL =
   process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const service = createDb(serviceRoleUrl(DATABASE_URL));
@@ -22,7 +24,10 @@ const owner = createDb(DATABASE_URL);
 beforeAll(() => ensureInitialConfig(service, INITIAL_CONFIG));
 afterAll(() => Promise.all([service.destroy(), owner.destroy()]));
 
-const GOODS = ['wheat', 'olives', 'fish', 'salt'] as const;
+// Le dernier bien n'est pas au catalogue : son stock n'a pas de prix. Il ne prend pas la mer, et rien n'en reste détenu
+// après chaque essai : tant qu'une maison le détient, aucune version de configuration ne se programmerait plus (#191).
+const UNLISTED = 'not_in_catalogue';
+const GOODS = ['wheat', 'olives', 'fish', 'salt', UNLISTED] as const;
 const [RATE, TERM] = [1_000, 7];
 const CITIES = 2;
 type Stock = { city: number; good: string; quantity: number; consumed: boolean };
@@ -113,6 +118,7 @@ function scenario(seed: string): Scenario {
 
 it('la base et la simulation rendent la même fortune, stocks sans prix comptés à part, cargaisons en mer, coffres et dépôts compris, dettes déduites', async () => {
   let [atSea, borrowed, repaidLoans, banked, deposited] = [0, 0, 0, 0, 0];
+  let [unpriced, observedElsewhere] = [0, 0];
   for (let run = 0; run < 15; run += 1) {
     const { houses, observed } = scenario(`house-wealth-${run}`);
     const world = randomUUID();
@@ -265,7 +271,7 @@ it('la base et la simulation rendent la même fortune, stocks sans prix comptés
             await sql`insert into game.stock_ledger (world_id, good_id, quantity, from_inventory_id, to_system, kind)
               select ${world}, good_id, quantity, id, 'consumption', 'npc.consume'
               from game.inventories where id = ${rows[0]?.id}`.execute(trx);
-          else if (h.sails && s.city === 0)
+          else if (h.sails && s.city === 0 && s.good !== UNLISTED)
             loads.push([rows[0]?.id ?? '', s.good, Math.ceil(s.quantity / 2)]);
         }
         if (h.sails) {
@@ -332,25 +338,28 @@ it('la base et la simulation rendent la même fortune, stocks sans prix comptés
         );
     });
 
-    // Données lues telles qu'en base, puis données à la fonction pure.
+    // Données lues telles qu'en base, puis données à la fonction pure, au prix de référence de la configuration.
+    const { config } = await createConfigLoader(owner).at(new Date());
+    const reference = (good: string) =>
+      config.goods.find((entry) => entry.id === good)?.referencePriceOboles;
+    const priceOf = (good: string) =>
+      reference(good) === undefined ? null : BigInt(reference(good) ?? 0);
     const { rows: balances } = await sql<{ house_id: string; kind: string; balance: string }>`
       select house_id, kind, balance::text from game.accounts where world_id = ${world}
         and house_id is not null`.execute(owner);
-    const { rows: stocks } = await sql<{
-      house_id: string;
-      quantity: string;
-      price: string | null;
-    }>`
-      select i.house_id, i.quantity::text, p.price::text from game.inventories i
-      left join game.observed_prices p on p.city_id = i.city_id and p.good_id = i.good_id
-      where i.world_id = ${world}`.execute(owner);
-    // Cargaisons en mer, au prix observé de la cité d'arrivée.
-    const { rows: cargo } = await sql<{ house_id: string; quantity: string; price: string | null }>`
-      select v.house_id, k.quantity::text, p.price::text from game.voyages v
+    type Held = { house_id: string; good_id: string; quantity: string };
+    const { rows: stocks } = await sql<Held>`
+      select house_id, good_id, quantity::text from game.inventories where world_id = ${world}`.execute(
+      owner,
+    );
+    // Cargaisons en mer, au même prix de référence.
+    const { rows: cargo } = await sql<Held>`
+      select v.house_id, k.good_id, k.quantity::text from game.voyages v
       join game.voyage_cargo k on k.voyage_id = v.id
-      left join game.observed_prices p on p.city_id = v.to_city_id and p.good_id = k.good_id
       where v.world_id = ${world} and v.arrived_at is null`.execute(owner);
     atSea += cargo.length;
+    unpriced += [...stocks, ...cargo].filter((s) => priceOf(s.good_id) === null).length;
+    observedElsewhere += observed.filter((p) => p.price !== reference(p.good)).length;
     // Dette attendue tirée du scénario, pas de la base : principal + intérêts − remboursé.
     const debtOf = (loan: [number, number] | null) =>
       loan
@@ -386,10 +395,7 @@ it('la base et la simulation rendent la même fortune, stocks sans prix comptés
         escrow: balance(id, 'escrow'),
         stocks: [...stocks, ...cargo]
           .filter((s) => s.house_id === id)
-          .map((s) => ({
-            quantity: BigInt(s.quantity),
-            unitPrice: s.price === null ? null : BigInt(s.price),
-          })),
+          .map((s) => ({ quantity: BigInt(s.quantity), unitPrice: priceOf(s.good_id) })),
         debt: debtOf(houses[index]?.loan ?? null),
         // Le coffre net des dépôts que la banque doit : son capital, les dépôts reçus s'y annulant.
         vault: BigInt(capital),
@@ -407,7 +413,13 @@ it('la base et la simulation rendent la même fortune, stocks sans prix comptés
         wealth: BigInt(row?.wealth ?? -1),
       }).toEqual(expected);
     }
+    await sql`insert into game.stock_ledger (world_id, good_id, quantity, from_inventory_id, to_system, kind)
+      select world_id, good_id, quantity, id, 'consumption', 'npc.consume' from game.inventories
+      where world_id = ${world} and good_id = ${UNLISTED} and quantity > 0`.execute(owner);
   }
+  // Des stocks n'ont pas de prix de référence ; des prix observés en diffèrent, et la fortune les ignore.
+  expect(unpriced).toBeGreaterThan(3);
+  expect(observedElsewhere).toBeGreaterThan(5);
   // Des cargaisons sont bien en mer dans ces scénarios : la branche « en mer » est comparée.
   expect(atSea).toBeGreaterThan(5);
   // Des prêts sont en cours et d'autres remboursés : la dette déduite et la dette éteinte sont comparées.
