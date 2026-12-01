@@ -17,6 +17,7 @@ export * from './nemesis';
 export * from './loan';
 export * from './house';
 export * from './market';
+export * from './merchant';
 export * from './moderation';
 export * from './moderation-admin';
 export * from './ostracism';
