@@ -189,6 +189,23 @@ describe('coquille : réglages', () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it('la langue choisie dans les Réglages part au compte, avec le jeton de la session (#756)', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(
+      async () => new Response(JSON.stringify({ ok: true, data: { locale: 'en' } })),
+    );
+    vi.stubGlobal('fetch', fetchImpl);
+    await mount('/');
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Réglages' }));
+    fireEvent.change(screen.getByLabelText('Langue'), { target: { value: 'en' } });
+    const sent = () =>
+      fetchImpl.mock.calls
+        .filter(([url]) => String(url).startsWith('/api/commands/'))
+        .map(([url, init]) => [url, init?.body, new Headers(init?.headers).get('authorization')]);
+    await vi.waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()).toEqual([['/api/commands/account.setLocale', '{"locale":"en"}', 'Bearer t']]);
+    vi.unstubAllGlobals();
+  });
+
   it('thème clair, sombre ou celui de l’appareil : appliqué et mémorisé', async () => {
     await mount('/');
     fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Réglages' }));

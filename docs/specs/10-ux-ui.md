@@ -20,6 +20,12 @@ Hors de l'onglet Messages, ce compte est relu à chaque changement d'écran, au 
 En dessous, un en-tête compact montre le blason, le nom et la cité de la maison et l'heure de jeu, avec le bouton Réglages réduit à son icône, sous le même nom accessible.
 Le bouton Réglages ouvre une feuille : thème (clair, sombre ou celui de l'appareil), langue et déconnexion ; Échap la referme et rend le foyer au bouton.
 Avant la connexion, le jeu et Olympe choisissent la langue au même endroit, à droite de l'en-tête, par un même sélecteur de `@oikos/ui` (`LanguageSelect`) stylé par les jetons, sur une liste native (#868).
+La langue du jeu est celle du compte et le suit d'un appareil à l'autre (#756) : à la première visite, celle du navigateur (le français à défaut de l'anglais), puis celle que le joueur choisit dans l'en-tête ou les Réglages.
+Le client l'envoie au compte par `account.setLocale` au premier choix, c'est-à-dire à la première session d'un compte qui n'en a pas, puis à chaque changement ; il la mémorise aussi sur l'appareil.
+À chaque ouverture de session, il lit la langue du compte (`my_locale`) et l'applique ; une lecture en échec ne change rien.
+Décision : un choix fait sur l'appareil que le compte n'a pas encore reçu (avant la connexion, ou envoi en échec) part à la session suivante et l'emporte sur la langue du compte ; une lecture partie avant un choix ne le défait pas, et les envois partent dans l'ordre des choix.
+Seule la réponse à l'envoi du dernier choix le retire des choix à envoyer : un envoi plus ancien qui réussit ne dit rien d'un choix fait depuis, même de la même langue.
+La fermeture d'une session oublie le choix en attente : il ne part pas au compte suivant sur le même appareil.
 Le thème de l'appareil n'est pas mémorisé : il suit le réglage du système, même quand celui-ci change en cours de partie.
 L'onglet Maison a ses rubriques en pastilles, en tête de la vue d'ensemble et de l'écran Sites (#693) : Vue d'ensemble (le tableau de bord, `/`), Sites (`/sites`), Personnel, Immobilier, Comptes et Finances.
 Ce sont des liens, un par écran ; celui de l'écran ouvert est plein et marqué comme la page courante, et la gélule défile quand elle est plus large que l'écran.

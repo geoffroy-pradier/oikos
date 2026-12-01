@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from 'i18next';
 import { initI18n } from './i18n';
 
 // Refus du jeton par l'API (#565) : la session est d'abord renouvelée (jeton expiré au réveil de l'appareil) ;
@@ -15,19 +16,23 @@ const auth = vi.hoisted(() => ({
   /** Réponse de Supabase Auth au renouvellement : refusé (compte effacé), accordé, ou injoignable. */
   refresh: 'refused' as 'refused' | 'renewed' | 'unreachable',
   refreshes: 0,
+  /** Langue du compte, lue par `my_locale` (#756). */
+  locale: 'fr',
 }));
 function emit(event: string, session: unknown) {
   auth.session = session;
   auth.listener?.(event, session);
 }
-/** Lecture de Supabase : aucune maison pour ce compte, le monde servi et une cité. */
+/** Lecture de Supabase : aucune maison pour ce compte, le monde servi, une cité, et la langue du compte (#756). */
 function rows(table: string) {
   const result =
     table === 'worlds'
       ? { data: { id: 'w' }, error: null }
       : table === 'cities'
         ? { data: [{ id: 'k', worldId: 'w', slug: 'kalliste', name: 'Kallistè' }], error: null }
-        : { data: null, error: null };
+        : table === 'my_locale'
+          ? { data: { locale: auth.locale }, error: null }
+          : { data: null, error: null };
   const query = {
     select: () => query,
     eq: () => query,
@@ -127,11 +132,14 @@ beforeEach(() => {
     signOuts: [],
     refresh: 'refused',
     refreshes: 0,
+    locale: 'fr',
   });
+  window.localStorage.clear();
   navigate.mockReset();
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await i18n.changeLanguage('fr');
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -266,5 +274,31 @@ describe('session refusée par l’API', () => {
     expect(auth.refreshes).toBe(0);
     expect(navigate).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeTruthy();
+  });
+});
+
+describe('langue du compte (#756)', () => {
+  it('s’applique à l’ouverture de session ; un choix dans l’en-tête part au compte', async () => {
+    auth.locale = 'en';
+    const fetchImpl = answers([200, { ok: true, data: { locale: 'fr' } }]);
+    render(<App />);
+    expect(await screen.findByLabelText('House name')).toBeTruthy();
+    expect(fetchImpl).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
+    expect(await screen.findByLabelText('Nom de la maison')).toBeTruthy();
+    await waitFor(() => expect(fetchImpl).toHaveBeenCalledOnce());
+    const [url, init] = fetchImpl.mock.calls[0] ?? [];
+    expect([url, init?.body]).toEqual(['/api/commands/account.setLocale', '{"locale":"fr"}']);
+    expect(sentTokens(fetchImpl)).toEqual([`Bearer ${tokenNow()}`]);
+  });
+
+  it('la déconnexion oublie le choix de langue en attente : le compte suivant ne le reçoit pas', async () => {
+    answers([200, { ok: true, data: { locale: 'fr' } }]);
+    render(<App />);
+    await screen.findByLabelText('Nom de la maison');
+    window.localStorage.setItem('oikos.language.pending', 'en');
+    fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
+    expect(await screen.findByRole('heading', { name: "Entrer dans l'Archipel" })).toBeTruthy();
+    expect(window.localStorage.getItem('oikos.language.pending')).toBeNull();
   });
 });

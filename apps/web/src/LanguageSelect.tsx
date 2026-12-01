@@ -1,18 +1,21 @@
 import { LanguageSelect as HeaderLanguageSelect, Select } from '@oikos/ui';
 import { useTranslation } from 'react-i18next';
+import { chooseLanguage } from './account-locale';
 import { LANGUAGES, type Language } from './i18n';
-import { storeLanguage } from './preferences';
 
 /**
- * Choix de la langue, mémorisé : avant la connexion dans l'en-tête, le sélecteur partagé avec Olympe (`@oikos/ui`) ;
- * dans les Réglages (`field`), en champ libellé.
+ * Choix de la langue, mémorisé : avant la maison dans l'en-tête, le sélecteur partagé avec Olympe (`@oikos/ui`) ;
+ * dans les Réglages (`field`), en champ libellé. Session ouverte (`accessToken`), il part aussi au compte (#756).
  */
-export function LanguageSelect({ field = false }: { field?: boolean }) {
+export function LanguageSelect({
+  field = false,
+  accessToken,
+}: {
+  field?: boolean;
+  accessToken?: string | undefined;
+}) {
   const { t, i18n } = useTranslation();
-  const choose = (language: string) => {
-    storeLanguage(language as Language);
-    void i18n.changeLanguage(language);
-  };
+  const choose = (language: string) => void chooseLanguage(language as Language, accessToken, i18n);
   if (!field) {
     return (
       <HeaderLanguageSelect
