@@ -649,6 +649,28 @@ export interface GameDatabase {
     price_oboles: ColumnType<string, number, never>;
     created_at: ColumnType<Date, never, never>;
   };
+  /**
+   * Contre-offres d'une maison à un marchand PNJ (#745), en ajout seul : un tour par ligne, au jour de jeu courant,
+   * à la suite du dernier tour du jour sur cette offre (garde de la base). Acceptée, elle porte l'écriture du marché.
+   */
+  'game.merchant_counter_offers': {
+    id: ColumnType<string, never, never>;
+    world_id: ColumnType<string, string, never>;
+    house_id: ColumnType<string, string, never>;
+    offer_id: ColumnType<string, string, never>;
+    game_day: ColumnType<number, number, never>;
+    round: ColumnType<number, number, never>;
+    quantity: ColumnType<string, number, never>;
+    /** Prix proposé par la maison, par unité. */
+    price_oboles: ColumnType<string, number, never>;
+    /** Réserve du marchand à ce tour : jamais lue par les joueurs. */
+    reserve_oboles: ColumnType<string, number, never>;
+    outcome: ColumnType<'accepted' | 'refused', 'accepted' | 'refused', never>;
+    /** Prix suivant du marchand après un refus ; nul au dernier tour du jour ou si elle est acceptée. */
+    reply_oboles: ColumnType<string | null, number | null | undefined, never>;
+    ledger_entry_id: ColumnType<string | null, string | null | undefined, never>;
+    created_at: ColumnType<Date, never, never>;
+  };
   /** Chronique d'une cité à une clôture (#271) : écrite une fois par le moteur, jamais modifiée. */
   'game.chronicle_articles': {
     id: ColumnType<string, never, never>;
