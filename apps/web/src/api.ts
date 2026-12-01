@@ -3,6 +3,8 @@ import {
   type BankDepositOutput,
   type BankFoundInput,
   type BankFoundOutput,
+  type BankOfferLoanInput,
+  type BankOfferLoanOutput,
   type BankWithdrawInput,
   type BankWithdrawOutput,
   type ChatOpenDirectOutput,
@@ -310,6 +312,9 @@ export const acceptLoanOffer = (input: LoanAcceptOfferInput, accessToken: string
 
 export const foundBank = (input: BankFoundInput, accessToken: string, key: string) =>
   sendCommand<BankFoundOutput>('bank.found', input, accessToken, key);
+
+export const offerBankLoan = (input: BankOfferLoanInput, accessToken: string, key: string) =>
+  sendCommand<BankOfferLoanOutput>('bank.offerLoan', input, accessToken, key);
 
 /** `idempotencyKey` : la même clé tant que ce message (canal et texte) n'a pas reçu de réponse. */
 export const postMessage = (

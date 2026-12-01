@@ -1858,7 +1858,8 @@
         "stock": "{{quantity}} {{good}} de votre stock à {{city}}, bloqués jusqu'au solde",
         "property": "{{home}}, bloqué jusqu'au solde",
         "unknownProperty": "un de vos logements, bloqué jusqu'au solde",
-        "voyage": "un voyage de {{from}} à {{to}}, avec le navire que le banquier a désigné"
+        "voyage": "un voyage de {{from}} à {{to}}, avec le navire que le banquier a désigné",
+        "stockOf": "{{quantity}} {{good}} à {{city}}"
       },
       "atDeparture": "Un prêt maritime s'accepte au départ du navire concerné, depuis sa fiche : il est versé à ce moment, et seulement si la route et les conditions sont celles de l'offre.",
       "open": "Accepter l'offre de {{bank}}",
@@ -1922,6 +1923,44 @@
         "BANK_EXISTS": "Votre maison a déjà sa banque.",
         "NAME_TAKEN": "Une banque de ce monde porte déjà ce nom : choisissez-en un autre.",
         "INSUFFICIENT_FUNDS": "Votre trésorerie ne couvre pas le droit et le capital : rien n'a été payé."
+      }
+    },
+    "offer": {
+      "open": "Offrir un prêt",
+      "closed": "Les banques ne prêtent pas pour l'instant : la configuration en vigueur les a fermées.",
+      "title": "Offrir un prêt",
+      "stepBorrower": "Emprunteur",
+      "stepTerms": "Conditions",
+      "stepCollateral": "Garantie",
+      "stepRecap": "Récapitulatif",
+      "borrower": "Nom de la maison emprunteuse",
+      "borrowerHint": "Une maison de joueur de ce monde, qui n'est pas la vôtre.",
+      "found": "Maison trouvée : {{house}}.",
+      "noSuchHouse": "Aucune maison de joueur ne porte ce nom.",
+      "ownHouse": "Une banque ne prête pas à sa propre maison.",
+      "principal": "Principal offert (oboles)",
+      "principalHint": "De 1 à {{max}} oboles : ce que le coffre prête au-delà de la réserve exigée",
+      "noLendable": "Votre coffre ne dépasse pas la réserve exigée : la banque ne peut rien prêter pour l'instant.",
+      "rate": "Taux annuel (points de base)",
+      "rateHint": "De {{min}} à {{max}} l'an ; 100 points de base valent 1 %",
+      "term": "Durée (jours de jeu)",
+      "termHint": "De 1 à 366 jours",
+      "quote": "Intérêts de {{interest}}, fixés à l'acceptation : {{total}} à rembourser.",
+      "collateralHint": "La garantie est un stock de l'emprunteur, bloqué dans sa cité jusqu'au solde. Vous ne lisez pas ses stocks : l'acceptation vérifie qu'il les a, libres.",
+      "city": "Cité du stock",
+      "good": "Bien",
+      "quantity": "Quantité",
+      "recap": "Vous offrez ce prêt à {{house}}.",
+      "recapNote": "L'offre ne bouge ni monnaie ni garantie : si l'emprunteur l'accepte, le principal passe de votre coffre à sa trésorerie, dans la limite de votre réserve.",
+      "confirm": "Offrir {{principal}}",
+      "done": "Offre de {{principal}} envoyée à {{house}}.",
+      "errors": {
+        "BANKS_CLOSED": "Les banques ne prêtent pas pour l'instant : rien n'a été offert.",
+        "BANK_NOT_FOUND": "Votre maison n'a pas de banque.",
+        "BORROWER_NOT_FOUND": "Cette maison n'existe pas ou n'est pas une maison de joueur : rien n'a été offert.",
+        "OWN_HOUSE": "Une banque ne prête pas à sa propre maison.",
+        "RATE_OUT_OF_BOUNDS": "Ce taux est hors des bornes du monde : rien n'a été offert.",
+        "COLLATERAL_NOT_FOUND": "Cette garantie n'existe pas dans ce monde (cité ou bien inconnu) : rien n'a été offert."
       }
     }
   },

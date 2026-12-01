@@ -1858,7 +1858,8 @@
         "stock": "{{quantity}} {{good}} from your stock in {{city}}, held until repaid",
         "property": "{{home}}, held until repaid",
         "unknownProperty": "one of your homes, held until repaid",
-        "voyage": "a voyage from {{from}} to {{to}}, with the ship the banker named"
+        "voyage": "a voyage from {{from}} to {{to}}, with the ship the banker named",
+        "stockOf": "{{quantity}} {{good}} in {{city}}"
       },
       "atDeparture": "A maritime loan is accepted when the ship sets sail, from its page: it is paid out then, and only if the route and terms are those of the offer.",
       "open": "Accept the offer from {{bank}}",
@@ -1922,6 +1923,44 @@
         "BANK_EXISTS": "Your house already has its bank.",
         "NAME_TAKEN": "A bank in this world already has this name: choose another.",
         "INSUFFICIENT_FUNDS": "Your treasury does not cover the fee and the capital: nothing was paid."
+      }
+    },
+    "offer": {
+      "open": "Offer a loan",
+      "closed": "Banks are not lending for now: the current configuration has closed them.",
+      "title": "Offer a loan",
+      "stepBorrower": "Borrower",
+      "stepTerms": "Terms",
+      "stepCollateral": "Guarantee",
+      "stepRecap": "Summary",
+      "borrower": "Borrowing house name",
+      "borrowerHint": "A player house of this world, not your own.",
+      "found": "House found: {{house}}.",
+      "noSuchHouse": "No player house has this name.",
+      "ownHouse": "A bank does not lend to its own house.",
+      "principal": "Principal offered (obols)",
+      "principalHint": "From 1 to {{max}} obols: what the vault can lend beyond the required reserve",
+      "noLendable": "Your vault does not exceed the required reserve: the bank cannot lend anything for now.",
+      "rate": "Annual rate (basis points)",
+      "rateHint": "From {{min}} to {{max}} a year; 100 basis points make 1%",
+      "term": "Term (game days)",
+      "termHint": "From 1 to 366 days",
+      "quote": "Interest of {{interest}}, fixed on acceptance: {{total}} to repay.",
+      "collateralHint": "The guarantee is a stock of the borrower's, held in its city until repaid. You cannot read its stocks: acceptance checks that it has them, free.",
+      "city": "City of the stock",
+      "good": "Good",
+      "quantity": "Quantity",
+      "recap": "You offer this loan to {{house}}.",
+      "recapNote": "The offer moves no money and no guarantee: if the borrower accepts, the principal moves from your vault to its treasury, within your reserve.",
+      "confirm": "Offer {{principal}}",
+      "done": "Offer of {{principal}} sent to {{house}}.",
+      "errors": {
+        "BANKS_CLOSED": "Banks are not lending for now: nothing was offered.",
+        "BANK_NOT_FOUND": "Your house has no bank.",
+        "BORROWER_NOT_FOUND": "This house does not exist or is not a player house: nothing was offered.",
+        "OWN_HOUSE": "A bank does not lend to its own house.",
+        "RATE_OUT_OF_BOUNDS": "This rate is outside the world's bounds: nothing was offered.",
+        "COLLATERAL_NOT_FOUND": "This guarantee does not exist in this world (unknown city or good): nothing was offered."
       }
     }
   },
