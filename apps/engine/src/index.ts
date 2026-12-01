@@ -27,6 +27,7 @@ export { voyageArrivals } from './steps/voyage-arrivals';
 export { bottomryArrivals } from './steps/bottomry-arrivals';
 export { eventDaySeed } from './steps/world-event-planning';
 export { simulateRules, type SimulatedSteward } from './steward-instruction/simulate';
+export { answerAllMerchantDialogues, answerMerchantDialogues } from './merchant-dialogue/task';
 export {
   answerAllStewardInstructions,
   answerStewardInstructions,
