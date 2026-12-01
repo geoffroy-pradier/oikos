@@ -127,6 +127,12 @@ export interface GameDatabase {
     since: ColumnType<Date, never, Date>;
   };
 
+  /** Langue d'un compte (#756), que seul le compte lit ; aucune ligne tant qu'il n'a pas choisi. */
+  'game.account_locales': {
+    user_id: ColumnType<string, string, never>;
+    locale: ColumnType<'fr' | 'en', 'fr' | 'en', 'fr' | 'en'>;
+  };
+
   'game.command_log': {
     id: Generated<string>;
     user_id: string;

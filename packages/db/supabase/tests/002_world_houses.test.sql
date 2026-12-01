@@ -37,7 +37,7 @@ select is(
          from information_schema.column_privileges
          where grantee = 'authenticated' and table_schema = 'game' and privilege_type = 'SELECT'
          group by table_name) granted),
-  'accounts(balance,house_id,id,kind) ballots(cast_at,election_id,house_id) '
+  'account_locales(locale,user_id) accounts(balance,house_id,id,kind) ballots(cast_at,election_id,house_id) '
     || 'bank_deposits(balance,bank_id,created_at,house_id,id,world_id) '
     || 'bank_loan_offers(bank_id,borrower_house_id,closed_at,collateral_city_id,collateral_good_id,collateral_kind,collateral_property_id,collateral_quantity,collateral_ship_id,collateral_to_city_id,created_at,id,principal,rate_bps,status,term_days,world_id) '
     || 'banks(city_id,deposit_rate_bps,founded_at,house_id,id,loan_rate_bps,name,world_id) '
