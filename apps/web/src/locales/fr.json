@@ -2254,6 +2254,7 @@
       "noRoundLeft": "Plus aucun tour aujourd'hui sur cette offre : revenez demain, ou prenez-la au prix affiché.",
       "again": "Nouvelle proposition",
       "done": "{{reply}} {{quantity}} {{good}} au prix de {{price}} l'unité, pour {{amount}}."
-    }
+    },
+    "gone": "Ce marchand a quitté le port : la feuille est fermée, rien n'a été échangé."
   }
 }
