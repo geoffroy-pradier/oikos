@@ -479,6 +479,7 @@
     "SITE_NOT_HALTED": "This site is already running.",
     "SITE_DESERTED": "Its craftsman has deserted: this site will only restart at the next daily close.",
     "MISSING_INPUTS": "Not enough free stock of the inputs to run this workshop.",
+    "TOO_YOUNG": "This account is not yet old enough to register: nothing was saved.",
     "CITY_REQUIRED": "Choose your home city.",
     "ELECTION_NOT_FOUND": "This election does not exist.",
     "NOT_CITIZEN": "Only citizens of the city take part in its elections and votes.",

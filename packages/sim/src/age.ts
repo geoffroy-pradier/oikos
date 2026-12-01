@@ -38,3 +38,8 @@ export function hasCompletedYears(birth: BirthMonth, years: number, on: Calendar
 export function isAdult(birth: BirthMonth | null, on: CalendarMonth, adultAge: number): boolean {
   return birth !== null && hasCompletedYears(birth, adultAge, on);
 }
+
+/** Vrai si `next` déclare une naissance strictement plus tardive que `current` : un âge plus jeune. */
+export function isYoungerDeclaration(next: BirthMonth, current: BirthMonth): boolean {
+  return monthRank(next) > monthRank(current);
+}
