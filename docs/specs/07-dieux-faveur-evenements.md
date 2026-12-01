@@ -149,7 +149,8 @@ Limites connues : une maison qui vide sa trésorerie ou son stock avant l'éché
 Une sanction réglée par le code nouveau suppose le moteur nouveau : revenu au moteur précédent, l'arrivée d'un voyage condamné serait refusée par la base, et le tick de son monde échouerait jusqu'au retour du code nouveau.
 Déploiement : ne jamais revenir à un moteur antérieur à #735 tant qu'un voyage condamné est encore en mer, c'est-à-dire tant que `select count(*) from game.nemesis_omens o join game.voyages v on v.id = o.voyage_id where v.arrived_at is null` n'est pas nul.
 Un même voyage n'est condamné qu'une fois (`nemesis_omens_voyage_once`) : la clôture choisit parmi les voyages qu'aucune sanction n'a condamnés.
-Hors périmètre : présage réécrit par la Pythie et l'IA, procès devant un tribunal de joueurs, écran.
+Hors périmètre : présage réécrit par la Pythie et l'IA, procès devant un tribunal de joueurs.
+L'écran de l'Hybris et des présages est celui de l'onglet Temple (#736, 10).
 
 ## 7.3 La Pythie
 

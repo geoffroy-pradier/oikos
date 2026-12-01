@@ -271,6 +271,10 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    La clé est rendue, comme celle d'une offrande, dès qu'une relecture montre une autre Charis de la maison envers le dieu de la Pythie que celle lue à la demande : une consultation suivante n'est jamais le rejeu d'une consultation déjà faite.
    Les oracles consultés (`my_oracles`, les 20 plus récemment consultés) s'affichent dans la langue de l'interface, chacun avec sa date de consultation ; la date de leur événement est dite imprécise, à venir après la consultation.
    Le texte d'un oracle, peut-être réécrit par l'IA (et alors dit tel), s'affiche en texte brut : aucun balisage n'y est interprété (#270).
+   Hybris (#736) : une carte « Hybris et présages » ferme l'écran du temple, sous le titre « Hybris et présages ».
+   Elle dit le palier de la maison en mots (`my_hubris_tier`, 7.2), de Sereine à Maudite, jamais la valeur de la jauge ; sans ligne, le palier est le plus bas, et un palier au-delà du dernier mot se lit au dernier mot.
+   Elle dit en une phrase ce qui fait monter l'Hybris et ce qui la fait baisser, sans seuil ni poids chiffré.
+   Une lecture qui échoue est dite, avec son bouton pour réessayer.
 8. Messages (#274) : le canal de la cité et les conversations privées de la maison, chacun avec ses messages non lus, puis les derniers messages du canal ouvert, nommés et datés ; un message masqué est dit tel.
    Décision (le ticket ne dit pas où se tient la lecture) : les non lus se comptent sur l'appareil, par une marque de lecture de chaque canal en stockage local, l'instant du dernier message lu.
    Un autre appareil, ou un stockage effacé, compte de nouveau comme non lus tous les messages encore conservés ; au-delà des 100 messages les plus récents des autres maisons, un compte est dit « 100 messages non lus ou plus ».

@@ -19,6 +19,7 @@ import { ScreenHeader } from '../ScreenHeader';
 import { acceptsOfferings, charisByGod, parseCityCharis, parseFavor } from '../temple';
 import { LoadProblem, Loading } from './LoadProblem';
 import { TempleGraces } from './TempleGraces';
+import { TempleHubris } from './TempleHubris';
 import { TempleOffering } from './TempleOffering';
 import { TemplePythia } from './TemplePythia';
 
@@ -182,6 +183,9 @@ export function TempleScreen() {
           )}
         </Card>
       </div>
+      <Card data-testid="hubris-card" className="flex flex-col gap-3">
+        <TempleHubris />
+      </Card>
     </div>
   );
 }

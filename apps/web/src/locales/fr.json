@@ -1864,5 +1864,40 @@
         "noCap": "Votre Timè n'atteint pas le premier palier : le temple ne vous prête rien pour l'instant."
       }
     }
+  },
+  "hubris": {
+    "title": "Hybris et présages",
+    "intro": "L'Hybris est la démesure de votre maison, aux yeux des dieux. Elle est cachée : seul son palier se lit, en mots. Au-delà d'un seuil, Némésis frappe, mais toujours après un présage, et la sanction peut s'éviter.",
+    "tierLabel": "Palier de votre maison",
+    "tier": {
+      "calm": {
+        "name": "Sereine",
+        "text": "Les dieux ne vous remarquent pas. Rien ne menace votre maison."
+      },
+      "noticed": {
+        "name": "Remarquée",
+        "text": "Votre réussite se voit. Rien ne presse, mais surveillez ce qui vous fait monter."
+      },
+      "proud": {
+        "name": "Orgueilleuse",
+        "text": "Votre démesure inquiète. Un présage peut venir si elle continue."
+      },
+      "excessive": {
+        "name": "Démesurée",
+        "text": "Némésis vous regarde. Redistribuez avant qu'un présage ne soit envoyé."
+      },
+      "condemned": {
+        "name": "Maudite",
+        "text": "Votre démesure est extrême. Une sanction est probable si vous ne redistribuez pas."
+      }
+    },
+    "raises": {
+      "title": "Ce qui la fait monter.",
+      "text": "Une part de marché excessive sur un bien, une fortune très au-dessus de la médiane, une liturgie refusée."
+    },
+    "lowers": {
+      "title": "Ce qui la fait baisser.",
+      "text": "Les offrandes en monnaie au temple, les liturgies accomplies. Elle décline aussi d'elle-même, lentement."
+    }
   }
 }
