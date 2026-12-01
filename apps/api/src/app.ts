@@ -47,6 +47,7 @@ import { cityStandForElection, cityWithdrawCandidacy } from './commands/city-ele
 import { accountCorrectBirth, adminCorrectBirth } from './commands/account-birth';
 import { houseCreate } from './commands/house-create';
 import { leagueVoteHegemon } from './commands/league-vote-hegemon';
+import { accountSetLocale } from './commands/account-locale';
 import { houseRename } from './commands/house-rename';
 import { marketCancelOrder } from './commands/market-cancel-order';
 import { moderationAppeal } from './commands/moderation-appeal';
@@ -102,6 +103,7 @@ export interface AppDeps {
 export const COMMANDS = [
   houseCreate,
   houseRename,
+  accountSetLocale,
   siteCollect,
   siteAcquire,
   siteSetRecipe,
