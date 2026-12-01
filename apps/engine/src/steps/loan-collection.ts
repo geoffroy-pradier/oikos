@@ -46,7 +46,7 @@ const dueLoans = ({ trx, worldId, closeAt }: CloseContext, atSea = false) =>
     .where('world_id', '=', worldId)
     .where('status', 'in', ['active', 'defaulted'])
     .where('due_at', '<=', closeAt)
-    // Un prêt maritime (#731) attend l'arrivée de son voyage : en mer, il n'est ni prélevé ni en défaut.
+    // Un prêt maritime (#731) attend que l'arrivée le règle : en mer, ou sa cargaison perdue, ni prélevé ni en défaut.
     .where((eb) =>
       eb.or([
         eb.val(atSea),
@@ -56,7 +56,18 @@ const dueLoans = ({ trx, worldId, closeAt }: CloseContext, atSea = false) =>
             .selectFrom('game.voyages as v')
             .select('v.id')
             .whereRef('v.id', '=', 'game.loans.voyage_id')
-            .where('v.arrived_at', 'is not', null),
+            .where('v.arrived_at', 'is not', null)
+            // Cargaison perdue : l'arrivée l'éteint, même au tick suivant (`bottomryArrivals`).
+            .where(({ not, exists, selectFrom }) =>
+              not(
+                exists(
+                  selectFrom('game.stock_ledger as s')
+                    .select('s.id')
+                    .whereRef('s.voyage_id', '=', 'v.id')
+                    .where('s.to_system', '=', 'lost_at_sea'),
+                ),
+              ),
+            ),
         ),
       ]),
     );

@@ -24,6 +24,7 @@ Tous les agents utilisent ces termes, dans le code (en anglais : `house`, `city`
 | Trapeza (bank) | Banque d'une maison de joueur, une au plus par maison, dans la cité de sa citoyenneté : elle tient un coffre, collecte des dépôts et prêtera sur garantie (`bank`) |
 | Coffre (vault) | Compte du grand livre d'une banque, ouvert par la base à sa fondation, jamais débiteur : la masse monétaire le compte, et la fortune de la maison de la banque aussi (`vault`) |
 | Dépôt (deposit) | Créance d'une maison sur une banque qui n'est pas la sienne, tenue en table et grossie chaque jour de son intérêt ; ce n'est pas de la monnaie (`deposit`) |
+| Prêt maritime (bottomry loan) | Prêt d'une banque garanti par le voyage d'un navire de l'emprunteur sur une route : versé au départ, remboursé à l'arrivée, principal et prime, éteint sans paiement si la cargaison est perdue en mer ; c'est l'assurance du jeu (`bottomryLoan`) |
 | Ruée (bank run) | Retraits des déposants jusqu'au coffre vide : un retrait que le coffre ne couvre pas est refusé (`VAULT_SHORT`) |
 | Dérobade (evasion) | Liturgie non accomplie à son échéance : prélevée d'office sur la trésorerie, puis le séquestre, les dépôts et le capital de sa banque (#1029), sans dette, avec une perte de Timè (`liturgy_evaded`) |
 | Olympiade | Cycle de 16 semaines réelles, conclu par les Jeux |
