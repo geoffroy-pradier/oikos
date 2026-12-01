@@ -60,10 +60,12 @@ select is(
   (select string_agg(tablename || ':' || policyname || ':' || cmd || ':' || array_to_string(roles, ','), ' ' order by tablename, policyname)
    from pg_policies where schemaname = 'game' and tablename in ('elections', 'candidacies', 'ballots', 'offices')),
   'ballots:ballots_read_own:SELECT:authenticated ballots:service_all:ALL:oikos_service '
-    || 'candidacies:candidacies_read:SELECT:authenticated candidacies:service_all:ALL:oikos_service '
-    || 'elections:elections_read:SELECT:authenticated elections:service_all:ALL:oikos_service '
-    || 'offices:offices_read:SELECT:authenticated offices:service_all:ALL:oikos_service',
-  'lecture publique, sauf les bulletins : seulement ceux de sa maison ; aucune écriture pour les joueurs');
+    || 'candidacies:candidacies_read:SELECT:authenticated candidacies:candidacies_same_world:SELECT:authenticated '
+    || 'candidacies:service_all:ALL:oikos_service '
+    || 'elections:elections_read:SELECT:authenticated elections:elections_same_world:SELECT:authenticated '
+    || 'elections:service_all:ALL:oikos_service '
+    || 'offices:offices_read:SELECT:authenticated offices:offices_same_world:SELECT:authenticated offices:service_all:ALL:oikos_service',
+  'lecture publique dans le monde du joueur (#875), sauf les bulletins : seulement ceux de sa maison ; aucune écriture pour les joueurs');
 select is(
   (select string_agg(table_name || ':' || grantee || ':' || privilege_type, ' ' order by table_name, grantee)
    from information_schema.role_table_grants
