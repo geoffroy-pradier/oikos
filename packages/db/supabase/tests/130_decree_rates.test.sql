@@ -162,7 +162,7 @@ set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-0000000130ab", "role": "authenticated"}';
 select results_eq($$select market_tax_rate_bps, port_dues_coefficient_bps from public.city_rates
   where city_id in ('01900000-0000-7000-8000-000000000101', '00000000-0000-7000-8000-000000013201') order by city_id$$,
-  $$values (500, 12000), (400, 15000)$$, 'un joueur lit les taux en vigueur de chaque cité, toutes cités confondues');
+  $$values (400, 15000)$$, 'un joueur lit les taux en vigueur des cités de son monde, pas ceux d''un autre (#875)');
 select throws_ok('select * from game.city_rates(''01900000-0000-7000-8000-000000000001'', ''{}'')', '42501', null,
   'mais ne calcule pas des taux sous des règles de son choix');
 select throws_ok($$insert into game.decrees (world_id, city_id, model, params, office_id, proposed_by, voting_closes_at, quorum_bps)

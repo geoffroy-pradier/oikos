@@ -68,7 +68,8 @@ select ok((select relrowsecurity from pg_class where oid = 'game.price_candles':
 select is(
   (select string_agg(policyname || ':' || cmd || ':' || roles::text, ' ' order by policyname) from pg_policies
    where schemaname = 'game' and tablename = 'price_candles'),
-  'price_candles_read:SELECT:{authenticated} service_all:ALL:{oikos_service}', 'règles par ligne : liste figée');
+  'price_candles_read:SELECT:{authenticated} price_candles_same_world:SELECT:{authenticated} service_all:ALL:{oikos_service}',
+  'règles par ligne : liste figée');
 select is(
   (select string_agg(grantee || ':' || privilege_type, ' ' order by grantee, privilege_type) from information_schema.role_table_grants
    where ((table_schema = 'public') or (table_schema = 'game')) and table_name = 'price_candles' and grantee in ('anon', 'authenticated')),
@@ -78,6 +79,10 @@ select is((select array_agg(column_name::text order by ordinal_position) from in
   array['city_id', 'good_id', 'period_seconds', 'period_start', 'open', 'high', 'low', 'close', 'volume', 'turnover'],
   'colonnes de la vue : liste figée, sans identité de maison ni d''ordre');
 
+-- Un joueur lit les cités de son monde, celui de ses maisons (#875) : Bob en a une dans le monde de test.
+insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000000b', 'candles-bob@example.test');
+insert into game.houses (world_id, user_id, name, blazon)
+values ('01900000-0000-7000-8000-000000000001', '00000000-0000-4000-8000-00000000000b', 'Kérykes', '{}');
 set local role anon;
 select throws_ok('select * from public.price_candles', '42501', null, 'un visiteur anonyme ne lit pas l''historique');
 set local role authenticated;
@@ -90,7 +95,7 @@ select results_eq(
            ('wheat', 3600, '2026-11-14 11:00+00', 7, 7, 7, 7, 1, 7),
            ('wheat', 3600, '2026-11-14 12:00+00', 6, 8, 5, 7, 36, 180),
            ('wheat', 86400, '2026-11-14 00:00+00', 6, 8, 5, 7, 37, 214)$$,
-  'un joueur sans maison lit tout l''historique public, tel qu''il a été écrit');
+  'un joueur lit tout l''historique public des cités de son monde, tel qu''il a été écrit');
 select throws_ok($$insert into public.price_candles (city_id, good_id, period_seconds, period_start, open, high, low, close, volume, turnover)
   values ('01900000-0000-7000-8000-000000000101', 'salt', 3600, '2026-11-14 10:00+00', 1, 1, 1, 1, 1, 1)$$, '42501', null,
   'un joueur n''écrit pas dans l''historique');

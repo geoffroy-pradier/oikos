@@ -86,6 +86,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
 - Cités (#875) : les vues publiques qui portent sur une cité ne rendent à un joueur connecté que les cités des mondes de ses maisons, par `game.current_world_ids()` ; un compte sans maison n'en lit rien, un visiteur anonyme n'a toujours aucun droit.
   Une table lue par une vue a une règle restrictive `<table>_same_world`, comme `houses` ; une fonction exécutée au nom du propriétaire filtre elle-même sur ces mondes.
   Politique : `elections`, `candidacies` (par le monde de son élection), `offices` et `decrees`, et `game.election_results()` (pgTAP 875_politics).
+  Marchés : `labor_market`, `npc_population` (vue `city_population`), `price_candles` et `observed_prices` (`my_valued_stocks` comprise), `game.order_book()` et `game.city_rates_in_force()` (pgTAP 875_market).
 - Nature d'une maison (#718) : `houses.kind` vaut `player`, ou `npc` pour une maison PNJ de secours (8.3, #715), que les classements de fortune écartent.
   Une maison fondée sans la nommer est une maison de joueur ; le service la choisit à l'insertion et ne la change jamais, et un joueur connecté ne la lit pas.
 - Maisons PNJ de secours (8.3, #715) : une maison PNJ n'a pas de compte, une maison de joueur en a un (`houses_account_by_kind` : `user_id` nul pour la seule nature `npc`) ; le service ne change ni l'un ni l'autre.
@@ -148,7 +149,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   Elle ne relie pas la reprise à un paiement : c'est la commande ou la clôture qui le garantit.
 - Marché du travail (4.4, #258) : `labor_market` porte, par cité et par jour de jeu, l'offre de travail (nulle : sans limite), les employés, les non logés, le salaire et le prix de l'hébergement du jour.
   Une ligne naît une fois par cité et par jour, datée par la base, dans la transaction qui enregistre la clôture de son jour (même garde que la population), et ne change plus.
-  Le service la crée et la lit ; tout joueur connecté lit la dernière de chaque cité par la vue `labor_market`, et ses travailleurs par `my_workforce` (`game.my_workforce()`, au nom du propriétaire, type de retour figé par l'ADR 0006).
+  Le service la crée et la lit ; tout joueur connecté lit la dernière de chaque cité de son monde par la vue `labor_market`, et ses travailleurs par `my_workforce` (`game.my_workforce()`, au nom du propriétaire, type de retour figé par l'ADR 0006).
   Écritures de l'hébergement : `lodging.daily` (maison et jour de jeu typés, une par maison et par jour) et `lodging.restart` (maison et site).
 - Intendants (4.4, #278) : `stewards` porte la maison, le site, le nom, l'embauche, l'impayé, le renvoi et la révision en vigueur des règles ; `steward_rules` porte les règles de chaque révision, dans leur ordre.
   La base garantit un seul intendant en poste par site, de la maison du site, qu'il naît maintenant et impayé, que son identité ne change plus, que son impayé et son renvoi sont datés de la transaction qui les écrit, et qu'un intendant renvoyé ne change plus.
@@ -209,7 +210,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   En contrepartie, la table des clôtures, référencée, ne se vide plus qu'en cascade, ce que sa garde refuse.
   La mesure du jour (`npc_vital_coverage` : unités servies et demandées, nombres réels finis et positifs, par cité, classe et jour de jeu) est un état interne du moteur, qui en remplace les deux valeurs ;
   ce n'est ni de la monnaie ni du stock, et rien ne garantit en base qu'elle ne fait que croître.
-  Les joueurs connectés lisent la première par la vue `city_population`, sans le monde ;
+  Les joueurs connectés lisent la première, pour les cités de leur monde, par la vue `city_population`, sans le monde ;
   la seconde n'est pas exposée.
 - Navires (4.6, #251) : `ships` porte la maison, la classe (identifiant de la configuration), la cité où le navire est à quai (nulle en mer) et l'instant de son désarmement (nul s'il est armé).
   La base garantit qu'un navire naît à l'instant de sa création, à quai dans une cité de son monde (clé étrangère) et armé, puis qu'il ne change ni d'identifiant, ni de monde, ni de maison, ni de classe, ni de date de naissance.
@@ -285,7 +286,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   Les joueurs connectés lisent les décrets des cités de leur monde (`public.decrees` : paramètres, auteur, état, calendrier, quorum, et le décompte, nul avant le dépouillement) et les règles en vigueur (`decree_rules` : une ligne par modèle ouvert, avec les bornes de ses paramètres et les règles du vote, rendue par `game.decree_rules()`).
   D'un vote, un joueur ne lit que celui de sa maison, et seulement son décret et sa date (`my_decree_votes`, « j'ai voté ») : jamais son choix, ni le vote d'une autre maison.
   Les vues des décrets sont créées sous condition, pour que les tickets suivants puissent les étendre (ADR 0006) ; `public.decrees` rend aussi la date d'application et le jour du règlement d'une dépense.
-  Les joueurs connectés lisent les taux en vigueur de chaque cité (`public.city_rates` : taux de la taxe de marché et coefficient du droit de port, sous la version en vigueur, par `game.city_rates_in_force()`), sans pouvoir calculer des taux sous d'autres règles.
+  Les joueurs connectés lisent les taux en vigueur de chaque cité de leur monde (`public.city_rates` : taux de la taxe de marché et coefficient du droit de port, sous la version en vigueur, par `game.city_rates_in_force()`), sans pouvoir calculer des taux sous d'autres règles.
 - Ostracisme (6.4, #722) : `ostracisms` (cité, décret `ostracism` adopté qui l'ouvre, ouverture, fin du vote, quorum et durée fixés à l'ouverture, dépouillement, citoyens à la fin du vote, bulletins, issue `ostracized`, `tie` ou `no_quorum`, maison ostracisée et fin de son ostracisme) et `ostraca` (vote, maison qui vote, maison nommée, date).
   La base garantit qu'un vote naît maintenant, non dépouillé, d'un décret d'ostracisme adopté de sa cité, un seul par décret et un seul non dépouillé par cité, et qu'il ne change ensuite que par son dépouillement, une fois, après la fin du vote, à la date de la transaction.
   Au dépouillement, elle recompte les bulletins et les citoyens devenus citoyens avant la fin du vote, et n'admet que l'issue qui en découle : quorum manqué si les bulletins n'atteignent pas `quorum_bps` des citoyens, égalité si aucune maison n'est seule en tête (aucun bulletin compris), sinon la maison la plus nommée est ostracisée.

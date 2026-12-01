@@ -100,7 +100,8 @@ select ok((select bool_and(relrowsecurity) from pg_class where oid in ('game.npc
 select is(
   (select string_agg(tablename || ':' || policyname || ':' || cmd || ':' || roles::text, ' ' order by tablename, policyname) from pg_policies
    where schemaname = 'game' and tablename in ('npc_population', 'npc_vital_coverage')),
-  'npc_population:npc_population_read:SELECT:{authenticated} npc_population:service_all:ALL:{oikos_service} '
+  'npc_population:npc_population_read:SELECT:{authenticated} npc_population:npc_population_same_world:SELECT:{authenticated} '
+  || 'npc_population:service_all:ALL:{oikos_service} '
   || 'npc_vital_coverage:service_all:ALL:{oikos_service}', 'règles par ligne : liste figée');
 select is(
   (select string_agg(table_name || ':' || grantee || ':' || privilege_type, ' ' order by table_name, grantee, privilege_type)
@@ -112,6 +113,10 @@ select is(
 select ok((select reloptions @> array['security_invoker=true'] from pg_class where oid = 'public.city_population'::regclass),
   'la vue s''exécute avec les droits de celui qui la lit');
 
+-- Un joueur lit les cités de son monde, celui de ses maisons (#875) : Bob en a une dans le monde de test.
+insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000000b', 'population-bob@example.test');
+insert into game.houses (world_id, user_id, name, blazon)
+values ('01900000-0000-7000-8000-000000000001', '00000000-0000-4000-8000-00000000000b', 'Kérykes', '{}');
 set local role anon;
 select throws_ok('select * from public.city_population', '42501', null, 'un visiteur anonyme ne lit pas la population');
 set local role authenticated;
@@ -120,7 +125,7 @@ select results_eq(
   $$select * from public.city_population where city_id = '01900000-0000-7000-8000-000000000101' order by class_id$$,
   $$values ('01900000-0000-7000-8000-000000000101'::uuid, 'thetes', 6000, 20774, 0),
            ('01900000-0000-7000-8000-000000000101', 'zeugitai', 0, null, null)$$,
-  'un joueur lit la population et la dernière couverture de chaque classe, colonnes figées');
+  'un joueur lit la population et la dernière couverture de chaque classe des cités de son monde, colonnes figées');
 select throws_ok($$update public.city_population set population = 1$$, '42501', null, 'un joueur ne modifie pas la population par la vue');
 select throws_ok($$insert into public.city_population (city_id, class_id, population) values ('01900000-0000-7000-8000-000000000101', 'hippeis', 9)$$,
   '42501', null, 'ni n''en crée');
