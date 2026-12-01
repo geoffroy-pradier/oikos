@@ -1838,6 +1838,23 @@
       "DEPOSIT_NOT_FOUND": "Your house has no deposit in this bank.",
       "ABOVE_BALANCE": "This amount is above your deposit balance: nothing was withdrawn. Check the balance and try again.",
       "VAULT_SHORT": "This bank's vault does not cover this withdrawal: nothing was withdrawn. Try a lower amount, or try later."
+    },
+    "offers": {
+      "section": "Loan offers received",
+      "empty": "No loan offer is waiting for you.",
+      "from": "{{bank}}, {{city}}",
+      "maritime": "Maritime loan",
+      "terms": "{{principal}} at {{rate}} a year for {{term}} days: {{interest}} of interest, fixed on acceptance.",
+      "guarantee": "Guarantee: {{collateral}}",
+      "collateral": {
+        "stock": "{{quantity}} {{good}} from your stock in {{city}}, held until repaid",
+        "property": "{{home}}, held until repaid",
+        "unknownProperty": "one of your homes, held until repaid",
+        "voyage": "a voyage from {{from}} to {{to}}, with the ship the banker named"
+      },
+      "atDeparture": "A maritime loan is accepted when the ship sets sail, from its page: it is paid out then, and only if the route and terms are those of the offer.",
+      "days_one": "{{count}} game day",
+      "days_other": "{{count}} game days"
     }
   },
   "finances": {

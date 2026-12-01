@@ -21,6 +21,7 @@ import { ScreenHeader } from '../ScreenHeader';
 import { noticeClass } from './CommandNotice';
 import { BankDepositSheet } from './BankDepositSheet';
 import { LoadProblem, Loading } from './LoadProblem';
+import { LoanOffers } from './LoanOffers';
 import { SectionTitle } from './SectionTitle';
 
 /**
@@ -66,6 +67,11 @@ export function BanksScreen() {
   const cityIds = [...new Set((banks ?? []).map((bank) => bank.cityId))].sort((a, b) =>
     (house.cityNames[a] ?? a).localeCompare(house.cityNames[b] ?? b, i18n.language),
   );
+  const announce = async (message: string) => {
+    setAnnouncement(message);
+    await reload();
+    done.current?.focus();
+  };
   const card = (bank: Bank) => {
     const balance = deposits?.get(bank.id) ?? 0;
     const own = bank.houseId === house.id;
@@ -160,6 +166,7 @@ export function BanksScreen() {
             </section>
           ))}
       </Card>
+      <LoanOffers />
       {moved && moving && (
         <BankDepositSheet
           key={`${moved.id}.${moving.mode}`}
@@ -168,11 +175,7 @@ export function BanksScreen() {
           treasury={treasury}
           balance={deposits?.get(moved.id) ?? 0}
           onClose={() => setMoving(null)}
-          onDone={async (message) => {
-            setAnnouncement(message);
-            await reload();
-            done.current?.focus();
-          }}
+          onDone={announce}
           onRefused={reload}
         />
       )}

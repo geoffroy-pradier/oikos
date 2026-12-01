@@ -9,6 +9,7 @@ import { z } from 'zod';
 const id = z.string().min(1);
 const money = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const rate = z.number().int().min(0).max(1_000_000);
+const days = z.number().int().min(1).max(366);
 
 /** Colonnes lues dans `banks`. */
 export const BANK_COLUMNS = 'id, city_id, house_id, name, deposit_rate_bps, loan_rate_bps';
@@ -53,4 +54,89 @@ export function parseDeposits(rows: unknown): Map<string, number> | null {
   const parsed = z.array(depositRow).safeParse(rows);
   if (!parsed.success) return null;
   return new Map(parsed.data.map((row) => [row.bank_id, row.balance]));
+}
+
+/** Colonnes lues dans `my_loan_offers`. */
+export const OFFER_COLUMNS =
+  'id, bank_name, bank_city_id, principal, rate_bps, term_days, interest, collateral_kind, collateral_city_id, collateral_good_id, collateral_quantity, collateral_property_id, collateral_ship_id, collateral_to_city_id, status, created_at';
+const offerRow = z.object({
+  id,
+  bank_name: z.string(),
+  bank_city_id: id,
+  principal: money,
+  rate_bps: rate,
+  term_days: days,
+  interest: money,
+  collateral_kind: z.enum(['stock', 'property', 'voyage']),
+  collateral_city_id: id.nullable(),
+  collateral_good_id: z.string().nullable(),
+  collateral_quantity: money.nullable(),
+  collateral_property_id: id.nullable(),
+  collateral_ship_id: id.nullable(),
+  collateral_to_city_id: id.nullable(),
+  status: z.string(),
+  created_at: z.string(),
+});
+/** Garantie d'une offre : un stock, un logement ou, pour un prêt maritime, un navire sur une route. */
+export type OfferCollateral =
+  | { kind: 'stock'; cityId: string; goodId: string; quantity: number }
+  | { kind: 'property'; propertyId: string }
+  | { kind: 'voyage'; shipId: string; fromCityId: string; toCityId: string };
+/** Offre de prêt reçue par la maison, ouverte. */
+export interface LoanOffer {
+  id: string;
+  bankName: string;
+  bankCityId: string;
+  principal: number;
+  rateBps: number;
+  termDays: number;
+  /** Intérêt simple de ces conditions, fixé à l'acceptation. */
+  interest: number;
+  collateral: OfferCollateral;
+}
+const collateralOf = (row: z.infer<typeof offerRow>): OfferCollateral | null => {
+  if (row.collateral_kind === 'stock')
+    return row.collateral_city_id && row.collateral_good_id && row.collateral_quantity
+      ? {
+          kind: 'stock',
+          cityId: row.collateral_city_id,
+          goodId: row.collateral_good_id,
+          quantity: row.collateral_quantity,
+        }
+      : null;
+  if (row.collateral_kind === 'property')
+    return row.collateral_property_id
+      ? { kind: 'property', propertyId: row.collateral_property_id }
+      : null;
+  return row.collateral_ship_id && row.collateral_city_id && row.collateral_to_city_id
+    ? {
+        kind: 'voyage',
+        shipId: row.collateral_ship_id,
+        fromCityId: row.collateral_city_id,
+        toCityId: row.collateral_to_city_id,
+      }
+    : null;
+};
+/** Offres ouvertes, la plus récente d'abord ; `null` si une ligne, ou sa garantie, est illisible. */
+export function parseLoanOffers(rows: unknown): LoanOffer[] | null {
+  const parsed = z.array(offerRow).safeParse(rows);
+  if (!parsed.success) return null;
+  const offers: (LoanOffer & { createdAt: string })[] = [];
+  for (const row of parsed.data) {
+    if (row.status !== 'open') continue;
+    const collateral = collateralOf(row);
+    if (!collateral) return null;
+    offers.push({
+      id: row.id,
+      bankName: row.bank_name,
+      bankCityId: row.bank_city_id,
+      principal: row.principal,
+      rateBps: row.rate_bps,
+      termDays: row.term_days,
+      interest: row.interest,
+      collateral,
+      createdAt: row.created_at,
+    });
+  }
+  return offers.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }

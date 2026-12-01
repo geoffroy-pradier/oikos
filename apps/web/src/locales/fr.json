@@ -1838,6 +1838,23 @@
       "DEPOSIT_NOT_FOUND": "Votre maison n'a pas de dépôt dans cette banque.",
       "ABOVE_BALANCE": "Ce montant dépasse le solde de votre dépôt : rien n'a été retiré. Vérifiez le solde puis réessayez.",
       "VAULT_SHORT": "Le coffre de cette banque ne couvre pas ce retrait : rien n'a été retiré. Réessayez avec un montant plus bas, ou plus tard."
+    },
+    "offers": {
+      "section": "Offres de prêt reçues",
+      "empty": "Aucune offre de prêt ne vous attend.",
+      "from": "{{bank}}, {{city}}",
+      "maritime": "Prêt maritime",
+      "terms": "{{principal}} à {{rate}} l'an pendant {{term}} jours : {{interest}} d'intérêts, fixés à l'acceptation.",
+      "guarantee": "Garantie : {{collateral}}",
+      "collateral": {
+        "stock": "{{quantity}} {{good}} de votre stock à {{city}}, bloqués jusqu'au solde",
+        "property": "{{home}}, bloqué jusqu'au solde",
+        "unknownProperty": "un de vos logements, bloqué jusqu'au solde",
+        "voyage": "un voyage de {{from}} à {{to}}, avec le navire que le banquier a désigné"
+      },
+      "atDeparture": "Un prêt maritime s'accepte au départ du navire concerné, depuis sa fiche : il est versé à ce moment, et seulement si la route et les conditions sont celles de l'offre.",
+      "days_one": "{{count}} jour de jeu",
+      "days_other": "{{count}} jours de jeu"
     }
   },
   "finances": {
