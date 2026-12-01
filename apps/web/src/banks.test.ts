@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBanks, parseDeposits, parseLoanOffers, parseMyBank } from './banks';
+import { parseBankRules, parseBanks, parseDeposits, parseLoanOffers, parseMyBank } from './banks';
 
 const bank = (extra = {}) => ({
   id: 'b1',
@@ -27,7 +27,13 @@ describe('lectures des banques (#733)', () => {
   });
 });
 
-describe('banque de la maison (#733)', () => {
+describe('règles et banque de la maison (#733)', () => {
+  it('distingue des règles fermées (aucune ligne) de règles illisibles', () => {
+    expect(parseBankRules([])).toBe('closed');
+    expect(parseBankRules([{ charter_fee_oboles: 'x' }])).toBeNull();
+    expect(parseBankRules(null)).toBeNull();
+  });
+
   it('distingue l’absence de banque d’une ligne illisible', () => {
     expect(parseMyBank([])).toBe('none');
     expect(parseMyBank([{ id: 'b1', vault: -1 }])).toBeNull();
