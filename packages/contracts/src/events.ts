@@ -16,6 +16,7 @@ import {
   bankWithdrawnSchema,
 } from './bank';
 import {
+  bottomryLoanCancelledSchema,
   collateralSeizedSchema,
   loanOfferAcceptedSchema,
   loanOfferedSchema,
@@ -238,6 +239,7 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   loanOfferWithdrawnSchema,
   loanOfferAcceptedSchema,
   collateralSeizedSchema,
+  bottomryLoanCancelledSchema,
   voyageDepartedSchema,
   voyageArrivedSchema,
   cargoLostAtSeaSchema,

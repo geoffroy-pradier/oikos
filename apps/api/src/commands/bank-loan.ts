@@ -7,6 +7,7 @@ import {
   bankWithdrawOfferOutputSchema,
   type LoanCollateral,
 } from '@oikos/contracts';
+import { shipRoute, type GameConfig } from '@oikos/config';
 import type { Db } from '@oikos/db';
 import { loanInterest } from '@oikos/sim';
 import { defineCommand } from '../registry';
@@ -16,13 +17,35 @@ import { lock, lockHouse, refuse } from './loan-borrow';
 const bankOf = (trx: Db, houseId: string) =>
   trx.selectFrom('game.banks').select('id').where('house_id', '=', houseId).executeTakeFirst();
 
-/** La garantie nomme une cité, un bien de la configuration ou un logement de ce monde. */
+/**
+ * La garantie nomme une cité, un bien de la configuration ou un logement de ce monde, ou un voyage (#731) : un navire
+ * de l'emprunteur et deux cités de ce monde qu'une route de la configuration en vigueur relie.
+ */
 async function collateralKnown(
   trx: Db,
   worldId: string,
+  borrowerHouseId: string,
   collateral: LoanCollateral,
-  goods: readonly { id: string }[],
+  config: GameConfig,
 ) {
+  if (collateral.kind === 'voyage') {
+    const ship = await trx
+      .selectFrom('game.ships')
+      .select('id')
+      .where('id', '=', collateral.shipId)
+      .where('house_id', '=', borrowerHouseId)
+      .where('world_id', '=', worldId)
+      .executeTakeFirst();
+    const cities = await trx
+      .selectFrom('game.cities')
+      .select(['id', 'slug'])
+      .where('world_id', '=', worldId)
+      .where('id', 'in', [collateral.fromCityId, collateral.toCityId])
+      .execute();
+    const slugOf = (id: string) => cities.find((city) => city.id === id)?.slug;
+    const [from, to] = [slugOf(collateral.fromCityId), slugOf(collateral.toCityId)];
+    return Boolean(ship && from && to && shipRoute(config, from, to));
+  }
   if (collateral.kind === 'property')
     return Boolean(
       await trx
@@ -32,7 +55,7 @@ async function collateralKnown(
         .where('world_id', '=', worldId)
         .executeTakeFirst(),
     );
-  if (!goods.some((good) => good.id === collateral.goodId)) return false;
+  if (!config.goods.some((good) => good.id === collateral.goodId)) return false;
   return Boolean(
     await trx
       .selectFrom('game.cities')
@@ -46,7 +69,7 @@ async function collateralKnown(
 /**
  * La banque de la maison offre un prêt gagé à une maison de joueur de son monde (docs/specs/05-economie.md, 5.4 ; #728) :
  * principal, taux libre dans les bornes du monde (`bank_rules`), durée et garantie, un stock ou un logement de
- * l'emprunteur. Rien ne bouge encore : ni monnaie, ni garantie, que l'acceptation juge (`loan.acceptOffer`) ; l'offre
+ * l'emprunteur, ou le voyage de l'un de ses navires sur une route (prêt maritime, #731). Rien ne bouge encore : ni monnaie, ni garantie, que l'acceptation juge (`loan.acceptOffer`) ; l'offre
  * ne dit rien au banquier du stock ni des biens de l'emprunteur. Refusée sans section `banks`, sans banque, pour une
  * maison inconnue, PNJ ou la sienne, hors des bornes du taux, ou pour une garantie qui n'existe pas dans ce monde.
  */
@@ -79,7 +102,7 @@ export const bankOfferLoan = defineCommand({
         'RATE_OUT_OF_BOUNDS',
         `Loan rates run from ${bounds.min} to ${bounds.max} basis points.`,
       );
-    if (!(await collateralKnown(trx, house.world_id, input.collateral, config.goods)))
+    if (!(await collateralKnown(trx, house.world_id, borrower.id, input.collateral, config)))
       return refuse('COLLATERAL_NOT_FOUND', 'This world has no such collateral.');
     const { collateral } = input;
     const offer = await trx
@@ -98,7 +121,13 @@ export const bankOfferLoan = defineCommand({
               collateral_good_id: collateral.goodId,
               collateral_quantity: collateral.quantity,
             }
-          : { collateral_property_id: collateral.propertyId }),
+          : collateral.kind === 'property'
+            ? { collateral_property_id: collateral.propertyId }
+            : {
+                collateral_ship_id: collateral.shipId,
+                collateral_city_id: collateral.fromCityId,
+                collateral_to_city_id: collateral.toCityId,
+              }),
       })
       .returning('id')
       .executeTakeFirstOrThrow();

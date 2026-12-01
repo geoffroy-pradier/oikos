@@ -919,7 +919,8 @@ export interface GameDatabase {
   };
   /**
    * Offres de prêt gagé d'une banque à une maison (#728) : conditions et garantie immuables, un stock (cité, bien,
-   * quantité) ou un logement. Le service les retire ; seul le prêt qu'elles font naître les accepte.
+   * quantité), un logement ou un voyage (#731 : navire de l'emprunteur, cité de départ `collateral_city_id` et cité
+   * d'arrivée). Le service les retire ; seul le prêt qu'elles font naître les accepte.
    */
   'game.bank_loan_offers': {
     id: ColumnType<string, never, never>;
@@ -929,11 +930,17 @@ export interface GameDatabase {
     principal: ColumnType<string, number, never>;
     rate_bps: ColumnType<number, number, never>;
     term_days: ColumnType<number, number, never>;
-    collateral_kind: ColumnType<'stock' | 'property', 'stock' | 'property', never>;
+    collateral_kind: ColumnType<
+      'stock' | 'property' | 'voyage',
+      'stock' | 'property' | 'voyage',
+      never
+    >;
     collateral_city_id: ColumnType<string | null, string | null | undefined, never>;
     collateral_good_id: ColumnType<string | null, string | null | undefined, never>;
     collateral_quantity: ColumnType<string | null, number | null | undefined, never>;
     collateral_property_id: ColumnType<string | null, string | null | undefined, never>;
+    collateral_ship_id: ColumnType<string | null, string | null | undefined, never>;
+    collateral_to_city_id: ColumnType<string | null, string | null | undefined, never>;
     status: ColumnType<'open' | 'withdrawn' | 'accepted', never, 'withdrawn'>;
     created_at: ColumnType<Date, never, never>;
     closed_at: ColumnType<Date | null, never, never>;
@@ -965,7 +972,12 @@ export interface GameDatabase {
     /** Prêt de banque (#728) : sa banque et l'offre acceptée, que la base ferme ; nuls pour le temple. */
     bank_id: ColumnType<string | null, string | undefined, never>;
     offer_id: ColumnType<string | null, string | undefined, never>;
-    /** Reste dû remis par la saisie de sa garantie (#729), que la base écrit ; nul pour tout autre prêt. */
+    /** Prêt maritime (#731) : le voyage qui le garantit, parti dans la transaction du prêt ; nul pour tout autre prêt. */
+    voyage_id: ColumnType<string | null, string | undefined, never>;
+    /**
+     * Reste dû remis par la saisie de sa garantie (#729) ou par l'annulation d'un prêt maritime (#731), que la base écrit ;
+     * nul pour tout autre prêt.
+     */
     written_off: ColumnType<string, never, never>;
     created_at: ColumnType<Date, never, never>;
   };
@@ -980,6 +992,17 @@ export interface GameDatabase {
     game_day: ColumnType<number, number, never>;
     borrower_house_id: ColumnType<string, never, never>;
     bank_house_id: ColumnType<string, never, never>;
+    created_at: ColumnType<Date, never, never>;
+  };
+  /**
+   * Annulations des prêts maritimes (#731), en ajout seul, une par prêt : sa cargaison perdue en mer, la base y pose le
+   * voyage, solde le prêt et remet tout son reste dû.
+   */
+  'game.loan_cancellations': {
+    id: ColumnType<string, never, never>;
+    world_id: ColumnType<string, string, never>;
+    loan_id: ColumnType<string, string, never>;
+    voyage_id: ColumnType<string, never, never>;
     created_at: ColumnType<Date, never, never>;
   };
   /**

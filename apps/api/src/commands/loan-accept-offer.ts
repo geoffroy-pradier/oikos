@@ -31,7 +31,7 @@ async function collateralFree(
   trx: Db,
   houseId: string,
   bankId: string,
-  collateral: LoanCollateral,
+  collateral: Exclude<LoanCollateral, { kind: 'voyage' }>,
 ) {
   if (collateral.kind === 'stock') {
     const stock = await trx
@@ -93,7 +93,15 @@ export const loanAcceptOffer = defineCommand({
       .executeTakeFirst();
     if (!offer) return refuse('OFFER_NOT_FOUND', 'This house has received no such offer.');
     if (offer.status !== 'open') return refuse(CLOSED.code, CLOSED.message);
+    // Un prêt maritime (#731) s'accepte par le départ qu'il garantit, qui seul verse son principal.
+    if (offer.collateral_kind === 'voyage')
+      return refuse(
+        'ACCEPTED_AT_DEPARTURE',
+        'A bottomry loan is accepted by the departure of its ship (voyage.depart).',
+      );
     const seen = input.collateral;
+    if (seen.kind === 'voyage')
+      return refuse('TERMS_CHANGED', 'The terms of this offer are not those you saw.');
     const same =
       Number(offer.principal) === input.principal &&
       offer.rate_bps === input.rateBps &&
@@ -136,7 +144,7 @@ export const loanAcceptOffer = defineCommand({
     );
     if (BigInt(input.principal) > lendable)
       return refuse(SHORT.code, `This bank may lend at most ${lendable} oboles.`);
-    if (!(await collateralFree(trx, house.id, offer.bank_id, input.collateral)))
+    if (!(await collateralFree(trx, house.id, offer.bank_id, seen)))
       return refuse(NOT_FREE.code, NOT_FREE.message);
 
     const interest = loanInterest(BigInt(input.principal), input.rateBps, input.termDays);
