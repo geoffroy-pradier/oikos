@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Request, type Response } from '@playwright/test';
 
 /** Cité du monde de test (`seed.sql`). D'autres suites créent des cités : on la choisit par son identifiant. */
 export const KALLISTE_ID = '01900000-0000-7000-8000-000000000101';
@@ -93,13 +93,70 @@ export async function acquireSite(page: Page, recipe?: RegExp) {
   await sheet.getByRole('button', { name: /^Acquérir pour / }).press('Enter');
 }
 
-/** Connexion par lien magique d'un nouveau compte : saisie et envoi au clavier. */
+/** Demande de lien magique à Supabase Auth, telle que l'envoie l'écran de connexion. */
+const isOtpRequest = (request: Request) =>
+  request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/auth/v1/otp');
+
+/** Une réponse en une ligne : statut et début du corps (le code et le message de Supabase Auth). */
+async function summary(response: Response) {
+  const body = await response.text().catch(() => '');
+  return `HTTP ${response.status()} ${body.replace(/\s+/g, ' ').slice(0, 300)}`.trim();
+}
+
+/**
+ * Ce qu'il est advenu de la demande de lien : jamais partie, en échec réseau, refusée (statut et message de
+ * Supabase Auth) ou toujours sans réponse. L'écran a déjà eu son délai : la réponse n'est guère plus attendue.
+ */
+async function otpOutcome(request: Request | undefined) {
+  if (!request) return "aucune demande de lien n'est partie vers Supabase Auth";
+  const failure = request.failure();
+  if (failure) return `demande de lien en échec réseau (${failure.errorText})`;
+  const response = await Promise.race([
+    request.response(),
+    new Promise<'pending'>((resolve) => setTimeout(() => resolve('pending'), 500)),
+  ]);
+  if (response === 'pending') return "Supabase Auth n'a pas encore répondu à la demande de lien";
+  return response ? `Supabase Auth a répondu ${await summary(response)}` : 'demande sans réponse';
+}
+
+/**
+ * Connexion par lien magique d'un nouveau compte : saisie et envoi au clavier. Un échec dit sa cause (#953) : le
+ * message affiché et la réponse de Supabase Auth, à la demande du lien comme à son ouverture, au lieu d'un statut
+ * introuvable. Le délai reste celui de `expect` : seul le message d'échec change.
+ */
 export async function signIn(page: Page, email: string) {
   await page.goto('/');
   await page.getByLabel('Adresse e-mail').fill(email);
+  let otp: Request | undefined;
+  const watch = (request: Request) => {
+    if (isOtpRequest(request)) otp ??= request;
+  };
+  page.on('request', watch);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status')).toContainText(email);
-  await page.goto(await magicLink(email));
+  const sent = page.getByRole('status').filter({ hasText: email });
+  const refused = page.getByRole('alert').filter({ hasText: /\S/ });
+  const confirmed = await expect(sent.or(refused).first())
+    .toBeVisible()
+    .then(() => sent.isVisible())
+    .catch(() => false)
+    .finally(() => page.off('request', watch));
+  if (!confirmed) {
+    const shown = (await refused.count())
+      ? `l'écran affiche « ${(await refused.first().innerText()).trim()} »`
+      : "l'écran n'affiche ni la confirmation d'envoi ni d'erreur";
+    throw new Error(`Connexion de ${email} en échec : ${shown} ; ${await otpOutcome(otp)}.`);
+  }
+  // Supabase Auth vérifie le lien, puis renvoie vers le jeu ; en cas de refus, l'erreur est dans l'adresse.
+  const landing = await page.goto(await magicLink(email));
+  if (landing && !landing.ok()) {
+    throw new Error(`Lien magique de ${email} refusé : ${await summary(landing)}.`);
+  }
+  const verified = await landing?.request().redirectedFrom()?.response();
+  const target = new URL(verified?.headers()['location'] ?? page.url(), page.url());
+  const error = new URLSearchParams(`${target.search.slice(1)}&${target.hash.slice(1)}`).get(
+    'error_description',
+  );
+  if (error) throw new Error(`Lien magique de ${email} refusé par Supabase Auth : ${error}.`);
 }
 
 /**

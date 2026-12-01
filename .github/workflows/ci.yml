@@ -293,6 +293,11 @@ jobs:
           APP: ${{ matrix.app }}
           SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
         run: pnpm exec playwright install --with-deps chromium && pnpm --filter "@oikos/$APP" test:e2e "--shard=$SHARD"
+      # Connexion en échec (#953) : les réponses en erreur et les avertissements de Supabase Auth, pour en établir la
+      # cause sans la trace.
+      - name: Supabase Auth errors
+        if: failure()
+        run: docker logs supabase_auth_oikos 2>&1 | grep -E '"status":[45][0-9]{2}|"level":"(error|warning)"' | tail -n 100 || true
       # Traces des tests rejoués (échec puis nouvel essai), à ouvrir avec `playwright show-trace`.
       - name: Upload end-to-end traces
         if: always() && hashFiles('apps/web/test-results/**/trace.zip') != ''

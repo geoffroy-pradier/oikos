@@ -91,3 +91,7 @@ En `ci` et en `balance-nightly`, `infra/ci-supabase-start.sh` décale donc ces p
 Il le fait en réécrivant `config.toml` dans la copie de travail du job : le fichier reste la seule source des ports, et la configuration des développeurs ne change pas.
 Il écrit `SUPABASE_DB_PORT` et `DATABASE_URL` dans l'environnement du job ; les tests de bout en bout lisent les adresses dans `supabase status`.
 Si un de ces ports est tout de même occupé, le script nomme le processus et le port, et échoue tout de suite.
+Supabase Auth local n'applique pas ses limites de débit par adresse IP : GoTrue ne les compte que s'il lit l'adresse du client dans un en-tête, que la CLI ne fixe pas, et sa limite d'e-mails épargne les comptes confirmés d'office (#953).
+Les tests de bout en bout ne s'y heurtent donc pas, et `config.toml` ne porte pas de section `[auth.rate_limit]`, qui n'aurait d'effet ni en local ni en production.
+Une connexion de test en échec dit sa cause : le message affiché et la réponse de Supabase Auth, à la demande du lien comme à son ouverture (`signIn`, `apps/web/e2e/helpers.ts`).
+Un job de bout en bout en échec affiche aussi les réponses en erreur et les avertissements du conteneur de Supabase Auth.
