@@ -122,7 +122,7 @@ select is(
 select is(
   (select string_agg(column_name, ' ' order by column_name) from information_schema.column_privileges
    where grantee = 'oikos_service' and table_schema = 'game' and table_name = 'loans' and privilege_type = 'INSERT'),
-  'bank_id borrowed_day borrower_house_id disbursement_entry_id due_at due_day interest lender offer_id principal rate_bps term_days world_id',
+  'bank_id borrowed_day borrower_house_id disbursement_entry_id due_at due_day interest lender offer_id principal rate_bps term_days voyage_id world_id',
   'le service ne choisit ni l''identifiant, ni la date, ni l''état, ni ce qui est remboursé ou reste dû');
 select is(
   (select count(*)::integer from information_schema.column_privileges where table_schema = 'game'
