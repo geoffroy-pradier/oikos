@@ -34,6 +34,18 @@ describe('voyage.depart', () => {
     expect(ok({ toCityId: 'elaia' })).toBe(false);
   });
 
+  it('escorte (#740) : facultative, chaque galère une fois, sans le navire escorté, au plus vingt', () => {
+    const galley = (i: number) => `01900000-0000-7000-8000-0000000003${String(i).padStart(2, '0')}`;
+    expect(ok({ escortShipIds: [] })).toBe(true);
+    expect(ok({ escortShipIds: [galley(1), galley(2)] })).toBe(true);
+    expect(ok({ escortShipIds: Array.from({ length: 20 }, (_, i) => galley(i)) })).toBe(true);
+    expect(ok({ escortShipIds: Array.from({ length: 21 }, (_, i) => galley(i)) })).toBe(false);
+    expect(ok({ escortShipIds: [galley(1), galley(1)] })).toBe(false);
+    expect(ok({ escortShipIds: [galley(1), SHIP] })).toBe(false);
+    expect(ok({ escortShipIds: ['galère'] })).toBe(false);
+    expect(ok({ escortShipIds: galley(1) })).toBe(false);
+  });
+
   it('coût vu entier positif ou nul (paramètres neutres : un départ ne coûte rien)', () => {
     expect(ok({ expectedCostOboles: 71 })).toBe(true);
     for (const expectedCostOboles of [-1, 2.5, '0', Number.NaN])
@@ -92,6 +104,10 @@ describe('voyage.depart', () => {
       const risky = { ...departed, payload: { ...payload, lossRiskBps } };
       expect(domainEventSchema.parse(risky)).toEqual(risky);
     }
+    // Escorté (#740) : le voyage de chaque galère, parti avec lui.
+    const galley = { voyageId: '01900000-0000-7000-8000-0000000004f2', shipId: payload.voyageId };
+    const escorted = { ...departed, payload: { ...payload, escorts: [galley] } };
+    expect(domainEventSchema.parse(escorted)).toEqual(escorted);
     for (const changed of [
       { ...payload, lossRiskBps: -1 },
       { ...payload, lossRiskBps: 10_001 },
@@ -103,6 +119,8 @@ describe('voyage.depart', () => {
       { ...payload, provisionsOboles: -1 },
       { ...payload, storm: { ...storm, delaySeconds: 0 } },
       { ...payload, storm: { ...storm, eventId: 'tempête' } },
+      { ...payload, escorts: [{ ...galley, voyageId: 'convoi' }] },
+      { ...payload, escorts: [{ ...galley, cargo: [] }] },
     ])
       expect(domainEventSchema.safeParse({ ...departed, payload: changed }).success).toBe(false);
   });

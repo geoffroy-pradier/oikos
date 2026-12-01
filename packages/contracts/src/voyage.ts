@@ -22,19 +22,32 @@ export const cargoSchema = z
  * la cité de départ, part vers la cité d'arrivée avec une cargaison prise dans le stock libre de la maison
  * dans la cité de départ.
  */
-export const voyageDepartInputSchema = z.strictObject({
+const voyageDepartFields = z.strictObject({
   shipId: z.uuid(),
   /** Cité où le joueur voit le navire à quai : un navire ailleurs est refusé (`SHIP_NOT_IN_CITY`). */
   fromCityId: z.uuid(),
   toCityId: z.uuid(),
   cargo: cargoSchema,
   /**
-   * Coût que le joueur a vu, en oboles : provisions plus droit de port. Un autre coût en vigueur est
+   * Galères d'escorte de la maison (#740), à quai dans la même cité, chacune une fois, sans le navire escorté :
+   * elles partent et arrivent avec lui, sans cargaison. Absent (clients antérieurs) ou vide : aucune escorte.
+   */
+  escortShipIds: z.array(z.uuid()).max(20).optional(),
+  /**
+   * Coût que le joueur a vu, en oboles : provisions plus droit de port, de tout le convoi. Un autre coût en vigueur est
    * refusé (`PRICE_CHANGED`), pas prélevé. Obligatoire : aucun client antérieur ne l'omet.
    */
   expectedCostOboles: oboles,
 });
+export const voyageDepartInputSchema = voyageDepartFields.refine(
+  ({ shipId, escortShipIds = [] }) =>
+    new Set([shipId, ...escortShipIds]).size === escortShipIds.length + 1,
+  { message: 'each ship of a convoy appears once', path: ['escortShipIds'] },
+);
 export type VoyageDepartInput = z.infer<typeof voyageDepartInputSchema>;
+
+/** Voyage de chaque galère d'escorte (#740), dans l'ordre de la commande ; absent sans escorte. */
+const escorts = z.array(z.strictObject({ voyageId: z.uuid(), shipId: z.uuid() })).optional();
 
 /** Vent favorable consommé par le départ (7.1, #266) : les secondes qu'il retire au trajet ; absent sans lui. */
 const fairWind = z
@@ -51,15 +64,16 @@ export const voyageDepartOutputSchema = z.object({
   fromCityId: z.uuid(),
   toCityId: z.uuid(),
   departedAt: z.iso.datetime(),
-  /** Arrivée prévue : le départ plus la durée du trajet. */
+  /** Arrivée prévue : le départ plus la durée du trajet, celle du plus lent du convoi. */
   arrivesAt: z.iso.datetime(),
   cargo: z.array(cargoLineSchema),
-  /** Provisions payées, en oboles (détruites). */
+  /** Provisions payées, en oboles (détruites), de tout le convoi. */
   provisionsOboles: oboles,
-  /** Droit de port de la cité d'arrivée payé, en oboles. */
+  /** Droit de port de la cité d'arrivée payé, en oboles, de tout le convoi. */
   portDuesOboles: oboles,
   /** Ce que la maison a payé : provisions plus droit de port. */
   costOboles: oboles,
+  escorts,
   fairWind,
   /**
    * Risque de perte de la cargaison fixé au départ (#730), en points de base. Absent d'une réponse rejouée d'un
@@ -76,6 +90,12 @@ export const VOYAGE_DEPART_ERROR_CODES = [
   'SHIP_AT_SEA',
   /** Le navire est à quai ailleurs que dans la cité de départ annoncée. */
   'SHIP_NOT_IN_CITY',
+  /** Une galère d'escorte inexistante ou d'une autre maison, indiscernables (#740). */
+  'ESCORT_NOT_FOUND',
+  /** Une galère d'escorte n'est pas à quai, armée, dans la cité de départ. */
+  'ESCORT_NOT_READY',
+  /** Une escorte n'est pas une galère (classe sans cargaison) de la configuration en vigueur. */
+  'ESCORT_NOT_GALLEY',
   /** Le navire est désarmé, entretien impayé, jusqu'à une clôture qui le paie. */
   'SHIP_LAID_UP',
   /** Sa classe n'est plus dans la configuration en vigueur : ni capacité, ni vitesse. */
@@ -109,7 +129,7 @@ export const voyageDepartedSchema = z.strictObject({
       arrivesAt: z.iso.datetime(),
       cargo: z.array(cargoLineSchema),
       provisionsOboles: oboles,
-      /** Droit de port : le tout, sa part détruite et celle du trésor de la cité d'arrivée. */
+      /** Droit de port, de tout le convoi : le tout, sa part détruite et celle du trésor de la cité d'arrivée. */
       portDues: z
         .strictObject({ oboles, burned: oboles, treasury: oboles })
         .refine((dues) => dues.oboles === dues.burned + dues.treasury, {
@@ -122,9 +142,11 @@ export const voyageDepartedSchema = z.strictObject({
       fairWind,
       /**
        * Risque de perte de la cargaison fixé au départ (4.6, #730), en points de base : celui de la route, majoré
-       * pendant une tempête. Absent des départs antérieurs aux pertes en mer, qui n'en ont pas.
+       * pendant une tempête, réduit par l'escorte (#740). Absent des départs antérieurs aux pertes en mer, qui n'en
+       * ont pas.
        */
       lossRiskBps: z.number().int().min(0).max(10_000).optional(),
+      escorts,
     })
     .refine((payload) => payload.fromCityId !== payload.toCityId, {
       message: 'a voyage links two different cities',
