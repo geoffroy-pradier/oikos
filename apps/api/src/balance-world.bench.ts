@@ -253,10 +253,14 @@ it(
     );
     expect(Number(halted.rows[0]?.n), 'sites ou navires arrêtés').toBe(0);
 
-    // Finance (#764, 5.4) : la configuration ouvre le temple, et des maisons du banc y ont emprunté ; chaque prêt a été
-    // prélevé à son échéance, sans défaut : l'emprunteur du banc ne dépense pas ce qu'il doit.
+    // Finance (#764, 5.4) : la configuration ouvre le temple et les banques ; des maisons du banc ont emprunté au temple,
+    // fondé des banques, déposé et emprunté sur gage ; chaque prêt a été prélevé à son échéance, sans défaut :
+    // l'emprunteur du banc ne dépense pas ce qu'il doit. Le droit de fondation, détruit, a sa part dans le rapprochement.
     expect(worldConfig.templeTreasury?.policyRateBps, 'taux directeur').toBeGreaterThan(0);
     expect(finance.templeLoans, 'prêts du temple').toBeGreaterThan(0);
+    expect(finance.banks.length, 'banques fondées').toBeGreaterThan(0);
+    expect(finance.deposits, 'dépôts').toBeGreaterThan(0);
+    expect(finance.pledgedLoans, 'prêts gagés').toBeGreaterThan(0);
     const defaulted = await sql<{ n: string }>`select count(*) as n from game.loans
       where world_id = ${world.worldId} and status = 'defaulted'`.execute(world.db);
     expect(Number(defaulted.rows[0]?.n), 'prêts en défaut').toBe(0);
@@ -309,6 +313,7 @@ it(
       // Net, sur les jours mesurés, du robinet des prêts du temple (principal encore dû) et du puits de leurs intérêts (5.5).
       finance: {
         ...finance,
+        banks: finance.banks.length,
         temple: templeNet(days),
         policyRateBps: worldConfig.templeTreasury?.policyRateBps,
       },

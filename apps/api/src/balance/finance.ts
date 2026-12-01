@@ -1,11 +1,20 @@
-import type { TempleTreasuryRules } from '@oikos/config';
-import { dailyCloseAt, gameDayAt, templeLoanCap, type HonorCreditTier } from '@oikos/sim';
+import type { BankRules, TempleTreasuryRules } from '@oikos/config';
+import {
+  bankLendable,
+  bankRequiredReserve,
+  dailyCloseAt,
+  gameDayAt,
+  templeLoanCap,
+  type HonorCreditTier,
+} from '@oikos/sim';
 import { sql } from 'kysely';
-import { config, setOwedToLoans, type City } from './city';
+import { cash, config, recipeOf, referenceOf, setOwedToLoans, type City } from './city';
+import { reserveOf } from './liturgy';
 import { assertAdmitted, type Seller } from './strategy';
 
 /*
- * Finance de la stratégie scriptée (#764, docs/specs/05-economie.md 5.4 et 5.5) : des maisons empruntent au temple.
+ * Finance de la stratégie scriptée (#764, docs/specs/05-economie.md 5.4 et 5.5) : des maisons empruntent au temple, des
+ * banques se fondent, des maisons y déposent et empruntent sur gage de leur stock.
  * Une maison emprunte sans dépenser ce qu'elle doit (`cash` le déduit) : l'échéance est toujours couverte, aucun prêt
  * ne passe en défaut. Les rôles se tirent du rang de la maison parmi celles du banc, toutes cités confondues, comme
  * l'esquive des liturgies. Ce sont des choix du banc, pas de l'équilibrage du jeu : le taux, les durées et les plafonds
@@ -14,15 +23,56 @@ import { assertAdmitted, type Seller } from './strategy';
 /** Une maison sur `TEMPLE_EVERY`, au rang `TEMPLE_RANK`, emprunte au temple dès qu'elle n'y doit rien. */
 export const TEMPLE_EVERY = 4;
 const TEMPLE_RANK = 1;
-/** Premier jour où le banc emprunte ; avant, les maisons s'établissent. */
+/** Une maison sur `PLEDGE_EVERY`, au rang `PLEDGE_RANK`, emprunte à une banque sur le gage de son stock. */
+export const PLEDGE_EVERY = 5;
+const PLEDGE_RANK = 2;
+/** Une maison sur `DEPOSIT_EVERY`, au rang `DEPOSIT_RANK`, dépose une fois dans une banque qui n'est pas la sienne. */
+export const DEPOSIT_EVERY = 4;
+const DEPOSIT_RANK = 3;
+/** Part de la trésorerie disponible, en dénominateur, que dépose un déposant. */
+const DEPOSIT_SHARE = 3;
+/** Part du stock libre d'un bien produit, en dénominateur, qu'un emprunteur gage. */
+const PLEDGE_STOCK_SHARE = 2;
+/** Principal d'un prêt gagé, en part de la valeur de référence du gage (points de base). */
+const PLEDGE_LOAN_TO_VALUE_BPS = 5_000;
+/** Durée d'un prêt gagé, en jours de jeu. */
+const PLEDGE_TERM_DAYS = 14;
+/** Capital versé à la fondation, en multiple du capital minimal. */
+const BANK_CAPITAL_MULTIPLE = 2;
+/** Premier jour où le banc emprunte, dépose et fonde ; avant, les maisons s'établissent. */
 export const FINANCE_FROM = 4;
+/** Cités qui ont une banque, quand le scénario les joue. */
+export const BANK_CITIES = ['kalliste', 'dikaia', 'emporion'] as const;
 
-/** Ce que le banc a emprunté au temple. */
+/** Une banque fondée par le banc. */
+export interface BenchBank {
+  bankId: string;
+  houseId: string;
+  citySlug: string;
+  user: string;
+}
+/** Ce que le banc a emprunté, fondé et déposé. */
 export interface Finance {
+  banks: BenchBank[];
+  /** Droits de fondation payés, en oboles (puits `sink_bank_charter`). */
+  charterOboles: number;
   templeLoans: number;
   templePrincipal: number;
+  deposits: number;
+  depositedOboles: number;
+  pledgedLoans: number;
+  pledgedOboles: number;
 }
-export const newFinance = (): Finance => ({ templeLoans: 0, templePrincipal: 0 });
+export const newFinance = (): Finance => ({
+  banks: [],
+  charterOboles: 0,
+  templeLoans: 0,
+  templePrincipal: 0,
+  deposits: 0,
+  depositedOboles: 0,
+  pledgedLoans: 0,
+  pledgedOboles: 0,
+});
 
 /** Rôle de la maison de rang `rank` : vrai si `rank` est celui que `every` désigne. */
 export const hasRole = (rank: number, every: number, offset: number) => rank % every === offset;
@@ -50,7 +100,10 @@ async function dateLoan(city: City, loanId: string, termDays: number, now: Date)
   });
 }
 
-/** Reste dû des prêts de la maison, que sa trésorerie de décision déduit ; vrai si elle doit encore au temple. */
+/**
+ * Reste dû des prêts de la maison, que sa trésorerie de décision déduit, et stock qu'une banque retient pour ceux qui
+ * sont en cours ; dit si elle doit encore au temple et à une banque.
+ */
 async function syncLoans(city: City, house: Seller) {
   const loans = await sql<{ outstanding: string; lender: string }>`select outstanding, lender
     from game.loans where borrower_house_id = ${house.houseId} and status <> 'repaid'`.execute(
@@ -60,12 +113,84 @@ async function syncLoans(city: City, house: Seller) {
     house.houseId,
     loans.rows.reduce((sum, row) => sum + Number(row.outstanding), 0),
   );
-  return loans.rows.some((row) => row.lender === 'temple');
+  const held = await sql<{
+    good_id: string;
+    quantity: string;
+  }>`select o.collateral_good_id as good_id,
+      o.collateral_quantity as quantity
+    from game.loans l join game.bank_loan_offers o on o.id = l.offer_id
+    where l.borrower_house_id = ${house.houseId} and l.status <> 'repaid' and o.collateral_kind = 'stock'`.execute(
+    city.db,
+  );
+  house.pledged = new Map(held.rows.map((row) => [row.good_id, Number(row.quantity)]));
+  return { temple: loans.rows.some((row) => row.lender === 'temple'), bank: held.rows.length > 0 };
+}
+
+/** Gage d'un prêt de banque : une part du stock libre d'un bien, et le principal qu'une banque en prête (au plus `lendable`). */
+export function pledgeOffer(
+  stock: readonly { goodId: string; free: number; reference: number }[],
+  lendable: number,
+) {
+  const best = [...stock]
+    .map((row) => ({ ...row, quantity: Math.floor(row.free / PLEDGE_STOCK_SHARE) }))
+    .filter((row) => row.quantity > 0)
+    .sort((a, b) => b.quantity * b.reference - a.quantity * a.reference)[0];
+  if (!best) return null;
+  const principal = Math.min(
+    Math.floor((best.quantity * best.reference * PLEDGE_LOAN_TO_VALUE_BPS) / 10_000),
+    lendable,
+  );
+  return principal > 0 ? { goodId: best.goodId, quantity: best.quantity, principal } : null;
+}
+
+/** Ce que la banque peut encore prêter : son coffre moins la réserve que ses dépôts, intérêts compris, exigent. */
+async function lendableOf(city: City, bank: BenchBank, rules: BankRules) {
+  const { rows } = await sql<{ vault: string; owed: string }>`select
+      (select balance from game.bank_vaults() where bank_id = ${bank.bankId}) as vault,
+      (select coalesce(sum(balance), 0) from game.bank_deposits where bank_id = ${bank.bankId}) as owed`.execute(
+    city.db,
+  );
+  const [vault, owed] = [BigInt(rows[0]?.vault ?? 0), BigInt(rows[0]?.owed ?? 0)];
+  return Number(bankLendable(vault, bankRequiredReserve(owed, rules)));
+}
+
+/** Fonde, ce matin, la banque de chaque cité de `BANK_CITIES` du scénario qui n'en a pas : la maison la plus riche qui peut payer. */
+export async function foundBanks(
+  settlements: readonly { city: City; houses: Seller[] }[],
+  finance: Finance,
+) {
+  const rules = config.banks;
+  if (!rules) return;
+  for (const { city, houses } of settlements) {
+    if (!(BANK_CITIES as readonly string[]).includes(city.slug)) continue;
+    if (finance.banks.some((bank) => bank.citySlug === city.slug)) continue;
+    const capital = rules.minCapitalOboles * BANK_CAPITAL_MULTIPLE;
+    const funded = [];
+    for (const house of houses)
+      funded.push({ house, spendable: (await cash(city, house.houseId)) - reserveOf(city, house) });
+    const [banker] = funded
+      .filter(({ spendable }) => spendable >= capital + rules.charterFeeOboles)
+      .sort((a, b) => b.spendable - a.spendable);
+    if (!banker) continue;
+    const found = await city.send(banker.house.user, 'bank.found', {
+      name: `Trapeza ${city.slug}`,
+      capital,
+      expectedCharterFee: rules.charterFeeOboles,
+    });
+    assertAdmitted(found, false, 'bank.found');
+    finance.banks.push({
+      bankId: found.data.bankId,
+      houseId: banker.house.houseId,
+      citySlug: city.slug,
+      user: banker.house.user,
+    });
+    finance.charterOboles += found.data.charterFee;
+  }
 }
 
 /**
- * Matinée financière d'une maison de rang `rank`, jouée une fois sa récolte faite et les ordres de la veille retirés :
- * elle met à jour ce qu'elle doit, puis emprunte au temple si elle n'y doit rien.
+ * Matinée financière d'une maison de rang `rank`, jouée une fois sa récolte faite et les ordres de la veille retirés
+ * (tout son stock est libre) : elle met à jour ce qu'elle doit, emprunte au temple, dépose, ou gage son stock.
  */
 export async function financeMorning(
   city: City,
@@ -74,25 +199,109 @@ export async function financeMorning(
   day: number,
   now: Date,
   finance: Finance,
+  deposited: Set<string>,
 ) {
-  const owesTemple = await syncLoans(city, house);
+  const owes = await syncLoans(city, house);
+  if (day < FINANCE_FROM) return;
   const temple = config.templeTreasury;
-  if (day < FINANCE_FROM || !temple || owesTemple || !hasRole(rank, TEMPLE_EVERY, TEMPLE_RANK))
+  if (temple && !owes.temple && hasRole(rank, TEMPLE_EVERY, TEMPLE_RANK)) {
+    const honor = await sql<{ honor: string }>`select honor from game.honor
+      where house_id = ${house.houseId}`.execute(city.db);
+    const ask = templeAsk(temple, Number(honor.rows[0]?.honor ?? 0));
+    if (ask) {
+      const borrowed = await city.send(house.user, 'loan.borrowFromTemple', {
+        principal: ask.principal,
+        termDays: ask.termDays,
+        expectedRateBps: ask.rateBps,
+      });
+      assertAdmitted(borrowed, false, 'loan.borrowFromTemple');
+      await dateLoan(city, borrowed.data.loanId, ask.termDays, now);
+      finance.templeLoans += 1;
+      finance.templePrincipal += ask.principal;
+      await syncLoans(city, house);
+    }
+  }
+  const rules = config.banks;
+  const others = finance.banks.filter((bank) => bank.houseId !== house.houseId);
+  if (!rules || others.length === 0) return;
+  if (!deposited.has(house.houseId) && hasRole(rank, DEPOSIT_EVERY, DEPOSIT_RANK)) {
+    const bank = others[rank % others.length] ?? others[0];
+    const spendable = (await cash(city, house.houseId)) - reserveOf(city, house);
+    const amount = Math.floor(spendable / DEPOSIT_SHARE);
+    if (bank && amount > 0) {
+      const rate = await sql<{ rate: number }>`select deposit_rate_bps as rate from game.banks
+        where id = ${bank.bankId}`.execute(city.db);
+      const done = await city.send(house.user, 'bank.deposit', {
+        bankId: bank.bankId,
+        amount,
+        expectedRateBps: rate.rows[0]?.rate ?? 0,
+      });
+      assertAdmitted(done, false, 'bank.deposit');
+      deposited.add(house.houseId);
+      finance.deposits += 1;
+      finance.depositedOboles += amount;
+    }
+  }
+  if (!owes.bank && hasRole(rank, PLEDGE_EVERY, PLEDGE_RANK))
+    await pledge(city, house, now, finance, others, rules);
+}
+
+/** Prêt gagé : la banque offre, la maison accepte, le stock gagé est retenu par la base et ne se vend plus. */
+async function pledge(
+  city: City,
+  house: Seller,
+  now: Date,
+  finance: Finance,
+  banks: readonly BenchBank[],
+  rules: BankRules,
+) {
+  // Un gage n'est ni un intrant de la maison ni un bien qu'elle garde pour une rénovation : la base le retient.
+  const inputs = new Set(
+    house.sites.flatMap((site) => recipeOf(site.recipeId).inputs.map((stack) => stack.goodId)),
+  );
+  const rows = await city.db
+    .selectFrom('game.inventories')
+    .select(['good_id', 'quantity', 'reserved'])
+    .where('house_id', '=', house.houseId)
+    .where('city_id', '=', city.cityId)
+    .execute();
+  const stock = rows
+    .filter((row) => !inputs.has(row.good_id) && !house.kept?.has(row.good_id))
+    .map((row) => ({
+      goodId: row.good_id,
+      free: Number(row.quantity) - Number(row.reserved),
+      reference: referenceOf(row.good_id),
+    }));
+  for (const bank of banks) {
+    const offer = pledgeOffer(stock, await lendableOf(city, bank, rules));
+    if (!offer) continue;
+    const terms = {
+      principal: offer.principal,
+      rateBps: rules.loanRateBps.min,
+      termDays: PLEDGE_TERM_DAYS,
+      collateral: {
+        kind: 'stock',
+        cityId: city.cityId,
+        goodId: offer.goodId,
+        quantity: offer.quantity,
+      },
+    };
+    const offered = await city.send(bank.user, 'bank.offerLoan', {
+      borrowerHouseId: house.houseId,
+      ...terms,
+    });
+    assertAdmitted(offered, false, 'bank.offerLoan');
+    const accepted = await city.send(house.user, 'loan.acceptOffer', {
+      offerId: offered.data.offerId,
+      ...terms,
+    });
+    assertAdmitted(accepted, false, 'loan.acceptOffer');
+    await dateLoan(city, accepted.data.loanId, PLEDGE_TERM_DAYS, now);
+    finance.pledgedLoans += 1;
+    finance.pledgedOboles += offer.principal;
+    await syncLoans(city, house);
     return;
-  const honor = await sql<{ honor: string }>`select honor from game.honor
-    where house_id = ${house.houseId}`.execute(city.db);
-  const ask = templeAsk(temple, Number(honor.rows[0]?.honor ?? 0));
-  if (!ask) return;
-  const borrowed = await city.send(house.user, 'loan.borrowFromTemple', {
-    principal: ask.principal,
-    termDays: ask.termDays,
-    expectedRateBps: ask.rateBps,
-  });
-  assertAdmitted(borrowed, false, 'loan.borrowFromTemple');
-  await dateLoan(city, borrowed.data.loanId, ask.termDays, now);
-  finance.templeLoans += 1;
-  finance.templePrincipal += ask.principal;
-  await syncLoans(city, house);
+  }
 }
 
 /** Prêts du temple d'un monde, d'après la table des prêts : principal encore dû (robinet) et intérêts payés (puits). */

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { hasRole, templeAsk, TEMPLE_EVERY } from './finance';
+import { hasRole, pledgeOffer, templeAsk, TEMPLE_EVERY } from './finance';
 
 /*
- * Choix de la finance du banc (#764) : ce que le banc demande au temple.
+ * Choix de la finance du banc (#764) : ce que le banc demande au temple et ce qu'une banque prête sur gage.
  */
 const RULES = {
   policyRateBps: 800,
@@ -25,6 +25,26 @@ describe('templeAsk', () => {
     expect(
       templeAsk({ ...RULES, principalCaps: [{ minHonor: 0, maxPrincipal: 0 }] }, 500),
     ).toBeNull();
+  });
+});
+
+describe('pledgeOffer', () => {
+  const stock = [
+    { goodId: 'bread', free: 100, reference: 10 },
+    { goodId: 'wine', free: 41, reference: 30 },
+    { goodId: 'salt', free: 1, reference: 500 },
+  ];
+
+  it('gage la moitié du stock libre du bien qui vaut le plus, et prête la moitié de sa valeur de référence', () => {
+    // vin : 20 unités à 30 = 600 ; pain : 50 à 10 = 500 ; sel : une unité libre ne se partage pas.
+    expect(pledgeOffer(stock, 10_000)).toEqual({ goodId: 'wine', quantity: 20, principal: 300 });
+  });
+
+  it('prête au plus ce que la banque peut encore prêter, et rien si elle ne peut rien', () => {
+    expect(pledgeOffer(stock, 120)?.principal).toBe(120);
+    expect(pledgeOffer(stock, 0)).toBeNull();
+    expect(pledgeOffer([{ goodId: 'salt', free: 1, reference: 500 }], 10_000)).toBeNull();
+    expect(pledgeOffer([], 10_000)).toBeNull();
   });
 });
 

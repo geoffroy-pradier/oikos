@@ -493,8 +493,11 @@ export async function accounts(city: City) {
     select 'league_treasury', balance from game.league_vaults() where world_id = ${city.worldId}`.execute(
     city.db,
   );
+  // Coffres des banques (#726, #764) : de la monnaie en circulation, que le rapprochement ne tire d'aucun compte système.
+  const vaults = await sql<{ balance: string }>`select balance from game.bank_vaults()
+    where world_id = ${city.worldId}`.execute(city.db);
   const system = new Map<string, number>();
-  let supply = 0;
+  let supply = vaults.rows.reduce((sum, { balance }) => sum + Number(balance), 0);
   for (const { key, balance } of purses.rows) {
     supply += Number(balance);
     system.set(key, (system.get(key) ?? 0) + Number(balance));

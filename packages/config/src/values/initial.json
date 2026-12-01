@@ -422,6 +422,13 @@
     "defaultHonorLoss": 0,
     "dishonorDays": 28
   },
+  "banks": {
+    "charterFeeOboles": 1500,
+    "minCapitalOboles": 10000,
+    "reserveRatioBps": 2000,
+    "depositRateBps": { "min": 100, "max": 1000 },
+    "loanRateBps": { "min": 500, "max": 3000 }
+  },
   "decrees": {
     "votingDays": 2,
     "quorumBps": 2000,

@@ -15,11 +15,24 @@ const fieldsOf = (banks: unknown) => {
 };
 
 describe('les banques de joueurs (5.4, #726)', () => {
-  it('la configuration initiale ne porte pas de section : aucune banque ne se fonde', () => {
+  it('la configuration initiale ouvre les banques : droit, capital minimal, réserve et bornes des taux (#764)', () => {
     const result = validateConfig(INITIAL_CONFIG);
     if (!result.ok) throw new Error(result.errors.join('\n'));
+    expect(result.config.banks).toEqual({
+      charterFeeOboles: 1_500,
+      minCapitalOboles: 10_000,
+      reserveRatioBps: 2_000,
+      depositRateBps: { min: 100, max: 1_000 },
+      loanRateBps: { min: 500, max: 3_000 },
+    });
+  });
+
+  it('une version publiée avant les banques reste lisible, sans banque', () => {
+    const older = base();
+    delete older['banks'];
+    const result = validateConfig(older);
+    if (!result.ok) throw new Error(result.errors.join('\n'));
     expect(result.config.banks).toBeUndefined();
-    expect(Object.hasOwn(base(), 'banks')).toBe(false);
   });
 
   it('droit, capital, réserve et bornes des taux entiers et bornés', () => {
