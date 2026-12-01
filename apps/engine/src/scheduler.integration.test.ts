@@ -8,9 +8,10 @@ import {
 import { createDb, serviceRoleUrl } from '@oikos/db';
 import { tickIndexAt, tickStart } from '@oikos/sim';
 import { sql } from 'kysely';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it as vitestIt, vi } from 'vitest';
 import { advanceAllWorlds, advanceWorld, databaseNow } from './scheduler';
 import type { TickStep } from './tick';
+import { onlyWorlds } from './worlds.integration-fixtures';
 
 const DATABASE_URL =
   process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
@@ -28,6 +29,15 @@ beforeAll(async () => {
   first = tickIndexAt(new Date(), tickMinutes) + 1;
 });
 afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
+
+// Vitest n'arrête pas un test qui dépasse son délai : il passe au suivant pendant que le premier joue encore
+// des ticks, l'horloge du processus éventuellement truquée (#878). Chaque test attend donc la fin du précédent.
+let running: Promise<void> = Promise.resolve();
+const it = (name: string, body: () => Promise<void>) => vitestIt(name, () => (running = body()));
+afterEach(async () => {
+  await running.catch(() => undefined);
+  vi.useRealTimers();
+});
 
 async function newWorld(): Promise<string> {
   const id = randomUUID();
@@ -182,7 +192,8 @@ describe('avance d’un monde', () => {
       vi.useFakeTimers({ toFake: ['Date'], now: new Date(wrong) });
       try {
         expect((await databaseNow(db)).getTime()).not.toBe(Date.now());
-        await advanceAllWorlds(db, { config, steps: [] });
+        // Ce monde seul : la durée du passage ne dépend pas des mondes que d'autres essais ont laissés (#878).
+        await advanceAllWorlds(onlyWorlds(db, [worldId]), { config, steps: [] });
       } finally {
         vi.useRealTimers();
       }
@@ -205,7 +216,13 @@ describe('avance d’un monde', () => {
         },
       },
     ];
-    const results = await advanceAllWorlds(db, { now: at(first), config: loader, steps });
+    const results = await advanceAllWorlds(onlyWorlds(db, [good, bad]), {
+      now: at(first),
+      config: loader,
+      steps,
+    });
+    // Le passage n'a vu que ces deux mondes : la restriction de l'essai s'applique bien.
+    expect(results.map((result) => result.worldId).sort()).toEqual([good, bad].sort());
     const byWorld = new Map(results.map((result) => [result.worldId, result]));
     expect(byWorld.get(good)).toEqual({ worldId: good, played: [first] });
     expect(byWorld.get(bad)).toEqual({ worldId: bad, played: [], error: 'monde en panne' });
