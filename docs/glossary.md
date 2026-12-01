@@ -19,6 +19,8 @@ Tous les agents utilisent ces termes, dans le code (en anglais : `house`, `city`
 | Palier d'Hybris (hubris tier) | Seule mesure de sa jauge d'Hybris qu'un joueur lit : le nombre de bornes de la configuration qu'elle atteint (`hubris.tiers`, `my_hubris_tier`) |
 | Liturgie | Dépense publique imposée aux plus riches, source de prestige |
 | Marchand PNJ (merchant) | Marchand étranger, non joueur, qui fait escale dans une cité pour acheter ou vendre au prix affiché ; ses achats créent de la monnaie et sortent les biens de l'Archipel, ses ventes en détruisent et y font entrer des biens (`merchants`) |
+| Contre-offre (counter-offer) | Prix qu'une maison propose à un marchand PNJ pour une quantité d'une offre ; dans sa réserve, il conclut le marché à ce prix, sinon il répond par son prix suivant, en quelques tours par jour (`merchant.counterOffer`) |
+| Réserve (reserve price) | Prix le plus favorable à la maison qu'un marchand PNJ accepte : son prix affiché relevé ou abaissé de sa concession, que la Timè élargit et les abandons réduisent, jamais au-delà des bornes de la configuration ; jamais lue par les joueurs |
 | Escale (merchant visit) | Séjour d'un marchand PNJ dans une cité, de quelques jours, planifié par la clôture avec ses offres : un bien, un sens, une quantité et un prix affiché (`merchant_visits`, `merchant_offers`) |
 | Faste (splendor) | Ce qu'une maison paie au-delà du dû de sa liturgie, dans une borne, pour plus de Timè et de Charis (`splendor`) |
 | Trapeza (bank) | Banque d'une maison de joueur, une au plus par maison, dans la cité de sa citoyenneté : elle tient un coffre, collecte des dépôts et prêtera sur garantie (`bank`) |

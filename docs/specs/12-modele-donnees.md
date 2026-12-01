@@ -19,7 +19,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
 | Sites | `sites`, `buildings`, `recipes_running`, `workers`, `labor_market`, `artisans`, `stewards`, `steward_rules` |
 | Stocks | `inventories`, `stock_ledger`, `warehouses` |
 | Monnaie | `accounts`, `ledger_entries`, `ledger_lines` |
-| Marchés | `orders`, `trades`, `price_candles`, `contracts`, `auctions`, `bids`, `tenders`, `merchant_visits`, `merchant_offers` |
+| Marchés | `orders`, `trades`, `price_candles`, `contracts`, `auctions`, `bids`, `tenders`, `merchant_visits`, `merchant_offers`, `merchant_counter_offers`, `merchant_memories` |
 | Logistique | `ships`, `voyages`, `voyage_cargo`, `freight_offers` |
 | Immobilier | `properties`, `leases`, `renovations` |
 | Finance | `banks`, `deposits`, `loans`, `collaterals`, `companies`, `shares` |
@@ -192,6 +192,13 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   À la validation, chaque ligne d'une écriture `merchant.trade` en fait relire la forme : un mouvement d'une offre la porte, et elle a deux lignes exactement, la trésorerie de la maison du stock et le robinet ou le puits du marchand de son monde, du prix affiché × la quantité.
   Les extrémités `merchant_export` et `merchant_import` ne sont touchées que par un mouvement d'une offre : rien ne revient de l'export, rien ne part vers l'import.
   Lecture (migration 20261201000120) : un joueur connecté lit, dans les mondes de ses maisons, les escales en cours et leurs offres par `public.merchant_visits` et `public.merchant_offers`, sans graine ni jour de planification ; le reste d'une offre vient de `game.merchant_offer_served`, exécutée au nom du propriétaire, et personne ne lit qui a pris quoi.
+- Contre-offres et mémoire des marchands (8.1, 8.2, #745, migrations 20261201000800 à 0810) : `merchant_counter_offers` et `merchant_memories` sont en ajout seul.
+  Une contre-offre est contrôlée avant son insertion, quel que soit le rôle, en READ COMMITTED seulement : maintenant, pendant l'escale, au jour de jeu courant, au tour qui suit le dernier de cette maison sur cette offre ce jour-là, relu sous le verrou de l'offre.
+  Sa réserve ne franchit pas le prix affiché dans le mauvais sens, elle est acceptée si et seulement si son prix tient dans la réserve, et un prix suivant reste entre le prix affiché et la réserve.
+  Acceptée, elle porte une écriture `merchant.trade` de sa transaction dont la ligne de la maison vaut son prix × sa quantité ; la garde des écritures `merchant.trade` lit alors ce prix, de la même maison, de la même offre et de la même quantité que le mouvement, et le prix affiché sinon.
+  La base ne lit pas la configuration : le nombre de tours par jour, la concession et la limite de la configuration sont calculés par l'API.
+  Un fait de mémoire naît maintenant, au jour courant, sous le marchand de son offre ; un marché conclu suit une contre-offre acceptée, un abandon une escale finie où la maison a essuyé un refus après sa dernière contre-offre acceptée sur l'offre, ou sans en avoir ; un fait de chaque sorte par maison et par offre.
+  Lecture : un joueur connecté lit les contre-offres de ses maisons par `public.my_merchant_counter_offers`, sans la réserve ni l'écriture, et ce que chaque marchand retient d'elles par `public.my_merchant_memories` ; rien d'une autre maison, rien pour un visiteur.
 - Charis (7.1, #265) : `favor` porte la Charis entière d'une maison envers un dieu, de 0 au plus grand entier sûr des clients ; elle n'est que le cumul d'un journal en ajout seul, `favor_ledger`, appliqué par un déclencheur du propriétaire.
   Une ligne d'offrande (`offering`) porte la Charis d'une offrande de la même transaction, de la même maison et du même dieu, une fois par offrande.
   Une ligne de déclin (`decay`) est négative, datée d'un jour de jeu, écrite dans la transaction qui enregistre la clôture de ce jour (même garde que la population), une fois par maison, dieu et jour.
