@@ -140,10 +140,8 @@ export function parseMyBank(rows: unknown): MyBank | 'none' | null {
 /** Colonnes lues dans `my_loan_offers`. */
 export const OFFER_COLUMNS =
   'id, bank_name, bank_city_id, principal, rate_bps, term_days, interest, collateral_kind, collateral_city_id, collateral_good_id, collateral_quantity, collateral_property_id, collateral_ship_id, collateral_to_city_id, status, created_at';
-const offerRow = z.object({
+const offerBase = z.object({
   id,
-  bank_name: z.string(),
-  bank_city_id: id,
   principal: money,
   rate_bps: rate,
   term_days: days,
@@ -158,6 +156,7 @@ const offerRow = z.object({
   status: z.string(),
   created_at: z.string(),
 });
+const offerRow = offerBase.extend({ bank_name: z.string(), bank_city_id: id });
 /** Garantie d'une offre : un stock, un logement ou, pour un prêt maritime, un navire sur une route. */
 export type OfferCollateral =
   | { kind: 'stock'; cityId: string; goodId: string; quantity: number }
@@ -175,7 +174,7 @@ export interface LoanOffer {
   interest: number;
   collateral: OfferCollateral;
 }
-const collateralOf = (row: z.infer<typeof offerRow>): OfferCollateral | null => {
+const collateralOf = (row: z.infer<typeof offerBase>): OfferCollateral | null => {
   if (row.collateral_kind === 'stock')
     return row.collateral_city_id && row.collateral_good_id && row.collateral_quantity
       ? {
@@ -211,6 +210,45 @@ export function parseLoanOffers(rows: unknown): LoanOffer[] | null {
       id: row.id,
       bankName: row.bank_name,
       bankCityId: row.bank_city_id,
+      principal: row.principal,
+      rateBps: row.rate_bps,
+      termDays: row.term_days,
+      interest: row.interest,
+      collateral,
+      createdAt: row.created_at,
+    });
+  }
+  return offers.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Colonnes lues dans `my_bank_loan_offers`. */
+export const BANK_OFFER_COLUMNS = OFFER_COLUMNS.replace(
+  'bank_name, bank_city_id',
+  'borrower_house_id',
+);
+const bankOfferRow = offerBase.extend({ borrower_house_id: id });
+/** Offre de la banque de la maison, ouverte. */
+export interface BankOffer {
+  id: string;
+  borrowerId: string;
+  principal: number;
+  rateBps: number;
+  termDays: number;
+  interest: number;
+  collateral: OfferCollateral;
+}
+/** Offres ouvertes de la banque de la maison, la plus récente d'abord ; `null` si une ligne est illisible. */
+export function parseBankOffers(rows: unknown): BankOffer[] | null {
+  const parsed = z.array(bankOfferRow).safeParse(rows);
+  if (!parsed.success) return null;
+  const offers: (BankOffer & { createdAt: string })[] = [];
+  for (const row of parsed.data) {
+    if (row.status !== 'open') continue;
+    const collateral = collateralOf(row);
+    if (!collateral) return null;
+    offers.push({
+      id: row.id,
+      borrowerId: row.borrower_house_id,
       principal: row.principal,
       rateBps: row.rate_bps,
       termDays: row.term_days,

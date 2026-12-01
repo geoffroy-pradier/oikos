@@ -1859,7 +1859,8 @@
         "property": "{{home}}, bloqué jusqu'au solde",
         "unknownProperty": "un de vos logements, bloqué jusqu'au solde",
         "voyage": "un voyage de {{from}} à {{to}}, avec le navire que le banquier a désigné",
-        "stockOf": "{{quantity}} {{good}} à {{city}}"
+        "stockOf": "{{quantity}} {{good}} à {{city}}",
+        "borrowerProperty": "un logement de l'emprunteur"
       },
       "atDeparture": "Un prêt maritime s'accepte au départ du navire concerné, depuis sa fiche : il est versé à ce moment, et seulement si la route et les conditions sont celles de l'offre.",
       "open": "Accepter l'offre de {{bank}}",
@@ -1961,6 +1962,20 @@
         "OWN_HOUSE": "Une banque ne prête pas à sa propre maison.",
         "RATE_OUT_OF_BOUNDS": "Ce taux est hors des bornes du monde : rien n'a été offert.",
         "COLLATERAL_NOT_FOUND": "Cette garantie n'existe pas dans ce monde (cité ou bien inconnu) : rien n'a été offert."
+      }
+    },
+    "bankOffers": {
+      "title": "Offres ouvertes de votre banque",
+      "empty": "Aucune offre ouverte : une offre acceptée devient un prêt, une offre retirée disparaît.",
+      "to": "Offre à {{house}}",
+      "unknownHouse": "une maison"
+    },
+    "withdrawOffer": {
+      "open": "Retirer l'offre à {{house}}",
+      "done": "Offre à {{house}} retirée : rien n'a bougé.",
+      "errors": {
+        "OFFER_CLOSED": "Cette offre est déjà acceptée ou retirée : rien n'a été retiré.",
+        "OFFER_NOT_FOUND": "Cette offre n'est plus à votre banque."
       }
     }
   },

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { parseBankRules, parseBanks, parseDeposits, parseLoanOffers, parseMyBank } from './banks';
+import {
+  parseBankOffers,
+  parseBankRules,
+  parseBanks,
+  parseDeposits,
+  parseLoanOffers,
+  parseMyBank,
+} from './banks';
 
 const bank = (extra = {}) => ({
   id: 'b1',
@@ -114,5 +121,22 @@ describe('offres de prêt reçues (#733)', () => {
   it('refuse une offre dont la garantie est incomplète', () => {
     expect(parseLoanOffers([offer({ collateral_good_id: null })])).toBeNull();
     expect(parseLoanOffers([offer({ collateral_kind: 'voyage' })])).toBeNull();
+  });
+});
+
+describe('offres de la banque (#733)', () => {
+  it('lit l’emprunteur des offres ouvertes seulement, et refuse une garantie incomplète', () => {
+    const row = (extra = {}) => ({
+      ...offer(),
+      bank_name: undefined,
+      bank_city_id: undefined,
+      borrower_house_id: 'h2',
+      ...extra,
+    });
+    expect(
+      parseBankOffers([row(), row({ id: 'o2', status: 'withdrawn' })])?.map((o) => o.borrowerId),
+    ).toEqual(['h2']);
+    expect(parseBankOffers([row({ collateral_good_id: null })])).toBeNull();
+    expect(parseBankOffers([row({ borrower_house_id: null })])).toBeNull();
   });
 });

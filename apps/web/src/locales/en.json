@@ -1859,7 +1859,8 @@
         "property": "{{home}}, held until repaid",
         "unknownProperty": "one of your homes, held until repaid",
         "voyage": "a voyage from {{from}} to {{to}}, with the ship the banker named",
-        "stockOf": "{{quantity}} {{good}} in {{city}}"
+        "stockOf": "{{quantity}} {{good}} in {{city}}",
+        "borrowerProperty": "a home of the borrower"
       },
       "atDeparture": "A maritime loan is accepted when the ship sets sail, from its page: it is paid out then, and only if the route and terms are those of the offer.",
       "open": "Accept the offer from {{bank}}",
@@ -1961,6 +1962,20 @@
         "OWN_HOUSE": "A bank does not lend to its own house.",
         "RATE_OUT_OF_BOUNDS": "This rate is outside the world's bounds: nothing was offered.",
         "COLLATERAL_NOT_FOUND": "This guarantee does not exist in this world (unknown city or good): nothing was offered."
+      }
+    },
+    "bankOffers": {
+      "title": "Open offers of your bank",
+      "empty": "No open offer: an accepted offer becomes a loan, a withdrawn one disappears.",
+      "to": "Offer to {{house}}",
+      "unknownHouse": "a house"
+    },
+    "withdrawOffer": {
+      "open": "Withdraw the offer to {{house}}",
+      "done": "Offer to {{house}} withdrawn: nothing moved.",
+      "errors": {
+        "OFFER_CLOSED": "This offer is already accepted or withdrawn: nothing was withdrawn.",
+        "OFFER_NOT_FOUND": "This offer is no longer your bank's."
       }
     }
   },
