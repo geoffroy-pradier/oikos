@@ -125,8 +125,15 @@ select throws_like($$select pg_temp.as_service('select pg_temp.foreign_line()')$
 -- Joueurs : ni la fonction, ni la bourse dans les comptes publics du trésor.
 select ok(not has_function_privilege('authenticated', 'game.npc_purses()', 'execute')
   and not has_function_privilege('anon', 'game.lock_npc_purses(uuid, uuid)', 'execute'), 'aucun joueur n''exécute ces fonctions');
+-- Lus par un joueur du monde, seul à qui la fonction rend ses cités (#875).
+insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000a520', 'purse-520@example.test');
+insert into game.houses (world_id, user_id, name, blazon)
+values ('00000000-0000-7000-8000-00000000e520', '00000000-0000-4000-8000-00000000a520', 'Alcméonides', '{}');
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-00000000a520", "role": "authenticated"}';
 select is((select count(*) from game.city_treasuries() where city_id = '00000000-0000-7000-8000-00000000c520'), 1::bigint,
   'le trésor public d''une cité reste une ligne, sans la bourse');
+reset role;
 
 select * from finish();
 rollback;
