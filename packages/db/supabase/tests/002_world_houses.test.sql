@@ -41,6 +41,7 @@ select is(
     || 'bank_deposits(balance,bank_id,created_at,house_id,id,world_id) '
     || 'bank_loan_offers(bank_id,borrower_house_id,closed_at,collateral_city_id,collateral_good_id,collateral_kind,collateral_property_id,collateral_quantity,collateral_ship_id,collateral_to_city_id,created_at,id,principal,rate_bps,status,term_days,world_id) '
     || 'banks(city_id,deposit_rate_bps,founded_at,house_id,id,loan_rate_bps,name,world_id) '
+    || 'birth_declarations(birth_month,birth_year,user_id) '
     || 'candidacies(created_at,election_id,house_id,id,withdrawn_at) '
     || 'channels(city_id,created_at,house_high,house_low,id,kind,world_id) '
     || 'chronicle_articles(city_id,created_at,game_day,id,source,text_en,text_fr,world_id) '
