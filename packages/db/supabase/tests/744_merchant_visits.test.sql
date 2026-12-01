@@ -1,5 +1,5 @@
 begin;
-select plan(35);
+select plan(36);
 
 -- Escales des marchands PNJ (#744) : un monde à lui, deux cités, et une clôture du jour 100 pas encore enregistrée.
 -- Les escales sont planifiées sous le rôle de service, comme par le moteur.
@@ -108,7 +108,10 @@ select throws_ok($$update game.merchant_visits set ends_at = ends_at + interval 
   'ni ne prolonge une escale');
 select throws_ok($$delete from game.merchant_visits$$, '23001', null, 'ni ne supprime une escale');
 select throws_ok($$delete from game.merchant_offers$$, '23001', null, 'ni une offre');
-select throws_ok($$truncate game.merchant_offers$$, '23001', null, 'ni les offres');
+-- Le journal des stocks référence les offres (#744, migration 110) : vidées en cascade avec lui, lu au catalogue.
+select throws_ok($$truncate game.merchant_offers cascade$$, '23001', null, 'ni les offres');
+select is((select tgtype::integer & 32 from pg_trigger where tgname = 'merchant_offers_no_truncate'
+  and tgrelid = 'game.merchant_offers'::regclass), 32, 'les offres ont leur propre garde de vidage');
 -- La garde vaut aussi pour le propriétaire : elle date et ordonne, elle ne dépend pas des droits.
 select throws_ok($$insert into game.merchant_visits (world_id, model, city_id, planned_day, start_day, end_day, starts_at,
     ends_at, seed, created_at)

@@ -222,6 +222,8 @@ export interface GameDatabase {
     nemesis_id?: string | null;
     /** Saisie d'un mouvement `bank.loan_seize` (5.4, #729), écrit par la base seule ; nul pour tout autre. */
     loan_seizure_id?: string | null;
+    /** Offre d'un marchand PNJ d'un mouvement vers `merchant_export` ou depuis `merchant_import` (#744). */
+    merchant_offer_id?: string | null;
     created_at: Generated<Date>;
   };
   /** Offrandes (7.1, #265) : écrites une fois par `temple.makeOffering`, immuables (garde de la base). */

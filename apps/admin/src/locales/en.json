@@ -214,6 +214,7 @@
       "faucet_good_buyback": "Buyback of a retired good's stock",
       "faucet_npc_public_income": "NPC public income",
       "faucet_npc_house_grant": "Rescue NPC house grant",
+      "faucet_merchant_purchases": "Purchases of visiting foreign merchants",
       "sink_npc_house_surplus": "Rescue NPC house surplus",
       "sink_npc_wages": "NPC worker wages",
       "sink_npc_lodging": "Workers lodged with NPCs",
@@ -233,7 +234,8 @@
       "sink_festivals": "City festivals",
       "sink_liturgies": "Liturgies",
       "sink_bank_charter": "Bank charter fees",
-      "sink_nemesis": "Nemesis sanctions"
+      "sink_nemesis": "Nemesis sanctions",
+      "sink_merchant_sales": "Sales of visiting foreign merchants"
     },
     "byDay_one": "Faucets and sinks: net per game day (day read: 1)",
     "byDay_other": "Faucets and sinks: net per game day (days read: {{count}})",
