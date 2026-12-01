@@ -133,6 +133,8 @@ export const VOYAGE_DEPART_ERROR_CODES = [
   'CITY_NOT_FOUND',
   /** Aucune route de la configuration en vigueur ne relie les deux cités. */
   'NO_ROUTE',
+  /** Un blocus en cours oppose les deux cités (6.5, #741) : aucun départ entre les deux camps. */
+  'ROUTE_BLOCKADED',
   /** Un bien de la cargaison est inconnu de la configuration. */
   'GOOD_NOT_FOUND',
   /** La cargaison dépasse la capacité du navire, tous biens confondus. */
@@ -181,6 +183,13 @@ export const voyageDepartedSchema = z.strictObject({
       /** Tempête de la route au départ (7.4, #267) : le retard qu'elle ajoute au trajet ; absente sans retard. */
       storm: z
         .strictObject({ eventId: z.uuid(), delaySeconds: z.number().int().positive() })
+        .optional(),
+      /**
+       * Guerre de course en cours entre les deux cités au départ (6.5, #741) : le retard qu'elle ajoute au trajet, comme
+       * une tempête de son ampleur, sans perte ; absente sans retard.
+       */
+      privateering: z
+        .strictObject({ conflictId: z.uuid(), delaySeconds: z.number().int().positive() })
         .optional(),
       fairWind,
       /**

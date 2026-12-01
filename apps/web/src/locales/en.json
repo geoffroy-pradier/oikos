@@ -532,6 +532,7 @@
     "SHIP_LAID_UP": "This ship is laid up: it can only sail after a daily close that pays its upkeep.",
     "SHIP_CLASS_RETIRED": "This ship class was withdrawn: it can no longer sail.",
     "NO_ROUTE": "No route leads to that city.",
+    "ROUTE_BLOCKADED": "A blockade closes the route between these two cities: the ship has not sailed.",
     "CARGO_OVER_CAPACITY": "The cargo exceeds the ship's capacity.",
     "LEASE_ENDING": "The end of this lease has already been requested.",
     "LEASE_NOT_FOUND": "This lease no longer exists or has ended.",

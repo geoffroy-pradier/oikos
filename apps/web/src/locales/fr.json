@@ -532,6 +532,7 @@
     "SHIP_LAID_UP": "Ce navire est désarmé : il ne part qu'après une clôture qui paie son entretien.",
     "SHIP_CLASS_RETIRED": "Cette classe de navire a été retirée : il ne peut plus partir.",
     "NO_ROUTE": "Aucune route ne mène à cette cité.",
+    "ROUTE_BLOCKADED": "Un blocus ferme la route entre ces deux cités : le navire n'est pas parti.",
     "CARGO_OVER_CAPACITY": "La cargaison dépasse la capacité du navire.",
     "LEASE_ENDING": "La fin de ce bail est déjà demandée.",
     "LEASE_NOT_FOUND": "Ce bail n'existe plus ou est terminé.",
