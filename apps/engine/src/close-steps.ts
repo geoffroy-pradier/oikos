@@ -23,6 +23,7 @@ import { npcHouseSurplusStep } from './steps/npc-house-surplus';
 import { npcHouses } from './steps/npc-houses';
 import { npcPopulation } from './steps/npc-population';
 import { npcPublicIncome } from './steps/npc-public-income';
+import { olympicGames } from './steps/olympic-games';
 import { ostracismOpening } from './steps/ostracism-opening';
 import { ostracismTally } from './steps/ostracism-tally';
 import { propertyWear } from './steps/property-wear';
@@ -53,7 +54,8 @@ import { worldEventPlanning } from './steps/world-event-planning';
  * les joueurs (8.3, #717), les présages et les sanctions de Némésis (7.2, #735), qui prennent sur ce qui reste, sous
  * les verrous de l'entretien, avant que le marché du travail compte les ateliers, le marché du travail du jour (4.4,
  * #258), la fondation des maisons PNJ de secours (8.3,
- * #715), le revenu public des PNJ (5.5, #632), leur surplus (8.3, #716), l'entretien, puis le prélèvement d'office des
+ * #715), le revenu public des PNJ (5.5, #632), leur surplus (8.3, #716), les Jeux de l'Olympiade (6.6, #748), dont les
+ * récompenses entrent aux trésoreries avant l'entretien, sous ses verrous, l'entretien, puis le prélèvement d'office des
  * liturgies échues (#720), sur ce qui reste (#1029).
  * Les maisons PNJ ne touchent que leur robinet et la maison qu'elles fondent, sans verrou d'agora : leurs sites,
  * créés après l'instant de la clôture, n'entrent ni dans le marché du travail ni dans l'entretien du jour.
@@ -113,6 +115,7 @@ export const CLOSE_STEPS: readonly CloseStep[] = [
   npcHouses,
   npcPublicIncome,
   npcHouseSurplusStep,
+  olympicGames,
   siteUpkeep,
   liturgyLevy,
 ];

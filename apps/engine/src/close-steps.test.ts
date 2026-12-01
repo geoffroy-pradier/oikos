@@ -24,6 +24,7 @@ import { npcHouseSurplusStep } from './steps/npc-house-surplus';
 import { npcHouses } from './steps/npc-houses';
 import { npcPopulation } from './steps/npc-population';
 import { npcPublicIncome } from './steps/npc-public-income';
+import { olympicGames } from './steps/olympic-games';
 import { ostracismOpening } from './steps/ostracism-opening';
 import { ostracismTally } from './steps/ostracism-tally';
 import { propertyWear } from './steps/property-wear';
@@ -61,6 +62,7 @@ describe('étapes de la clôture quotidienne du moteur', () => {
     // juste après, sous l'agora que l'échéance tient déjà.
     // La jauge d'Hybris (#734), sans monnaie ni stock ni agora, après les événements du monde et avant les liturgies.
     // Némésis (#735) après le retrait des maisons PNJ, sous les verrous de l'entretien, avant le marché du travail.
+    // Les Jeux de l'Olympiade (#748) juste avant l'entretien, sous ses verrous : leurs récompenses paient l'entretien.
     const order = [
       citizenship,
       ostracismTally,
@@ -91,21 +93,23 @@ describe('étapes de la clôture quotidienne du moteur', () => {
       npcHouses,
       npcPublicIncome,
       npcHouseSurplusStep,
+      olympicGames,
       siteUpkeep,
       liturgyLevy,
     ].map((step) => CLOSE_STEPS.indexOf(step));
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(CLOSE_STEPS.indexOf(npcHouseSurplusStep)).toBe(CLOSE_STEPS.length - 3);
-    expect(CLOSE_STEPS.indexOf(npcPublicIncome)).toBe(CLOSE_STEPS.length - 4);
-    expect(CLOSE_STEPS.indexOf(npcHouses)).toBe(CLOSE_STEPS.length - 5);
-    expect(CLOSE_STEPS.indexOf(laborMarket)).toBe(CLOSE_STEPS.length - 6);
-    expect(CLOSE_STEPS.indexOf(nemesis)).toBe(CLOSE_STEPS.length - 7);
-    expect(CLOSE_STEPS.indexOf(npcHouseRetreatStep)).toBe(CLOSE_STEPS.length - 8);
-    expect(CLOSE_STEPS.indexOf(propertyWear)).toBe(CLOSE_STEPS.length - 9);
-    expect(CLOSE_STEPS.indexOf(bankInterest)).toBe(CLOSE_STEPS.length - 10);
-    expect(CLOSE_STEPS.indexOf(loanCollection)).toBe(CLOSE_STEPS.length - 11);
-    expect(CLOSE_STEPS.indexOf(leaseRent)).toBe(CLOSE_STEPS.length - 12);
+    expect(CLOSE_STEPS.indexOf(olympicGames)).toBe(CLOSE_STEPS.length - 3);
+    expect(CLOSE_STEPS.indexOf(npcHouseSurplusStep)).toBe(CLOSE_STEPS.length - 4);
+    expect(CLOSE_STEPS.indexOf(npcPublicIncome)).toBe(CLOSE_STEPS.length - 5);
+    expect(CLOSE_STEPS.indexOf(npcHouses)).toBe(CLOSE_STEPS.length - 6);
+    expect(CLOSE_STEPS.indexOf(laborMarket)).toBe(CLOSE_STEPS.length - 7);
+    expect(CLOSE_STEPS.indexOf(nemesis)).toBe(CLOSE_STEPS.length - 8);
+    expect(CLOSE_STEPS.indexOf(npcHouseRetreatStep)).toBe(CLOSE_STEPS.length - 9);
+    expect(CLOSE_STEPS.indexOf(propertyWear)).toBe(CLOSE_STEPS.length - 10);
+    expect(CLOSE_STEPS.indexOf(bankInterest)).toBe(CLOSE_STEPS.length - 11);
+    expect(CLOSE_STEPS.indexOf(loanCollection)).toBe(CLOSE_STEPS.length - 12);
+    expect(CLOSE_STEPS.indexOf(leaseRent)).toBe(CLOSE_STEPS.length - 13);
     expect(CLOSE_STEPS.indexOf(decreeApplication)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 3);
     expect(CLOSE_STEPS.indexOf(decreeSpending)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 2);
     // Ligues (#738) : les décrets de ligue passent avant les dépenses, si bien qu'une contribution et le départ de sa
