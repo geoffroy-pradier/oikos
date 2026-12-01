@@ -145,6 +145,9 @@ update game.hegemon_elections set tallied_at = now(), ballots = 1, outcome = 'ti
 select throws_ok(pg_temp.vote('L', '103', 'b', '103'), '23514', 'outside the voting period',
   'un bulletin qui a attendu le dépouillement est refusé');
 update game.hegemon_elections set tallied_at = null, ballots = null, outcome = null, hegemon_city_id = null where id = pg_temp.id('hL');
+-- Contrôles différés du dépouillement (migration 1010) joués ici : la table n'en garde aucun en attente.
+set constraints all immediate;
+set constraints all deferred;
 alter table game.hegemon_elections enable trigger hegemon_elections_guard;
 select lives_ok(pg_temp.vote('L', '103', 'b', '103'), 'Elaia vote pour elle-même');
 select throws_ok(pg_temp.svc(format('insert into game.hegemon_ballots (election_id, world_id, city_id, office_id, candidate_city_id, cast_at) '

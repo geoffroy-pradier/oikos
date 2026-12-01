@@ -36,3 +36,53 @@ export function leagueTreasuryShares(input: {
     .map((cityId) => ({ cityId, oboles: Number(each + (cityId === heir ? rest : 0n)) }))
     .filter((share) => share.oboles > 0);
 }
+
+/** Issue de l'élection de l'hégémon : la cité qui l'est ensuite, ses voix, et les bulletins comptés. */
+export interface HegemonDecision {
+  outcome: 'elected' | 'tie';
+  cityId: string;
+  votes: number;
+  ballots: number;
+}
+
+/**
+ * Dépouillement de l'élection de l'hégémon (6.5 ; #739) : `votes` donne les voix comptées de chaque cité choisie. La
+ * cité qui en a le plus, seule en tête, est élue, fût-ce l'hégémon sortant ; une égalité en tête, sans bulletin
+ * comprise, garde l'hégémon sortant `hegemonCityId`. La base refait ce calcul (migration 20261201001000).
+ */
+export function hegemonOutcome(input: {
+  votes: Readonly<Record<string, number>>;
+  hegemonCityId: string;
+}): HegemonDecision {
+  const { votes, hegemonCityId } = input;
+  const counts = Object.values(votes);
+  for (const value of counts)
+    if (!Number.isSafeInteger(value) || value < 1) throw new RangeError(`Invalid votes ${value}`);
+  const ballots = counts.reduce((sum, value) => sum + value, 0);
+  const top = Math.max(0, ...counts);
+  const leaders = Object.keys(votes).filter((cityId) => votes[cityId] === top);
+  const [elected] = leaders;
+  if (leaders.length === 1 && elected !== undefined)
+    return { outcome: 'elected', cityId: elected, votes: top, ballots };
+  return { outcome: 'tie', cityId: hegemonCityId, votes: votes[hegemonCityId] ?? 0, ballots };
+}
+
+/**
+ * Jour de jeu où commence le mandat que pourvoit la prochaine élection de l'hégémon, son vote s'ouvrant `votingDays`
+ * jours avant (#739). Les mandats s'enchaînent : la fin du précédent ; pour une ligue sans élection passée, `termDays`
+ * jours après cette clôture, la fondatrice restant l'hégémon d'ici là. Si les clôtures ont manqué l'ouverture du vote
+ * (moteur arrêté), il s'ouvre à cette clôture avec sa durée entière, et l'hégémon sortant reste d'ici là.
+ */
+export function hegemonTermStartDay(input: {
+  gameDay: number;
+  previousTermEndDay: number | null;
+  termDays: number;
+  votingDays: number;
+}): number {
+  const { gameDay, previousTermEndDay, termDays, votingDays } = input;
+  if (![termDays, votingDays].every(Number.isInteger) || votingDays < 1 || votingDays > termDays)
+    throw new RangeError('the vote must fit in a term');
+  return previousTermEndDay === null
+    ? gameDay + termDays
+    : Math.max(previousTermEndDay, gameDay + votingDays);
+}
