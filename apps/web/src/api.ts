@@ -1,4 +1,8 @@
 import {
+  type BankDepositInput,
+  type BankDepositOutput,
+  type BankWithdrawInput,
+  type BankWithdrawOutput,
   type ChatOpenDirectOutput,
   type ChatPostOutput,
   type ChatReportOutput,
@@ -287,6 +291,16 @@ export const borrowFromTemple = (
     accessToken,
     idempotencyKey,
   );
+
+/**
+ * Commandes des banques (5.4, #727). Chaque taux ou droit envoyé est celui que le joueur a vu : un autre est
+ * refusé (`RATE_CHANGED`), rien n'est versé. `idempotencyKey` : la même clé tant que
+ * cette intention n'a pas reçu de réponse.
+ */
+export const depositToBank = (input: BankDepositInput, accessToken: string, key: string) =>
+  sendCommand<BankDepositOutput>('bank.deposit', input, accessToken, key);
+export const withdrawFromBank = (input: BankWithdrawInput, accessToken: string, key: string) =>
+  sendCommand<BankWithdrawOutput>('bank.withdraw', input, accessToken, key);
 
 /** `idempotencyKey` : la même clé tant que ce message (canal et texte) n'a pas reçu de réponse. */
 export const postMessage = (
