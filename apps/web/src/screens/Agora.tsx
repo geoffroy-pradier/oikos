@@ -11,6 +11,7 @@ import {
   TableScroll,
   X,
 } from '@oikos/ui';
+import { AgoraNav } from '../AgoraNav';
 import { GoodPicture } from '../good-tiers';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -298,6 +299,7 @@ export function AgoraScreen() {
           </div>
         }
       />
+      <AgoraNav />
       {(book.failed ||
         mine.failed ||
         rules.failed ||
