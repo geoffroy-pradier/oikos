@@ -18,6 +18,7 @@ La maison se gère sur sept systèmes qui partagent les mêmes stocks, la même 
   L'entretien des navires, prélevé dans la même écriture de clôture, a sa propre ligne marquée `upkeep`, vers son puits (4.6) ; celui des biens immobiliers aussi (4.5).
   La rénovation d'un bien marque elle aussi son débit `upkeep`.
   Un ticket qui ajoute une écriture de maison lui donne sa nature ici.
+  Un marché avec un marchand PNJ (écriture `merchant.trade`, #744, 8.1) est une vente quand le marchand achète, un achat quand il vend, au montant de l'écriture : il ne paie pas de taxe, et entre dans l'exploitation du compte de résultat.
   Chaque ligne du grand livre y est comptée une fois et en entier : la somme des flux d'un compte sur une période est la variation de son solde, et un flux de somme nulle n'est pas affiché.
   Un achat en attente quitte la trésorerie le jour où son prix est retenu (nature séquestre) ;
   servi plus tard, c'est un achat du compte de séquestre, pas de la trésorerie.
