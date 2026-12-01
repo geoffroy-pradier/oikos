@@ -1794,6 +1794,50 @@
       "loanRate": "Taux de prêt",
       "balance": "Votre dépôt",
       "ownNote": "C'est la banque de votre maison : vous y versez du capital, vous n'y déposez pas."
+    },
+    "sheet": {
+      "stepAmount": "Montant",
+      "stepRecap": "Récapitulatif",
+      "treasury": "Trésorerie",
+      "balance": "Solde du dépôt",
+      "rate": "Taux de dépôt",
+      "amountHint": "De 1 à {{max}} oboles",
+      "outOfBounds": "Écrivez un montant entier de 1 à {{max}} oboles.",
+      "balanceAfter": "Solde du dépôt après",
+      "treasuryAfter": "Trésorerie après"
+    },
+    "deposit": {
+      "open": "Déposer : {{bank}}",
+      "title": "Déposer dans une banque",
+      "amount": "Montant déposé (oboles)",
+      "noFunds": "Votre trésorerie est vide : il n'y a rien à déposer pour l'instant.",
+      "note": "L'intérêt du jour s'ajoute à votre dépôt à chaque clôture, au taux affiché alors. La banque garde une réserve, pas tous les dépôts : un retrait peut être refusé si son coffre est à sec.",
+      "recap": "Vous déposez à {{bank}}.",
+      "recapAmount": "Montant déposé",
+      "confirm": "Déposer {{amount}}",
+      "done": "Dépôt de {{amount}} à {{bank}} : le solde de votre dépôt est de {{balance}}."
+    },
+    "withdraw": {
+      "open": "Retirer : {{bank}}",
+      "title": "Retirer d'une banque",
+      "amount": "Montant retiré (oboles)",
+      "noFunds": "Votre dépôt est vide : il n'y a rien à retirer.",
+      "note": "Le retrait est payé sur le coffre de la banque : s'il ne le couvre pas, il est refusé et rien n'est retiré.",
+      "recap": "Vous retirez de votre dépôt à {{bank}}.",
+      "recapAmount": "Montant retiré",
+      "confirm": "Retirer {{amount}}",
+      "done": "Retrait de {{amount}} à {{bank}} : le solde de votre dépôt est de {{balance}}."
+    },
+    "errors": {
+      "BANKS_CLOSED": "Les banques n'acceptent pas de dépôt pour l'instant : rien n'a été déposé.",
+      "BANK_NOT_FOUND": "Cette banque n'existe plus : rien n'a été déplacé.",
+      "OWN_BANK": "C'est la banque de votre maison : vous y versez du capital, vous n'y déposez pas.",
+      "RATE_CHANGED": "Le taux de dépôt de cette banque a changé depuis l'affichage : rien n'a été déposé. Vérifiez le nouveau taux puis réessayez.",
+      "INSUFFICIENT_FUNDS": "Votre trésorerie ne couvre pas ce montant : rien n'a été déplacé.",
+      "DEPOSIT_LIMIT": "Ce dépôt dépasserait le plus grand solde qu'un dépôt peut tenir : rien n'a été déposé.",
+      "DEPOSIT_NOT_FOUND": "Votre maison n'a pas de dépôt dans cette banque.",
+      "ABOVE_BALANCE": "Ce montant dépasse le solde de votre dépôt : rien n'a été retiré. Vérifiez le solde puis réessayez.",
+      "VAULT_SHORT": "Le coffre de cette banque ne couvre pas ce retrait : rien n'a été retiré. Réessayez avec un montant plus bas, ou plus tard."
     }
   },
   "finances": {

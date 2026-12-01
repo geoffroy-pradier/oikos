@@ -1794,6 +1794,50 @@
       "loanRate": "Loan rate",
       "balance": "Your deposit",
       "ownNote": "This is your house's bank: you pay capital into it, you do not deposit."
+    },
+    "sheet": {
+      "stepAmount": "Amount",
+      "stepRecap": "Summary",
+      "treasury": "Treasury",
+      "balance": "Deposit balance",
+      "rate": "Deposit rate",
+      "amountHint": "From 1 to {{max}} obols",
+      "outOfBounds": "Enter a whole amount from 1 to {{max}} obols.",
+      "balanceAfter": "Deposit balance after",
+      "treasuryAfter": "Treasury after"
+    },
+    "deposit": {
+      "open": "Deposit: {{bank}}",
+      "title": "Deposit in a bank",
+      "amount": "Amount deposited (obols)",
+      "noFunds": "Your treasury is empty: there is nothing to deposit for now.",
+      "note": "The day's interest is added to your deposit at each closing, at the rate displayed then. The bank keeps a reserve, not every deposit: a withdrawal can be refused if its vault runs dry.",
+      "recap": "You deposit in {{bank}}.",
+      "recapAmount": "Amount deposited",
+      "confirm": "Deposit {{amount}}",
+      "done": "Deposited {{amount}} in {{bank}}: your deposit balance is {{balance}}."
+    },
+    "withdraw": {
+      "open": "Withdraw: {{bank}}",
+      "title": "Withdraw from a bank",
+      "amount": "Amount withdrawn (obols)",
+      "noFunds": "Your deposit is empty: there is nothing to withdraw.",
+      "note": "The withdrawal is paid from the bank's vault: if the vault does not cover it, it is refused and nothing is withdrawn.",
+      "recap": "You withdraw from your deposit in {{bank}}.",
+      "recapAmount": "Amount withdrawn",
+      "confirm": "Withdraw {{amount}}",
+      "done": "Withdrew {{amount}} from {{bank}}: your deposit balance is {{balance}}."
+    },
+    "errors": {
+      "BANKS_CLOSED": "Banks are not taking deposits for now: nothing was deposited.",
+      "BANK_NOT_FOUND": "This bank no longer exists: nothing was moved.",
+      "OWN_BANK": "This is your house's bank: you pay capital into it, you do not deposit.",
+      "RATE_CHANGED": "This bank's deposit rate has changed since it was displayed: nothing was deposited. Check the new rate and try again.",
+      "INSUFFICIENT_FUNDS": "Your treasury does not cover this amount: nothing was moved.",
+      "DEPOSIT_LIMIT": "This deposit would exceed the largest balance a deposit can hold: nothing was deposited.",
+      "DEPOSIT_NOT_FOUND": "Your house has no deposit in this bank.",
+      "ABOVE_BALANCE": "This amount is above your deposit balance: nothing was withdrawn. Check the balance and try again.",
+      "VAULT_SHORT": "This bank's vault does not cover this withdrawal: nothing was withdrawn. Try a lower amount, or try later."
     }
   },
   "finances": {
