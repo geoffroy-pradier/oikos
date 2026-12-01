@@ -9,6 +9,8 @@ import { decreeApplication } from './steps/decree-application';
 import { decreeSpending } from './steps/decree-spending';
 import { decreeTally } from './steps/decree-tally';
 import { favorDecay } from './steps/favor-decay';
+import { hegemonOpening } from './steps/hegemon-opening';
+import { hegemonTally } from './steps/hegemon-tally';
 import { hubrisGauge } from './steps/hubris-gauge';
 import { laborMarket } from './steps/labor-market';
 import { leagueDecrees } from './steps/league-decrees';
@@ -36,7 +38,8 @@ import { worldEventPlanning } from './steps/world-event-planning';
  * dépouillement des élections de l'archonte (6.2), la Timè des mandats finis (4.1, #704), qui ne prend que les
  * verrous de la Timè, l'ouverture des élections suivantes, le dépouillement des décrets (6.3), l'ouverture du vote
  * des ostracismes adoptés, les décrets de ligue adoptés (6.5, #737), sans monnaie ni stock, qui ne verrouillent que
- * leurs décrets et leurs ligues, la population des PNJ,
+ * leurs décrets et leurs ligues, le dépouillement puis l'ouverture des élections de l'hégémon (6.5, #739), qui
+ * comptent les membres que ces décrets laissent, sans monnaie ni stock, la population des PNJ,
  * qui ne retient que ses propres lignes, la planification des événements du monde (7.3, #267), qui n'écrit que
  * les siens, sans autre verrou que celui de la clôture du monde, la planification des escales des marchands PNJ
  * (8.1, #744), de même, la jauge d'Hybris (7.2, #734), qui n'écrit que ses
@@ -94,6 +97,8 @@ export const CLOSE_STEPS: readonly CloseStep[] = [
   decreeTally,
   ostracismOpening,
   leagueDecrees,
+  hegemonTally,
+  hegemonOpening,
   npcPopulation,
   worldEventPlanning,
   merchantPlanning,

@@ -186,5 +186,5 @@ export async function newLeague(
       events,
     };
   };
-  return { worldId, leagueId, electionId, cities, leave, read };
+  return { worldId, leagueId, electionId, officeId, cities, leave, read };
 }
