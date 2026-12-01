@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseGamesResults, parseHouseNames, rankedHouseIds } from './games';
+import { parseGamesResults, parseHouseNames, parseTitles, rankedHouseIds } from './games';
 
 const row = (extra: object = {}) => ({
   olympiad: 3,
@@ -59,5 +59,30 @@ describe('palmarès des Jeux (6.6, #749)', () => {
   it("noms de maisons et titres : le plus récent d'abord, null si illisible", () => {
     expect(parseHouseNames([{ id: 'h1', name: 'Acropole' }])?.get('h1')).toBe('Acropole');
     expect(parseHouseNames([{ id: 'h1' }])).toBeNull();
+  });
+});
+
+describe("titres d'une maison (6.6, #749)", () => {
+  const title = (extra: object) => ({
+    title: 'victor',
+    olympiad: 1,
+    event: 'sea_hours',
+    rank: 1,
+    ...extra,
+  });
+  it("le plus récent d'abord, puis l'épreuve et le rang ; null si illisible", () => {
+    expect(
+      parseTitles([
+        title({}),
+        title({ olympiad: 4, title: 'laureate', rank: 2 }),
+        title({ event: 'operating_result' }),
+      ])?.map((t) => [t.olympiad, t.event]),
+    ).toEqual([
+      [4, 'sea_hours'],
+      [1, 'operating_result'],
+      [1, 'sea_hours'],
+    ]);
+    expect(parseTitles([title({ rank: 0 })])).toBeNull();
+    expect(parseTitles([])).toEqual([]);
   });
 });

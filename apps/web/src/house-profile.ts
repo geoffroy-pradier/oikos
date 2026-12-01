@@ -1,6 +1,7 @@
 import { blazonSchema, type Blazon } from '@oikos/contracts';
 import { z } from 'zod';
 import { useRows } from './data';
+import { parseTitles } from './games';
 import { useHouse } from './house';
 
 /**
@@ -8,7 +9,7 @@ import { useHouse } from './house';
  * (`houses`), la Timè (`house_honor`), les mandats (`offices`), la nature d'une maison PNJ de secours (`npc_houses`,
  * 8.3). Aucune vue `my_*`, aucune table du schéma `game`.
  */
-export const PROFILE_VIEWS = ['houses', 'house_honor', 'offices', 'npc_houses'] as const;
+export const PROFILE_VIEWS = ['houses', 'house_honor', 'offices', 'npc_houses', 'titles'] as const;
 
 const id = z.string().min(1);
 const instant = z.string().transform((value, ctx) => {
@@ -158,31 +159,42 @@ export function useHouseProfile(houseId: string | undefined) {
     'house_id',
     known && wanted ? { house_id: wanted } : null,
   );
+  const titleRows = useRows<unknown>(
+    'titles',
+    'title, olympiad, event, rank',
+    'olympiad',
+    known && wanted ? { house_id: wanted } : null,
+  );
+  const titles = titleRows.rows === null ? null : parseTitles(titleRows.rows);
   const honor = honorRows.rows === null ? null : parseHonor(honorRows.rows);
   const dishonor = honorRows.rows === null ? null : parseDishonor(honorRows.rows);
   const mandates = officeRows.rows === null ? null : parseMandates(officeRows.rows);
   const npc = npcRows.rows === null ? null : parseNpc(npcRows.rows);
-  const reads = [houses, ...(known ? [honorRows, officeRows, npcRows] : [])];
+  const reads = [houses, ...(known ? [honorRows, officeRows, npcRows, titleRows] : [])];
   const failed =
     reads.some((read) => read.failed) ||
     (houses.rows !== null && profile === null) ||
     (known &&
       ((honorRows.rows !== null && (honor === null || dishonor === null)) ||
         (officeRows.rows !== null && mandates === null) ||
-        (npcRows.rows !== null && npc === null)));
+        (npcRows.rows !== null && npc === null) ||
+        (titleRows.rows !== null && titles === null)));
   return {
     /** `'unknown'` : maison absente ou d'un autre monde, y compris une adresse mal formée. */
     profile: valid ? profile : 'unknown',
     honor,
     dishonor,
     mandates,
+    /** Titres des Jeux de l'Olympiade (6.6), le plus récent d'abord. */
+    titles,
     /** Maison PNJ de secours (8.3) : annoncée comme telle, à la place du statut. */
     npc,
     failed,
     loading:
       valid &&
       !failed &&
-      (houses.rows === null || (known && (honor === null || mandates === null || npc === null))),
+      (houses.rows === null ||
+        (known && (honor === null || mandates === null || npc === null || titles === null))),
     reload: () => Promise.all(reads.map((read) => read.reload())),
   };
 }
