@@ -51,8 +51,9 @@ select is(
   (select string_agg(tablename || ':' || policyname || ':' || cmd || ':' || array_to_string(roles, ','), ' ' order by tablename, policyname)
    from pg_policies where schemaname = 'game' and tablename in ('decrees', 'decree_votes')),
   'decree_votes:decree_votes_read_own:SELECT:authenticated decree_votes:service_all:ALL:oikos_service '
-    || 'decrees:decrees_read:SELECT:authenticated decrees:service_all:ALL:oikos_service',
-  'décrets publics, votes : seulement ceux de sa maison ; aucune écriture pour les joueurs');
+    || 'decrees:decrees_read:SELECT:authenticated decrees:decrees_same_world:SELECT:authenticated '
+    || 'decrees:service_all:ALL:oikos_service',
+  'décrets publics dans le monde du joueur (#875), votes : seulement ceux de sa maison ; aucune écriture pour les joueurs');
 select is(
   (select string_agg(table_name || ':' || grantee || ':' || privilege_type, ' ' order by table_name, grantee)
    from information_schema.role_table_grants
