@@ -439,6 +439,7 @@ La masse monétaire est pilotée. Le tableau de bord économique (section 15) su
 | Dotation des maisons PNJ de secours (8.3, #715) | Acquisition de sites et achat de navires |
 |  | Surplus des maisons PNJ de secours (8.3, #716) |
 |  | Sanctions de Némésis : amende d'un procès (7.2, #735) |
+| Achats des marchands PNJ en escale (8.1, #744) | Ventes des marchands PNJ en escale (8.1, #744) |
 
 Salaires et hébergement versés aux PNJ (#632) : ni création ni destruction, mais un transfert des maisons à la bourse des PNJ de la cité, que la masse monétaire compte.
 Les achats des PNJ aux joueurs, payés par cette bourse, sont le transfert inverse : depuis #632, ils ne créent plus de monnaie, et le robinet `faucet_npc_purchases` reste au catalogue pour l'historique, sans mouvement nouveau.
@@ -461,6 +462,16 @@ La masse ne garde rien d'une maison PNJ dissoute, ni sa dotation, ni ce que ses 
 
 Robinet du rachat (`faucet_good_buyback`, #229) : il ne paie que le rachat du stock d'un bien à retirer (5.1), au prix de référence en vigueur, et chaque obole qu'il crée a pour contrepartie une unité retirée de la circulation (extrémité `good_buyback` du journal des stocks).
 Comme pour les autres robinets, la base ne lie pas ce compte à sa mécanique (12) : seule la commande d'Olympe l'écrit, et le tableau de bord le suit comme les autres.
+
+Marchands PNJ en escale (#744, 8.1, 7.4) : quand un marchand étranger achète à une maison, son robinet `faucet_merchant_purchases` la paie au prix affiché, et le bien quitte l'Archipel vers l'extrémité `merchant_export` du journal des stocks, d'où rien ne revient.
+Quand il lui vend, la maison paie son puits `sink_merchant_sales`, et le bien entre à son stock depuis l'extrémité `merchant_import`, vers laquelle rien ne part.
+Chaque marché est une écriture `merchant.trade` de deux lignes, la trésorerie de la maison et ce robinet ou ce puits, du prix affiché × la quantité, et un mouvement de stock rattaché à son offre ; la base le vérifie (12).
+Décision : un marché avec un marchand ne paie pas de taxe de marché, et le prix affiché est le prix payé ; l'écart au prix de référence, que règle la configuration (`merchants`), est le levier de ces deux lignes.
+La configuration initiale tient les escales fermées : ces deux lignes ne bougent qu'une fois une probabilité ouverte.
+La configuration refuse qu'un marchand revende un bien à un écart au plus égal à celui où il l'achète : les prix affichés étant arrondis contre la monnaie, une maison ne gagne rien à lui acheter un bien pour le lui revendre.
+Limite connue : deux marchands différents en escale dans la même cité ne sont pas comparés ; si l'un achète un bien plus cher que l'autre ne le vend, une maison peut faire sortir l'écart du robinet sans rien produire, dans la limite des quantités offertes.
+Le tableau de bord le montrerait sur ces deux lignes ; la configuration doit donc tenir les écarts d'achat de tous les marchands sous les écarts de vente de tous les autres pour un même bien.
+Comme pour les autres robinets et puits, la base ne lie pas ces comptes à leur mécanique en sens inverse (12).
 
 Achat de navires (`sink_ship_purchase`, #251) : le prix d'un navire neuf, fixé par la configuration pour sa classe, est détruit par une écriture `ship.acquire` (4.6).
 Il n'y a pas de revente, donc aucun robinet en face.
