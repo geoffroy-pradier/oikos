@@ -109,8 +109,17 @@ test('inscription, création de maison, puis coquille de navigation', async ({ p
 
   await page.getByLabel('Nom de la maison').fill(houseName);
   await page.getByLabel('Nom de la maison').press('Enter');
+  // Âge (#750) : le mois et l'année de naissance, rien de plus, avec la raison ; sans choix, l'étape ne passe pas.
+  await expect(page.getByRole('heading', { name: /Étape 2 sur 5/ })).toBeFocused();
+  await expect(page.getByText(/âge du consentement numérique en France/)).toBeVisible();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByLabel('Mois de naissance')).toHaveAttribute('aria-invalid', 'true');
+  await page.getByLabel('Mois de naissance').selectOption('3');
+  await page.getByLabel('Année de naissance').selectOption('2000');
+  await expectNoHorizontalScroll(page);
+  await page.getByRole('button', { name: 'Continuer' }).click();
   // Blason : l'étape suivante du Stepper, ses listes sont natives.
-  await expect(page.getByRole('heading', { name: /Étape 2 sur 4/ })).toBeFocused();
+  await expect(page.getByRole('heading', { name: /Étape 3 sur 5/ })).toBeFocused();
   await page.getByLabel('Emblème').selectOption('trident');
   await expectNoHorizontalScroll(page);
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -144,7 +153,8 @@ test('inscription, création de maison, puis coquille de navigation', async ({ p
   await expectNoHorizontalScroll(page);
   // Récapitulatif : le nom, le blason et la cité choisis, puis la fondation.
   await page.getByRole('button', { name: 'Continuer' }).click();
-  await expect(page.getByRole('heading', { name: /Étape 4 sur 4/ })).toBeFocused();
+  await expect(page.getByRole('heading', { name: /Étape 5 sur 5/ })).toBeFocused();
+  await expect(page.getByText('mars 2000', { exact: true })).toBeVisible();
   await expect(page.getByRole('term').filter({ hasText: 'Maison' })).toBeVisible();
   await expect(page.getByText(houseName, { exact: true })).toBeVisible();
   await expectNoHorizontalScroll(page);

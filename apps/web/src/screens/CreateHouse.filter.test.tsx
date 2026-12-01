@@ -30,6 +30,13 @@ vi.mock('../data', () => ({
 }));
 const { CreateHouse } = await import('./CreateHouse');
 afterEach(cleanup);
+/** Étape de l'âge (#750) : mois et année de naissance, choisis s'ils sont demandés. */
+function fillBirth(month = '3', year = '2008') {
+  const field = screen.queryByLabelText('Mois de naissance');
+  if (!field) return;
+  fireEvent.change(field, { target: { value: month } });
+  fireEvent.change(screen.getByLabelText('Année de naissance'), { target: { value: year } });
+}
 
 async function cityStep() {
   const instance = i18next.createInstance();
@@ -49,8 +56,10 @@ async function cityStep() {
     </I18nextProvider>,
   );
   fireEvent.change(screen.getByLabelText('Nom de la maison'), { target: { value: 'Alcméonides' } });
-  while (screen.queryAllByRole('radio').length === 0)
+  while (screen.queryAllByRole('radio').length === 0) {
+    fillBirth();
     fireEvent.click(screen.getByRole('button', { name: 'Continuer' }));
+  }
 }
 const shown = () => screen.getAllByRole('radio').map((radio) => radio.getAttribute('value'));
 

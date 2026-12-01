@@ -168,6 +168,9 @@ test('fonder dans une cité nouvelle, choisie par son dieu, puis partir vers une
   const name = page.getByLabel('Nom de la maison');
   await name.fill(houseName);
   await name.press('Enter');
+  await page.getByLabel('Mois de naissance').selectOption('3');
+  await page.getByLabel('Année de naissance').selectOption('2000');
+  await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: 'Continuer' }).click();
   // La liste des douze cités se filtre par dieu protecteur : Hermès protège Emporion seule.
   const cities = page.getByRole('group', { name: "Cité d'accueil" }).getByRole('radio');

@@ -15,9 +15,11 @@ const isAfter = (a: { year: number; month: number }, b: { year: number; month: n
  * Mois et année de naissance déclarés (docs/specs/18-indicateurs-risques-conformite.md, Conformité ; #750), et rien de
  * plus. Donnée personnelle : ni le journal des commandes, ni une réponse, ni un événement ne la portent.
  */
+/** Première année de naissance admise : le choix de l'écran commence là. */
+export const BIRTH_YEAR_MIN = 1900;
 export const birthSchema = z
   .strictObject({
-    year: z.number().int().min(1900).max(9999),
+    year: z.number().int().min(BIRTH_YEAR_MIN).max(9999),
     month: z.number().int().min(1).max(12),
   })
   .refine((birth) => !isAfter(birth, latestBirthMonth()), 'A birth is not in the future.');

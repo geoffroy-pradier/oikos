@@ -101,7 +101,10 @@ async function foundHouse() {
   fireEvent.change(await screen.findByLabelText('Nom de la maison'), {
     target: { value: 'Alcméonides' },
   });
-  // Nom, blason, cité, récapitulatif : le bouton Continuer mène d'une étape à la suivante.
+  // Nom, âge, blason, cité, récapitulatif : le bouton Continuer mène d'une étape à la suivante.
+  fireEvent.click(screen.getByRole('button', { name: 'Continuer' }));
+  fireEvent.change(screen.getByLabelText('Mois de naissance'), { target: { value: '3' } });
+  fireEvent.change(screen.getByLabelText('Année de naissance'), { target: { value: '2000' } });
   for (let step = 0; step < 2; step++) {
     fireEvent.click(screen.getByRole('button', { name: 'Continuer' }));
   }
