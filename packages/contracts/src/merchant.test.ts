@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { domainEventSchema } from './events';
-import { merchantTradeEventSchema, merchantTradeInputSchema } from './merchant';
+import {
+  merchantCounterOfferEventSchema,
+  merchantCounterOfferInputSchema,
+  merchantCounterOfferOutputSchema,
+  merchantTradeEventSchema,
+  merchantTradeInputSchema,
+} from './merchant';
 
 describe('merchant.trade', () => {
   const valid = {
@@ -45,6 +51,53 @@ describe('merchant.trade', () => {
       merchantTradeEventSchema.safeParse({
         ...traded,
         payload: { ...traded.payload, side: 'lend' },
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('merchant.counterOffer (#745)', () => {
+  const valid = { offerId: '01900000-0000-7000-8000-0000000000e1', quantity: 5, priceOboles: 33 };
+  const ok = (input: unknown) => merchantCounterOfferInputSchema.safeParse(input).success;
+
+  it('offre, quantité et prix proposé, entiers positifs, d’un montant sûr', () => {
+    expect(ok(valid)).toBe(true);
+    for (const priceOboles of [0, -1, 2.5, '33', Number.MAX_SAFE_INTEGER + 1])
+      expect([priceOboles, ok({ ...valid, priceOboles })]).toEqual([priceOboles, false]);
+    expect(ok({ ...valid, quantity: 0 })).toBe(false);
+    expect(ok({ ...valid, quantity: 1, priceOboles: Number.MAX_SAFE_INTEGER })).toBe(true);
+    expect(ok({ ...valid, quantity: 2, priceOboles: Number.MAX_SAFE_INTEGER })).toBe(false);
+    expect(ok({ ...valid, expectedPriceOboles: 30 })).toBe(false);
+    expect(ok({ ...valid, houseId: '01900000-0000-7000-8000-0000000000a1' })).toBe(false);
+  });
+
+  it('réponse et événement : refus avec prix suivant, ou marché conclu', () => {
+    const answer = {
+      offerId: valid.offerId,
+      visitId: '01900000-0000-7000-8000-0000000000d1',
+      round: 1,
+      quantity: 5,
+      priceOboles: 40,
+      outcome: 'refused' as const,
+      nextPriceOboles: 31,
+    };
+    expect(
+      merchantCounterOfferOutputSchema.safeParse({ ...answer, roundsLeft: 2, trade: null }).success,
+    ).toBe(true);
+    expect(
+      merchantCounterOfferOutputSchema.safeParse({ ...answer, roundsLeft: -1, trade: null })
+        .success,
+    ).toBe(false);
+    const event = {
+      type: 'MerchantCounterOffer' as const,
+      payload: { ...answer, houseId: '01900000-0000-7000-8000-0000000000a1' },
+    };
+    expect(merchantCounterOfferEventSchema.parse(event)).toEqual(event);
+    expect(domainEventSchema.parse(event)).toEqual(event);
+    expect(
+      merchantCounterOfferEventSchema.safeParse({
+        ...event,
+        payload: { ...event.payload, outcome: 'maybe' },
       }).success,
     ).toBe(false);
   });
