@@ -508,6 +508,7 @@
       }
     }
   },
+  "games": { "olympiadDays": 112, "events": [] },
   "ships": {
     "classes": [
       {
