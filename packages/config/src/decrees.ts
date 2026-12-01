@@ -11,6 +11,8 @@ const id = z.string().regex(/^[a-z][a-z0-9_]{1,31}$/);
 const days = z.number().int().min(1).max(366);
 /** Montant d'une dépense, en oboles : au plus mille milliards, loin sous les entiers sûrs. */
 const oboles = z.number().int().min(1).max(1_000_000_000_000);
+/** Genres de conflit (6.5, #741) : embargo, blocus, guerre de course. */
+export const CONFLICT_KINDS = ['embargo', 'blockade', 'privateering'] as const;
 
 export const decreesSchema = z.strictObject({
   /** Durée du vote : au moins autant de jours de jeu pleins après la proposition. */
@@ -84,13 +86,29 @@ export const decreesSchema = z.strictObject({
      * `spendingCapShareBps` comme une dépense, versé au trésor de la ligue visée.
      */
     league_contribution: z.strictObject({ minOboles: oboles, maxOboles: oboles }).optional(),
+    /**
+     * Déclaration d'un conflit (6.5, #741) à une cité ou à une ligue, d'un genre de `kinds`, chacun une fois. Le conflit
+     * dure `days` jours de jeu ; un embargo majore de `embargoSurchargeBps` le droit de port des navires du camp adverse
+     * dans les ports du camp déclarant, une guerre de course allonge de `privateeringDelayBps` les trajets entre les deux
+     * camps, comme une tempête de cette ampleur. Ces valeurs sont fixées au conflit à sa déclaration.
+     */
+    conflict_declare: z
+      .strictObject({
+        kinds: z.array(z.enum(CONFLICT_KINDS)).min(1).max(CONFLICT_KINDS.length),
+        days,
+        embargoSurchargeBps: z.number().int().min(0).max(10_000),
+        privateeringDelayBps: z.number().int().min(0).max(10_000),
+      })
+      .optional(),
+    /** Paix (6.5, #741) : un conflit finit quand chaque camp a appliqué un décret de paix d'une de ses cités. */
+    conflict_peace: z.strictObject({}).optional(),
   }),
 });
 export type Decrees = z.infer<typeof decreesSchema>;
 
 /**
  * Contrôles qui demandent le reste de la configuration ou plusieurs champs : chaque minimum au plus égal
- * à son maximum, et des biens de fête connus, chacun une fois. Rend des chemins sous `decrees`.
+ * à son maximum, des biens de fête connus, chacun une fois, et chaque genre de conflit une fois. Rend des chemins sous `decrees`.
  */
 export function decreesIssues(
   decrees: Decrees,
@@ -112,6 +130,13 @@ export function decreesIssues(
       issues.push({
         path: ['models', 'festival', 'goodIds', index],
         message: `unknown or duplicate good "${goodId}"`,
+      });
+  });
+  decrees.models.conflict_declare?.kinds.forEach((kind, index, all) => {
+    if (all.indexOf(kind) < index)
+      issues.push({
+        path: ['models', 'conflict_declare', 'kinds', index],
+        message: `duplicate conflict kind "${kind}"`,
       });
   });
   return issues;

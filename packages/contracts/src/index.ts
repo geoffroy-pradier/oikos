@@ -7,6 +7,7 @@ export * from './bank-loan';
 export * from './chat';
 export * from './city';
 export * from './command';
+export * from './conflict';
 export * from './decree';
 export * from './errors';
 export * from './events';

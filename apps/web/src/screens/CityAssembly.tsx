@@ -78,6 +78,15 @@ export function useDescribeDecree() {
         return t('assembly.models.league_contribution', {
           amount: money(proposal.params.amountOboles),
         });
+      case 'conflict_declare':
+        return t(
+          'targetCityId' in proposal.params
+            ? 'assembly.models.conflict_declare_city'
+            : 'assembly.models.conflict_declare_league',
+          { kind: t(`assembly.conflictKinds.${proposal.params.kind}`) },
+        );
+      case 'conflict_peace':
+        return t('assembly.models.conflict_peace');
     }
   };
 }

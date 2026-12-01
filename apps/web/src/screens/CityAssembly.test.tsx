@@ -175,6 +175,29 @@ describe('assemblée de la cité (#264)', () => {
     expect(screen.getByText(fr.assembly.models.league_leave)).toBeTruthy();
   });
 
+  it('décrets de conflit (#741) : le genre et la cible, cité ou ligue ; la paix', async () => {
+    state.views = {
+      houses,
+      decrees: [
+        decree('d1', 'proposed', 'conflict_declare', {
+          kind: 'blockade',
+          targetCityId: '01900000-0000-7000-8000-000000000103',
+        }),
+        decree('d2', 'adopted', 'conflict_declare', {
+          kind: 'privateering',
+          targetLeagueId: '01900000-0000-7000-8000-0000000000e1',
+        }),
+        decree('d3', 'applied', 'conflict_peace', {
+          conflictId: '01900000-0000-7000-8000-0000000000c1',
+        }),
+      ],
+    };
+    await show();
+    expect(screen.getByText('Déclarer un blocus à une cité')).toBeTruthy();
+    expect(screen.getByText('Déclarer une guerre de course à une ligue')).toBeTruthy();
+    expect(screen.getByText(fr.assembly.models.conflict_peace)).toBeTruthy();
+  });
+
   it('un métèque voit les décrets au vote sans bouton, et l’écran dit pourquoi ; un refus est dit', async () => {
     state.views = {
       houses: [{ ...houses[0], citizenship_status: 'metic' }, houses[1]],

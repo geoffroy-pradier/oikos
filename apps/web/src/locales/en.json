@@ -1163,11 +1163,19 @@
       "festival_one": "Festival of {{count}} day: {{amount}}, for {{goods}}",
       "festival_other": "Festival of {{count}} days: {{amount}}, for {{goods}}",
       "ostracism": "Ostracism: a vote to bar a citizen from public office",
+      "conflict_declare_city": "Declare {{kind}} against a city",
+      "conflict_declare_league": "Declare {{kind}} against a league",
+      "conflict_peace": "Make peace in a conflict",
       "league_found": "Found the league “{{name}}”",
       "league_join": "Ask to join a league",
       "league_admit": "Admit into the league a city that asked to join",
       "league_leave": "Leave the league",
       "league_contribution": "Pay {{amount}} into the league treasury"
+    },
+    "conflictKinds": {
+      "embargo": "an embargo",
+      "blockade": "a blockade",
+      "privateering": "a privateering war"
     },
     "unreadable": "Unreadable decree ({{model}})"
   },
