@@ -29,6 +29,26 @@ describe('trésor commun et tarifs des ligues (6.5, 5.6 ; #738)', () => {
     ]);
   });
 
+  it('élection de l’hégémon : mandat et vote ensemble, le vote au plus le mandat (#739)', () => {
+    const with_ = (patch: object) => fieldsOf({ leagues: { portDuesDiscountBps: 0, ...patch } });
+    expect(with_({ hegemonTermDays: 28, hegemonVotingDays: 3 })).toEqual([]);
+    expect(with_({ hegemonTermDays: 3, hegemonVotingDays: 3 })).toEqual([]);
+    expect(with_({ hegemonTermDays: 1, hegemonVotingDays: 1 })).toEqual([]);
+    expect(with_({ hegemonTermDays: 3, hegemonVotingDays: 4 })).toEqual([
+      'leagues.hegemonVotingDays',
+    ]);
+    expect(with_({ hegemonTermDays: 28 })).toEqual(['leagues.hegemonVotingDays']);
+    expect(with_({ hegemonVotingDays: 3 })).toEqual(['leagues.hegemonVotingDays']);
+    expect(with_({ hegemonTermDays: 0, hegemonVotingDays: 1 })).toEqual([
+      'leagues.hegemonTermDays',
+      'leagues.hegemonVotingDays',
+    ]);
+    expect(with_({ hegemonTermDays: 367, hegemonVotingDays: 2.5 })).toEqual([
+      'leagues.hegemonTermDays',
+      'leagues.hegemonVotingDays',
+    ]);
+  });
+
   it('contribution : un montant borné, le minimum au plus le maximum', () => {
     const decrees = base().decrees;
     const with_ = (league_contribution: unknown) =>
