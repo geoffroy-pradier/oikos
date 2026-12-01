@@ -73,9 +73,10 @@ describe('voyage.depart', () => {
       owner,
     );
     const blazon = { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' };
+    const birth = { year: 1990, month: 1 };
     const name = `Armateurs ${[...randomUUID().replace(/[^a-f]/g, '')].slice(0, 10).join('')}`;
-    const houseId = (await send(user, 'house.create', { cityId: KALLISTE, name, blazon })).body.data
-      .houseId;
+    const houseId = (await send(user, 'house.create', { cityId: KALLISTE, name, blazon, birth }))
+      .body.data.houseId;
     const coaster = TEST_CONFIG.config.ships.classes.find((row) => row.id === 'coaster');
     const bought = await send(user, 'ship.acquire', {
       classId: 'coaster',

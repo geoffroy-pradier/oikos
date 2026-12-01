@@ -39,6 +39,7 @@ export async function newWorld() {
       cityId,
       name: `Nomothetai ${letters()}`,
       blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+      birth: { year: 1990, month: 1 },
     });
     const houseId = founded.body.data.houseId as string;
     if (citizen)

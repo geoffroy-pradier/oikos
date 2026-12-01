@@ -110,7 +110,8 @@ export async function newShipowner(cityId: string = KALLISTE) {
   );
   const name = `Armateurs ${[...randomUUID().replace(/[^a-f]/g, '')].slice(0, 10).join('')}`;
   const blazon = { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' };
-  const founded = await send(user, 'house.create', { cityId, name, blazon });
+  const birth = { year: 1990, month: 1 };
+  const founded = await send(user, 'house.create', { cityId, name, blazon, birth });
   const houseId = founded.body.data.houseId as string;
   const price = TEST_CONFIG.config.ships.classes.find((row) => row.id === 'coaster');
   const bought = await send(user, 'ship.acquire', {

@@ -248,6 +248,7 @@ export async function foundHouses(city: City, roles: readonly Role[]) {
       cityId: city.cityId,
       name: `Maison ${[...user.replace(/[^a-f]/g, '')].slice(0, 10).join('')}`,
       blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+      birth: { year: 1990, month: 1 },
     });
     if (!founded.ok) throw new Error(`house.create: ${founded.error?.code}`);
     const start = cityStartingRecipeId(config, city.slug);

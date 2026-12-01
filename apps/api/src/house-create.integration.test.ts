@@ -54,6 +54,7 @@ const input = (name: string) => ({
   cityId: CITY_ID,
   name,
   blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+  birth: { year: 1990, month: 1 },
 });
 
 beforeAll(async () => {

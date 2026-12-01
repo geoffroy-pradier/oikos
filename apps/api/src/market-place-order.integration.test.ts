@@ -104,6 +104,7 @@ async function newPlayer(cityId: string, wheat = 0) {
     cityId,
     name: `Agora ${letters()}`,
     blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+    birth: { year: 1990, month: 1 },
   });
   const houseId = (founded.body.data as unknown as { houseId: string }).houseId;
   const player = { user, houseId, cityId };

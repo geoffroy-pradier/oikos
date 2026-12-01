@@ -32,7 +32,7 @@ export const houseCreateInputSchema = z.strictObject({
   name: houseNameSchema,
   blazon: blazonSchema,
   /** Mois et année de naissance (#750) : quinze ans révolus au jour de la commande, sinon `TOO_YOUNG`. */
-  birth: birthSchema.optional(),
+  birth: birthSchema,
 });
 export type HouseCreateInput = z.infer<typeof houseCreateInputSchema>;
 

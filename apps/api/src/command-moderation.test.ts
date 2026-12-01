@@ -9,13 +9,14 @@ describe('modes de modération des commandes enregistrées', () => {
       .map((command) => command.name)
       .sort();
 
-  it('seules chat.post et les noms de maison sont refusés à un compte réduit au silence ; seuls l’appel et l’annulation d’un ordre sont exempts (#528)', () => {
+  it('seules chat.post et les noms de maison sont refusés à un compte réduit au silence ; seuls l’appel, l’annulation d’un ordre et la correction de sa naissance sont exempts (#528, #750)', () => {
     expect(names((command) => command.moderation === 'chat')).toEqual([
       'chat.post',
       'house.create',
       'house.rename',
     ]);
     expect(names((command) => command.moderation === 'exempt')).toEqual([
+      'account.correctBirth',
       'market.cancelOrder',
       'moderation.appeal',
     ]);

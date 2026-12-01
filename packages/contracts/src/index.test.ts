@@ -5,6 +5,7 @@ import {
   houseNameSchema,
   houseRenameInputSchema,
   idempotencyKeySchema,
+  latestBirthMonth,
   normalizeHouseName,
 } from './index';
 
@@ -29,10 +30,33 @@ describe('houseCreateInputSchema', () => {
     cityId: '01900000-0000-7000-8000-000000000101',
     name: 'Alcméonides',
     blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+    birth: { year: 2008, month: 3 },
   };
 
   it('accepte une entrée complète', () => {
     expect(houseCreateInputSchema.parse(valid)).toEqual(valid);
+  });
+
+  it('le dernier mois admis est celui du fuseau le plus avancé, UTC+14 (#750)', () => {
+    expect(latestBirthMonth(new Date('2026-03-31T09:59:59Z'))).toEqual({ year: 2026, month: 3 });
+    expect(latestBirthMonth(new Date('2026-12-31T10:00:00Z'))).toEqual({ year: 2027, month: 1 });
+  });
+
+  it('exige le mois et l’année de naissance, et rien de plus (#750)', () => {
+    const { birth, ...rest } = valid;
+    expect(houseCreateInputSchema.safeParse(rest).success).toBe(false);
+    for (const bad of [
+      { ...birth, month: 0 },
+      { ...birth, month: 13 },
+      { ...birth, year: 1899 },
+      { ...birth, month: 3.5 },
+      { ...birth, day: 12 },
+      { year: 9999, month: 1 },
+    ])
+      expect(houseCreateInputSchema.safeParse({ ...valid, birth: bad }).success).toBe(false);
+    expect(
+      houseCreateInputSchema.safeParse({ ...valid, birth: { year: 1900, month: 12 } }).success,
+    ).toBe(true);
   });
 
   it('refuse un champ inconnu, pour qu’aucune donnée non prévue n’atteigne la base', () => {

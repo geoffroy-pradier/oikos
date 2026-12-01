@@ -56,7 +56,8 @@ async function found(cityId: string) {
   );
   const name = `Travail ${[...user.replace(/[^a-f]/g, '')].slice(0, 10).join('')}`;
   const blazon = { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' };
-  return { user, founded: await send(user, 'house.create', { cityId, name, blazon }) };
+  const birth = { year: 1990, month: 1 };
+  return { user, founded: await send(user, 'house.create', { cityId, name, blazon, birth }) };
 }
 const stateOf = async (user: string) => {
   const { rows } = await sql<{ houses: string; balance: string | null; sites: string[] }>`select
@@ -87,6 +88,7 @@ describe('travailleurs offerts par la cité (#258)', () => {
         cityId,
         name: 'Seconde maison',
         blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+        birth: { year: 1990, month: 1 },
       }),
     ).toMatchObject(refused('HOUSE_ALREADY_EXISTS'));
   });
@@ -175,6 +177,7 @@ describe('travailleurs offerts par la cité (#258)', () => {
         cityId,
         name: `Neutre ${[...user.replace(/[^a-f]/g, '')].slice(0, 10).join('')}`,
         blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+        birth: { year: 1990, month: 1 },
       }),
     });
     expect(res.status).toBe(200);

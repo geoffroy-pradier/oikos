@@ -53,6 +53,7 @@ async function newPlayer() {
     cityId: '01900000-0000-7000-8000-000000000101',
     name: `Champ ${letters()}`,
     blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+    birth: { year: 1990, month: 1 },
   });
   const { data } = (await founded.json()) as { data: { houseId: string } };
   const site = await db

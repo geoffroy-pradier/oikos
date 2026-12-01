@@ -44,6 +44,7 @@ import { cityProposeDecree } from './commands/city-decree';
 import { cityVoteDecree } from './commands/city-vote-decree';
 import { cityCastOstracon } from './commands/city-ostracism';
 import { cityStandForElection, cityWithdrawCandidacy } from './commands/city-election';
+import { accountCorrectBirth } from './commands/account-birth';
 import { houseCreate } from './commands/house-create';
 import { leagueVoteHegemon } from './commands/league-vote-hegemon';
 import { houseRename } from './commands/house-rename';
@@ -146,6 +147,7 @@ export const COMMANDS = [
   chatPost,
   chatReport,
   moderationAppeal,
+  accountCorrectBirth,
   marketPlaceOrder,
   marketCancelOrder,
   adminPublishConfig,

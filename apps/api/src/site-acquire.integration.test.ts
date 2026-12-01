@@ -84,6 +84,7 @@ async function newPlayer() {
     cityId: CITY,
     name: `Domaine ${letters()}`,
     blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+    birth: { year: 1990, month: 1 },
   });
   return { user, houseId: founded.body.data.houseId as string };
 }

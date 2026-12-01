@@ -30,7 +30,7 @@ const silence = async (user: string, seconds = 3600) =>
 const housesOf = (user: string) =>
   rows(sql<{ name: string }>`select name from game.houses where user_id = ${user}`);
 const create = (user: string, cityId: string, name: string, via = filtered) =>
-  send(user, 'house.create', { cityId, name, blazon }, { via });
+  send(user, 'house.create', { cityId, name, blazon, birth: { year: 1990, month: 1 } }, { via });
 const rename = (user: string, name: string, via = filtered) =>
   send(user, 'house.rename', { name }, { via });
 

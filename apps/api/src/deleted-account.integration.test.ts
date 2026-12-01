@@ -72,6 +72,7 @@ const createHouse = (token: string, key?: string) =>
       cityId: CITY_ID,
       name: `Effacée ${suffix()}`,
       blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+      birth: { year: 1990, month: 1 },
     },
     key,
   );
