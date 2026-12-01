@@ -1,0 +1,44 @@
+{
+  "meta": {
+    "title": "OIKOS: a management game in the Greece of the gods",
+    "description": "Run a house in an archipelago of Greek city-states: produce, trade, govern your city and win the favour of Olympus. A persistent multiplayer management game, on the web and on mobile."
+  },
+  "header": {
+    "brand": "OIKOS",
+    "otherLanguage": "Français",
+    "otherLanguageLabel": "Lire cette page en français"
+  },
+  "hero": {
+    "title": "Make your house a legend the gods themselves envy.",
+    "lead": "OIKOS is a persistent multiplayer management game, played on the web and on mobile. You run a house, an oikos, in an archipelago of Greek city-states under the eyes of the gods.",
+    "play": "Enter the Archipelago"
+  },
+  "pillars": {
+    "title": "What awaits you",
+    "items": [
+      {
+        "title": "A real economy",
+        "text": "Every good is produced, shipped and sold by a house: the prices at the agora are the ones players make."
+      },
+      {
+        "title": "Many ways to win",
+        "text": "Land, crafts, trade, finance, politics or the sacred: no path crushes the others."
+      },
+      {
+        "title": "The city before the individual",
+        "text": "Vote in the assembly, run for office, fund a liturgy: you do better together."
+      },
+      {
+        "title": "A world that answers",
+        "text": "Oracles, the daily chronicle and passing merchants give the world a voice, without ever deciding a number."
+      },
+      {
+        "title": "Respect for your time",
+        "text": "A useful session lasts five minutes on a phone, and no power advantage is for sale."
+      }
+    ]
+  },
+  "footer": {
+    "note": "OIKOS is under development. The game is in French and English."
+  }
+}

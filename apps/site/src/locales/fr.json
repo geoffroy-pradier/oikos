@@ -1,0 +1,44 @@
+{
+  "meta": {
+    "title": "OIKOS : jeu de gestion dans la Grèce des dieux",
+    "description": "Dirigez une maison dans un archipel de cités grecques : produisez, commercez, gouvernez votre cité et gagnez la faveur de l'Olympe. Jeu de gestion multijoueur persistant, sur le web et le mobile."
+  },
+  "header": {
+    "brand": "OIKOS",
+    "otherLanguage": "English",
+    "otherLanguageLabel": "Read this page in English"
+  },
+  "hero": {
+    "title": "Fais de ta maison une légende que les dieux eux-mêmes jalousent.",
+    "lead": "OIKOS est un jeu de gestion multijoueur persistant, jouable sur le web et le mobile. Vous y dirigez une maison, un oikos, dans un archipel de cités grecques placées sous le regard des dieux.",
+    "play": "Entrer dans l'Archipel"
+  },
+  "pillars": {
+    "title": "Ce qui vous attend",
+    "items": [
+      {
+        "title": "Une économie réelle",
+        "text": "Chaque bien est produit, transporté et vendu par une maison : les prix de l'agora sont ceux que font les joueurs."
+      },
+      {
+        "title": "Plusieurs manières de gagner",
+        "text": "Terre, artisanat, négoce, finance, politique ou sacré : aucune voie n'écrase les autres."
+      },
+      {
+        "title": "La cité avant l'individu",
+        "text": "Votez à l'assemblée, briguez une magistrature, financez une liturgie : on réussit mieux à plusieurs."
+      },
+      {
+        "title": "Un monde qui répond",
+        "text": "Oracles, chronique du jour et marchands de passage donnent une voix au monde, sans jamais décider d'un chiffre."
+      },
+      {
+        "title": "Le respect du temps",
+        "text": "Une session utile dure cinq minutes sur le téléphone, et aucun avantage de puissance ne s'achète."
+      }
+    ]
+  },
+  "footer": {
+    "note": "OIKOS est en cours de développement. Le jeu est en français et en anglais."
+  }
+}
