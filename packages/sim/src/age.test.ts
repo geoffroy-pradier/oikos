@@ -1,6 +1,12 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { completedYears, hasCompletedYears, isAdult, type BirthMonth } from './age';
+import {
+  completedYears,
+  hasCompletedYears,
+  isAdult,
+  isYoungerDeclaration,
+  type BirthMonth,
+} from './age';
 import { localTime } from './clock';
 
 const birthArb = fc.record({
@@ -77,6 +83,20 @@ describe('âge déclaré (#750)', () => {
         const [early, late] = a.year * 12 + a.month <= b.year * 12 + b.month ? [a, b] : [b, a];
         expect(completedYears(birth, early)).toBeLessThanOrEqual(completedYears(birth, late));
         if (isAdult(birth, early, 18)) expect(isAdult(birth, late, 18)).toBe(true);
+      }),
+    );
+  });
+
+  it('propriété : une déclaration plus jeune est une naissance plus tardive, jamais plus âgée', () => {
+    fc.assert(
+      fc.property(birthArb, birthArb, dateArb, (next, current, on) => {
+        const younger = isYoungerDeclaration(next, current);
+        expect(younger).toBe(
+          next.year > current.year || (next.year === current.year && next.month > current.month),
+        );
+        if (younger)
+          expect(completedYears(next, on)).toBeLessThanOrEqual(completedYears(current, on));
+        expect(isYoungerDeclaration(current, current)).toBe(false);
       }),
     );
   });

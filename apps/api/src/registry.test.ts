@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
   canonicalJson,
   DEFAULT_RETRY,
+  journalInput,
   retryFromEnv,
   storableInput,
   storableJson,
@@ -62,4 +63,18 @@ it('réglages du nouvel essai : valeurs par défaut, lues dans l’environnement
     ['API_COMMAND_RETRY_DELAY_MS', '1e3'],
   ] as const)
     expect(() => retryFromEnv({ [name]: raw })).toThrow(name);
+});
+
+it('journalInput retire du journal les données personnelles d’un objet, et seulement elles (#750)', () => {
+  const input = { name: 'Abc', birth: { year: 2008, month: 3 }, cityId: 'x' };
+  expect(journalInput(input, ['birth'])).toEqual({ name: 'Abc', cityId: 'x' });
+  expect(input.birth).toEqual({ year: 2008, month: 3 });
+  expect(journalInput(input)).toBe(input);
+  expect(journalInput(input, [])).toBe(input);
+  // Une entrée qui n'est pas un objet est journalisée telle quelle : le schéma de la commande la refusera.
+  for (const other of [null, 'birth', 3, [{ birth: 1 }]])
+    expect(journalInput(other, ['birth'])).toBe(other);
+  expect(canonicalJson(journalInput({ birth: 1, a: 2 }, ['birth']))).toBe(
+    canonicalJson(journalInput({ a: 2, birth: 9 }, ['birth'])),
+  );
 });

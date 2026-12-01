@@ -734,6 +734,19 @@ export interface GameDatabase {
     ledger_entry_id: ColumnType<string | null, string | null, never>;
     created_at: ColumnType<Date, never, never>;
   };
+  /**
+   * Mois et année de naissance déclarés d'un compte (#750) : donnée personnelle, que seul le compte lit. La base date
+   * une correction et n'admet une naissance plus ancienne que d'un autre compte `super_admin` ou `support`.
+   */
+  'game.birth_declarations': {
+    user_id: ColumnType<string, string, never>;
+    birth_year: ColumnType<number, number, number>;
+    birth_month: ColumnType<number, number, number>;
+    declared_at: ColumnType<Date, never, never>;
+    corrected_at: ColumnType<Date | null, never, never>;
+    /** Membre de l'équipe qui a vieilli la déclaration ; nul pour une correction du compte. */
+    corrected_by: ColumnType<string | null, never, string | null>;
+  };
   /** Titre permanent gagné par un rang du palmarès (#748) : il ne s'achète pas, ne se perd pas et ne change pas. */
   'game.titles': {
     id: ColumnType<string, never, never>;

@@ -1,4 +1,5 @@
 /** Schémas Zod des commandes et des événements : le contrat entre client, API et moteur. */
+export * from './account';
 export * from './admin';
 export * from './admin-events';
 export * from './admin-modules';

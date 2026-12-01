@@ -479,6 +479,7 @@
     "SITE_NOT_HALTED": "Ce site tourne déjà.",
     "SITE_DESERTED": "Son artisan a déserté : ce site ne repartira qu'à la prochaine clôture.",
     "MISSING_INPUTS": "Il manque des intrants en stock libre pour faire tourner cet atelier.",
+    "TOO_YOUNG": "Ce compte n'a pas encore l'âge d'inscription : rien n'a été enregistré.",
     "CITY_REQUIRED": "Choisissez votre cité d'accueil.",
     "ELECTION_NOT_FOUND": "Cette élection n'existe pas.",
     "NOT_CITIZEN": "Seuls les citoyens de la cité prennent part à ses élections et à ses votes.",

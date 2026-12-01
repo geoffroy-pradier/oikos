@@ -107,6 +107,13 @@ export interface CommandDefinition<I = unknown, O = unknown> {
    */
   redactInput?: boolean;
   /**
+   * Données personnelles de l'entrée (#750) : ces clés de premier niveau sont retirées de l'entrée avant le journal, qui
+   * ne les garde ni en clair ni dans l'empreinte (celle d'un mois et d'une année de naissance se devinerait en quelques
+   * milliers d'essais). La réponse ne doit pas les porter non plus. Le rejeu d'une clé compare l'entrée sans elles :
+   * la même clé, envoyée de nouveau avec une autre valeur de ces seuls champs, rend la première réponse.
+   */
+  personalFields?: readonly string[];
+  /**
    * Sanctions qui refusent la commande (#275), relues en base à chaque commande. Par défaut, une commande de jeu
    * est refusée à un compte suspendu ou exclu (`SUSPENDED`) ; `chat` la refuse aussi à un compte réduit au
    * silence (`SILENCED`) ; `exempt` ne la refuse jamais (l'appel d'une sanction, et l'annulation d'un ordre, qui ne
@@ -186,6 +193,18 @@ export function storableInput(input: unknown): { text: string; canonical: string
   }
 }
 
+/** Entrée telle que le journal la voit : sans les données personnelles d'un objet (`personalFields`). */
+export function journalInput(input: unknown, personalFields: readonly string[] = []): unknown {
+  if (
+    personalFields.length === 0 ||
+    typeof input !== 'object' ||
+    input === null ||
+    Array.isArray(input)
+  )
+    return input;
+  return Object.fromEntries(Object.entries(input).filter(([key]) => !personalFields.includes(key)));
+}
+
 /** Texte JSON de l'entrée, ou `null` si elle ne peut pas être stockée (voir `storableInput`). */
 export function storableJson(input: unknown): string | null {
   return storableInput(input)?.text ?? null;
@@ -238,7 +257,8 @@ async function attemptCommand(
   retryable: boolean,
 ): Promise<CommandOutcome | null> {
   const duration = () => Math.round(performance.now() - startedAt);
-  const storable = storableInput(input);
+  // Le journal ne voit jamais les données personnelles : ni l'entrée journalisée, ni son empreinte, ni le rejeu.
+  const storable = storableInput(journalInput(input, command.personalFields));
   const loggedInput = storable?.text ?? UNSTORABLE_INPUT;
   // Entrée d'une commande d'administration refusée ou en panne avant le contrôle du rôle : le journal n'en
   // garde que la taille et l'empreinte. Sans cela, un compte sans rôle remplirait le journal (en ajout

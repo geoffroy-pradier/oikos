@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { birthSchema } from './account';
 
 /** Nom de maison : 3 à 24 caractères, lettres, espaces, apostrophes, tirets ; commence et finit par une lettre. */
 export const HOUSE_NAME_PATTERN = /^\p{L}[\p{L} '-]{1,22}\p{L}$/u;
@@ -30,6 +31,8 @@ export const houseCreateInputSchema = z.strictObject({
   cityId: z.uuid(),
   name: houseNameSchema,
   blazon: blazonSchema,
+  /** Mois et année de naissance (#750) : quinze ans révolus au jour de la commande, sinon `TOO_YOUNG`. */
+  birth: birthSchema.optional(),
 });
 export type HouseCreateInput = z.infer<typeof houseCreateInputSchema>;
 
@@ -52,6 +55,8 @@ export const HOUSE_CREATE_ERROR_CODES = [
   'MESSAGE_REJECTED',
   /** Le compte est réduit au silence : un nom de maison est un texte public, comme un message (#527). */
   'SILENCED',
+  /** Le compte n'a pas l'âge minimal d'inscription (`AGE_RULES.minimumAge`) au jour de la commande (#750). */
+  'TOO_YOUNG',
 ] as const;
 export type HouseCreateErrorCode = (typeof HOUSE_CREATE_ERROR_CODES)[number];
 
