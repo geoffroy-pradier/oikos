@@ -155,6 +155,54 @@ describe('droit de port', () => {
   });
 });
 
+describe('droit de port entre membres d’une ligue (#738)', () => {
+  it('remise sur le droit, arrondie à l’obole inférieure, avant le partage', () => {
+    const rule = { baseOboles: 41, cityCoefficientBps: 10_000, burnShareBps: 5_000 };
+    expect(portDues({ ...rule, discountBps: 0 })).toEqual(portDues(rule));
+    // 41 × 0,75 = 30,75 : 31 dus, dont 16 détruits.
+    expect(portDues({ ...rule, discountBps: 2_500 })).toEqual({
+      oboles: 31,
+      burned: 16,
+      treasury: 15,
+    });
+    expect(portDues({ ...rule, discountBps: 10_000 })).toEqual({
+      oboles: 0,
+      burned: 0,
+      treasury: 0,
+    });
+    for (const discountBps of [-1, 10_001, 0.5])
+      expect(() => portDues({ ...rule, discountBps })).toThrow(RangeError);
+    expect(
+      departureCost({
+        provisionsOboles: 10,
+        portDuesBaseOboles: 41,
+        cityCoefficientBps: 10_000,
+        burnShareBps: 5_000,
+        portDuesDiscountBps: 2_500,
+      }).totalOboles,
+    ).toBe(41);
+  });
+
+  it('propriétés : jamais plus que sans remise, jamais moins que le droit exact remisé, conservé', () => {
+    fc.assert(
+      fc.property(
+        oboles,
+        coefficient,
+        bps,
+        bps,
+        (baseOboles, cityCoefficientBps, burnShareBps, discountBps) => {
+          const full = portDues({ baseOboles, cityCoefficientBps, burnShareBps });
+          const dues = portDues({ baseOboles, cityCoefficientBps, burnShareBps, discountBps });
+          expect(dues.oboles <= full.oboles).toBe(true);
+          expect(isCeiling(dues.oboles, full.oboles, 10_000 - discountBps)).toBe(true);
+          expect(dues.burned + dues.treasury).toBe(dues.oboles);
+          expect(Math.min(dues.burned, dues.treasury)).toBeGreaterThanOrEqual(0);
+        },
+      ),
+    );
+  });
+});
+
 describe('coût d’un départ', () => {
   it('provisions plus droit de port, chaque part gardée telle quelle', () => {
     expect(

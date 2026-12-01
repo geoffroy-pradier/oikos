@@ -13,6 +13,7 @@ export * from './graces';
 export * from './honor';
 export * from './hubris';
 export * from './labor';
+export * from './league';
 export * from './liturgies';
 export * from './liturgy-settlement';
 export * from './merchants';

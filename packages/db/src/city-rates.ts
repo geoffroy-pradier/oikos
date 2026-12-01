@@ -10,6 +10,14 @@ export interface CityRates {
 }
 
 /**
+ * Taux en vigueur d'une cité pour les navires et les échanges d'une maison : plus la remise du droit de port en points
+ * de base, celle d'un port de la ligue de sa cité (6.5, #738), nulle ailleurs.
+ */
+export interface HouseCityRates extends CityRates {
+  portDuesDiscountBps: number;
+}
+
+/**
  * Ce que le calcul lit de la configuration : le taux du monde, le coefficient de chaque cité et les bornes
  * des décrets de taux. `GameConfig` s'y conforme.
  */
@@ -24,6 +32,8 @@ export interface CityRateRules {
         };
       }
     | undefined;
+  /** Tarif préférentiel des ligues (#738) ; absent, aucune remise. */
+  leagues?: { portDuesDiscountBps: number } | undefined;
 }
 
 /**
@@ -38,20 +48,12 @@ export async function cityRates<T>(
   worldId: string,
   rules: CityRateRules,
 ): Promise<ReadonlyMap<string, CityRates>> {
-  const models = rules.decrees?.models;
-  const section = {
-    marketTax: { rateBps: rules.marketTax.rateBps },
-    ships: { portDues: { cityCoefficientBps: rules.ships.portDues.cityCoefficientBps } },
-    decrees: models
-      ? { models: { market_tax_rate: models.market_tax_rate, port_dues: models.port_dues } }
-      : null,
-  };
   const { rows } = await sql<{
     city_id: string;
     market_tax_rate_bps: number;
     port_dues_coefficient_bps: number;
   }>`select city_id, market_tax_rate_bps, port_dues_coefficient_bps
-     from game.city_rates(${worldId}, ${JSON.stringify(section)}::jsonb)`.execute(db);
+     from game.city_rates(${worldId}, ${JSON.stringify(section(rules))}::jsonb)`.execute(db);
   return new Map(
     rows.map((row) => [
       row.city_id,
@@ -61,6 +63,19 @@ export async function cityRates<T>(
       },
     ]),
   );
+}
+
+/** Sections de la configuration que lit `game.city_rates`, et elles seules. */
+function section(rules: CityRateRules) {
+  const models = rules.decrees?.models;
+  return {
+    marketTax: { rateBps: rules.marketTax.rateBps },
+    ships: { portDues: { cityCoefficientBps: rules.ships.portDues.cityCoefficientBps } },
+    decrees: models
+      ? { models: { market_tax_rate: models.market_tax_rate, port_dues: models.port_dues } }
+      : null,
+    leagues: rules.leagues ? { portDuesDiscountBps: rules.leagues.portDuesDiscountBps } : null,
+  };
 }
 
 /** Taux en vigueur d'une cité du monde ; une cité absente du monde est une erreur, pas un taux nul. */
@@ -73,4 +88,31 @@ export async function cityRatesOf<T>(
   const rates = (await cityRates(db, worldId, rules)).get(cityId);
   if (!rates) throw new Error(`City ${cityId} is not in world ${worldId}`);
   return rates;
+}
+
+/**
+ * Taux en vigueur d'une cité du monde pour une maison (`game.city_rates` à trois paramètres) : ceux de `cityRatesOf`,
+ * plus la remise du droit de port entre membres d'une ligue (#738). À lire sous le verrou de l'agora, comme eux.
+ */
+export async function houseCityRatesOf<T>(
+  db: Kysely<T>,
+  worldId: string,
+  cityId: string,
+  houseId: string,
+  rules: CityRateRules,
+): Promise<HouseCityRates> {
+  const { rows } = await sql<{
+    market_tax_rate_bps: number;
+    port_dues_coefficient_bps: number;
+    port_dues_discount_bps: number;
+  }>`select market_tax_rate_bps, port_dues_coefficient_bps, port_dues_discount_bps
+     from game.city_rates(${worldId}, ${JSON.stringify(section(rules))}::jsonb, ${houseId}::uuid)
+     where city_id = ${cityId}`.execute(db);
+  const [row] = rows;
+  if (!row) throw new Error(`City ${cityId} is not in world ${worldId}`);
+  return {
+    marketTaxRateBps: row.market_tax_rate_bps,
+    portDuesCoefficientBps: row.port_dues_coefficient_bps,
+    portDuesDiscountBps: row.port_dues_discount_bps,
+  };
 }

@@ -31,6 +31,7 @@ export type NemesisModelCode = 'warehouse_fire' | 'lawsuit' | 'artisan_desertion
 
 export * from './bank-vaults';
 export * from './city-rates';
+export * from './league-treasury';
 export * from './honor';
 export * from './npc-purses';
 export * from './sanctions';
@@ -167,6 +168,11 @@ export interface GameDatabase {
      * verrouille par `lockBankVault`. Nul pour tout autre compte.
      */
     bank_id: ColumnType<string | null, never, never>;
+    /**
+     * Trésor d'une ligue (#738) : sa ligue, et sa cité fondatrice dans `city_id` ; invisible au service, qui le
+     * verrouille par `lockLeagueTreasury`. Nul pour tout autre compte.
+     */
+    league_id: ColumnType<string | null, never, never>;
     allow_negative: Generated<boolean>;
     /** `bigint` : lu en texte. */
     balance: ColumnType<string, never, never>;
