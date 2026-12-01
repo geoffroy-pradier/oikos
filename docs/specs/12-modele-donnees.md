@@ -19,7 +19,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
 | Sites | `sites`, `buildings`, `recipes_running`, `workers`, `labor_market`, `artisans`, `stewards`, `steward_rules` |
 | Stocks | `inventories`, `stock_ledger`, `warehouses` |
 | Monnaie | `accounts`, `ledger_entries`, `ledger_lines` |
-| Marchés | `orders`, `trades`, `price_candles`, `contracts`, `auctions`, `bids`, `tenders` |
+| Marchés | `orders`, `trades`, `price_candles`, `contracts`, `auctions`, `bids`, `tenders`, `merchant_visits`, `merchant_offers` |
 | Logistique | `ships`, `voyages`, `voyage_cargo`, `freight_offers` |
 | Immobilier | `properties`, `leases`, `renovations` |
 | Finance | `banks`, `deposits`, `loans`, `collaterals`, `companies`, `shares` |
