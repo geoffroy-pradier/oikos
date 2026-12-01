@@ -72,6 +72,7 @@ import { loanRepay } from './commands/loan-repay';
 import { templeInvokeGrace } from './commands/temple-invoke-grace';
 import { templeMakeOffering } from './commands/temple-make-offering';
 import { merchantCounterOffer } from './commands/merchant-counter-offer';
+import { merchantSubmitDialogue } from './commands/merchant-submit-dialogue';
 import { merchantTrade } from './commands/merchant-trade';
 import type { RateLimiter } from './rate-limit';
 import {
@@ -118,6 +119,7 @@ export const COMMANDS = [
   templeMakeOffering,
   merchantTrade,
   merchantCounterOffer,
+  merchantSubmitDialogue,
   templeInvokeGrace,
   templeConsultOracle,
   cityStandForElection,
