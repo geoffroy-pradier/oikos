@@ -1,14 +1,16 @@
+import { MAX_ORDER_QUANTITY } from '@oikos/contracts';
 import { sql } from 'kysely';
-import { cash, recipeOf, setOwedToLevy, wageOf, worstLodging, type City, type House } from './city';
-import { upkeepOf } from './strategy';
+import { cash, config, recipeOf, wageOf, worstLodging, type City, type House } from './city';
+import { place, upkeepOf } from './strategy';
 
 /*
  * Liturgies de la stratégie scriptée (#721, docs/specs/06-cites-politique-communaute.md 6.4 et 5.5) : une maison que la
  * clôture a désignée accomplit sa liturgie (`liturgy.perform`) si sa trésorerie, hors séquestre, couvre le dû et garde
  * `RESERVE_DAYS` jours de ses dépenses courantes ; sinon, ou si la maison est de celles qui se dérobent toujours
  * (`EVADE_EVERY`), elle s'y dérobe, et la clôture de l'échéance prélève d'office ce que la trésorerie couvre
- * (`liturgy.levy`). Le seuil et la part des maisons qui se dérobent sont des choix de stratégie, pas de l'équilibrage
- * du jeu.
+ * (`liturgy.levy`). Depuis #1029, une maison qui se dérobe dépense comme les autres jusqu'à l'échéance, puis cache la
+ * veille ce qu'elle peut du dû en séquestre (`hideFromLevy`). Le seuil et la part des maisons qui se dérobent sont des
+ * choix de stratégie, pas de l'équilibrage du jeu.
  */
 /** Jours d'entretien, de salaires et d'hébergement (au pire prix) qu'une maison garde après avoir accompli une liturgie. */
 const RESERVE_DAYS = 3;
@@ -28,6 +30,12 @@ export interface Liturgies {
   leviedOboles: number;
   /** Liturgies prélevées en partie seulement : la trésorerie ne couvrait pas le dû. */
   partial: number;
+  /** Oboles que le prélèvement d'office a ramenées à la trésorerie, depuis le séquestre des ordres annulés (#1029). */
+  drawnOboles: number;
+  /** Oboles que les maisons qui se dérobent ont mises en séquestre la veille de l'échéance (#1029). */
+  hiddenOboles: number;
+  /** Achats cachés encore ouverts après la clôture de leur échéance, que le prélèvement aurait dû annuler (#1029). */
+  leftHidden: number;
 }
 export const newLiturgies = (): Liturgies => ({
   performed: 0,
@@ -35,13 +43,18 @@ export const newLiturgies = (): Liturgies => ({
   evaded: 0,
   leviedOboles: 0,
   partial: 0,
+  drawnOboles: 0,
+  hiddenOboles: 0,
+  leftHidden: 0,
 });
 
 /** Résumé de l'étape `liturgyLevy` d'une clôture jouée. */
 export function countLevy(liturgies: Liturgies, summary: Record<string, unknown>) {
-  const levy = summary['liturgyLevy'] as { leviedOboles?: number; partial?: number } | undefined;
+  const levy = summary['liturgyLevy'] as
+    { leviedOboles?: number; partial?: number; drawnOboles?: number } | undefined;
   liturgies.leviedOboles += levy?.leviedOboles ?? 0;
   liturgies.partial += levy?.partial ?? 0;
+  liturgies.drawnOboles += levy?.drawnOboles ?? 0;
 }
 
 /**
@@ -86,14 +99,7 @@ export async function liturgyMorning(
     if (known.has(liturgy.id)) continue;
     known.add(liturgy.id);
     const due = Number(liturgy.due);
-    const perWorker = wageOf(city) + worstLodging(city);
-    const reserve =
-      RESERVE_DAYS *
-      house.sites.reduce(
-        (sum, site) => sum + upkeepOf(site.recipeId) + recipeOf(site.recipeId).workers * perWorker,
-        0,
-      );
-    if (evades || (await cash(city, house.houseId)) < due + SPLENDOR + reserve) {
+    if (evades || (await cash(city, house.houseId)) < due + SPLENDOR + reserveOf(city, house)) {
       liturgies.evaded += 1;
       continue;
     }
@@ -108,15 +114,56 @@ export async function liturgyMorning(
     liturgies.performed += 1;
     liturgies.performedOboles += due + SPLENDOR;
   }
-  // Ce qui reste désigné est éludé : le prélèvement d'office le prendra à l'échéance, la maison ne le dépense pas.
-  const left = await city.db
+}
+
+/** `RESERVE_DAYS` jours d'entretien, de salaires et d'hébergement (au pire prix) des sites de la maison. */
+function reserveOf(city: City, house: House) {
+  const perWorker = wageOf(city) + worstLodging(city);
+  return (
+    RESERVE_DAYS *
+    house.sites.reduce(
+      (sum, site) => sum + upkeepOf(site.recipeId) + recipeOf(site.recipeId).workers * perWorker,
+      0,
+    )
+  );
+}
+
+/** Le bien le plus cher du catalogue : un achat à une obole n'en trouve aucun vendeur. */
+const HIDING_GOOD = [...config.goods].sort(
+  (a, b) => b.referencePriceOboles - a.referencePriceOboles || a.id.localeCompare(b.id),
+)[0]?.id;
+
+/**
+ * Esquive par le séquestre (#1029), jouée après les matinées : une maison qui élude des liturgies échues à la clôture
+ * `nextClose` y met, la veille, toute sa trésorerie au-delà de sa réserve, par un achat à une obole du bien
+ * le plus cher, que personne ne lui vend. Le prélèvement d'office annule l'ordre et prend le séquestre ; un ordre qui
+ * reste est annulé le lendemain matin avec les autres (`cancelOpen`). Rend les oboles mises en séquestre.
+ */
+export async function hideFromLevy(city: City, house: House, nextClose: Date) {
+  const due = await city.db
     .selectFrom('game.liturgies')
-    .select('due')
+    .select(sql<string>`coalesce(sum(due), 0)::text`.as('total'))
     .where('house_id', '=', house.houseId)
     .where('status', '=', 'assigned')
-    .execute();
-  setOwedToLevy(
-    house.houseId,
-    left.reduce((sum, liturgy) => sum + Number(liturgy.due), 0),
+    .where('due_at', '<=', nextClose)
+    .executeTakeFirstOrThrow();
+  if (Number(due.total) === 0) return 0;
+  // Tout au-delà de sa réserve, même au-delà du dû : ce qui resterait en trésorerie serait prélevé d'abord.
+  const hidden = Math.min(
+    MAX_ORDER_QUANTITY,
+    (await cash(city, house.houseId)) - reserveOf(city, house),
   );
+  if (!HIDING_GOOD || hidden <= 0) return 0;
+  return (await place(city, house, HIDING_GOOD, 'buy', 1, hidden)) ? hidden : 0;
+}
+
+/**
+ * Achats cachés (`hideFromLevy`) encore ouverts dans le monde, lus juste après une clôture : chacun a été posé la veille
+ * de cette clôture, l'échéance de sa maison, et le prélèvement d'office aurait dû l'annuler. Le matin suivant les annule.
+ */
+export async function openHidden(city: City) {
+  const { rows } = await sql<{ n: number }>`select count(*)::int as n from game.orders
+    where world_id = ${city.worldId} and good_id = ${HIDING_GOOD ?? ''} and side = 'buy' and price = 1
+      and status = 'open'`.execute(city.db);
+  return rows[0]?.n ?? 0;
 }

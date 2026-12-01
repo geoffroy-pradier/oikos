@@ -303,15 +303,10 @@ export async function move(city: City, houseId: string, goodId: string, delta: n
     })
     .execute();
 }
-/** Dû des liturgies que chaque maison s'est résolue à éluder (#721) : le prélèvement d'office le prendra, elle le garde. */
-const owedToLevy = new Map<string, number>();
-export const setOwedToLevy = (houseId: string, oboles: number) => owedToLevy.set(houseId, oboles);
 /**
- * Trésorerie de la maison, en oboles, moins ce que le prélèvement d'office des liturgies qu'elle élude lui prendra
- * (`owedToLevy`). Toute décision de dépense du banc (sites, intrants, logement, cargaisons) lit cette trésorerie : sans
- * cette déduction, une maison qui élude dépenserait le dû avant l'échéance, le prélèvement viderait sa trésorerie et
- * l'entretien de ses sites resterait impayé (site à l'arrêt, ce qui fait échouer le banc). Ce n'est pas le solde de la
- * base : le test qui le lit sans liturgie n'y voit aucune différence (#721).
+ * Trésorerie de la maison, en oboles, hors séquestre. Toute décision de dépense du banc (sites, intrants, logement,
+ * cargaisons) la lit. Depuis #1029, une maison qui élude une liturgie n'en met plus le dû de côté : elle dépense comme
+ * les autres, et le prélèvement d'office, joué après l'entretien, ne prend que ce qui reste.
  */
 export const cash = async (city: City, houseId: string) =>
   Number(
@@ -323,7 +318,7 @@ export const cash = async (city: City, houseId: string) =>
         .where('kind', '=', 'house')
         .executeTakeFirstOrThrow()
     ).balance,
-  ) - (owedToLevy.get(houseId) ?? 0);
+  );
 /**
  * Un site est daté par la base à l'instant réel de son acquisition ; il est ramené à son instant de
  * jeu, sinon aucune clôture passée ne lui demanderait d'entretien (garde levée le temps de l'écriture).

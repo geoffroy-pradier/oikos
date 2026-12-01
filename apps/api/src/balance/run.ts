@@ -33,7 +33,14 @@ import {
   tradeStockValue,
   type Carrier,
 } from './carrier';
-import { countLevy, EVADE_EVERY, liturgyMorning, newLiturgies } from './liturgy';
+import {
+  countLevy,
+  EVADE_EVERY,
+  hideFromLevy,
+  liturgyMorning,
+  newLiturgies,
+  openHidden,
+} from './liturgy';
 import { planEvents } from './events';
 import { newNpcBench, npcAfterClose, npcAfterTick } from './npc';
 import { measureDay, netInputs, npcDailyDemand, type DayMeasure } from './measures';
@@ -180,6 +187,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     wages += stewards.filter((steward) => steward.hiredDay < day).length * stewardWageOf(world);
     const closed = await closeDay(world, day);
     countLevy(liturgies, closed.summary);
+    liturgies.leftHidden += await openHidden(world);
     // Les maisons PNJ après la clôture, qui les fonde et les retire avant le marché du travail et l'entretien : ce
     // qu'elle leur a fait payer est ce que leurs sites ouverts doivent. L'hébergement, dont le prix compte leurs
     // travailleurs, se compte donc après elle, sur les logements tels qu'elle les a laissés (usure du jour faite).
@@ -198,15 +206,9 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     for (const house of npc.houses.values()) await harvest(house.city, house, now);
     // Liturgies que cette clôture a désignées : accomplies ou éludées selon la stratégie.
     // Une maison scriptée sur `EVADE_EVERY` se dérobe toujours ; un armateur, dont la trésorerie est son fonds de roulement (sa dotation de départ), non.
+    const evades = (rank: number) => rank < housesCount && rank % EVADE_EVERY === 0;
     for (const [rank, { city, house }] of residents.entries())
-      await liturgyMorning(
-        city,
-        house,
-        now,
-        liturgies,
-        seenLiturgies,
-        rank < housesCount && rank % EVADE_EVERY === 0,
-      );
+      await liturgyMorning(city, house, now, liturgies, seenLiturgies, evades(rank));
     for (const { city, houses: own } of settlements)
       for (const house of own) acquisitions += await morning(city, house, now);
     for (const { city, houses: own } of settlements)
@@ -224,6 +226,10 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
         now,
         politics,
       );
+    // Esquive (#1029) : la veille de l'échéance, après ses achats du matin, une maison qui élude cache le dû en séquestre.
+    for (const [rank, { city, house }] of residents.entries())
+      if (evades(rank))
+        liturgies.hiddenOboles += await hideFromLevy(city, house, closeOf(world, day + 1));
     for (const carrier of carriers) ships += await carrierMorning(carrier, now, demandOf);
     // Un tick d'une heure par heure du jour de jeu : 24, sauf au changement d'heure.
     const hours =
