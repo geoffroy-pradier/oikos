@@ -2,12 +2,13 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   merchantConcessionBps,
+  merchantCounter,
   merchantPriceLimit,
   merchantTerms,
   type MerchantNegotiationRules,
   type MerchantTermsInput,
 } from './merchant-negotiation';
-import type { MerchantSide } from './merchants';
+import { merchantPostedPrice, merchantTrade, type MerchantSide } from './merchants';
 
 const RULES: MerchantNegotiationRules = {
   roundsPerDay: 3,
@@ -161,5 +162,110 @@ describe('merchantPriceLimit', () => {
     expect(merchantPriceLimit(undefined, 30, 'buy')).toBeUndefined();
     expect(merchantPriceLimit(rule, undefined, 'sell')).toBeUndefined();
     expect(merchantPriceLimit({ minPriceBps: 100, maxPriceBps: 100 }, 1, 'buy')).toBeUndefined();
+  });
+});
+
+describe('merchantCounter', () => {
+  it('acceptée dans la réserve ; sinon un prix suivant entre le prix affiché et la réserve, qui avance avec les tours', () => {
+    fc.assert(
+      fc.property(inputs, prices, (input, price) => {
+        const t = merchantTerms(input);
+        const within = t.side === 'buy' ? price <= t.reserveOboles : price >= t.reserveOboles;
+        let last = t.postedPriceOboles;
+        for (let round = 1; round <= t.roundsPerDay; round += 1) {
+          const reply = merchantCounter(t, round, price);
+          if (within) {
+            expect(reply).toEqual({ outcome: 'accepted' });
+            continue;
+          }
+          if (reply.outcome !== 'refused') throw new Error('refusal expected');
+          if (round === t.roundsPerDay) {
+            expect(reply.nextPriceOboles).toBeNull();
+            continue;
+          }
+          const next = reply.nextPriceOboles ?? Number.NaN;
+          const [low, high] = [t.postedPriceOboles, t.reserveOboles].sort((a, b) => a - b) as [
+            number,
+            number,
+          ];
+          expect(next).toBeGreaterThanOrEqual(low);
+          expect(next).toBeLessThanOrEqual(high);
+          expect(t.side === 'buy' ? next >= last : next <= last).toBe(true);
+          // Le prix suivant est accepté s'il est rendu tel quel.
+          expect(merchantCounter(t, round + 1, next)).toEqual({ outcome: 'accepted' });
+          last = next;
+        }
+      }),
+    );
+  });
+
+  it('cas limites : la réserve exacte, une obole au-delà, le dernier tour, un tour hors bornes', () => {
+    const buy = terms({ limitPriceOboles: 109 }); // 300 pb de 100 : réserve 103
+    expect(merchantCounter(buy, 1, 103)).toEqual({ outcome: 'accepted' });
+    expect(merchantCounter(buy, 1, 104)).toEqual({ outcome: 'refused', nextPriceOboles: 101 });
+    expect(merchantCounter(buy, 2, 104)).toEqual({ outcome: 'refused', nextPriceOboles: 102 });
+    expect(merchantCounter(buy, 3, 104)).toEqual({ outcome: 'refused', nextPriceOboles: null });
+    expect(merchantCounter(buy, 1, 50)).toEqual({ outcome: 'accepted' });
+    const sell = terms({ side: 'sell', limitPriceOboles: 1 }); // réserve 97
+    expect(merchantCounter(sell, 1, 97)).toEqual({ outcome: 'accepted' });
+    expect(merchantCounter(sell, 1, 96)).toEqual({ outcome: 'refused', nextPriceOboles: 99 });
+    expect(merchantCounter(sell, 2, 96)).toEqual({ outcome: 'refused', nextPriceOboles: 98 });
+    // Sans concession, le marchand répète son prix affiché.
+    const firm = terms({ abandons: 3 });
+    expect(merchantCounter(firm, 1, 101)).toEqual({ outcome: 'refused', nextPriceOboles: 100 });
+    for (const round of [0, 4, 1.5])
+      expect(() => merchantCounter(buy, round, 100)).toThrow(RangeError);
+    expect(() => merchantCounter(buy, 1, 0)).toThrow(RangeError);
+  });
+});
+
+describe('contre-offre et configuration (#1151)', () => {
+  it('une contre-offre acceptée n’achète jamais plus cher ni ne vend moins cher que le prix affiché aux bornes', () => {
+    // Pour toute référence, tout écart tiré entre les bornes d'une offre, toute Timè, tout souvenir et toute contre-offre
+    // acceptée : le marchand qui achète ne paie pas plus que le prix affiché à l'écart le plus haut, celui qui vend ne
+    // reçoit pas moins que le prix affiché à l'écart le plus bas. La comparaison des bornes entre marchands (#1151)
+    // couvre donc aussi la contre-offre.
+    fc.assert(
+      fc.property(
+        sides,
+        fc.integer({ min: 1, max: 100_000 }),
+        fc.integer({ min: 100, max: 100_000 }),
+        fc.integer({ min: 100, max: 100_000 }),
+        fc.integer({ min: 0, max: 10_000 }),
+        rules,
+        honors,
+        abandons,
+        prices,
+        (side, reference, a, b, at, r, honor, gone, price) => {
+          const rule = { minPriceBps: Math.min(a, b), maxPriceBps: Math.max(a, b) };
+          const drawn =
+            rule.minPriceBps + Math.floor(((rule.maxPriceBps - rule.minPriceBps) * at) / 10_000);
+          const posted = merchantPostedPrice(reference, drawn, side);
+          if (posted === 0) return;
+          const limit = merchantPriceLimit(rule, reference, side);
+          const t = merchantTerms({
+            side,
+            postedPriceOboles: posted,
+            limitPriceOboles: limit,
+            honor,
+            abandons: gone,
+            rules: r,
+          });
+          if (merchantCounter(t, 1, price).outcome !== 'accepted') return;
+          if (side === 'buy')
+            expect(price).toBeLessThanOrEqual(
+              merchantPostedPrice(reference, rule.maxPriceBps, 'buy'),
+            );
+          else
+            expect(price).toBeGreaterThanOrEqual(
+              merchantPostedPrice(reference, rule.minPriceBps, 'sell'),
+            );
+          // Et le marché se conclut comme au prix affiché : conservation des deux lignes.
+          const deal = merchantTrade(side, price, 1, 1);
+          if (!deal.ok) throw new Error('trade expected');
+          expect(deal.trade.lines[0].amount + deal.trade.lines[1].amount).toBe(0);
+        },
+      ),
+    );
   });
 });

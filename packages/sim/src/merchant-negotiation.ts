@@ -117,3 +117,32 @@ export function merchantTerms(input: MerchantTermsInput): MerchantTerms {
     roundsPerDay: rules.roundsPerDay,
   };
 }
+
+export type MerchantCounterOutcome =
+  | { outcome: 'accepted' }
+  /** Le prix suivant du marchand, ou `null` au dernier tour du jour : la négociation est close jusqu'au lendemain. */
+  | { outcome: 'refused'; nextPriceOboles: number | null };
+
+/**
+ * Réponse du marchand à la contre-offre du tour `round` (compté de 1 dans le jour) : acceptée si elle tient dans sa
+ * réserve (au plus la réserve d'un marchand qui achète, au moins celle d'un marchand qui vend) ; sinon, avant le
+ * dernier tour, il répond par son prix suivant, qui va du prix affiché vers la réserve d'une fraction `round /
+ * roundsPerDay` de la concession, arrondie contre la maison. Il n'atteint donc la réserve qu'en acceptant.
+ */
+export function merchantCounter(
+  terms: MerchantTerms,
+  round: number,
+  priceOboles: number,
+): MerchantCounterOutcome {
+  if (!Number.isSafeInteger(round) || round < 1 || round > terms.roundsPerDay)
+    throw new RangeError(`Invalid round ${round}`);
+  if (!Number.isSafeInteger(priceOboles) || priceOboles <= 0)
+    throw new RangeError(`Invalid price ${priceOboles}`);
+  const { side, postedPriceOboles: posted, reserveOboles: reserve } = terms;
+  if (side === 'buy' ? priceOboles <= reserve : priceOboles >= reserve)
+    return { outcome: 'accepted' };
+  if (round === terms.roundsPerDay) return { outcome: 'refused', nextPriceOboles: null };
+  const step = (BigInt(Math.abs(reserve - posted)) * BigInt(round)) / BigInt(terms.roundsPerDay);
+  const nextPriceOboles = side === 'buy' ? posted + Number(step) : posted - Number(step);
+  return { outcome: 'refused', nextPriceOboles };
+}

@@ -56,3 +56,61 @@ export const merchantTradeEventSchema = z.strictObject({
   type: z.literal('MerchantTrade'),
   payload: z.strictObject({ ...trade, houseId: z.uuid() }),
 });
+
+/**
+ * Commande `merchant.counterOffer` (docs/specs/08-ia.md, 8.1 et 8.2 ; 05-economie.md, 5.5 ; #745) : la maison propose
+ * un autre prix au marchand pour une quantité d'une offre. Dans la réserve du marchand, elle conclut le marché à ce
+ * prix comme `merchant.trade` ; sinon il répond par son prix suivant, en un nombre borné de tours par offre et par jour.
+ */
+export const merchantCounterOfferInputSchema = z
+  .strictObject({
+    offerId: z.uuid(),
+    quantity,
+    /** Prix proposé, par unité. */
+    priceOboles: oboles,
+  })
+  .refine((input) => Number.isSafeInteger(input.priceOboles * input.quantity), {
+    message: 'The amount must be a safe integer.',
+    path: ['priceOboles'],
+  });
+export type MerchantCounterOfferInput = z.infer<typeof merchantCounterOfferInputSchema>;
+
+const counterOffer = {
+  offerId: z.uuid(),
+  visitId: z.uuid(),
+  /** Tour de cette contre-offre dans le jour de jeu, compté de 1. */
+  round: z.number().int().positive(),
+  quantity,
+  priceOboles: oboles,
+  outcome: z.enum(['accepted', 'refused']),
+  /** Prix suivant du marchand après un refus ; nul si elle est acceptée ou au dernier tour du jour. */
+  nextPriceOboles: oboles.nullable(),
+};
+export const merchantCounterOfferOutputSchema = z.object({
+  ...counterOffer,
+  /** Tours qui restent à la maison sur cette offre ce jour-là. */
+  roundsLeft: z.number().int().nonnegative(),
+  /** Le marché conclu au prix proposé, si elle est acceptée. */
+  trade: merchantTradeOutputSchema.nullable(),
+});
+export type MerchantCounterOfferOutput = z.infer<typeof merchantCounterOfferOutputSchema>;
+
+export const MERCHANT_COUNTER_OFFER_ERROR_CODES = [
+  'HOUSE_NOT_FOUND',
+  'SUSPENDED',
+  'OFFER_NOT_FOUND',
+  'MERCHANT_NOT_IN_PORT',
+  /** Plus de tour ce jour-là sur cette offre, ou pas de négociation dans la configuration en vigueur. */
+  'NEGOTIATION_CLOSED',
+  'OFFER_EXHAUSTED',
+  /** Vérifiés avant la réponse du marchand, au prix proposé : un refus ne dit rien de sa réserve. */
+  'INSUFFICIENT_FUNDS',
+  'INSUFFICIENT_STOCK',
+] as const;
+export type MerchantCounterOfferErrorCode = (typeof MERCHANT_COUNTER_OFFER_ERROR_CODES)[number];
+
+/** Une contre-offre et la réponse du marchand ; le marché conclu, s'il y en a un, a aussi son `MerchantTrade`. */
+export const merchantCounterOfferEventSchema = z.strictObject({
+  type: z.literal('MerchantCounterOffer'),
+  payload: z.strictObject({ ...counterOffer, houseId: z.uuid() }),
+});
