@@ -295,7 +295,8 @@ it('le tableau de bord porte chaque robinet et chaque puits du catalogue des com
   // Puits et robinets de la phase 2 : transport, immobilier, salaires et hébergement, décrets de dépense, offrandes,
   // revenu public, dotation des maisons PNJ de secours (#715) et leur surplus (#716), liturgies (#720), prêts du Trésor
   // du temple et leurs intérêts (#724, au catalogue depuis le ticket 64), droit de fondation des banques (#726), et en
-  // phase 3 les marchands PNJ (#744) et les récompenses des Jeux de l'Olympiade (#748).
+  // phase 3 les marchands PNJ (#744), les récompenses des Jeux de l'Olympiade (#748) et les contributions aux
+  // conflits (#742).
   const phase2 = new Map([
     ['sink_npc_wages', 'sink'],
     ['sink_npc_lodging', 'sink'],
@@ -320,6 +321,7 @@ it('le tableau de bord porte chaque robinet et chaque puits du catalogue des com
     ['faucet_merchant_purchases', 'faucet'],
     ['sink_merchant_sales', 'sink'],
     ['faucet_games_rewards', 'faucet'],
+    ['sink_conflict_contributions', 'sink'],
   ] as const);
   const kinds = new Map(world.systemAccounts.map((row) => [row.key, row.kind]));
   for (const [key, kind] of phase2) expect(kinds.get(key)).toBe(kind);

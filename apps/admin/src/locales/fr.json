@@ -237,7 +237,8 @@
       "sink_liturgies": "Liturgies",
       "sink_bank_charter": "Droit de fondation des banques",
       "sink_nemesis": "Sanctions de Némésis",
-      "sink_merchant_sales": "Ventes des marchands étrangers en escale"
+      "sink_merchant_sales": "Ventes des marchands étrangers en escale",
+      "sink_conflict_contributions": "Contributions aux conflits (mercenaires)"
     },
     "byDay_one": "Robinets et puits : net par jour de jeu (jour lu : 1)",
     "byDay_other": "Robinets et puits : net par jour de jeu (jours lus : {{count}})",
