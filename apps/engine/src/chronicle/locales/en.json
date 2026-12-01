@@ -32,7 +32,8 @@
     "league_found": "the decree founding a league",
     "league_join": "the request to join a league",
     "league_admit": "the decree admitting a city into the league",
-    "league_leave": "the decree leaving the league"
+    "league_leave": "the decree leaving the league",
+    "league_contribution": "the decree paying into the league treasury"
   },
   "market": "In the agora:",
   "good": "{{good}}, {{traded}} at {{average}} on average (from {{low}} to {{high}}).",

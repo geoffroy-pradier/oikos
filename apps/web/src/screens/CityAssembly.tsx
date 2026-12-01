@@ -74,6 +74,10 @@ export function useDescribeDecree() {
       case 'league_admit':
       case 'league_leave':
         return t(`assembly.models.${proposal.model}`);
+      case 'league_contribution':
+        return t('assembly.models.league_contribution', {
+          amount: money(proposal.params.amountOboles),
+        });
     }
   };
 }

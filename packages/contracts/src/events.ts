@@ -39,7 +39,12 @@ import {
   decreeVoteCastSchema,
 } from './decree';
 import { honorChangedSchema } from './honor';
-import { leagueFoundedSchema, leagueJoinedSchema, leagueLeftSchema } from './league';
+import {
+  leagueFoundedSchema,
+  leagueJoinedSchema,
+  leagueLeftSchema,
+  leagueTreasurySharedSchema,
+} from './league';
 import { liturgyAssignedSchema, liturgyLeviedSchema, liturgyPerformedSchema } from './liturgy';
 import { merchantTradeEventSchema } from './merchant';
 import { nemesisAvertedSchema, nemesisStruckSchema, omenReceivedSchema } from './nemesis';
@@ -219,6 +224,7 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   leagueFoundedSchema,
   leagueJoinedSchema,
   leagueLeftSchema,
+  leagueTreasurySharedSchema,
   liturgyAssignedSchema,
   liturgyPerformedSchema,
   liturgyLeviedSchema,

@@ -141,7 +141,12 @@ export function boundedDecreeParamsSchemas(bounds: DecreeModelBounds): BoundedDe
   return schemas;
 }
 
-/** Montant qu'un décret prend au trésor de la cité, en oboles ; nul hors d'une dépense (contribution comprise, #738). */
+/** Modèles de dépense : grands travaux, fête et contribution à la ligue (#738) prennent au trésor de la cité. */
+export const SPENDING_DECREE_MODELS = ['public_works', 'festival', 'league_contribution'] as const;
+const isSpendingModel = (model: DecreeModel) =>
+  (SPENDING_DECREE_MODELS as readonly string[]).includes(model);
+
+/** Montant qu'un décret prend au trésor de la cité, en oboles ; nul hors d'une dépense. */
 export function decreeSpendingOboles(decree: DecreeProposal): number {
   return decree.model === 'public_works' ||
     decree.model === 'festival' ||
@@ -197,7 +202,7 @@ export const CITY_PROPOSE_DECREE_ERROR_CODES = [
   'OSTRACISM_TOO_SOON',
   /** Fondation ou demande d'entrée (#737) : la cité est déjà dans une ligue. */
   'IN_LEAGUE',
-  /** Départ : la cité n'est dans aucune ligue. */
+  /** Départ : la cité n'est dans aucune ligue ; contribution (#738) : elle n'est pas membre de la ligue visée. */
   'NOT_IN_LEAGUE',
   /** Demande d'entrée : aucune ligue en activité de ce monde sous cet identifiant. */
   'LEAGUE_NOT_FOUND',
@@ -265,8 +270,8 @@ const isRateModel = (model: DecreeModel) => model === 'market_tax_rate' || model
  * Application d'un décret à la clôture : le décret tel que voté, et, pour un décret de taux (#262), le taux ou
  * le coefficient qu'il met en vigueur dans sa cité, borné par le monde, en points de base. Ils diffèrent
  * quand la configuration a resserré les bornes depuis le vote, ou ne borne plus le modèle (valeur du monde).
- * Pour un décret de dépense (#263), le montant payé par le trésor à son puits : le montant voté, ramené au
- * plus au maximum du modèle en vigueur. Chacun n'a que le sien.
+ * Pour un décret de dépense (#263), le montant payé par le trésor à son puits, ou au trésor de la ligue pour une
+ * contribution (#738) : le montant voté, ramené au plus au maximum du modèle en vigueur. Chacun n'a que le sien.
  */
 export const decreeAppliedSchema = z.strictObject({
   type: z.literal('DecreeApplied'),
@@ -292,7 +297,8 @@ export const decreeAppliedSchema = z.strictObject({
 });
 /**
  * Raison de la caducité d'un décret de dépense à la clôture : le trésor ne le couvre plus (la dépense passe
- * la part `spendingCapShareBps` du trésor, lue sous son verrou), ou la configuration en vigueur ne l'ouvre plus.
+ * la part `spendingCapShareBps` du trésor, lue sous son verrou), ou la configuration en vigueur ne l'ouvre plus. Une
+ * contribution (#738) devient aussi caduque quand sa cité n'est plus membre de la ligue visée (`not_in_league`).
  * Un décret de ligue (#737) devient caduc aussi quand son modèle n'est plus ouvert, ou quand la ligue ne permet plus
  * son effet : cité déjà dans une ligue, nom pris par une ligue en activité, ligue qui n'est pas en activité dans le
  * monde, inconnue ou dissoute (`league_inactive`), cité qui n'est pas l'hégémon, demande d'entrée introuvable ou déjà
@@ -329,12 +335,17 @@ export const decreeLapsedSchema = z.strictObject({
         path: ['decree'],
       },
     )
-    .refine((payload) => !isLeagueReason(payload.reason) || isLeagueModel(payload.decree.model), {
-      message: 'a league reason is for a league decree',
-      path: ['reason'],
-    })
-    .refine((payload) => payload.reason !== 'uncovered' || !isLeagueModel(payload.decree.model), {
-      message: 'a league decree spends nothing',
+    // Une contribution (#738) n'a qu'une raison de ligue : sa cité n'est plus membre de la ligue visée.
+    .refine(
+      (payload) =>
+        !isLeagueReason(payload.reason) ||
+        (payload.decree.model === 'league_contribution'
+          ? payload.reason === 'not_in_league'
+          : isLeagueModel(payload.decree.model)),
+      { message: 'a league reason is for a league decree', path: ['reason'] },
+    )
+    .refine((payload) => payload.reason !== 'uncovered' || isSpendingModel(payload.decree.model), {
+      message: 'only a spending decree is uncovered',
       path: ['reason'],
     })
     .refine((payload) => (payload.reason === 'uncovered') === (payload.capOboles !== undefined), {

@@ -52,3 +52,36 @@ export const leagueLeftSchema = z.strictObject({
       path: ['reason'],
     }),
 });
+
+const oboles = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
+/**
+ * Dissolution (#738) : la ligue verse tout son trésor (`totalOboles`) aux trésors de ses dernières cités, à parts égales
+ * à l'obole inférieure, le reste à l'hégémon s'il en est, sinon à la première d'entre elles par identifiant (tout à
+ * l'hégémon sans dernière cité) ; chaque part non nulle une fois, et leur somme est le trésor versé.
+ */
+export const leagueTreasurySharedSchema = z.strictObject({
+  type: z.literal('LeagueTreasuryShared'),
+  payload: z
+    .strictObject({
+      ...league,
+      totalOboles: oboles,
+      shares: z
+        .array(z.strictObject({ cityId: z.uuid(), oboles }))
+        .min(1)
+        // Les parts vont aux seules dernières cités, cinq au plus (6.5), ou à l'hégémon seul sans dernière cité.
+        .max(5),
+    })
+    .refine(
+      (payload) =>
+        new Set(payload.shares.map((share) => share.cityId)).size === payload.shares.length,
+      {
+        message: 'each city once',
+        path: ['shares'],
+      },
+    )
+    .refine(
+      (payload) =>
+        payload.shares.reduce((sum, share) => sum + share.oboles, 0) === payload.totalOboles,
+      { message: 'the shares make up the whole treasury', path: ['shares'] },
+    ),
+});

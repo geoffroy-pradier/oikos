@@ -1166,7 +1166,8 @@
       "league_found": "Found the league “{{name}}”",
       "league_join": "Ask to join a league",
       "league_admit": "Admit into the league a city that asked to join",
-      "league_leave": "Leave the league"
+      "league_leave": "Leave the league",
+      "league_contribution": "Pay {{amount}} into the league treasury"
     },
     "unreadable": "Unreadable decree ({{model}})"
   },

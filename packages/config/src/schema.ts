@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { banksSchema } from './banks';
 import { decreesIssues, decreesSchema } from './decrees';
+import { leaguesSchema } from './leagues';
 import { graceSchema, gracesIssues } from './graces';
 import { honorSchema } from './honor';
 import { hubrisSchema } from './hubris';
@@ -1069,6 +1070,8 @@ export const gameConfigSchema = z
     banks: banksSchema.optional(),
     /** Absent des versions publiées avant les décrets : aucun décret ne se propose. */
     decrees: decreesSchema.optional(),
+    /** Absent des versions publiées avant le trésor des ligues (#738), et de la configuration initiale : aucune remise. */
+    leagues: leaguesSchema.optional(),
     /** Absent des versions publiées avant les événements du monde (#267) : aucun événement planifié. */
     worldEvents: worldEventsSchema.optional(),
     /** Absent des versions publiées avant les marchands PNJ (#744) : aucune escale n'est planifiée. */
