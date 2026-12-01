@@ -888,6 +888,18 @@
     "arrival": "Arrivée"
   },
   "departure": {
+    "loan": {
+      "legend": "Prêt maritime",
+      "hint": "Une banque vous offre un prêt garanti par ce voyage : il est versé au départ et compte pour payer le départ. Il n'est dû que si le navire arrive avec sa cargaison ; perdue en mer, elle éteint le prêt.",
+      "none": "Partir sans prêt",
+      "option": "{{bank}} : {{principal}} à {{rate}} l'an, prime de {{interest}}",
+      "principal": "Principal versé au départ",
+      "premium": "Prime (intérêts fixés)",
+      "total": "À rembourser",
+      "due": "Durée",
+      "note": "Le prêt est prélevé sur votre trésorerie à l'arrivée du navire, intérêts d'abord. Si le voyage s'éternise au-delà de l'échéance, la clôture ne le prélève pas tant que le navire est en mer.",
+      "sailed": "Prêt maritime accepté : {{principal}} versés, {{total}} à rembourser."
+    },
     "title": "Faire partir le navire",
     "destination": "Destination",
     "option": "{{city}} — {{hours}} h de mer, coût {{cost}}",
