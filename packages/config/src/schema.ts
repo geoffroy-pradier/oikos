@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { banksSchema } from './banks';
 import { decreesIssues, decreesSchema } from './decrees';
 import { leaguesSchema } from './leagues';
+import { gamesSchema } from './games';
 import { graceSchema, gracesIssues } from './graces';
 import { honorSchema } from './honor';
 import { hubrisSchema } from './hubris';
@@ -1076,6 +1077,8 @@ export const gameConfigSchema = z
     worldEvents: worldEventsSchema.optional(),
     /** Absent des versions publiées avant les marchands PNJ (#744) : aucune escale n'est planifiée. */
     merchants: merchantsSchema.optional(),
+    /** Absent des versions publiées avant les Jeux de l'Olympiade (#748) : aucune Olympiade ne se conclut. */
+    games: gamesSchema.optional(),
     /** Absent des versions publiées avant les maisons PNJ de secours (#715) : aucune maison PNJ n'est fondée. */
     npcHouses: npcHousesSchema.default({}),
     /** Absent des versions publiées avant le retrait (#717) : aucune maison PNJ ne se retire devant les joueurs. */

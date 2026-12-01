@@ -9,6 +9,7 @@ export * from './decree';
 export * from './ostracism';
 export * from './demand';
 export * from './festival';
+export * from './games';
 export * from './graces';
 export * from './honor';
 export * from './hubris';

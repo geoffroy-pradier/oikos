@@ -131,6 +131,11 @@ export function seasonOfGameDay(gameDay: number, seasonDays: number): number {
   return Math.floor((gameDay - REFERENCE_MONDAY) / seasonDays);
 }
 
+/** Premier jour de jeu de la saison `season` de `seasonDays` jours, ou d'une Olympiade comptée de même (#748). */
+export function seasonFirstGameDay(season: number, seasonDays: number): number {
+  return REFERENCE_MONDAY + season * seasonDays;
+}
+
 /** Indice de la saison du jour local du tick. */
 export function seasonIndexAt(index: number, clock: ClockSettings): number {
   return seasonOfGameDay(gameDayAt(tickStart(index, clock.tickMinutes), clock), clock.seasonDays);

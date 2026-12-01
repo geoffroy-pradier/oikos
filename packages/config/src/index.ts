@@ -3,6 +3,7 @@ import initial from './values/initial.json' with { type: 'json' };
 
 export * from './banks';
 export * from './decrees';
+export * from './games';
 export * from './graces';
 export * from './honor';
 export * from './hubris';
