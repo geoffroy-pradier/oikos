@@ -95,7 +95,7 @@ interface VigieData {
    */
   ai?:
     | {
-        usage: 'oracle' | 'chronicle' | 'steward' | 'moderation_triage';
+        usage: 'oracle' | 'chronicle' | 'steward' | 'moderation_triage' | 'merchant';
         cut: 'disabled' | 'capped' | null;
         capMicroEuros: number;
         spentTodayMicroEuros: number;

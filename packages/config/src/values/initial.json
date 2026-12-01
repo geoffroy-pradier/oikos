@@ -41,6 +41,8 @@
     "budgetMicroEurosPerActivePlayerMonth": 0,
     "expectedActivePlayers": 0,
     "stewardDailyQuotaPerHouse": 0,
+    "merchantDailyQuotaPerHouse": 0,
+    "merchantReplyMaxLength": 200,
     "usages": {
       "oracle": {
         "enabled": false,
@@ -74,6 +76,15 @@
         "model": "none",
         "timeoutMs": 10000,
         "maxOutputTokens": 200,
+        "capShareBps": 0,
+        "inputMicroEurosPerThousandTokens": 0,
+        "outputMicroEurosPerThousandTokens": 0
+      },
+      "merchant": {
+        "enabled": false,
+        "model": "none",
+        "timeoutMs": 10000,
+        "maxOutputTokens": 300,
         "capShareBps": 0,
         "inputMicroEurosPerThousandTokens": 0,
         "outputMicroEurosPerThousandTokens": 0

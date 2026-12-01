@@ -136,7 +136,8 @@
         "oracle": "Pythia's oracles",
         "chronicle": "City chronicles",
         "steward": "Steward instructions",
-        "moderation_triage": "Report triage"
+        "moderation_triage": "Report triage",
+        "merchant": "Merchant dialogue"
       },
       "cut": {
         "open": "Open",

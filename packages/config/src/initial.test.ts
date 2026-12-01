@@ -135,6 +135,13 @@ describe('jeu de valeurs initial', () => {
   if (!result.ok) throw new Error(result.errors.join('\n'));
   const { config } = result;
 
+  it('le dialogue des marchands (#746) est coupé au départ, sans quota ni part du plafond', () => {
+    const { ai } = config;
+    expect(ai.usages.merchant).toMatchObject({ enabled: false, capShareBps: 0 });
+    expect(ai.merchantDailyQuotaPerHouse).toBe(0);
+    expect(ai.merchantReplyMaxLength).toBe(200);
+  });
+
   it('contient 54 biens, dont 18 matières premières, 16 intermédiaires et 20 finis, des recettes, les quatre classes de PNJ d’une cité et douze cités (#706, #708, #709, #710, #711)', () => {
     expect(config.goods).toHaveLength(54);
     expect(config.goods.filter((good) => good.tier === 'raw')).toHaveLength(18);

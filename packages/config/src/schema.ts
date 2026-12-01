@@ -828,9 +828,15 @@ export const politicsSchema = z.strictObject({
 
 /**
  * Usages de l'IA (8.1) : oracles de la Pythie, chronique des cités, consignes d'intendant (phase 2), pré-tri des
- * signalements (phase 3, #763).
+ * signalements (phase 3, #763), dialogue des marchands (phase 3, #746).
  */
-export const AI_USAGES = ['oracle', 'chronicle', 'steward', 'moderation_triage'] as const;
+export const AI_USAGES = [
+  'oracle',
+  'chronicle',
+  'steward',
+  'moderation_triage',
+  'merchant',
+] as const;
 export type AiUsage = (typeof AI_USAGES)[number];
 
 /**
@@ -873,11 +879,14 @@ export const DEFAULT_AI = deepFreeze({
   budgetMicroEurosPerActivePlayerMonth: 0,
   expectedActivePlayers: 0,
   stewardDailyQuotaPerHouse: 0,
+  merchantDailyQuotaPerHouse: 0,
+  merchantReplyMaxLength: 200,
   usages: {
     oracle: disabledUsage,
     chronicle: disabledUsage,
     steward: disabledUsage,
     moderation_triage: disabledUsage,
+    merchant: disabledUsage,
   },
 });
 
@@ -892,12 +901,31 @@ export const aiSchema = z
     expectedActivePlayers: z.number().int().min(0).max(1_000_000),
     /** Consignes d'intendant en langage naturel par maison et par jour de jeu (8.4) ; 0 : aucune. */
     stewardDailyQuotaPerHouse: z.number().int().min(0).max(1_000),
+    /**
+     * Dialogues avec les marchands PNJ par maison et par jour de jeu (8.1, 8.4 ; #746) ; 0 : aucun. Absent d'une version
+     * publiée avant le dialogue : 0.
+     */
+    merchantDailyQuotaPerHouse: z
+      .number()
+      .int()
+      .min(0)
+      .max(1_000)
+      .default(DEFAULT_AI.merchantDailyQuotaPerHouse),
+    /** Longueur maximale, en caractères, de la réplique écrite par le modèle pour un marchand (#746). Absente : 200. */
+    merchantReplyMaxLength: z
+      .number()
+      .int()
+      .min(20)
+      .max(500)
+      .default(DEFAULT_AI.merchantReplyMaxLength),
     usages: z.strictObject({
       oracle: aiUsageSchema,
       chronicle: aiUsageSchema,
       steward: aiUsageSchema,
       /** Absent d'une version publiée avant le pré-tri (#763) : coupé, comme `DEFAULT_AI`. */
       moderation_triage: aiUsageSchema.default(disabledUsage),
+      /** Absent d'une version publiée avant le dialogue des marchands (#746) : coupé, comme `DEFAULT_AI`. */
+      merchant: aiUsageSchema.default(disabledUsage),
     }),
   })
   .refine(

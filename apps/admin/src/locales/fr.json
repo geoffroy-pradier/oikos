@@ -136,7 +136,8 @@
         "oracle": "Oracles de la Pythie",
         "chronicle": "Chronique des cités",
         "steward": "Consignes d'intendant",
-        "moderation_triage": "Pré-tri des signalements"
+        "moderation_triage": "Pré-tri des signalements",
+        "merchant": "Dialogue des marchands"
       },
       "cut": {
         "open": "Ouvert",

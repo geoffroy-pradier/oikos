@@ -30,6 +30,12 @@ Aucun fournisseur n'est encore choisi ni payé : le propriétaire a reporté tou
   Les règles proposées sont simulées à blanc et montrées au joueur avec leurs montants convertis.
   Rien n'est appliqué sans la commande `steward.setRules` du joueur, qui refait toutes ses vérifications : la proposition seule ne change ni règle, ni stock, ni trésorerie.
   Aucun autre usage ne profite de cette dérogation sans un ADR qui la reprenne.
+- **Dérogation de l'usage `merchant` (#746)** : sa sortie porte un prix et une quantité, ceux de la contre-offre du joueur, à des conditions plus étroites encore que `steward`.
+  Le texte du joueur doit écrire un seul prix avec son unité (obole ou drachme) et une seule quantité : sinon le code refuse sans appel (`NO_OFFER`, `AMBIGUOUS`), avec les mêmes cas ambigus que pour l'intendant.
+  Le modèle ne fait que recopier ce prix et cette quantité ; le code les lit lui-même dans le texte, rejette toute réponse qui s'en écarte, et convertit en oboles.
+  Le modèle ne reçoit que le texte du joueur, le bien, le sens de l'offre et l'identifiant du marchand : ni la réserve, ni la concession, ni la mémoire du marchand, ni le prix affiché.
+  Sa réplique est bornée en longueur par la configuration et rejetée si elle porte un chiffre, un nombre en lettres ou un mot de monnaie.
+  Le modèle ne conclut rien : la proposition, avec le total que le joueur lit, n'est suivie que si le joueur envoie `merchant.counterOffer`, que le moteur seul décide.
 - **Plafond mensuel par usage**, calculé depuis la configuration (`ai`) : budget par joueur actif et par mois (au plus 0,10 €), nombre de joueurs actifs attendu, part de chaque usage.
   Le mois est le mois civil UTC.
   Un usage qui atteint son plafond est coupé jusqu'au mois suivant.

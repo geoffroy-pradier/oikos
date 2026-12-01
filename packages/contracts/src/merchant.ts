@@ -5,6 +5,23 @@ const quantity = z.number().int().positive().max(1_000_000);
 /** Sens d'une offre, vu du marchand : il achète aux maisons (`buy`) ou leur vend (`sell`). */
 const side = z.enum(['buy', 'sell']);
 
+/** Bornes d'un prix par unité et d'une quantité d'une commande de marchand, reprises par le dialogue (#746). */
+export const merchantPriceSchema = oboles;
+export const merchantQuantitySchema = quantity;
+
+/**
+ * Dialogue avec un marchand (docs/specs/08-ia.md, 8.1 et 8.4 ; #746) : pourquoi l'IA n'a donné aucune contre-offre.
+ * `AI_UNAVAILABLE` : usage coupé, plafond atteint, quota, panne ou texte effacé ; `INVALID_PROPOSAL` : sortie rejetée ;
+ * `AMBIGUOUS` : nombres ambigus dans le texte ; `NO_OFFER` : le texte n'écrit pas un prix avec son unité et une quantité.
+ */
+export const MERCHANT_DIALOGUE_REFUSALS = [
+  'AI_UNAVAILABLE',
+  'INVALID_PROPOSAL',
+  'AMBIGUOUS',
+  'NO_OFFER',
+] as const;
+export type MerchantDialogueRefusal = (typeof MERCHANT_DIALOGUE_REFUSALS)[number];
+
 /**
  * Commande `merchant.trade` (docs/specs/08-ia.md, 8.1 ; 05-economie.md, 5.5 ; #744) : la maison prend une offre d'un
  * marchand PNJ en escale, au prix affiché. Elle lui vend depuis son stock libre dans la cité de l'escale, ou lui achète
