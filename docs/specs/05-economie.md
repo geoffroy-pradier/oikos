@@ -904,7 +904,7 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   Une ligne d'au moins trois armateurs arme une galère d'escorte pour son premier armateur, et son deuxième prend un prêt maritime d'un jour à chaque départ chargé, sur la moitié de la valeur de référence de la cargaison.
   Aucune maison ne dépense ce qu'elle doit : la trésorerie de décision du banc déduit le reste dû de ses prêts, si bien que chaque échéance est prélevée et qu'aucun prêt ne passe en défaut.
   Les coffres des banques comptent dans la masse monétaire du rapprochement, le droit de fondation est un puits (`sink_bank_charter`), et le banc lit les intérêts et le principal du temple sur la table des prêts avant de les rapprocher du grand livre.
-  Il rapporte le net de `faucet_temple_loans` (le principal encore dû) et de `sink_temple_interest` (les intérêts détruits) sur les jours mesurés, et vérifie que des prêts du temple ont été pris et remboursés, qu'aucun n'est en défaut, qu'une banque est fondée, que des maisons y déposent et y empruntent, que des galères escortent, que des prêts maritimes sont pris et, à douze cités, que les risques des voyages chargés font attendre au moins une cargaison perdue en mer.
+  Il rapporte le net de `faucet_temple_loans` (sur les jours mesurés : le principal dû à la fin de la fenêtre, moins celui dû à son début) et de `sink_temple_interest` (les intérêts détruits) sur les jours mesurés, et vérifie que des prêts du temple ont été pris et remboursés, qu'aucun n'est en défaut, qu'une banque est fondée, que des maisons y déposent et y empruntent, que des galères escortent, que des prêts maritimes sont pris et, à douze cités, que les risques des voyages chargés font attendre au moins une cargaison perdue en mer.
   Il rapporte les pertes réelles sans en exiger : les tirages viennent des identifiants des voyages, que le banc ne fixe pas, et deux pertes pour 2,5 attendues sont une partie ordinaire.
 - **Effet du taux directeur.**
   Banc à quatre cités, mêmes 27 prêts du temple (226 000 oboles prêtés en tout, 24 000 encore dus à la fin), taux directeur de 400, 800 puis 1 600 points de base : 161, 299 et 588 oboles d'intérêts détruits sur les 30 jours mesurés (2, 3 et 6 points de base de la monnaie détruite), masse monétaire à +16,35 %, +16,34 % et +16,31 %.
@@ -915,7 +915,7 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   Run local du 1er décembre 2026, 40 jours dont 30 mesurés, qui a duré 53,7 minutes sous la charge de la machine (24,7 minutes sur `main`, au nightly).
   Besoins vitaux couverts à 98,1 % au moins chaque jour mesuré (Agrotera), coût du panier dans sa borne partout, aucun site ni navire arrêté.
   Masse du monde de 1 964 151 à 2 272 225 oboles, soit +17,2 % (+16,6 % sur `main`), dans la borne de −5 % à +25 % ; création nette quotidienne de 33 308 oboles par jour pour les dix premiers jours mesurés et de 3 808 pour les dix derniers.
-  Temple : 87 prêts (832 000 oboles prêtés en tout), net du robinet `faucet_temple_loans` de +107 000 oboles (le principal encore dû) et du puits `sink_temple_interest` de 1 081 oboles (3 points de base de la monnaie détruite).
+  Temple : 87 prêts (832 000 oboles prêtés en tout), net du robinet `faucet_temple_loans` de +107 000 oboles sur les jours mesurés (principal dû à la fin de la fenêtre moins celui dû à son début) et du puits `sink_temple_interest` de 1 081 oboles (3 points de base de la monnaie détruite).
   Banques : deux fondées (Kallistè et Dikaia ; aucune maison d'Emporion ne paie droit et capital au-delà de sa réserve), 15 dépôts (76 265 oboles), 36 prêts gagés (37 128 oboles), 499 prêts maritimes (360 042 oboles).
   Aucun prêt n'est en défaut : 592 sont remboursés, 30 en cours.
   Mer : 6 galères d'escorte armées pour 669 départs escortés, 2 voyages perdus en mer pour 2,5 attendus, aucun prêt maritime éteint.
@@ -932,6 +932,8 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   Le banc ne joue aucune demande de crédit : ses maisons empruntent quel que soit le taux, si bien qu'il mesure ce que le taux directeur coûte et détruit, et non ce qu'il retient d'emprunteurs (l'effet du taux sur l'inflation passe par cette demande, que seuls de vrais joueurs montrent).
   Aucune maison du banc ne se met en défaut : la saisie d'un gage, le défaut d'un prêt maritime et la ruée sur une banque restent couverts par les tests d'intégration, non par le banc.
   Les maisons du banc n'investissent pas ce qu'elles empruntent : le principal reste en trésorerie, et la masse monétaire croît de ce qui reste dû.
+  Le banc ne garantit pas une perte en mer réelle : il exige que les risques des voyages chargés en fassent attendre au moins une, si bien qu'environ une exécution sur douze n'en joue aucune.
+  L'extinction d'un prêt maritime sur une cargaison perdue n'est couverte que par les tests d'intégration (`bottomry-arrivals.integration.test.ts`), non par le banc.
 
 ## 5.6 Fiscalité
 
