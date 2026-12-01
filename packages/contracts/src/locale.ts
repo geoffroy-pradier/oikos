@@ -56,3 +56,21 @@ export function translationGaps(catalogues: Readonly<Record<Locale, unknown>>): 
   }
   return gaps;
 }
+
+/**
+ * Commande `account.setLocale` (#756) : le compte choisit sa langue, que le client envoie au premier choix (celle du
+ * navigateur, ou celle choisie avant la connexion) puis à chaque changement. Elle suit le compte d'un appareil à
+ * l'autre ; le moteur la lit pour ses notifications et ses courriels.
+ */
+export const accountSetLocaleInputSchema = z.strictObject({ locale: localeSchema });
+export type AccountSetLocaleInput = z.infer<typeof accountSetLocaleInputSchema>;
+export const accountSetLocaleOutputSchema = z.object({ locale: localeSchema });
+export type AccountSetLocaleOutput = z.infer<typeof accountSetLocaleOutputSchema>;
+/** Aucun refus propre : toute langue du jeu se choisit, même déjà choisie. */
+export const ACCOUNT_SET_LOCALE_ERROR_CODES = [] as const;
+
+/** La langue d'un compte a changé (ou a été choisie une première fois). */
+export const accountLocaleSetSchema = z.strictObject({
+  type: z.literal('AccountLocaleSet'),
+  payload: z.strictObject({ userId: z.uuid(), locale: localeSchema }),
+});

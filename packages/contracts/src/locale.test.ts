@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { catalogueTexts, LOCALES, localeSchema, translationGaps } from './locale';
+import { domainEventSchema } from './events';
+import {
+  accountSetLocaleInputSchema,
+  catalogueTexts,
+  LOCALES,
+  localeSchema,
+  translationGaps,
+} from './locale';
 
 describe('langues (#756)', () => {
   it('le français puis l’anglais, et aucune autre', () => {
@@ -93,5 +100,22 @@ describe('translationGaps', () => {
         en: { price: '{{amount}} obols', same: '{{b}} then {{a}}' },
       }),
     ).toEqual(['"price": variables differ (fr [amount good], en [amount])']);
+  });
+});
+
+describe('account.setLocale (#756)', () => {
+  it('une langue du jeu, et rien d’autre : ni compte, ni champ inconnu', () => {
+    expect(accountSetLocaleInputSchema.parse({ locale: 'en' })).toEqual({ locale: 'en' });
+    for (const bad of [{}, { locale: 'de' }, { locale: 'en', userId: crypto.randomUUID() }])
+      expect(accountSetLocaleInputSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it('l’événement porte le compte et la langue, rien de plus', () => {
+    const userId = crypto.randomUUID();
+    const event = { type: 'AccountLocaleSet', payload: { userId, locale: 'fr' } };
+    expect(domainEventSchema.parse(event)).toEqual(event);
+    expect(
+      domainEventSchema.safeParse({ ...event, payload: { ...event.payload, email: 'x' } }).success,
+    ).toBe(false);
   });
 });

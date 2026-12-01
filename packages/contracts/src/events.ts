@@ -56,6 +56,7 @@ import {
 } from './league';
 import { gamesConcludedSchema } from './games';
 import { liturgyAssignedSchema, liturgyLeviedSchema, liturgyPerformedSchema } from './liturgy';
+import { accountLocaleSetSchema } from './locale';
 import {
   merchantCounterOfferEventSchema,
   merchantDialogueSubmittedEventSchema,
@@ -207,6 +208,7 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   stewardActionFailedSchema,
   stewardInstructionSubmittedSchema,
   shipAcquiredSchema,
+  accountLocaleSetSchema,
   propertyBoughtSchema,
   propertyRenovatedSchema,
   offeringMadeSchema,
