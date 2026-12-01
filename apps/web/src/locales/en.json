@@ -2188,6 +2188,46 @@
       "remaining": "Left",
       "remainingOf": "{{remaining}} of {{quantity}}",
       "exhausted": "Sold out"
+    },
+    "trade": {
+      "where": "{{merchant}}, in {{city}}",
+      "stepQuantity": "Quantity",
+      "stepRecap": "Summary",
+      "free": "Free stock in {{city}}",
+      "freeAfter": "Free stock after, in {{city}}",
+      "treasury": "Treasury",
+      "treasuryAfter": "Treasury after",
+      "quantityHint": "From 1 to {{max}}",
+      "outOfBounds": "The quantity must be from 1 to {{max}}.",
+      "note": "The trade is made at the displayed price you saw. If it changes, nothing is traded.",
+      "sell": {
+        "open": "Sell: {{good}}",
+        "title": "Sell to the merchant",
+        "quantity": "Quantity sold",
+        "none": "You have no free stock of {{good}} in {{city}}.",
+        "recap": "You sell {{quantity}} {{good}} to {{merchant}}.",
+        "total": "Total received",
+        "confirm": "Sell for {{amount}}",
+        "done": "Trade made: {{quantity}} {{good}} sold for {{amount}}."
+      },
+      "buy": {
+        "open": "Buy: {{good}}",
+        "title": "Buy from the merchant",
+        "quantity": "Quantity bought",
+        "none": "Your treasury does not cover one unit of {{good}} at this price.",
+        "recap": "You buy {{quantity}} {{good}} from {{merchant}}.",
+        "total": "Total paid",
+        "confirm": "Buy for {{amount}}",
+        "done": "Trade made: {{quantity}} {{good}} bought for {{amount}}."
+      }
+    },
+    "errors": {
+      "PRICE_CHANGED": "The displayed price has changed: nothing was traded. Check it and try again.",
+      "OFFER_EXHAUSTED": "Not enough of this offer is left: nothing was traded.",
+      "MERCHANT_NOT_IN_PORT": "This merchant has left the port: nothing was traded.",
+      "OFFER_NOT_FOUND": "This offer no longer exists: nothing was traded.",
+      "INSUFFICIENT_FUNDS": "Your treasury does not cover this amount: nothing was traded.",
+      "INSUFFICIENT_STOCK": "Your free stock does not cover this quantity: nothing was traded."
     }
   }
 }

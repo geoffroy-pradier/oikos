@@ -159,3 +159,35 @@ export function parseDialogues(rows: unknown): Map<string, MerchantDialogue> | n
   }
   return latest;
 }
+
+/**
+ * Stock libre de la maison d'un bien dans une cité (quantité moins réservations des ventes), lu dans
+ * `my_inventories` ; `null` si une ligne est illisible : l'API juge alors seule.
+ */
+export function freeStock(rows: unknown, cityId: string, goodId: string): number | null {
+  const parsed = z
+    .array(z.object({ city_id: id, good_id: id, quantity: count, reserved: count }))
+    .safeParse(rows);
+  if (!parsed.success) return null;
+  return parsed.data
+    .filter((row) => row.city_id === cityId && row.good_id === goodId)
+    .reduce((sum, row) => sum + Math.max(0, row.quantity - row.reserved), 0);
+}
+
+/**
+ * Plus grande quantité qu'une maison peut prendre d'une offre : le reste de l'offre, borné par son stock libre quand
+ * elle vend au marchand, par ce que sa trésorerie paie au prix proposé quand elle lui achète. Une lecture inconnue
+ * (`null`) ne borne pas : l'API refuse (`INSUFFICIENT_STOCK`, `INSUFFICIENT_FUNDS`).
+ */
+export function tradeLimit(
+  offer: Pick<MerchantOffer, 'side' | 'remaining'>,
+  priceOboles: number,
+  free: number | null,
+  treasury: number | null,
+): number {
+  if (offer.side === 'buy')
+    return free === null ? offer.remaining : Math.min(offer.remaining, free);
+  return treasury === null
+    ? offer.remaining
+    : Math.min(offer.remaining, Math.floor(treasury / priceOboles));
+}
