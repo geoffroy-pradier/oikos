@@ -134,6 +134,38 @@ describe('alertes du tableau de bord (#259)', () => {
     ).toEqual([]);
   });
 
+  describe('présage de Némésis (#736)', () => {
+    const omen = (extra = {}) => ({
+      id: 'o1',
+      house_id: 'h1',
+      text_fr: 'Une fumée',
+      text_en: 'A smoke',
+      omen_day: 10,
+      due_day: 13,
+      outcome: null,
+      model: null,
+      oboles: null,
+      good_id: null,
+      quantity: null,
+      resumes_at: null,
+      ...extra,
+    });
+
+    it('un présage en attente alerte et mène au temple', async () => {
+      views.rows = { my_omens: [omen()] };
+      const html = await render();
+      expect(html).toContain('Un présage de Némésis vous a été envoyé');
+      expect(html).toContain('href="/cite/temple"');
+    });
+
+    it('un présage réglé, ou celui d’une autre maison, n’alerte pas', async () => {
+      views.rows = {
+        my_omens: [omen({ outcome: 'averted' }), omen({ id: 'o2', house_id: 'h2' })],
+      };
+      expect(await render()).toBe('');
+    });
+  });
+
   describe('liturgie désignée', () => {
     const liturgy = (extra = {}) => ({
       id: 'l1',

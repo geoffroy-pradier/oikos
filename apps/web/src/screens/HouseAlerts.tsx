@@ -4,6 +4,7 @@ import {
   cn,
   CalendarClock,
   Coins,
+  Eye,
   Hammer,
   type Icon,
   KeyRound,
@@ -16,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { SectionTitle } from './SectionTitle';
 import { useRows } from '../data';
 import { useGameTime } from '../game-time';
+import { OMEN_COLUMNS, parseOmens, pendingOmen } from '../hubris';
 import { useHouse } from '../house';
 import { openLiturgy, parseMyLiturgies } from '../liturgies';
 import { LOAN_COLUMNS, loanAlerts, parseMyLoans } from '../loans';
@@ -69,6 +71,8 @@ export function HouseAlerts({ className }: { className?: string }) {
   );
   // Prêts de la maison : une échéance proche ou un défaut alerte (10).
   const loanRows = useRows<unknown>('my_loans', LOAN_COLUMNS, 'due_at', { house_id: house.id });
+  // Présage de Némésis en cours (7.2, #736) : il alerte jusqu'à son règlement.
+  const omenRows = useRows<unknown>('my_omens', OMEN_COLUMNS, 'omen_day', { house_id: house.id });
   const now = useGameTime();
   const money = useMoney();
   const liturgy =
@@ -94,7 +98,9 @@ export function HouseAlerts({ className }: { className?: string }) {
       : [];
   const loans =
     loanRows.rows === null ? [] : loanAlerts(parseMyLoans(loanRows.rows) ?? [], now.getTime());
-  const total = alerts.length + loans.length + (liturgy ? 1 : 0);
+  const omen =
+    omenRows.rows === null ? null : pendingOmen(parseOmens(omenRows.rows, house.id) ?? []);
+  const total = alerts.length + loans.length + (liturgy ? 1 : 0) + (omen ? 1 : 0);
   if (total === 0) return null;
   const number = new Intl.NumberFormat(i18n.language);
   const describe = (property: { sizeId: string; lot: number; cityId: string }) =>
@@ -116,6 +122,26 @@ export function HouseAlerts({ className }: { className?: string }) {
         </span>
       </div>
       <ul className="flex flex-col gap-2">
+        {omen && (
+          <li key="omen">
+            <Link
+              to="/cite/temple"
+              className="flex items-center gap-3 rounded-xl bg-surface-raised p-3 transition-colors duration-(--motion-fast) hover:bg-muted"
+            >
+              <span
+                aria-hidden="true"
+                className="grid size-9 shrink-0 place-items-center rounded-lg bg-warning-subtle text-warning"
+              >
+                <Eye className="size-5" />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-sm font-medium">{t('alerts.omen')}</span>{' '}
+                <span className="text-sm text-muted-foreground">{t('alerts.toTemple')}</span>
+              </span>
+              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            </Link>
+          </li>
+        )}
         {liturgy && (
           <li key="liturgy">
             <Link
