@@ -16,6 +16,7 @@ export const DECREE_MODELS = [
   'league_join',
   'league_admit',
   'league_leave',
+  'league_contribution',
 ] as const;
 export type DecreeModel = (typeof DECREE_MODELS)[number];
 
@@ -55,6 +56,8 @@ export interface DecreeModelBounds {
   league_join?: Record<string, never> | undefined;
   league_admit?: { maxCities: number } | undefined;
   league_leave?: Record<string, never> | undefined;
+  /** Contribution d'une cité au trésor de sa ligue (6.5, #738) : un montant pris au trésor de la cité. */
+  league_contribution?: { minOboles: number; maxOboles: number } | undefined;
 }
 
 const distinct = (values: readonly string[]) => new Set(values).size === values.length;
@@ -82,6 +85,8 @@ export const decreeProposalSchema = z.discriminatedUnion('model', [
   proposal('league_join', z.strictObject({ leagueId: target })),
   proposal('league_admit', z.strictObject({ joinDecreeId: target })),
   proposal('league_leave', z.strictObject({})),
+  /** Contribution (#738) : un montant du trésor de la cité au trésor de la ligue visée, dont elle est membre. */
+  proposal('league_contribution', z.strictObject({ leagueId: target, amountOboles: oboles })),
 ]);
 export type DecreeProposal = z.infer<typeof decreeProposalSchema>;
 
@@ -127,12 +132,20 @@ export function boundedDecreeParamsSchemas(bounds: DecreeModelBounds): BoundedDe
   if (bounds.league_join) schemas.league_join = z.strictObject({ leagueId: target });
   if (bounds.league_admit) schemas.league_admit = z.strictObject({ joinDecreeId: target });
   if (bounds.league_leave) schemas.league_leave = z.strictObject({});
+  const contribution = bounds.league_contribution;
+  if (contribution)
+    schemas.league_contribution = z.strictObject({
+      leagueId: target,
+      amountOboles: between(oboles, contribution.minOboles, contribution.maxOboles),
+    });
   return schemas;
 }
 
-/** Montant qu'un décret prend au trésor de la cité, en oboles ; nul pour un décret de taux. */
+/** Montant qu'un décret prend au trésor de la cité, en oboles ; nul hors d'une dépense (contribution comprise, #738). */
 export function decreeSpendingOboles(decree: DecreeProposal): number {
-  return decree.model === 'public_works' || decree.model === 'festival'
+  return decree.model === 'public_works' ||
+    decree.model === 'festival' ||
+    decree.model === 'league_contribution'
     ? decree.params.amountOboles
     : 0;
 }
