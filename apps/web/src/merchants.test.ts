@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { counterOutcome, groupVisits, marketTotal, parseDialogues, parseOffers } from './merchants';
+import {
+  counterOutcome,
+  freeStock,
+  groupVisits,
+  marketTotal,
+  parseDialogues,
+  parseOffers,
+  tradeLimit,
+} from './merchants';
 
 const offer = (extra = {}) => ({
   id: 'o1',
@@ -76,5 +84,27 @@ describe('lectures des marchands (#747)', () => {
     expect(read?.get('o1')).toMatchObject({ id: 'd2', proposal: null, refusal: 'AI_UNAVAILABLE' });
     expect(parseDialogues([row()])?.get('o1')?.proposal).toEqual({ priceOboles: 10, quantity: 4 });
     expect(parseDialogues([row({ refusal: 'OTHER' })])).toBeNull();
+  });
+
+  it('lit le stock libre d’un bien dans une cité, réservations déduites', () => {
+    const rows = [
+      { city_id: 'c1', good_id: 'tin', quantity: 30, reserved: 10 },
+      { city_id: 'c1', good_id: 'tin', quantity: 5, reserved: 0 },
+      { city_id: 'c2', good_id: 'tin', quantity: 99, reserved: 0 },
+    ];
+    expect(freeStock(rows, 'c1', 'tin')).toBe(25);
+    expect(freeStock(rows, 'c1', 'wheat')).toBe(0);
+    expect(freeStock([{ city_id: 'c1' }], 'c1', 'tin')).toBeNull();
+  });
+
+  it('borne la quantité par le reste, le stock libre qu’on vend ou la trésorerie qu’on dépense', () => {
+    const buys = { side: 'buy', remaining: 60 } as const;
+    const sells = { side: 'sell', remaining: 60 } as const;
+    expect(tradeLimit(buys, 13, 25, 0)).toBe(25);
+    expect(tradeLimit(buys, 13, 99, 0)).toBe(60);
+    expect(tradeLimit(buys, 13, null, null)).toBe(60);
+    expect(tradeLimit(sells, 30, 0, 600)).toBe(20);
+    expect(tradeLimit(sells, 30, 0, 29)).toBe(0);
+    expect(tradeLimit(sells, 30, 0, null)).toBe(60);
   });
 });

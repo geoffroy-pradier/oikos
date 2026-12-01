@@ -2188,6 +2188,46 @@
       "remaining": "Reste",
       "remainingOf": "{{remaining}} sur {{quantity}}",
       "exhausted": "Épuisée"
+    },
+    "trade": {
+      "where": "{{merchant}}, à {{city}}",
+      "stepQuantity": "Quantité",
+      "stepRecap": "Récapitulatif",
+      "free": "Stock libre à {{city}}",
+      "freeAfter": "Stock libre après, à {{city}}",
+      "treasury": "Trésorerie",
+      "treasuryAfter": "Trésorerie après",
+      "quantityHint": "De 1 à {{max}}",
+      "outOfBounds": "La quantité doit aller de 1 à {{max}}.",
+      "note": "Le marché se fait au prix affiché que vous avez vu. S'il change, rien n'est échangé.",
+      "sell": {
+        "open": "Vendre : {{good}}",
+        "title": "Vendre au marchand",
+        "quantity": "Quantité vendue",
+        "none": "Vous n'avez aucun stock libre de {{good}} à {{city}}.",
+        "recap": "Vous vendez {{quantity}} {{good}} à {{merchant}}.",
+        "total": "Total reçu",
+        "confirm": "Vendre pour {{amount}}",
+        "done": "Marché conclu : {{quantity}} {{good}} vendus pour {{amount}}."
+      },
+      "buy": {
+        "open": "Acheter : {{good}}",
+        "title": "Acheter au marchand",
+        "quantity": "Quantité achetée",
+        "none": "Votre trésorerie ne couvre pas une unité de {{good}} à ce prix.",
+        "recap": "Vous achetez {{quantity}} {{good}} à {{merchant}}.",
+        "total": "Total payé",
+        "confirm": "Acheter pour {{amount}}",
+        "done": "Marché conclu : {{quantity}} {{good}} achetés pour {{amount}}."
+      }
+    },
+    "errors": {
+      "PRICE_CHANGED": "Le prix affiché a changé : rien n'a été échangé. Relisez-le puis réessayez.",
+      "OFFER_EXHAUSTED": "Il ne reste pas assez de cette offre : rien n'a été échangé.",
+      "MERCHANT_NOT_IN_PORT": "Ce marchand a quitté le port : rien n'a été échangé.",
+      "OFFER_NOT_FOUND": "Cette offre n'existe plus : rien n'a été échangé.",
+      "INSUFFICIENT_FUNDS": "Votre trésorerie ne couvre pas ce montant : rien n'a été échangé.",
+      "INSUFFICIENT_STOCK": "Votre stock libre ne couvre pas cette quantité : rien n'a été échangé."
     }
   }
 }
