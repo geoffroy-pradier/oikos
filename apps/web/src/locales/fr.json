@@ -27,6 +27,7 @@
     "submit": "Recevoir le lien",
     "sent": "Lien envoyé à {{email}}. Ouvrez-le sur cet appareil pour continuer.",
     "failed": "L'envoi a échoué. Réessayez dans un instant.",
+    "limited": "Trop de demandes de lien en peu de temps. Réessayez dans quelques minutes.",
     "sessionEnded": "Votre session a pris fin : ce compte n'est plus reconnu, ou sa connexion a expiré. Reconnectez-vous pour continuer.",
     "welcome": "Une Grèce de légende, une maison à bâtir."
   },

@@ -16,7 +16,7 @@ export function SignIn({ sessionEnded = false }: { sessionEnded?: boolean }) {
     if (sessionEnded) document.getElementById(emailId)?.focus();
   }, [sessionEnded, emailId]);
   const [email, setEmail] = useState('');
-  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed' | 'limited'>('idle');
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -25,7 +25,9 @@ export function SignIn({ sessionEnded = false }: { sessionEnded?: boolean }) {
       email,
       options: { emailRedirectTo: window.location.origin },
     });
-    setState(error ? 'failed' : 'sent');
+    // Refus de débit de Supabase Auth (429, #953) : « dans un instant » serait faux, l'écran le dit.
+    if (error) setState(error.status === 429 ? 'limited' : 'failed');
+    else setState('sent');
   }
 
   // Téléphone : la scène au-dessus de la carte ; ordinateur : à côté, la carte centrée sur la scène.
@@ -48,7 +50,13 @@ export function SignIn({ sessionEnded = false }: { sessionEnded?: boolean }) {
             label={t('signIn.email')}
             id={emailId}
             aria-describedby={sessionEnded ? noticeId : undefined}
-            error={state === 'failed' ? t('signIn.failed') : undefined}
+            error={
+              state === 'failed'
+                ? t('signIn.failed')
+                : state === 'limited'
+                  ? t('signIn.limited')
+                  : undefined
+            }
             type="email"
             autoComplete="email"
             required

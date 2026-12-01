@@ -5,13 +5,17 @@ import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import fr from '../locales/fr.json';
 
-const auth = vi.hoisted(() => ({ failing: false, sent: [] as string[] }));
+/** `failing` : statut HTTP du refus de Supabase Auth, ou `false` pour un envoi réussi. */
+const auth = vi.hoisted(() => ({ failing: false as number | false, sent: [] as string[] }));
 vi.mock('../supabase', () => ({
   supabase: {
     auth: {
       signInWithOtp: ({ email }: { email: string }) => {
         auth.sent.push(email);
-        return Promise.resolve({ error: auth.failing ? new Error('boom') : null });
+        const status = auth.failing;
+        return Promise.resolve({
+          error: status ? Object.assign(new Error('boom'), { status }) : null,
+        });
       },
     },
   },
@@ -50,13 +54,24 @@ describe('connexion', () => {
   });
 
   it('échec d’envoi : le message est sous le champ, qu’il décrit et marque invalide', async () => {
-    auth.failing = true;
+    auth.failing = 500;
     await mount();
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe("L'envoi a échoué. Réessayez dans un instant.");
     const field = screen.getByLabelText('Adresse e-mail');
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(field.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('refus de débit (429) : l’écran le dit, sans promettre un nouvel essai « dans un instant »', async () => {
+    auth.failing = 429;
+    await mount();
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      'Trop de demandes de lien en peu de temps. Réessayez dans quelques minutes.',
+    );
+    expect(screen.getByLabelText('Adresse e-mail').getAttribute('aria-describedby')).toBe(alert.id);
     expect(screen.queryByRole('status')).toBeNull();
   });
 

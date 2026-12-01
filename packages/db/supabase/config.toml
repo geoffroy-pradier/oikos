@@ -29,6 +29,13 @@ site_url = "http://127.0.0.1:5173"
 additional_redirect_urls = ["http://127.0.0.1:5174"]
 enable_signup = true
 
+# Limites de débit de Supabase Auth (#953) : pas de section `[auth.rate_limit]`, sans effet ici. GoTrue n'applique ses
+# limites par adresse IP (`sign_in_sign_ups`, `token_verifications`, `token_refresh`) que s'il lit cette adresse dans
+# un en-tête (`GOTRUE_RATE_LIMIT_HEADER`), que la CLI ne fixe pas ; il n'applique pas sa limite d'e-mails (`email_sent`)
+# quand la confirmation des adresses est désactivée pour toute l'instance (`enable_confirmations = false` ci-dessous).
+# Ce fichier ne règle que le Supabase local et celui de la CI : la production auto-hébergée se règle dans le `.env` de
+# Supabase (infra/README.md).
+
 # Second facteur (TOTP), obligatoire pour le back-office (docs/specs/15-back-office-olympe.md, 15.4).
 [auth.mfa.totp]
 enroll_enabled = true

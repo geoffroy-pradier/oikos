@@ -32,6 +32,7 @@ Si Supabase Auth ne répond pas, la session reste aussi ouverte, avec son jeton 
 Si Supabase Auth refuse le renouvellement (compte effacé depuis la connexion, session révoquée), la session est fermée sur l'appareil et l'application revient à la connexion.
 Un seul renouvellement par jeton refusé : si l'API refuse encore le jeton issu d'un renouvellement (compte effacé sans que ses sessions soient fermées, par exemple), la session est fermée sans nouvel essai, et aucune boucle de renouvellements ne s'installe.
 L'écran de connexion dit alors pourquoi, en français et en anglais, et donne le foyer au champ de l'adresse, que ce message décrit ; il ne le dit plus après la connexion suivante.
+Si Supabase Auth refuse l'envoi du lien pour excès de demandes (statut 429), l'écran dit d'attendre quelques minutes plutôt que de promettre un nouvel essai « dans un instant » (#953).
 La connexion tient en une carte centrée : sur téléphone la scène d'accueil la surmonte, sur ordinateur elle se tient à son côté.
 Sur ordinateur, le bloc est aussi centré en hauteur (#869).
 Un envoi refusé s'affiche sous le champ de l'adresse, qu'il décrit et marque invalide.
