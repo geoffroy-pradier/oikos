@@ -24,6 +24,7 @@ export { siteUpkeep } from './steps/site-upkeep';
 export { runNpcHouseRules } from './npc-house-rules';
 export { runAllStewards, runStewards, type StewardRun, type StewardTick } from './stewards';
 export { voyageArrivals } from './steps/voyage-arrivals';
+export { bottomryArrivals } from './steps/bottomry-arrivals';
 export { eventDaySeed } from './steps/world-event-planning';
 export { simulateRules, type SimulatedSteward } from './steward-instruction/simulate';
 export {
