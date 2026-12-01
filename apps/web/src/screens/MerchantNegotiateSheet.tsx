@@ -14,6 +14,7 @@ import {
 } from '../merchants';
 import { useMoney } from '../money';
 import { useStepperLabels } from '../stepper-labels';
+import { MerchantDialogue } from './MerchantDialogue';
 import { SummaryLine } from './SummaryLine';
 
 /** Réponse du marchand à la dernière contre-offre : son issue, son prix suivant et les tours qui restent. */
@@ -245,24 +246,40 @@ export function MerchantNegotiateSheet(props: {
           )}
         </div>
       ) : (
-        <Stepper
-          key={round}
-          confirming={busy}
-          onConfirm={() => void send()}
-          labels={{
-            ...steps,
-            confirm: t('merchants.counter.confirm', { amount: money(valid ? total : 0) }),
-          }}
-          steps={[
-            {
-              id: 'propose',
-              title: t('merchants.counter.stepPropose'),
-              content: proposeStep,
-              valid,
-            },
-            { id: 'recap', title: t('merchants.trade.stepRecap'), content: recapStep },
-          ]}
-        />
+        <>
+          <details className="mb-4 rounded-lg border border-border-subtle p-3">
+            <summary className="cursor-pointer font-medium">{t('merchants.dialogue.open')}</summary>
+            <div className="mt-3">
+              <MerchantDialogue
+                offer={offer}
+                onUse={(proposal) => {
+                  // La proposition lue dans le message remplit le formulaire, que le joueur relit avant d'envoyer.
+                  setQuantity(proposal.quantity);
+                  setPrice(proposal.priceOboles);
+                  setRound(round + 1);
+                }}
+              />
+            </div>
+          </details>
+          <Stepper
+            key={round}
+            confirming={busy}
+            onConfirm={() => void send()}
+            labels={{
+              ...steps,
+              confirm: t('merchants.counter.confirm', { amount: money(valid ? total : 0) }),
+            }}
+            steps={[
+              {
+                id: 'propose',
+                title: t('merchants.counter.stepPropose'),
+                content: proposeStep,
+                valid,
+              },
+              { id: 'recap', title: t('merchants.trade.stepRecap'), content: recapStep },
+            ]}
+          />
+        </>
       )}
     </Sheet>
   );
