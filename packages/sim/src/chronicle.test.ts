@@ -55,6 +55,7 @@ describe('faits du jour d’une cité', () => {
       worldEvents: [],
       leagues: [],
       conflicts: [],
+      games: [],
       configChange: false,
     });
     expect(chronicleFacts(input([])).population).toBeNull();
@@ -113,6 +114,29 @@ describe('faits du jour d’une cité', () => {
       { leagueName: 'Ligue de Paros', change: 'dissolved' },
     ]);
     // Aucun nombre ne vient des noms : seul reste le zéro des autres biens.
+    expect(chronicleNumbers(facts)).toEqual(new Set([0]));
+  });
+
+  it('Jeux de l’Olympiade (#748) : les premiers annoncés dans la cité seule, par épreuve, sans nombre', () => {
+    const games = (
+      cityId: string,
+      event: string,
+      houseName: string | null,
+      winnerCityId: string | null,
+    ) => ({ type: 'games', cityId, event, houseName, winnerCityId }) as const;
+    const facts = chronicleFacts(
+      input([
+        games('kalliste', 'sea_hours', 'Philaïdes', null),
+        games('elaia', 'sea_hours', 'Philaïdes', null),
+        games('kalliste', 'festival_spending', null, 'elaia'),
+        games('kalliste', 'operating_result', 'Alcméonides', null),
+      ]),
+    );
+    expect(facts.games).toEqual([
+      { event: 'festival_spending', houseName: null, winnerCityId: 'elaia' },
+      { event: 'operating_result', houseName: 'Alcméonides', winnerCityId: null },
+      { event: 'sea_hours', houseName: 'Philaïdes', winnerCityId: null },
+    ]);
     expect(chronicleNumbers(facts)).toEqual(new Set([0]));
   });
 

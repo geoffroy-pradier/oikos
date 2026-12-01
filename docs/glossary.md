@@ -30,6 +30,8 @@ Tous les agents utilisent ces termes, dans le code (en anglais : `house`, `city`
 | Ruée (bank run) | Retraits des déposants jusqu'au coffre vide : un retrait que le coffre ne couvre pas est refusé (`VAULT_SHORT`) |
 | Dérobade (evasion) | Liturgie non accomplie à son échéance : prélevée d'office sur la trésorerie, puis le séquestre, les dépôts et le capital de sa banque (#1029), sans dette, avec une perte de Timè (`liturgy_evaded`) |
 | Olympiade | Cycle de 16 semaines réelles, conclu par les Jeux |
+| Titre (title) | Distinction permanente gagnée à un rang d'une épreuve des Jeux de l'Olympiade : elle ne s'achète pas, ne se perd pas et ne change pas (`titles`) |
+| Palmarès (games results) | Les rangs de chaque épreuve de chaque Olympiade conclue, avec la maison ou la cité classée et sa récompense (`games_results`) |
 | Âge | Un monde de jeu (un serveur) |
 | Olympe (Olympus) | Le back-office : l'outil des administrateurs, distinct du client joueur |
 | Vigie (Watch) | Module d'Olympe qui surveille joueurs, commandes, ticks et file de tâches |

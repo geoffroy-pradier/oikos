@@ -60,6 +60,8 @@ Le jeu tourne en temps réel persistant : une saison de jeu dure 7 jours réels,
   Depuis #1029, le prélèvement est la dernière étape, juste après l'entretien : il prend ce que l'entretien et l'échéance des prêts laissent.
   Échéance des prêts du temple (5.4, #725) : les verrous de la Timè des maisons dont un prêt en cours échoit juste après la dérobade aux liturgies, avant le déclin de la Charis et l'agora ; le prélèvement et le défaut juste après les loyers, avant la vétusté et l'entretien, qui paie avec ce qui reste.
   La saison d'un jour de jeu est `seasonOfGameDay` : `seasonDays` jours de jeu comptés depuis le lundi 5 janvier 1970, sous la durée de la version en vigueur à la clôture.
+- **Fin d'Olympiade** (6.6, #748) : la première clôture jouée d'une Olympiade conclut les Jeux de celle qui s'achève, juste avant l'entretien, dont ses récompenses peuvent payer une part.
+  L'Olympiade d'un jour de jeu est `olympiadOfGameDay` : `games.olympiadDays` jours de jeu (112) comptés depuis le lundi 5 janvier 1970, sous la durée de la version en vigueur à la clôture.
 - La production est calculée à la demande à partir des horodatages : un joueur absent ne perd rien, il retrouve ses stocks pleins jusqu'à la capacité de ses entrepôts.
 
 ## Six voies de réussite

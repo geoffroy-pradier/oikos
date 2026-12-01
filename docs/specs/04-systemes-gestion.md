@@ -42,6 +42,7 @@ La maison se gère sur sept systèmes qui partagent les mêmes stocks, la même 
   Décision (#724, ADR 0006) : le principal emprunté et remboursé est hors exploitation et entre dans `other` ; les intérêts sont une charge courante, comptée dans `upkeep` : un emprunt n'est pas un produit, ses intérêts sont son coût.
   Décision (#726, ADR 0006) : le droit de fondation d'une banque et le capital versé ou retiré de son coffre sont hors exploitation et entrent dans `other`, sans changer la définition du compte de résultat.
   Décision (#727, ADR 0006) : les dépôts et les retraits sont hors exploitation et entrent aussi dans `other` ; l'intérêt d'un dépôt, sans écriture au grand livre, n'est pas un flux de trésorerie et n'apparaît pas au compte de résultat.
+  Décision (#748, ADR 0006) : une récompense des Jeux de l'Olympiade (écriture `games.reward`, 6.6) est hors exploitation et entre dans `other`, sans changer aucune vue ; elle ne compte donc pas dans l'épreuve du meilleur résultat d'exploitation.
   Une écriture `loan.repay` n'a qu'une ligne de trésorerie : `my_cash_flows` la partage en `interest` et `loans` d'après son remboursement (`loan_repayments`), sans marqueur de ligne (ADR 0006).
   Les biens offerts sortent des stocks, donc du bilan, sans flux de trésorerie.
   Résultat plus hors exploitation font la variation de la monnaie de la maison sur la période (`cash_change`), dont `escrow_change` est la part du séquestre : la variation de la trésorerie seule est leur différence.

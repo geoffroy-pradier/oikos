@@ -32,6 +32,7 @@ export function isQuietDay(facts: ChronicleFacts): boolean {
     facts.worldEvents,
     facts.leagues,
     facts.conflicts,
+    facts.games,
   ];
   return lists.every((list) => list.length === 0) && facts.otherGoods === 0 && !facts.configChange;
 }
@@ -109,6 +110,14 @@ function compose(locale: ChronicleLocale, facts: ChronicleFacts, context: Chroni
           opponentLeague === null
             ? city(opponentCityId ?? '')
             : render(locale, 'conflictLeague', { league: opponentLeague }),
+      }),
+    ),
+    // Jeux de l'Olympiade (#748) : le premier de chaque épreuve, maison ou cité, sans score.
+    ...facts.games.map(({ event, houseName, winnerCityId }) =>
+      render(locale, houseName === null ? 'games.city' : 'games.house', {
+        event: lookup(locale, `gamesEvents.${event}`) ?? event,
+        house: houseName ?? '',
+        winner: city(winnerCityId ?? ''),
       }),
     ),
   ];

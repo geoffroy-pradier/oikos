@@ -43,6 +43,17 @@ export type ChronicleInputEvent =
     }
   | { type: 'league'; cityId: string; leagueName: string; change: ChronicleLeagueChange }
   | ({ type: 'conflict'; cityId: string } & ChronicleConflict)
+  /**
+   * Premier d'une épreuve des Jeux de l'Olympiade (#748), annoncé dans la chronique de la cité `cityId` : une maison,
+   * nommée, ou une cité, par son identifiant court. Les Jeux sont ceux du monde : chaque cité en reçoit un.
+   */
+  | {
+      type: 'games';
+      cityId: string;
+      event: string;
+      houseName: string | null;
+      winnerCityId: string | null;
+    }
   /** Programmation ou annulation d'une version de configuration, pour la clôture de l'instant `activateAt`. */
   | { type: 'configScheduled'; activateAt: number }
   | { type: 'configCancelled'; activateAt: number };
@@ -102,6 +113,8 @@ export interface ChronicleFacts {
   leagues: { leagueName: string; change: ChronicleLeagueChange }[];
   /** Conflits où la cité entre, ou qui finissent (#741). */
   conflicts: ChronicleConflict[];
+  /** Premiers des épreuves des Jeux de l'Olympiade conclus pendant la période (#748), sans score. */
+  games: { event: string; houseName: string | null; winnerCityId: string | null }[];
   /** Une version de configuration programmée pendant la période, et pas annulée, entre en vigueur. */
   configChange: boolean;
 }
@@ -131,7 +144,8 @@ export function roundedQuotient(numerator: number, denominator: number): number 
 /**
  * Faits du jour d'une cité. Déterministe : biens par volume puis montant décroissants, puis par identifiant ;
  * arrivées et pertes en mer par nombre décroissant, puis par cité ; élections par nom ; décrets par issue puis par modèle ;
- * événements du monde par modèle ; faits de ligue par nature puis par nom de ligue ; conflits par nature, genre et adversaire. Les échanges ne dépendent pas de leur ordre. Une somme hors des entiers sûrs
+ * événements du monde par modèle ; faits de ligue par nature puis par nom de ligue ; conflits par nature, genre et adversaire ;
+ * Jeux par épreuve, puis par maison ou cité. Les échanges ne dépendent pas de leur ordre. Une somme hors des entiers sûrs
  * est refusée plutôt qu'arrondie.
  */
 export function chronicleFacts(input: ChronicleInput): ChronicleFacts {
@@ -144,6 +158,7 @@ export function chronicleFacts(input: ChronicleInput): ChronicleFacts {
   const decrees: ChronicleFacts['decrees'] = [];
   const leagues: ChronicleFacts['leagues'] = [];
   const conflicts: ChronicleConflict[] = [];
+  const games: ChronicleFacts['games'] = [];
   // État final de chaque clôture visée : la dernière programmation l'emporte, une annulation les annule toutes.
   const scheduled = new Map<number, boolean>();
 
@@ -178,6 +193,12 @@ export function chronicleFacts(input: ChronicleInput): ChronicleFacts {
     } else if (event.type === 'conflict') {
       const { kind, change, opponentCityId, opponentLeague } = event;
       conflicts.push({ kind, change, opponentCityId, opponentLeague });
+    } else if (event.type === 'games') {
+      games.push({
+        event: event.event,
+        houseName: event.houseName,
+        winnerCityId: event.winnerCityId,
+      });
     } else {
       const { model, outcome, votesFor, votesAgainst } = event;
       const tallied = outcome === 'adopted' || outcome === 'rejected';
@@ -234,6 +255,11 @@ export function chronicleFacts(input: ChronicleInput): ChronicleFacts {
           a.opponentCityId ?? a.opponentLeague ?? '',
           b.opponentCityId ?? b.opponentLeague ?? '',
         ),
+    ),
+    games: games.sort(
+      (a, b) =>
+        byText(a.event, b.event) ||
+        byText(a.houseName ?? a.winnerCityId ?? '', b.houseName ?? b.winnerCityId ?? ''),
     ),
     configChange: [...scheduled.values()].some(Boolean),
   };
