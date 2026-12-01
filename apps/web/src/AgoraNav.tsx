@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 /** Rubriques de l'onglet Agora, dans l'ordre des pastilles. */
 const SECTIONS = [
   { id: 'markets', to: '/agora' },
+  { id: 'merchants', to: '/agora/marchands' },
   { id: 'banks', to: '/agora/banques' },
 ] as const;
 

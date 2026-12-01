@@ -1822,7 +1822,8 @@
     "nav": {
       "label": "Agora sections",
       "markets": "Markets",
-      "banks": "Banks"
+      "banks": "Banks",
+      "merchants": "Merchants"
     },
     "perYear": "{{rate}} a year",
     "list": {
@@ -2163,6 +2164,30 @@
       "ship_lost": "Ship lost: its whole cargo is lost.",
       "warehouse_fire_unknown": "Warehouse fire: part of one of your stocks went up in smoke.",
       "artisan_desertion_over": "An artisan deserted: his workshop was halted, then resumed."
+    }
+  },
+  "merchants": {
+    "title": "Merchants",
+    "intro": "Foreign merchants in port in your world: each buys or sells up to a quantity, at the price they display. Amounts are in drachmas and obols.",
+    "list": {
+      "title": "Merchants in port",
+      "empty": "No merchant is in port right now."
+    },
+    "models": {
+      "unknown": "Foreign merchant",
+      "phoenician": "Phoenician merchant"
+    },
+    "visit": {
+      "until": "In port until {{date}}"
+    },
+    "offer": {
+      "buy": "Buys",
+      "sell": "Sells",
+      "price": "Displayed price",
+      "perUnit": "{{price}} each",
+      "remaining": "Left",
+      "remainingOf": "{{remaining}} of {{quantity}}",
+      "exhausted": "Sold out"
     }
   }
 }

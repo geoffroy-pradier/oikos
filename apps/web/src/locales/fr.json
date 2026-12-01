@@ -1822,7 +1822,8 @@
     "nav": {
       "label": "Sections de l'agora",
       "markets": "Marchés",
-      "banks": "Banques"
+      "banks": "Banques",
+      "merchants": "Marchands"
     },
     "perYear": "{{rate}} l'an",
     "list": {
@@ -2163,6 +2164,30 @@
       "ship_lost": "Navire perdu : toute sa cargaison est perdue.",
       "warehouse_fire_unknown": "Incendie d'entrepôt : une part d'un de vos stocks est partie en fumée.",
       "artisan_desertion_over": "Un artisan a déserté : son atelier est arrêté, puis a repris."
+    }
+  },
+  "merchants": {
+    "title": "Marchands",
+    "intro": "Les marchands étrangers en escale dans votre monde : chacun achète ou vend jusqu'à une quantité, au prix qu'il affiche. Les montants sont en drachmes et oboles.",
+    "list": {
+      "title": "Escales en cours",
+      "empty": "Aucun marchand n'est en escale pour l'instant."
+    },
+    "models": {
+      "unknown": "Marchand étranger",
+      "phoenician": "Marchand phénicien"
+    },
+    "visit": {
+      "until": "En escale jusqu'au {{date}}"
+    },
+    "offer": {
+      "buy": "Il achète",
+      "sell": "Il vend",
+      "price": "Prix affiché",
+      "perUnit": "{{price}} l'unité",
+      "remaining": "Reste",
+      "remainingOf": "{{remaining}} sur {{quantity}}",
+      "exhausted": "Épuisée"
     }
   }
 }
