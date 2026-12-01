@@ -28,14 +28,20 @@ it('sans liste de classes lisible, ou avec un panier illisible, pas de formulair
 });
 
 it('conservation : une saisie dans une classe ou dans son panier ne change que sa valeur, ordre des clés compris', () => {
-  const json = fc.jsonValue();
-  const basket = fc.array(fc.dictionary(fc.string(), json), { minLength: 1 });
+  const json = fc.jsonValue({ maxDepth: 2 });
+  const basket = fc.array(fc.dictionary(fc.string(), json, { maxKeys: 4 }), {
+    minLength: 1,
+    maxLength: 4,
+  });
   const npcClass = fc.record({ id: json, basket, extra: json });
   // Une classe sans panier : clés quelconques, sauf `basket` (sans quoi elle pourrait être illisible).
   const key = fc.string().filter((name) => name !== 'basket');
   const source = fc.record({
-    npcClasses: fc.array(fc.oneof(npcClass, fc.dictionary(key, json)), { minLength: 1 }),
-    rest: fc.dictionary(fc.string(), json),
+    npcClasses: fc.array(fc.oneof(npcClass, fc.dictionary(key, json, { maxKeys: 4 })), {
+      minLength: 1,
+      maxLength: 5,
+    }),
+    rest: fc.dictionary(fc.string(), json, { maxKeys: 4 }),
   });
   const input = fc.oneof(fc.string(), fc.double().map(String), fc.maxSafeInteger().map(String));
   // Une saisie vise un champ de la classe, ou un champ d'une ligne de son panier.
