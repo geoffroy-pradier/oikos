@@ -52,6 +52,11 @@ const shipsSchema = z.object({
       byClassOboles: z.record(name, fee),
       burnShareBps: z.number().int().min(0).max(10_000),
       cityCoefficientBps: z.record(name, fee),
+      /**
+       * Remise du droit de port dans chaque port de la ligue de la cité de la maison (6.5, #738), en points de base :
+       * lue dans `city_rates` par `withCityCoefficients`, jamais dans la configuration du transport.
+       */
+      memberDiscountBps: z.record(name, z.number().int().min(0).max(10_000)).optional(),
     })
     .default(DEFAULT_PORT_DUES),
 });
@@ -70,27 +75,52 @@ export function parseShipRules(row: unknown): ShipRules | null {
 }
 
 const coefficientRowsSchema = z.array(
-  z.object({ city_id: name, port_dues_coefficient_bps: z.number().int().min(0).max(100_000) }),
+  z.object({
+    city_id: name,
+    port_dues_coefficient_bps: z.number().int().min(0).max(100_000),
+    // Ligue de la cité et remise de son port entre membres (#738) ; absentes, aucune remise.
+    league_id: name.nullable().optional(),
+    port_dues_discount_bps: z.number().int().min(0).max(10_000).optional(),
+  }),
 );
 /**
  * Règles du transport au coefficient de droit de port en vigueur de chaque cité du monde de la maison (vue
  * `public.city_rates` : dernier décret appliqué, sinon la configuration, 5.6). `slugs` donne l'identifiant de
  * configuration de chaque cité du monde ; les lignes des autres mondes sont ignorées, une cité sans ligne
- * garde le coefficient de la configuration. `null` si une ligne est illisible.
+ * garde le coefficient de la configuration. Les ports des autres cités de la ligue de `homeCityId`, la cité de la
+ * maison, ont la remise entre membres (6.5, #738), comme l'API la calcule. `null` si une ligne est illisible.
  */
 export function withCityCoefficients(
   rules: ShipRules,
   rows: unknown,
   slugs: ReadonlyMap<string, string>,
+  homeCityId?: string,
 ): ShipRules | null {
   const parsed = coefficientRowsSchema.safeParse(rows);
   if (!parsed.success) return null;
   const inForce = { ...rules.portDues.cityCoefficientBps };
+  const home = parsed.data.find((row) => row.city_id === homeCityId)?.league_id ?? null;
+  const discounts: Record<string, number> = {};
   for (const row of parsed.data) {
     const slug = slugs.get(row.city_id);
-    if (slug !== undefined) inForce[slug] = row.port_dues_coefficient_bps;
+    if (slug === undefined) continue;
+    inForce[slug] = row.port_dues_coefficient_bps;
+    // Entre cités membres différentes seulement : pas de remise dans le port de la cité de la maison.
+    if (
+      home !== null &&
+      row.city_id !== homeCityId &&
+      row.league_id === home &&
+      row.port_dues_discount_bps
+    )
+      discounts[slug] = row.port_dues_discount_bps;
   }
-  return { ...rules, portDues: { ...rules.portDues, cityCoefficientBps: inForce } };
+  const portDues = { ...rules.portDues, cityCoefficientBps: inForce };
+  delete portDues.memberDiscountBps;
+  return {
+    ...rules,
+    portDues:
+      Object.keys(discounts).length > 0 ? { ...portDues, memberDiscountBps: discounts } : portDues,
+  };
 }
 
 /** Cités reliées à `fromSlug` par une route, avec la durée de référence en heures, triées par durée. */
@@ -117,7 +147,7 @@ export interface DepartureQuote {
 
 /**
  * Coût et durée d'un départ, calculés comme l'API (`voyage.depart`) : provisions de la route pour la
- * classe, plus droit de port de la cité d'arrivée. `null` sans route ou pour une classe inconnue.
+ * classe, plus droit de port de la cité d'arrivée, remisé dans un port de la ligue de la maison. `null` sans route ou pour une classe inconnue.
  */
 export function quoteDeparture(
   rules: ShipRules,
@@ -134,6 +164,7 @@ export function quoteDeparture(
     portDuesBaseOboles: portDuesBaseOboles(config, classId),
     cityCoefficientBps: cityPortDuesCoefficientBps(config, toSlug),
     burnShareBps: rules.portDues.burnShareBps,
+    portDuesDiscountBps: rules.portDues.memberDiscountBps?.[toSlug] ?? 0,
   });
   return {
     provisionsOboles: cost.provisionsOboles,

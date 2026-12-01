@@ -155,4 +155,55 @@ describe('règles du transport lues par le client', () => {
     ])
       expect(withCityCoefficients(priced, bad, slugs)).toBeNull();
   });
+
+  it('tarif préférentiel (#738) : remise dans les ports de la ligue de la cité de la maison, comme l’API', () => {
+    const priced = {
+      ...initial(),
+      portDues: { byClassOboles: { coaster: 41 }, burnShareBps: 5000, cityCoefficientBps: {} },
+    };
+    const slugs = new Map([
+      ['e1', 'elaia'],
+      ['k1', 'kalliste'],
+      ['h1', 'halos'],
+    ]);
+    const rows = (elaiaLeague: string | null) => [
+      {
+        city_id: 'k1',
+        port_dues_coefficient_bps: 10_000,
+        league_id: 'L',
+        port_dues_discount_bps: 2_500,
+      },
+      {
+        city_id: 'e1',
+        port_dues_coefficient_bps: 12_500,
+        league_id: elaiaLeague,
+        port_dues_discount_bps: 2_500,
+      },
+      {
+        city_id: 'h1',
+        port_dues_coefficient_bps: 10_000,
+        league_id: null,
+        port_dues_discount_bps: 0,
+      },
+    ];
+    const quote = (rules: ReturnType<typeof withCityCoefficients>, to: string) =>
+      rules && quoteDeparture(rules, 'coaster', 'kalliste', to)?.portDuesOboles;
+    // Kallistè et Elaia dans L : ⌈⌈41 × 1,25⌉ × 0,75⌉ = 39 à Elaia ; Halos, hors de toute ligue, 41.
+    const member = withCityCoefficients(priced, rows('L'), slugs, 'k1');
+    // Pas de remise dans le port de Kallistè, la cité de la maison.
+    expect(member?.portDues.memberDiscountBps).toEqual({ elaia: 2_500 });
+    expect([quote(member, 'elaia'), quote(member, 'halos')]).toEqual([39, 41]);
+    // Elaia dans une autre ligue, maison d'une cité hors de toute ligue, ou cité inconnue : aucune remise.
+    expect(quote(withCityCoefficients(priced, rows('M'), slugs, 'k1'), 'elaia')).toBe(52);
+    expect(quote(withCityCoefficients(priced, rows('L'), slugs, 'h1'), 'elaia')).toBe(52);
+    expect(quote(withCityCoefficients(priced, rows('L'), slugs), 'elaia')).toBe(52);
+    expect(
+      withCityCoefficients(
+        priced,
+        [{ ...rows('L')[0], port_dues_discount_bps: 10_001 }],
+        slugs,
+        'k1',
+      ),
+    ).toBeNull();
+  });
 });
