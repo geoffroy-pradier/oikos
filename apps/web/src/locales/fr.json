@@ -1073,7 +1073,9 @@
       "dueSoon": "Prêt ({{lender}}) à rembourser avant le {{date}} : {{owed}} restent dus.",
       "defaulted": "Prêt ({{lender}}) en défaut : {{owed}} restent dus, prélevés à chaque clôture.",
       "overdue": "Prêt ({{lender}}) échu : {{owed}} restent dus, prélevés à la prochaine clôture."
-    }
+    },
+    "omen": "Un présage de Némésis vous a été envoyé : à l'échéance, la sanction peut frapper.",
+    "toTemple": "Voir le temple"
   },
   "cityPolitics": {
     "title": "Vie politique",

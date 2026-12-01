@@ -58,6 +58,7 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    Le solde de fin de chaque jour se retrouve à rebours du solde lu et des flux nets de la trésorerie (`my_cash_flows`) ; sans horloge du monde, aucun jour n'est daté : ni variation, ni résultat du jour, et une valeur non lue s'écrit « — », jamais zéro.
    Première version des alertes (#259) : travailleurs sans logement dans les cités où une nuit d'hébergement coûte, bien à rénover (état sous le seuil où il ne loge plus personne) ou dont l'entretien est impayé, bail résilié pour loyer impayé à la dernière clôture du monde de la maison, chacune avec un lien vers l'écran Personnel ou Immobilier.
    Rien à signaler : la carte se tait.
+   Un présage de Némésis en attente (`my_omens`, sans issue, #736) y est aussi une ligne, qui mène à l'écran du temple (`/cite/temple`) ; réglé, ou celui d'une autre maison, il n'alerte pas.
    Ces alertes forment la carte « À faire aujourd'hui » (#693) : une ligne par alerte, avec son icône, qui est tout entière le lien vers l'écran où y répondre.
    La courbe de la trésorerie montre le solde de fin de chacun des 14 derniers jours de jeu ; c'est une image décrite (premier et dernier solde, plus haut, plus bas), doublée d'un tableau des mêmes soldes et de leur mouvement, ouvert au clavier, le jour le plus récent d'abord.
    Le plus haut et le plus bas se lisent au-dessus du dessin, jamais sur la courbe (#869).

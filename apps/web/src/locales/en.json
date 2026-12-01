@@ -1073,7 +1073,9 @@
       "dueSoon": "Loan ({{lender}}) to repay before {{date}}: {{owed}} still owed.",
       "defaulted": "Loan ({{lender}}) in default: {{owed}} still owed, taken at each close.",
       "overdue": "Loan ({{lender}}) overdue: {{owed}} still owed, taken at the next close."
-    }
+    },
+    "omen": "An omen from Nemesis has been sent to you: at the deadline, the punishment may strike.",
+    "toTemple": "See the temple"
   },
   "cityPolitics": {
     "title": "Civic life",
