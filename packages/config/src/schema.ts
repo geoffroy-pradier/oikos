@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { banksSchema } from './banks';
 import { decreesIssues, decreesSchema } from './decrees';
 import { leaguesSchema } from './leagues';
+import { conflictsIssues, conflictsSchema } from './conflicts';
 import { gamesSchema } from './games';
 import { graceSchema, gracesIssues } from './graces';
 import { honorSchema } from './honor';
@@ -1101,6 +1102,8 @@ export const gameConfigSchema = z
     decrees: decreesSchema.optional(),
     /** Absent des versions publiées avant le trésor des ligues (#738), et de la configuration initiale : aucune remise. */
     leagues: leaguesSchema.optional(),
+    /** Absent des versions publiées avant les contributions aux conflits (#742), et de la configuration initiale : aucune. */
+    conflicts: conflictsSchema.optional(),
     /** Absent des versions publiées avant les événements du monde (#267) : aucun événement planifié. */
     worldEvents: worldEventsSchema.optional(),
     /** Absent des versions publiées avant les marchands PNJ (#744) : aucune escale n'est planifiée. */
@@ -1129,6 +1132,9 @@ export const gameConfigSchema = z
     if (config.decrees)
       for (const { path, message } of decreesIssues(config.decrees, goods))
         issue(['decrees', ...path], message);
+    if (config.conflicts)
+      for (const { path, message } of conflictsIssues(config.conflicts, goods))
+        issue(['conflicts', ...path], message);
     const classes = new Set(config.npcClasses.map((npcClass) => npcClass.id));
     if (config.worldEvents) {
       const bought = new Set(
