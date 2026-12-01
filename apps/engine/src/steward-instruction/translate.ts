@@ -96,7 +96,7 @@ const JOINED =
   /\d\s*[/\u2044\u2215\u00f7\u00d7xX*^+\u2212]\s*\d|\d['\u2019_\u2010-\u2015-]\d|\d[eE][+-]?\d|(?<!\d)[.,]\d|[\u00bc-\u00be\u2150-\u215f\u2189]/u;
 // Un mot de monnaie : radical de la drachme, de l'obole, du talent, ou abréviation « dr », « drs », « ob ». Il n'est sûr que comme
 // unité d'un nombre écrit en chiffres (« une drachme et 3 oboles », « 2 drachmes et trois oboles » : ambiguës).
-const CURRENCY = /drachm|obol|talent|(?<!\p{L})(?:dr|drs|ob)(?!\p{L})/giu;
+export const CURRENCY = /drachm|obol|talent|(?<!\p{L})(?:dr|drs|ob)(?!\p{L})/giu;
 // Un mot qui change la valeur d'un nombre écrit à côté : fraction (« demi », « moitié », « un cinquième », « half »),
 // pourcentage (« % », « pour cent »), ou multiple (« cent », « mille », « douzaine », « double », « paire », « twice »).
 const NUMBER_WORD = new RegExp(
