@@ -411,9 +411,14 @@
     }
   },
   "templeTreasury": {
-    "policyRateBps": 1000,
+    "policyRateBps": 800,
     "termDays": [7, 14, 28],
-    "principalCaps": [{ "minHonor": 0, "maxPrincipal": 0 }],
+    "principalCaps": [
+      { "minHonor": 0, "maxPrincipal": 3000 },
+      { "minHonor": 100, "maxPrincipal": 8000 },
+      { "minHonor": 300, "maxPrincipal": 20000 },
+      { "minHonor": 1000, "maxPrincipal": 50000 }
+    ],
     "defaultHonorLoss": 0,
     "dishonorDays": 28
   },

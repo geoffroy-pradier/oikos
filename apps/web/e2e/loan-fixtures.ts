@@ -12,6 +12,8 @@ import { sql, type Transaction } from 'kysely';
  */
 const CAP = 12_000;
 const TERMS = [3, 7];
+// Taux du test, indépendant du taux directeur de la configuration initiale (#764).
+const RATE_BPS = 1_000;
 type Trx = Transaction<GameDatabase>;
 
 let current: ReturnType<typeof createDb> | undefined;
@@ -25,15 +27,16 @@ const inTransaction = <T>(run: (trx: Trx) => Promise<T>) =>
 
 /**
  * Ouvre le temple : une version copiée de celle en vigueur, plafond de 12 000 oboles (2 000 drachmes) dès la Timè nulle,
- * durées de 3 et 7 jours, activée aussitôt.
+ * durées de 3 et 7 jours, taux de 10 % l'an, activée aussitôt.
  */
 export const openTempleTreasury = () =>
   inTransaction(async (trx) => {
     await sql`select pg_advisory_xact_lock(hashtext('e2e:temple-treasury'))`.execute(trx);
     const caps = JSON.stringify([{ minHonor: 0, maxPrincipal: CAP }]);
     const version = await sql<{ id: string }>`insert into config.versions (payload, note)
-      select jsonb_set(jsonb_set(v.payload, '{templeTreasury,principalCaps}', ${caps}::jsonb),
-               '{templeTreasury,termDays}', ${JSON.stringify(TERMS)}::jsonb), 'e2e : le temple prête'
+      select jsonb_set(jsonb_set(jsonb_set(v.payload, '{templeTreasury,principalCaps}', ${caps}::jsonb),
+               '{templeTreasury,termDays}', ${JSON.stringify(TERMS)}::jsonb),
+               '{templeTreasury,policyRateBps}', ${RATE_BPS}::jsonb), 'e2e : le temple prête'
       from config.versions v where v.id = config.active_version_at(now()) returning id`.execute(
       trx,
     );

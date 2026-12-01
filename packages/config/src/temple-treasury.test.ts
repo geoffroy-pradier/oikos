@@ -15,15 +15,23 @@ const fieldsOf = (templeTreasury: unknown) => {
 };
 
 describe('le Trésor du temple (5.4, #724)', () => {
-  it('la configuration initiale ne prête rien : plafonds nuls à tout palier', () => {
+  it('la configuration initiale prête, au taux directeur de 8 % l’an, des plafonds qui croissent avec la Timè (#764)', () => {
     const result = validateConfig(INITIAL_CONFIG);
     if (!result.ok) throw new Error(result.errors.join('\n'));
     const rules = result.config.templeTreasury;
-    expect(rules?.principalCaps.length).toBeGreaterThan(0);
-    expect(rules?.principalCaps.map((tier) => tier.maxPrincipal)).toEqual(
-      rules?.principalCaps.map(() => 0),
-    );
-    expect(rules?.termDays.length).toBeGreaterThan(0);
+    expect(rules?.policyRateBps).toBe(800);
+    expect(rules?.termDays).toEqual([7, 14, 28]);
+    expect(rules?.principalCaps).toEqual([
+      { minHonor: 0, maxPrincipal: 3_000 },
+      { minHonor: 100, maxPrincipal: 8_000 },
+      { minHonor: 300, maxPrincipal: 20_000 },
+      { minHonor: 1_000, maxPrincipal: 50_000 },
+    ]);
+    // Une maison sans Timè emprunte déjà ; une liturgie accomplie (100 Timè) ouvre le palier suivant, et une dérobade
+    // (300 Timè perdus) ferme le temple à la maison, qui retombe sous le premier palier.
+    expect(rules?.principalCaps[0]?.minHonor).toBe(0);
+    expect(rules?.principalCaps[1]?.minHonor).toBe(100);
+    expect([rules?.defaultHonorLoss, rules?.dishonorDays]).toEqual([0, 28]);
   });
 
   it('une version publiée avant le Trésor du temple reste lisible, sans prêt', () => {

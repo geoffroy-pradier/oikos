@@ -413,6 +413,17 @@ export function sinkShares(days: readonly DayMeasure[]) {
 }
 
 /**
+ * Net du trésor du temple (#764, 5.5) sur `days`, dans le monde : ce que le robinet `faucet_temple_loans` a créé et que
+ * le remboursement n'a pas rendu (positif : le principal qui reste dû), et ce que le puits `sink_temple_interest` a
+ * détruit en intérêts (positif aussi). Le premier est un flux net de monnaie créée, le second de monnaie détruite.
+ */
+export function templeNet(days: readonly DayMeasure[]) {
+  const sum = (key: string) =>
+    days.reduce((total, day) => total + (day.flows['world']?.[key] ?? 0), 0);
+  return { faucet: sum('faucet_temple_loans'), interest: 0 - sum('sink_temple_interest') };
+}
+
+/**
  * Gini des fortunes au premier et au dernier jour mesurés (#718), par cité et pour le monde ; null sans maison ou
  * sans jour. Le banc le rapporte sans le borner.
  */

@@ -7,6 +7,7 @@ import {
   median,
   netInputs,
   recipeMargins,
+  templeNet,
   type DayMeasure,
 } from './measures';
 
@@ -38,6 +39,25 @@ describe('giniSpan', () => {
     expect(span['world']).toEqual({ first: 3000, last: null });
     expect(span['elaia']).toEqual({ first: null, last: null });
     expect(giniSpan([])['world']).toEqual({ first: null, last: null });
+  });
+});
+
+describe('templeNet', () => {
+  it('principal du temple encore dû et intérêts détruits, sommés sur les jours mesurés du monde', () => {
+    const net = templeNet([
+      day({
+        flows: {
+          world: { faucet_temple_loans: 9_000, sink_upkeep: -50 },
+          elaia: { faucet_temple_loans: 4_000 },
+        },
+      }),
+      day({ flows: { world: { faucet_temple_loans: -3_000, sink_temple_interest: -120 } } }),
+      day({ flows: { world: { sink_temple_interest: -80 } } }),
+      day(),
+    ]);
+    // Le robinet est net du principal remboursé ; seul le monde compte, jamais une cité.
+    expect(net).toEqual({ faucet: 6_000, interest: 200 });
+    expect(templeNet([])).toEqual({ faucet: 0, interest: 0 });
   });
 });
 

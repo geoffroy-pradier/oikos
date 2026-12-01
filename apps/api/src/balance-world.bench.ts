@@ -10,6 +10,7 @@ import {
   publish,
   recipeMargins,
   sinkShares,
+  templeNet,
 } from './balance/measures';
 import {
   NPC_HELD,
@@ -53,6 +54,7 @@ it(
       housing,
       politics,
       liturgies,
+      finance,
       days,
       measured,
       ledger,
@@ -251,6 +253,18 @@ it(
     );
     expect(Number(halted.rows[0]?.n), 'sites ou navires arrêtés').toBe(0);
 
+    // Finance (#764, 5.4) : la configuration ouvre le temple, et des maisons du banc y ont emprunté ; chaque prêt a été
+    // prélevé à son échéance, sans défaut : l'emprunteur du banc ne dépense pas ce qu'il doit.
+    expect(worldConfig.templeTreasury?.policyRateBps, 'taux directeur').toBeGreaterThan(0);
+    expect(finance.templeLoans, 'prêts du temple').toBeGreaterThan(0);
+    const defaulted = await sql<{ n: string }>`select count(*) as n from game.loans
+      where world_id = ${world.worldId} and status = 'defaulted'`.execute(world.db);
+    expect(Number(defaulted.rows[0]?.n), 'prêts en défaut').toBe(0);
+    const repaid = await sql<{ n: string }>`select count(*) as n from game.loans
+      where world_id = ${world.worldId} and status = 'repaid'`.execute(world.db);
+    expect(Number(repaid.rows[0]?.n), 'prêts remboursés à leur échéance').toBeGreaterThan(0);
+    expect(shares['sink_temple_interest'] ?? 0, 'part de sink_temple_interest').toBeGreaterThan(0);
+
     // Armateurs (#1026, 4.6), sans dotation de banc : trésorerie de chacun à la fin de chaque jour, variation sur les
     // dix derniers jours mesurés.
     const [cashBefore, cashAfter] = [carrierCash.at(-1 - WINDOW) ?? [], carrierCash.at(-1) ?? []];
@@ -292,6 +306,12 @@ it(
       ],
       minutes: Math.round(minutes * 10) / 10,
       liturgies: { ...liturgies, shareBps: shares['sink_liturgies'] ?? 0 },
+      // Net, sur les jours mesurés, du robinet des prêts du temple (principal encore dû) et du puits de leurs intérêts (5.5).
+      finance: {
+        ...finance,
+        temple: templeNet(days),
+        policyRateBps: worldConfig.templeTreasury?.policyRateBps,
+      },
       stewards: stewards.length,
       stewardOperations: operations,
       events,
