@@ -8,6 +8,7 @@ import { HomeScreen } from './screens/Home';
 import { HouseProfileScreen } from './screens/HouseProfile';
 import { LiturgyScreen } from './screens/Liturgy';
 import { MapScreen } from './screens/Map';
+import { MerchantsScreen } from './screens/Merchants';
 import { MessagesScreen } from './screens/Messages';
 import { PropertyScreen } from './screens/Property';
 import { ShipScreen } from './screens/Ship';
@@ -34,6 +35,7 @@ const routeTree = rootRoute.addChildren([
   route('/carte', MapScreen),
   route('/carte/navire/$shipId', ShipScreen),
   route('/agora', AgoraScreen),
+  route('/agora/marchands', MerchantsScreen),
   route('/agora/banques', BanksScreen),
   route('/cite', CityScreen),
   route('/cite/temple', TempleScreen),
