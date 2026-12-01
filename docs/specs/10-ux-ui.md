@@ -337,6 +337,24 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    La garantie en logement attend une lecture du banquier, qui demande une décision sensible (#1173), et celle en voyage l'extension de sa lecture (#1147).
    La feuille de départ d'un navire (fiche du navire) propose, au récapitulatif, les offres de prêt maritime ouvertes pour ce navire et cette route ; « Partir sans prêt » est le choix de départ, et un prêt choisi envoie l'offre et les conditions vues (`bottomryLoan`).
 
+11. Marchands (#747) : pastille Marchands de l'onglet Agora (`/agora/marchands`), entre Marchés et Banques.
+   Les escales en cours du monde (`merchant_offers`) sont rangées par cité, chacune avec son marchand, la fin de son séjour et ses offres : le bien, le sens (il achète ou il vend), le prix affiché par unité et ce qui reste de l'offre.
+   Une offre épuisée est dite et n'a plus de bouton.
+   « Vendre » (le marchand achète) et « Acheter » (il vend) ouvrent une feuille de deux étapes : la quantité, bornée par le reste de l'offre et par le stock libre de la maison dans la cité de l'escale (`my_inventories`) ou par ce que sa trésorerie paie au prix affiché ; puis le récapitulatif chiffré, dont la confirmation envoie le prix affiché vu (`PRICE_CHANGED` sinon, dit dans la feuille).
+   « Négocier » ouvre une feuille de deux étapes : la quantité et le prix proposé par unité, puis le récapitulatif.
+   Décision (#747) : le prix est par unité (8.1), et l'écran montre le total, prix × quantité, avant l'envoi, au récapitulatif et sur le bouton de confirmation.
+   Le marchand répond par un texte écrit à la main (`merchants.counter.reply`, `fr` et `en`) selon l'issue : acceptée, refusée avec son prix suivant, ou refusée au dernier tour du jour.
+   La réponse du marchand à un formulaire est ce texte, que l'IA soit ouverte ou non : l'API ne la consulte jamais, et le repli de la 8.1 est donc le texte même.
+   Après un refus, la feuille dit les tours qui restent aujourd'hui sur l'offre (`roundsLeft` de la réponse) et propose une nouvelle proposition, qui repart du prix suivant du marchand.
+   Acceptée, la contre-offre conclut le marché : la feuille se ferme et l'écran annonce le texte du marchand et le marché conclu.
+   Au-dessus du formulaire, « Écrire au marchand » ouvre le dialogue (`merchant.submitDialogue`, `my_merchant_dialogues`) : un champ de 500 caractères, et la phrase qui dit que l'IA prête sa voix au marchand sans décider d'aucun prix.
+   La réplique de l'IA est dite texte d'ambiance : elle ne conclut rien, et elle ne fixe aucun prix.
+   La proposition lue dans le message est montrée avec son total ; « Reprendre dans le formulaire » en remplit la quantité et le prix, et rien n'est envoyé tant que le joueur ne confirme pas.
+   Un message sans proposition lisible est expliqué par son refus (`NO_OFFER`, `AMBIGUOUS`, `INVALID_PROPOSAL`).
+   IA coupée, plafond du mois ou quota du jour atteint (`AI_UNAVAILABLE`) : l'écran le dit, retire le champ du dialogue, et le formulaire de contre-offre reste entier.
+   Décision (#747) : aucune lecture ne dit au client si l'usage `merchant` est ouvert ; le champ est donc proposé, et c'est le refus de l'API qui dit que l'IA est coupée.
+   Décision (#747) : le nombre de tours par jour (`merchants.negotiation.roundsPerDay`) n'est pas non plus lu ; les tours restants viennent de la réponse à chaque contre-offre, et `NEGOTIATION_CLOSED` dit qu'il n'y en a plus.
+
 ## Direction artistique
 
 Décidée le 19 novembre 2026 (ADR 0011), elle remplace la direction inspirée de la céramique grecque.
