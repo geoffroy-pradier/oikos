@@ -397,10 +397,10 @@ it('inégalité des fortunes : Gini du monde et tableau des cités, inconnu sans
   expect(wealthFigures()).toEqual([
     'Coefficient de Gini du monde0,1234',
     'Maisons comptées3',
-    'Stocks sans prix observé2',
+    'Stocks sans prix de référence2',
   ]);
   expect(rows('Inégalité des fortunes par cité, monde « archipel »')).toEqual([
-    ['Cité▲', 'Gini', 'Maisons comptées', 'Stocks sans prix observé'],
+    ['Cité▲', 'Gini', 'Maisons comptées', 'Stocks sans prix de référence'],
     ['halos', 'Sans mesure (aucune maison)', '0', '0'],
     ['kalliste', '0,1234', '3', '2'],
   ]);
@@ -418,7 +418,7 @@ it('inégalité des fortunes : Gini du monde et tableau des cités, inconnu sans
   expect(wealthFigures()).toEqual([
     'Coefficient de Gini du mondeSans mesure (aucune maison)',
     'Maisons comptées0',
-    'Stocks sans prix observé0',
+    'Stocks sans prix de référence0',
   ]);
   expect(screen.queryByRole('table', { name: /^Inégalité des fortunes par cité/ })).toBeNull();
   await show();
@@ -426,7 +426,7 @@ it('inégalité des fortunes : Gini du monde et tableau des cités, inconnu sans
   expect(wealthFigures()).toEqual([
     'World Gini coefficient0.1234',
     'Houses counted3',
-    'Stocks without an observed price2',
+    'Stocks without a reference price2',
   ]);
   expect(rows('Wealth inequality by city, world “archipel”')[1]).toEqual([
     'halos',
