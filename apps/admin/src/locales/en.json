@@ -237,7 +237,8 @@
       "sink_liturgies": "Liturgies",
       "sink_bank_charter": "Bank charter fees",
       "sink_nemesis": "Nemesis sanctions",
-      "sink_merchant_sales": "Sales of visiting foreign merchants"
+      "sink_merchant_sales": "Sales of visiting foreign merchants",
+      "sink_conflict_contributions": "Conflict contributions (mercenaries)"
     },
     "byDay_one": "Faucets and sinks: net per game day (day read: 1)",
     "byDay_other": "Faucets and sinks: net per game day (days read: {{count}})",

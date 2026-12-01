@@ -38,6 +38,7 @@ export const SYSTEM_ACCOUNT_KEYS = [
   'sink_bank_charter',
   'sink_nemesis',
   'sink_merchant_sales',
+  'sink_conflict_contributions',
 ] as const;
 export type SystemAccountKey = (typeof SYSTEM_ACCOUNT_KEYS)[number];
 
