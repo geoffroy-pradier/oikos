@@ -40,8 +40,11 @@ const opened: GameConfig = {
     },
   },
 };
-const done = (counts: Partial<Record<'declared' | 'lapsed', number>>) => ({
+const closed: GameConfig = { ...initial, decrees: { ...decrees, models: {} } };
+const done = (counts: Partial<Record<'declared' | 'peace' | 'expired' | 'lapsed', number>>) => ({
   declared: 0,
+  peace: 0,
+  expired: 0,
   lapsed: 0,
   unreadable: 0,
   ...counts,
@@ -155,6 +158,23 @@ async function newWorld() {
 }
 
 describe('conflits à la clôture', () => {
+  it('modèles et genres fermés : caducs, une fois ; aucun conflit', async () => {
+    const world = await newWorld();
+    const target = { kind: 'embargo', targetCityId: world.cities[2] };
+    await world.adopt(0, 'conflict_declare', target);
+    await world.adopt(0, 'conflict_peace', { conflictId: randomUUID() });
+    expect(await world.step(closed)).toEqual(done({ lapsed: 2 }));
+    expect(await world.step(closed)).toEqual(done({}));
+    await world.adopt(0, 'conflict_declare', { kind: 'blockade', targetCityId: world.cities[2] });
+    expect(await world.step()).toEqual(done({ lapsed: 1 }));
+    expect(await world.events()).toEqual([
+      'DecreeLapsed:c0:model_closed',
+      'DecreeLapsed:c0:model_closed',
+      'DecreeLapsed:c0:kind_closed',
+    ]);
+    expect(await world.conflict()).toEqual([]);
+  });
+
   it('déclaration : la ligue de la cité entre au conflit ; une seconde entre les mêmes camps est caduque', async () => {
     const world = await newWorld();
     const leagueId = await world.league();
@@ -180,5 +200,81 @@ describe('conflits à la clôture', () => {
       end_day: DAY + 5,
       ended_at: null,
     });
+  });
+
+  it('cible : une ligue visée a ses cités pour camp ; ni le camp de la cité, ni une ligue inconnue', async () => {
+    const world = await newWorld();
+    const leagueId = await world.league();
+    await world.adopt(3, 'conflict_declare', { kind: 'privateering', targetLeagueId: leagueId });
+    await world.adopt(0, 'conflict_declare', { kind: 'embargo', targetCityId: world.cities[1] });
+    await world.adopt(2, 'conflict_declare', { kind: 'embargo', targetLeagueId: randomUUID() });
+    expect(await world.step()).toEqual(done({ declared: 1, lapsed: 2 }));
+    expect(await world.events()).toEqual([
+      'ConflictDeclared:privateering:c3:c0+c1:4000@405',
+      'DecreeLapsed:c0:same_camp',
+      'DecreeLapsed:c2:target_inactive',
+    ]);
+    expect((await world.conflict())[0]).toMatchObject({
+      declaring_city_id: world.cities[3],
+      declaring_league_id: null,
+      target_city_id: null,
+      target_league_id: leagueId,
+    });
+  });
+
+  it('deux clôtures à la fois : une seule déclare', async () => {
+    const world = await newWorld();
+    await world.adopt(0, 'conflict_declare', { kind: 'embargo', targetCityId: world.cities[2] });
+    const both = await Promise.all([world.step(), world.step()]);
+    expect(both.map((summary) => summary.declared).sort()).toEqual([0, 1]);
+    expect(await world.events()).toEqual(['ConflictDeclared:embargo:c0:c2:2500@405']);
+    expect(await world.conflict()).toHaveLength(1);
+  });
+
+  it('paix : chaque camp la fait ; la seconde finit le conflit ; puis le conflit fini ne reçoit plus de paix', async () => {
+    const world = await newWorld();
+    await world.league();
+    const [, , c2] = world.cities;
+    await world.adopt(0, 'conflict_declare', { kind: 'embargo', targetCityId: c2 });
+    await world.step();
+    const [declared] = await world.conflict();
+    const conflictId = declared?.id ?? '';
+    await world.adopt(1, 'conflict_peace', { conflictId });
+    await world.adopt(3, 'conflict_peace', { conflictId });
+    expect(await world.step(opened, DAY + 1)).toEqual(done({ lapsed: 1 }));
+    const second = await world.adopt(2, 'conflict_peace', { conflictId: conflictId.toUpperCase() });
+    expect(await world.step(opened, DAY + 2)).toEqual(done({ peace: 1 }));
+    await world.adopt(0, 'conflict_peace', { conflictId });
+    expect(await world.step(opened, DAY + 3)).toEqual(done({ lapsed: 1 }));
+    expect((await world.events()).slice(1)).toEqual([
+      'DecreeLapsed:c3:not_in_conflict',
+      'ConflictEnded:embargo:c0+c1:c2:peace',
+      'DecreeLapsed:c0:conflict_inactive',
+    ]);
+    expect((await world.conflict())[0]).toMatchObject({
+      outcome: 'peace',
+      ended_day: DAY + 2,
+      peace_decree_id: second,
+    });
+  });
+
+  it('terme : le conflit expire à la clôture de son dernier jour, une fois ; les camps peuvent se déclarer de nouveau', async () => {
+    const world = await newWorld();
+    const [, , c2] = world.cities;
+    await world.adopt(0, 'conflict_declare', { kind: 'embargo', targetCityId: c2 });
+    await world.step();
+    expect(await world.step(opened, DAY + 4)).toEqual(done({}));
+    await world.adopt(2, 'conflict_declare', {
+      kind: 'privateering',
+      targetCityId: world.cities[0],
+    });
+    expect(await world.step(opened, DAY + 5)).toEqual(done({ expired: 1, declared: 1 }));
+    expect(await world.step(opened, DAY + 6)).toEqual(done({}));
+    expect(await world.events()).toEqual([
+      'ConflictDeclared:embargo:c0:c2:2500@405',
+      'ConflictEnded:embargo:c0:c2:expired',
+      'ConflictDeclared:privateering:c2:c0:4000@410',
+    ]);
+    expect((await world.conflict())[0]).toMatchObject({ outcome: 'expired', ended_day: DAY + 5 });
   });
 });

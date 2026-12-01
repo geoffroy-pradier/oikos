@@ -1,8 +1,11 @@
 import {
   conflictDeclaredSchema,
+  conflictEndedSchema,
   decreeLapsedSchema,
   decreeProposalSchema,
   type CONFLICT_DECLARE_LAPSE_REASONS,
+  type CONFLICT_PEACE_LAPSE_REASONS,
+  type ConflictOutcome,
   type DecreeParams,
   type DecreeProposal,
   type DomainEvent,
@@ -11,25 +14,30 @@ import type { Db } from '@oikos/db';
 import { sql } from 'kysely';
 import type { CloseContext, CloseStep } from '../close';
 
-const MODELS = ['conflict_declare'] as const;
-type LapseReason = (typeof CONFLICT_DECLARE_LAPSE_REASONS)[number] | 'model_closed';
+const MODELS = ['conflict_declare', 'conflict_peace'] as const;
+type LapseReason =
+  | (typeof CONFLICT_DECLARE_LAPSE_REASONS)[number]
+  | (typeof CONFLICT_PEACE_LAPSE_REASONS)[number]
+  | 'model_closed';
 type Due = { id: string; city_id: string };
 type Models = NonNullable<CloseContext['config']['decrees']>['models'];
-type Outcome = { events: DomainEvent[] } | { lapsed: LapseReason };
+type Outcome = { events: DomainEvent[]; ended?: boolean } | { lapsed: LapseReason };
 
 /**
  * Conflits (6.3, 6.5 ; #741), après les décrets de taux et de dépense, sous le verrou de l'agora du monde qu'ils prennent
  * aussi : un départ validé après la clôture paie le droit de port et suit les routes du conflit tel qu'elle l'a laissé.
- * Chaque décret adopté de déclaration du monde est réglé une fois, dans l'ordre de la fin de leur vote, contre la
- * configuration, les ligues et les conflits du moment : appliqué avec son conflit (la base écrit ses camps), ou caduc
+ * D'abord, chaque conflit en cours dont le dernier jour est atteint (`end_day`, le jour que la clôture ouvre) expire.
+ * Puis chaque décret adopté de déclaration ou de paix du monde est réglé une fois, dans l'ordre de la fin de leur vote,
+ * contre la configuration, les ligues et les conflits du moment : déclaration appliquée avec son conflit (la base écrit
+ * ses camps), paix appliquée par une cité d'un camp, qui finit le conflit si l'autre camp a déjà la sienne ; ou caducité
  * (`DecreeLapsed`, avec sa raison). La durée et l'effet du conflit sont ceux de la configuration à sa déclaration. Ni
  * monnaie ni stock ; la base garde chaque effet et n'admet qu'un règlement par décret : rejouée, l'étape ne fait rien de
- * plus. Un décret aux paramètres illisibles reste adopté, compté. La paix et le terme viennent ensuite.
+ * plus. Un décret aux paramètres illisibles reste adopté, compté.
  */
 export const conflictDecrees: CloseStep = {
   name: 'conflictDecrees',
   async run({ trx, worldId, gameDay, config, at }) {
-    const summary = { declared: 0, lapsed: 0, unreadable: 0 };
+    const summary = { declared: 0, peace: 0, expired: 0, lapsed: 0, unreadable: 0 };
     const due = await trx
       .selectFrom('game.decrees')
       .select(['id', 'city_id', 'model', 'params'])
@@ -39,10 +47,25 @@ export const conflictDecrees: CloseStep = {
       .orderBy('voting_closes_at')
       .orderBy('id')
       .execute();
-    if (due.length === 0) return summary;
+    const expiring = await trx
+      .selectFrom('game.conflicts')
+      .select('id')
+      .where('world_id', '=', worldId)
+      .where('ended_at', 'is', null)
+      .where('end_day', '<=', gameDay)
+      .orderBy('id')
+      .execute();
+    if (due.length === 0 && expiring.length === 0) return summary;
     await sql`select pg_advisory_xact_lock(hashtextextended(${`market:${worldId}`}, 0))`.execute(
       trx,
     );
+    for (const { id } of expiring) {
+      at?.(`conflict ${id}`);
+      const event = await end(trx, id, 'expired', gameDay, null);
+      if (!event) continue;
+      await announce(trx, [event]);
+      summary.expired += 1;
+    }
     const models: Models = config.decrees?.models ?? {};
     for (const row of due) {
       at?.(`decree ${row.id}`);
@@ -77,7 +100,8 @@ export const conflictDecrees: CloseStep = {
         continue;
       }
       await announce(trx, outcome.events);
-      summary.declared += 1;
+      if (decree.model === 'conflict_declare') summary.declared += 1;
+      else if (outcome.ended) summary.peace += 1;
     }
     return summary;
   },
@@ -113,6 +137,8 @@ async function settle(
       if (!rules.kinds.includes(decree.params.kind)) return { lapsed: 'kind_closed' };
       return declare(trx, worldId, gameDay, row, decree.params, rules);
     }
+    case 'conflict_peace':
+      return models.conflict_peace ? peace(trx, worldId, gameDay, row, decree.params) : CLOSED;
     default:
       return null;
   }
@@ -172,6 +198,79 @@ async function declare(
     endDay: gameDay + rules.days,
   };
   return { events: [conflictDeclaredSchema.parse({ type: 'ConflictDeclared', payload })] };
+}
+
+/**
+ * Paix d'une cité d'un camp d'un conflit en cours du monde, verrouillé : appliquée, elle finit le conflit si une cité de
+ * l'autre camp a déjà appliqué la sienne, sous ce décret-ci.
+ */
+async function peace(
+  trx: Db,
+  worldId: string,
+  gameDay: number,
+  row: Due,
+  { conflictId }: DecreeParams<'conflict_peace'>,
+): Promise<Outcome> {
+  const conflict = await trx
+    .selectFrom('game.conflicts')
+    .select('id')
+    .where('id', '=', conflictId)
+    .where('world_id', '=', worldId)
+    .where('ended_at', 'is', null)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!conflict) return { lapsed: 'conflict_inactive' };
+  const mine = await trx
+    .selectFrom('game.conflict_sides')
+    .select('side')
+    .where('conflict_id', '=', conflict.id)
+    .where('city_id', '=', row.city_id)
+    .executeTakeFirst();
+  if (!mine) return { lapsed: 'not_in_conflict' };
+  await apply(trx, row.id);
+  const other = await trx
+    .selectFrom('game.decrees as d')
+    .innerJoin('game.conflict_sides as s', 's.city_id', 'd.city_id')
+    .select('d.id')
+    .where('s.conflict_id', '=', conflict.id)
+    .where('s.side', '<>', mine.side)
+    .where('d.model', '=', 'conflict_peace')
+    .where('d.status', '=', 'applied')
+    .where(sql<boolean>`lower(d.params ->> 'conflictId') = ${conflict.id}`)
+    .executeTakeFirst();
+  if (!other) return { events: [] };
+  const ended = await end(trx, conflict.id, 'peace', gameDay, row.id);
+  return { events: ended ? [ended] : [], ended: true };
+}
+
+/** Fin d'un conflit en cours, et son événement à annoncer ; rien s'il a déjà pris fin. */
+async function end(
+  trx: Db,
+  conflictId: string,
+  outcome: ConflictOutcome,
+  gameDay: number,
+  peaceDecreeId: string | null,
+): Promise<DomainEvent | null> {
+  const ended = await trx
+    .updateTable('game.conflicts')
+    .set({
+      ended_at: sql<Date>`now()`,
+      ended_day: gameDay,
+      outcome,
+      peace_decree_id: peaceDecreeId,
+    })
+    .where('id', '=', conflictId)
+    .where('ended_at', 'is', null)
+    .returning('id')
+    .executeTakeFirst();
+  if (!ended) return null;
+  const payload = {
+    ...(await describe(trx, conflictId)),
+    outcome,
+    decreeId: peaceDecreeId,
+    endedDay: gameDay,
+  };
+  return conflictEndedSchema.parse({ type: 'ConflictEnded', payload });
 }
 
 /** Le conflit tel que ses événements le portent : sa cible, ses ligues nommées et ses camps. */
