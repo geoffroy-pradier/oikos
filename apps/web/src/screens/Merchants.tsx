@@ -1,14 +1,23 @@
-import { Badge, Card, EmptyState, Store } from '@oikos/ui';
-import { useRef } from 'react';
+import { Badge, Button, Card, EmptyState, HandCoins, ShoppingCart, Store } from '@oikos/ui';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { parseBalanceSheet } from '../accounts';
 import { AgoraNav } from '../AgoraNav';
 import { useRows } from '../data';
 import { GoodPicture } from '../good-tiers';
 import { useHouse } from '../house';
-import { groupVisits, OFFER_COLUMNS, parseOffers, type MerchantOffer } from '../merchants';
+import {
+  freeStock,
+  groupVisits,
+  OFFER_COLUMNS,
+  parseOffers,
+  type MerchantOffer,
+} from '../merchants';
 import { useMoney } from '../money';
 import { ScreenHeader } from '../ScreenHeader';
+import { noticeClass } from './CommandNotice';
 import { LoadProblem, Loading } from './LoadProblem';
+import { MerchantTradeSheet } from './MerchantTradeSheet';
 import { SectionTitle } from './SectionTitle';
 
 /**
@@ -21,8 +30,34 @@ export function MerchantsScreen() {
   const house = useHouse();
   const money = useMoney();
   const title = useRef<HTMLHeadingElement>(null);
+  const done = useRef<HTMLParagraphElement>(null);
   const offerRows = useRows<unknown>('merchant_offers', OFFER_COLUMNS, 'ends_at');
   const offers = offerRows.rows === null ? null : parseOffers(offerRows.rows);
+  // Stock libre et trésorerie bornent la feuille d'un marché ; illisibles, l'API refuse seule un excès.
+  const stockRows = useRows<unknown>(
+    'my_inventories',
+    'city_id, good_id, quantity, reserved',
+    'city_id',
+  );
+  const sheetRows = useRows<unknown>(
+    'my_balance_sheet',
+    'treasury, escrow, stock_value, unpriced_stocks',
+    'house_id',
+    { house_id: house.id },
+  );
+  const treasury =
+    sheetRows.rows === null
+      ? null
+      : (parseBalanceSheet(sheetRows.rows[0] ?? null)?.treasury ?? null);
+  const reload = () => Promise.all([offerRows, stockRows, sheetRows].map((read) => read.reload()));
+  const [announcement, setAnnouncement] = useState('');
+  const [trading, setTrading] = useState<string | null>(null);
+  const traded = offers?.find((offer) => offer.id === trading) ?? null;
+  const announce = async (message: string) => {
+    setAnnouncement(message);
+    await reload();
+    done.current?.focus();
+  };
   const loading = offerRows.rows === null && !offerRows.failed;
   const failed = offerRows.failed || (!loading && offers === null);
   const visits = groupVisits(offers ?? []);
@@ -66,6 +101,25 @@ export function MerchantsScreen() {
             </dd>
           </div>
         </dl>
+        {!exhausted && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              icon={
+                offer.side === 'buy' ? (
+                  <HandCoins aria-hidden="true" />
+                ) : (
+                  <ShoppingCart aria-hidden="true" />
+                )
+              }
+              aria-haspopup="dialog"
+              onClick={() => setTrading(offer.id)}
+            >
+              {t(`merchants.trade.${offer.side === 'buy' ? 'sell' : 'buy'}.open`, {
+                good: t(`goods.${offer.goodId}`, { defaultValue: offer.goodId }),
+              })}
+            </Button>
+          </div>
+        )}
       </li>
     );
   };
@@ -75,12 +129,16 @@ export function MerchantsScreen() {
       <ScreenHeader title={t('merchants.title')} />
       <AgoraNav />
       <p className="text-muted-foreground">{t('merchants.intro')}</p>
+      {/* Région présente avant son texte : un marché conclu s'annonce ici, la feuille fermée. */}
+      <p ref={done} role="status" tabIndex={-1} className={noticeClass('status')}>
+        {announcement}
+      </p>
       <Card className="flex flex-col gap-4">
         <SectionTitle ref={title} tabIndex={-1} icon={<Store />}>
           {t('merchants.list.title')}
         </SectionTitle>
         {loading && <Loading />}
-        {failed && <LoadProblem heading={title} onRetry={offerRows.reload} />}
+        {failed && <LoadProblem heading={title} onRetry={reload} />}
         {!loading && !failed && visits.length === 0 && (
           <EmptyState compact illustration="noEvent" title={t('merchants.list.empty')} />
         )}
@@ -109,6 +167,20 @@ export function MerchantsScreen() {
             </section>
           ))}
       </Card>
+      {traded && (
+        <MerchantTradeSheet
+          key={traded.id}
+          offer={traded}
+          cityName={house.cityNames[traded.cityId] ?? traded.cityId}
+          free={
+            stockRows.rows === null ? null : freeStock(stockRows.rows, traded.cityId, traded.goodId)
+          }
+          treasury={treasury}
+          onClose={() => setTrading(null)}
+          onDone={announce}
+          onRefused={reload}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,8 @@ import fr from '../locales/fr.json';
 
 // Écran Marchands (#747) : lectures simulées vue par vue.
 const state = vi.hoisted(() => ({ views: {} as Record<string, unknown[] | null> }));
-vi.mock('../api', () => ({}));
+const api = vi.hoisted(() => ({ tradeWithMerchant: vi.fn() }));
+vi.mock('../api', () => api);
 vi.mock('../data', () => ({
   useRows: (view: string) => {
     const rows = view in state.views ? (state.views[view] ?? null) : [];
@@ -63,7 +64,13 @@ async function show(lng: 'fr' | 'en' = 'fr') {
 }
 
 beforeEach(() => {
+  api.tradeWithMerchant.mockReset();
   state.views = {
+    my_inventories: [
+      { city_id: 'c1', good_id: 'olive_oil', quantity: 30, reserved: 5 },
+      { city_id: 'c2', good_id: 'olive_oil', quantity: 99, reserved: 0 },
+    ],
+    my_balance_sheet: [{ treasury: 600, escrow: 0, stock_value: 0, unpriced_stocks: 0 }],
     merchant_offers: [
       offer(),
       offer({
@@ -129,5 +136,38 @@ describe('écran Marchands (#747)', () => {
       expect(screen.getByRole('button', { name: 'Réessayer' })).toBeTruthy();
       cleanup();
     }
+  });
+
+  it('vend au prix affiché depuis le stock libre de la cité de l’escale, puis annonce le marché', async () => {
+    api.tradeWithMerchant.mockResolvedValue({ ok: true, replayed: false, data: { oboles: 65 } });
+    await show();
+    // Offre épuisée : pas de bouton.
+    const tin = within(document.querySelector('[data-offer="o2"]') as HTMLElement);
+    expect(tin.queryByRole('button')).toBeNull();
+    const oil = within(document.querySelector('[data-offer="o1"]') as HTMLElement);
+    fireEvent.click(oil.getByRole('button', { name: /^Vendre\s: Huile d'olive$/ }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Vendre au marchand' }));
+    // 30 - 5 réservés, en ignorant le stock de l'autre cité.
+    expect(sheet.getByText(/^De 1 à 25$/)).toBeTruthy();
+    fireEvent.change(sheet.getByLabelText(/^Quantité vendue/), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continuer' }));
+    fireEvent.click(sheet.getByRole('button', { name: /^Vendre pour/ }));
+    await waitFor(() =>
+      expect(api.tradeWithMerchant).toHaveBeenCalledWith(
+        { offerId: 'o1', quantity: 5, expectedPriceOboles: 13 },
+        'jeton',
+        expect.any(String),
+      ),
+    );
+    await waitFor(() => expect(plain(screen.getByRole('status'))).toContain('Marché conclu : 5'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('un stock illisible ne borne pas la feuille : l’API juge', async () => {
+    state.views['my_inventories'] = [{ city_id: 'c1' }];
+    await show();
+    const oil = within(document.querySelector('[data-offer="o1"]') as HTMLElement);
+    fireEvent.click(oil.getByRole('button', { name: /^Vendre/ }));
+    expect(screen.getByRole('dialog').textContent).toContain('De 1 à 60');
   });
 });
