@@ -234,4 +234,32 @@ describe('trésor commun des ligues à la clôture', () => {
     ]);
     expect((await world.balances())['L']).toBe(0);
   });
+
+  it('dissolution : la ligue verse tout son trésor à sa dernière cité, l’hégémon qui part ne reprend rien', async () => {
+    const world = await newWorld();
+    await world.contribution(0, 601);
+    await world.contribution(1, 400);
+    expect(await close(world.worldId, TODAY - 1)).toEqual([TODAY - 1]);
+    expect(await world.balances()).toEqual({ c0: 3_399, c1: 3_600, c2: 4_000, L: 1_001 });
+    // c0, hégémon, part : L réduite à c1 se dissout ; une contribution de c1 réglée ensuite est caduque.
+    await world.decree(0, 'league_leave');
+    await world.contribution(1, 10);
+    expect(await close(world.worldId)).toEqual([TODAY]);
+    expect(await world.balances()).toEqual({ c0: 3_399, c1: 4_601, c2: 4_000, L: 0 });
+    expect((await world.events()).slice(2)).toEqual([
+      'DecreeLapsed:c1:not_in_league',
+      'LeagueTreasuryShared:c-1::c1=1001',
+    ]);
+    const summary = await sql<{ summary: Record<string, Record<string, number>> }>`
+      select summary from game.daily_closes where world_id = ${world.worldId} and game_day = ${TODAY}`.execute(
+      db,
+    );
+    expect(summary.rows[0]?.summary['decreeSpending']?.['leaguesShared']).toBe(1);
+    const flows = await sql<{ kind: string; lines: number }>`
+      select e.kind, count(l.id)::int as lines from game.ledger_entries e join game.ledger_lines l on l.entry_id = e.id
+      where e.world_id = ${world.worldId} and e.kind = 'league.dissolution' group by e.kind`.execute(
+      owner,
+    );
+    expect(flows.rows).toEqual([{ kind: 'league.dissolution', lines: 2 }]);
+  });
 });
