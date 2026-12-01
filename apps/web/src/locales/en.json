@@ -551,6 +551,7 @@
     "SHIP_CLASS_RETIRED": "This ship class was withdrawn: it can no longer sail.",
     "NO_ROUTE": "No route leads to that city.",
     "ROUTE_BLOCKADED": "A blockade closes the route between these two cities: the ship has not sailed.",
+    "SHIP_ENGAGED": "This galley is engaged in a conflict in progress: it stays docked until the conflict ends.",
     "CARGO_OVER_CAPACITY": "The cargo exceeds the ship's capacity.",
     "LEASE_ENDING": "The end of this lease has already been requested.",
     "LEASE_NOT_FOUND": "This lease no longer exists or has ended.",

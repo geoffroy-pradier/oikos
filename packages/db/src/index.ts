@@ -240,6 +240,8 @@ export interface GameDatabase {
     loan_seizure_id?: string | null;
     /** Offre d'un marchand PNJ d'un mouvement vers `merchant_export` ou depuis `merchant_import` (#744). */
     merchant_offer_id?: string | null;
+    /** Contribution à un conflit d'un mouvement vers l'extrémité `conflict_supplies` (6.5, #742) ; nul pour tout autre. */
+    conflict_contribution_id?: string | null;
     created_at: Generated<Date>;
   };
   /** Offrandes (7.1, #265) : écrites une fois par `temple.makeOffering`, immuables (garde de la base). */
@@ -1007,6 +1009,35 @@ export interface GameDatabase {
     world_id: ColumnType<string, never, never>;
     city_id: ColumnType<string, never, never>;
     side: ColumnType<ConflictSide, never, never>;
+  };
+  /**
+   * Contributions aux conflits (6.5, #742) : une maison citoyenne d'une cité d'un camp, datée par la base ; oboles et
+   * valeurs des vivres et des galères en oboles, lues en texte comme tout `bigint` ; la valeur totale est calculée par
+   * la base. Immuables.
+   */
+  'game.conflict_contributions': {
+    id: ColumnType<string, never, never>;
+    world_id: ColumnType<string, string, never>;
+    conflict_id: ColumnType<string, string, never>;
+    house_id: ColumnType<string, string, never>;
+    city_id: ColumnType<string, string, never>;
+    side: ColumnType<ConflictSide, ConflictSide, never>;
+    oboles: ColumnType<string, number, never>;
+    supplies_oboles: ColumnType<string, number | undefined, never>;
+    galleys_oboles: ColumnType<string, number | undefined, never>;
+    value_oboles: ColumnType<string, never, never>;
+    ledger_entry_id: ColumnType<string | null, string | null, never>;
+    created_at: ColumnType<Date, never, never>;
+  };
+  /** Galères engagées dans un conflit (#742), avec une contribution de leur maison ; immuables. */
+  'game.conflict_galleys': {
+    conflict_id: ColumnType<string, string, never>;
+    ship_id: ColumnType<string, string, never>;
+    world_id: ColumnType<string, string, never>;
+    house_id: ColumnType<string, string, never>;
+    contribution_id: ColumnType<string, string, never>;
+    class_id: ColumnType<string, string, never>;
+    value_oboles: ColumnType<string, number, never>;
   };
   /**
    * Liturgies (6.4, #719) : une par maison désignée et par saison, écrite par la clôture de bascule de saison, datée
