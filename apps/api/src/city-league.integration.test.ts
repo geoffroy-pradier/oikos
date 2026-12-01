@@ -24,12 +24,25 @@ const LEAGUES = {
 const open = appWithConfig((config) => ({
   ...config,
   moderation: { ...config.moderation, bannedTerms: ['Maudit'] },
-  decrees: { ...DECREES, maxOpenPerCity: 100, models: { ...DECREES.models, ...LEAGUES } },
+  decrees: {
+    ...DECREES,
+    maxOpenPerCity: 100,
+    spendingCapShareBps: 2_500,
+    models: {
+      ...DECREES.models,
+      ...LEAGUES,
+      league_contribution: { minOboles: 1, maxOboles: 100_000 },
+    },
+  },
 }));
 const found = (name: string) => ({ model: 'league_found', params: { name } });
 const join = (leagueId: string) => ({ model: 'league_join', params: { leagueId } });
 const admit = (joinDecreeId: string) => ({ model: 'league_admit', params: { joinDecreeId } });
 const LEAVE = { model: 'league_leave', params: {} };
+const contribute = (leagueId: string, amountOboles: number) => ({
+  model: 'league_contribution',
+  params: { leagueId, amountOboles },
+});
 
 /** Ligue fondée par `cityId` sous `name`, et demande d'entrée appliquée de `asking` vers elle ; gardes levées. */
 async function pose(
@@ -129,5 +142,24 @@ describe('city.proposeDecree : décrets de ligue', () => {
       'SILENCED',
       'NOT_IN_LEAGUE',
     ]);
+  });
+
+  it('contribution (#738) : au seul trésor de la ligue de la cité, dans la part du trésor', async () => {
+    const world = await newWorld();
+    await world.fund(4_000);
+    const own = await pose(world, world.kalliste, 'Ligue de Délos', world.elaia);
+    const other = await pose(world, world.elaia, 'Ligue de Paros', world.kalliste);
+    expect(code(await propose(world.alice.user, contribute(own.leagueId, 100)))).toBe(
+      'DECREE_MODEL_CLOSED',
+    );
+    expect(
+      await codes(world.alice.user, [
+        contribute(own.leagueId, 1_000),
+        contribute(own.leagueId.toUpperCase(), 1),
+        contribute(own.leagueId, 1_001),
+        contribute(other.leagueId, 1),
+        contribute(randomUUID(), 1),
+      ]),
+    ).toEqual(['ok', 'ok', 'SPENDING_CAP_EXCEEDED', 'NOT_IN_LEAGUE', 'NOT_IN_LEAGUE']);
   });
 });

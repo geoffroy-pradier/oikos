@@ -467,8 +467,9 @@ export const wagesDue = (city: City, houses: readonly House[], day: number, wage
     .filter((site) => site.createdAt < closeOf(city, day))
     .reduce((sum, site) => sum + recipeOf(site.recipeId).workers * wage, 0);
 /**
- * Monnaie en circulation (`supply`, comptes hors système) ; soldes des comptes système, du trésor et des bourses
- * des PNJ (`npc_purse`, #632, lues par la fonction de la base : le service ne les voit pas dans la table).
+ * Monnaie en circulation (`supply`, comptes hors système) ; soldes des comptes système, du trésor, des bourses
+ * des PNJ (`npc_purse`, #632) et des trésors des ligues (`league_treasury`, #738), ces deux derniers lus par les
+ * fonctions de la base : le service ne les voit pas dans la table.
  */
 export async function accounts(city: City) {
   const rows = await city.db
@@ -477,14 +478,19 @@ export async function accounts(city: City) {
     .where('world_id', '=', city.worldId)
     .where('npc_purse', '=', false)
     .where('bank_id', 'is', null)
+    .where('league_id', 'is', null)
     .execute();
-  const purses = await sql<{ balance: string }>`select balance from game.npc_purses()
-    where world_id = ${city.worldId}`.execute(city.db);
+  const purses = await sql<{ key: string; balance: string }>`select 'npc_purse' as key, balance
+    from game.npc_purses() where world_id = ${city.worldId}
+    union all
+    select 'league_treasury', balance from game.league_vaults() where world_id = ${city.worldId}`.execute(
+    city.db,
+  );
   const system = new Map<string, number>();
   let supply = 0;
-  for (const { balance } of purses.rows) {
+  for (const { key, balance } of purses.rows) {
     supply += Number(balance);
-    system.set('npc_purse', (system.get('npc_purse') ?? 0) + Number(balance));
+    system.set(key, (system.get(key) ?? 0) + Number(balance));
   }
   for (const row of rows) {
     if (row.kind !== 'system') supply += Number(row.balance);
@@ -591,6 +597,7 @@ export async function treasuryOf(city: City) {
     .where('kind', '=', 'treasury')
     .where('npc_purse', '=', false)
     .where('bank_id', 'is', null)
+    .where('league_id', 'is', null)
     .execute();
   return new Map(rows.map((row) => [row.city_id ?? '', Number(row.balance)]));
 }
