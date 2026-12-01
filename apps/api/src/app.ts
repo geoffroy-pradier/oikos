@@ -73,6 +73,7 @@ import { loanBorrowFromTemple } from './commands/loan-borrow';
 import { loanRepay } from './commands/loan-repay';
 import { templeInvokeGrace } from './commands/temple-invoke-grace';
 import { templeMakeOffering } from './commands/temple-make-offering';
+import { conflictContribute } from './commands/conflict-contribute';
 import { merchantCounterOffer } from './commands/merchant-counter-offer';
 import { merchantSubmitDialogue } from './commands/merchant-submit-dialogue';
 import { merchantTrade } from './commands/merchant-trade';
@@ -119,6 +120,7 @@ export const COMMANDS = [
   propertyEndLease,
   propertyBuyListed,
   templeMakeOffering,
+  conflictContribute,
   merchantTrade,
   merchantCounterOffer,
   merchantSubmitDialogue,
