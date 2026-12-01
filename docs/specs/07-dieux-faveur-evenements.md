@@ -229,6 +229,12 @@ Les identifiants sont des UUID v7, croissants dans le temps, et une clôture ne 
 Ce départage ne se voit que pour une tempête (le retard est attribué à l'une d'elles dans `event_effects`) ou un événement de rendement (l'écart est attribué de même) ; deux caravanes égales relèvent la demande d'autant.
 Décision : un cycle de champ ou de verger est touché par un événement de rendement si sa fin, dans le temps propre du site (gelé pendant un arrêt, 4.2), tombe dans la fenêtre de l'événement ; pour un site jamais arrêté, c'est le temps réel.
 Limite connue : après un arrêt et une relance, un événement peut toucher des cycles faits avant l'arrêt, ou les épargner ; les récolter avant ou après la relance peut donc différer.
+Escales des marchands PNJ (#744, 8.1) : la clôture planifie aussi, juste après les événements du monde, les escales des marchands étrangers de la configuration (`merchants`).
+Elle tire sur la même graine du jour, mais avec un générateur par marchand (préfixe `merchant`) : ouvrir ou régler un marchand ne change aucun événement, ni les tirages des autres marchands.
+Au délai `merchants.planningLeadDays`, chaque marchand tire s'il fait escale (probabilité par jour), sa cité parmi celles du monde connues de la configuration, sa durée, puis, offre par offre, sa quantité et son écart au prix de référence, uniformes entre leurs bornes.
+Le prix affiché est fixé à la planification (`merchantPostedPrice`), arrondi contre la monnaie en circulation : à l'obole inférieure quand le marchand achète, supérieure quand il vend ; un achat qui tomberait sous une obole n'est pas offert.
+Une escale commence à la clôture qui ouvre son premier jour et finit à celle qui ouvre le jour qui la suit ; au plus une par marchand et par jour de début, et ses offres naissent avec elle, immuables (garde de la base, comme pour les événements).
+Décision (paramètres neutres) : la configuration initiale décrit un marchand phénicien à probabilité nulle ; une version qui ouvre les escales n'a qu'une probabilité à changer.
 Hors périmètre : déclenchement manuel et création depuis Olympe, maître du jeu par IA, événements mythiques, divins et personnels.
 
 ## 7.5 Calendrier sacré
