@@ -49,7 +49,7 @@ select is(
     || 'decree_votes(cast_at,decree_id,house_id) '
     || 'decrees(applied_at,city_id,electorate,id,model,params,proposed_at,proposed_by,quorum_bps,settled_day,status,tallied_at,votes_against,votes_for,voting_closes_at,world_id) '
     || 'elections(candidacy_opens_at,city_id,id,office,tallied_at,term_ends_at,voting_closes_at,voting_opens_at,world_id) '
-    || 'favor(charis,god_id,house_id) graces_used(charis_spent,consumed_at,effect,god_id,grace_id,house_id,id,invoked_at,magnitude_bps,ready_at) '
+    || 'favor(charis,god_id,house_id) games_results(city_id,concluded_day,created_at,event,first_day,house_id,id,last_day,olympiad,rank,reward,world_id) graces_used(charis_spent,consumed_at,effect,god_id,grace_id,house_id,id,invoked_at,magnitude_bps,ready_at) '
     || 'honor(honor,house_id) honor_ledger(amount,created_at,game_day,house_id,id,reason,reference) '
     || 'houses(blazon,created_at,id,name,world_id) '
     || 'inventories(city_id,good_id,house_id,id,quantity,reserved) '
@@ -81,7 +81,7 @@ select is(
     || 'steward_operations(created_at,error_code,rank,rule_position,rules_revision,status,steward_id,summary,tick_index) '
     || 'steward_proposals(created_at,instruction_id,refusal,rules,simulation) '
     || 'steward_rules(good_id,kind,position,price_oboles,revision,steward_id,units) stewards(dismissed_at,hired_at,house_id,id,name,rules_revision,site_id,unpaid_since) '
-    || 'trades(ledger_entry_id,price,quantity,sell_order_id) voyage_cargo(good_id,quantity,voyage_id) '
+    || 'titles(created_at,id,result_id,title,world_id) trades(ledger_entry_id,price,quantity,sell_order_id) voyage_cargo(good_id,quantity,voyage_id) '
     || 'voyages(arrived_at,arrives_at,departed_at,escorted_voyage_id,from_city_id,house_id,id,loss_risk_bps,ship_id,to_city_id) '
     || 'world_events(city_id,end_day,ends_at,good_id,id,magnitude_bps,model,other_city_id,start_day,starts_at,world_id) '
     || 'worlds(created_at,id,name,slug)',
