@@ -1874,6 +1874,17 @@
       "OFFER_NOT_FOUND": "This offer is not addressed to your house: nothing was borrowed.",
       "COLLATERAL_NOT_FREE": "Your guarantee is no longer free (not enough stock, home offered or already pledged): nothing was borrowed.",
       "ACCEPTED_AT_DEPARTURE": "A maritime loan is accepted when the ship sets sail, not here."
+    },
+    "mine": {
+      "title": "Your bank",
+      "none": "Your house has no bank: found one to take deposits and offer secured loans.",
+      "vault": "Vault",
+      "reserve": "Required reserve",
+      "reserveHint": "The larger of the minimum capital and the share of deposits the bank owes.",
+      "deposits": "Deposits owed",
+      "depositors_one": "{{count}} depositor",
+      "depositors_other": "{{count}} depositors",
+      "loans": "Loans outstanding"
     }
   },
   "finances": {

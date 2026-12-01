@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBanks, parseDeposits, parseLoanOffers } from './banks';
+import { parseBanks, parseDeposits, parseLoanOffers, parseMyBank } from './banks';
 
 const bank = (extra = {}) => ({
   id: 'b1',
@@ -24,6 +24,28 @@ describe('lectures des banques (#733)', () => {
   it('range les dépôts par banque', () => {
     expect(parseDeposits([{ id: 'd1', bank_id: 'b1', balance: 12 }])?.get('b1')).toBe(12);
     expect(parseDeposits([{ id: 'd1', bank_id: 'b1', balance: 1.5 }])).toBeNull();
+  });
+});
+
+describe('banque de la maison (#733)', () => {
+  it('distingue l’absence de banque d’une ligne illisible', () => {
+    expect(parseMyBank([])).toBe('none');
+    expect(parseMyBank([{ id: 'b1', vault: -1 }])).toBeNull();
+  });
+
+  it('lit une réserve nulle (sans section banks, la vue la rend nulle) comme une réserve de zéro', () => {
+    const row = {
+      id: 'b1',
+      name: 'Trapeza',
+      deposit_rate_bps: 100,
+      loan_rate_bps: 400,
+      vault: 7200,
+      required_reserve: null,
+      deposits: 0,
+      depositors: 0,
+      loans: 0,
+    };
+    expect(parseMyBank([row])).toMatchObject({ requiredReserve: 0, vault: 7200 });
   });
 });
 

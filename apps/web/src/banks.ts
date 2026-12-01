@@ -56,6 +56,52 @@ export function parseDeposits(rows: unknown): Map<string, number> | null {
   return new Map(parsed.data.map((row) => [row.bank_id, row.balance]));
 }
 
+/** Colonnes lues dans `my_bank`. */
+export const MY_BANK_COLUMNS =
+  'id, name, deposit_rate_bps, loan_rate_bps, vault, required_reserve, deposits, depositors, loans';
+const myBankRow = z.object({
+  id,
+  name: z.string(),
+  deposit_rate_bps: rate,
+  loan_rate_bps: rate,
+  vault: money,
+  required_reserve: money.nullable(),
+  deposits: money,
+  depositors: z.number().int().min(0),
+  loans: money,
+});
+/** Banque de la maison : coffre, réserve exigée, dépôts dus, prêts en cours (reste dû) et taux affichés. */
+export interface MyBank {
+  id: string;
+  name: string;
+  depositRateBps: number;
+  loanRateBps: number;
+  vault: number;
+  requiredReserve: number;
+  deposits: number;
+  depositors: number;
+  loans: number;
+}
+/** La banque de la maison, `'none'` sans banque ; `null` si la ligne est illisible. */
+export function parseMyBank(rows: unknown): MyBank | 'none' | null {
+  if (!Array.isArray(rows)) return null;
+  if (rows.length === 0) return 'none';
+  const parsed = myBankRow.safeParse(rows[0]);
+  if (!parsed.success) return null;
+  const row = parsed.data;
+  return {
+    id: row.id,
+    name: row.name,
+    depositRateBps: row.deposit_rate_bps,
+    loanRateBps: row.loan_rate_bps,
+    vault: row.vault,
+    requiredReserve: row.required_reserve ?? 0,
+    deposits: row.deposits,
+    depositors: row.depositors,
+    loans: row.loans,
+  };
+}
+
 /** Colonnes lues dans `my_loan_offers`. */
 export const OFFER_COLUMNS =
   'id, bank_name, bank_city_id, principal, rate_bps, term_days, interest, collateral_kind, collateral_city_id, collateral_good_id, collateral_quantity, collateral_property_id, collateral_ship_id, collateral_to_city_id, status, created_at';
