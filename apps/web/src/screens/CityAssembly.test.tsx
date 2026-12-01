@@ -153,7 +153,7 @@ describe('assemblée de la cité (#264)', () => {
     expect(screen.getByText(fr.assembly.noOpen)).toBeTruthy();
   });
 
-  it('décrets de ligue (#737) : la fondation nomme sa ligue, les autres disent leur objet', async () => {
+  it('décrets de ligue (#737, #738) : la fondation nomme sa ligue, la contribution son montant, les autres leur objet', async () => {
     state.views = {
       houses,
       decrees: [
@@ -162,9 +162,14 @@ describe('assemblée de la cité (#264)', () => {
           joinDecreeId: '01900000-0000-7000-8000-0000000000d9',
         }),
         decree('d3', 'proposed', 'league_leave', {}),
+        decree('d4', 'applied', 'league_contribution', {
+          leagueId: '01900000-0000-7000-8000-0000000000e1',
+          amountOboles: 600,
+        }),
       ],
     };
     await show();
+    expect(screen.getByText('Verser 100 drachmes au trésor de la ligue')).toBeTruthy();
     expect(screen.getByText('Fonder la ligue « Ligue de Délos »')).toBeTruthy();
     expect(screen.getByText(fr.assembly.models.league_admit)).toBeTruthy();
     expect(screen.getByText(fr.assembly.models.league_leave)).toBeTruthy();

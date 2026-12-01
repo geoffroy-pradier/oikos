@@ -6,6 +6,7 @@ export * from './decrees';
 export * from './graces';
 export * from './honor';
 export * from './hubris';
+export * from './leagues';
 export * from './liturgies';
 export * from './merchants';
 export * from './moderation';
