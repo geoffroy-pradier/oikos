@@ -648,7 +648,8 @@ Calibrage de la cité prototype (ticket #78), décidé pour la phase 1 et éprou
 - **Mesure.** Avec 28 maisons scriptées, dont l'offre couvre d'environ 100 à 110 % de la demande de référence de chaque bien vital (un peu moins pour le pain, que la farine limite), le banc tient sur 30 jours une hausse du coût du panier de 0 à 2 % entre les dix premiers et les dix derniers jours, et des besoins vitaux couverts à 98 % au moins pour chaque classe.
 - **Limite connue.** La masse monétaire croît d'environ 60 000 oboles par jour et par cité (mesure du banc, à une cité ; un monde de quatre cités en crée donc à peu près quatre fois plus) : les achats des PNJ créent plus de monnaie que l'entretien, la taxe et l'acquisition de sites n'en détruisent.
   Depuis #632, ils n'en créent plus : la monnaie vient du revenu public, versé en entier chaque jour, dépensé ou non.
-  À quatre cités (#283), la masse du monde croît de 179 % sur les 30 jours mesurés, soit environ 46 800 oboles par jour : le revenu public en crée environ 52 600, les puits n'en détruisent qu'environ 5 800.
+  Mesure historique de #283, avant les puits de #668 et les liturgies de #721 (21 novembre 2026), non remesurable depuis :
+  à quatre cités, la masse du monde croît de 179 % sur les 30 jours mesurés, soit environ 46 800 oboles par jour : le revenu public en crée environ 52 600, les puits n'en détruisent qu'environ 5 800.
   Les prix n'en dépendent pas tant que les PNJ sont les seuls acheteurs finaux.
   Les puits de la phase 2 (immobilier, décrets) ne prennent pas sur les bénéfices des maisons : seul un puits proportionnel à la richesse, les liturgies de la phase 3, peut contenir la masse sans faire tomber les marges des ateliers ni arrêter de sites.
   Limite levée par #721, qui active les liturgies (« Calibrage des liturgies » plus bas).
@@ -660,7 +661,9 @@ Depuis #668, il compte les salaires et l'hébergement que ses maisons versent au
 À ordre fixe, le dernier des trois meuniers ne vendait jamais sa farine, que les deux premiers vendaient chaque matin aux boulangers, et ne payait plus ses salaires dès le sixième jour ; gardant de quoi payer salaires et hébergement, les maisons acquièrent aussi leurs sites plus tard, et au dixième jour les hippeis n'étaient couverts qu'à 94 %.
 Décision : ce démarrage à froid, où les besoins vitaux d'une classe restent sous 98 % pendant environ deux jours, est connu et accepté ; la mise en route est une fenêtre de mesure choisie, et les bornes ne valent que pour les 30 jours mesurés.
 Des ateliers moins gourmands laissent des olives, du raisin, de l'argile et de la laine sans preneur : ces matières premières s'y vendent un peu moins cher, sans toucher au panier.
-Depuis #668, la configuration initiale paie une drachme par travailleur et par jour : un atelier de deux travailleurs paie 12 oboles de salaires par jour, et les marges, salaires et hébergement déduits, restent dans leur borne (de 495 oboles pour le charbon à 1 120 pour le moulin, le chai à 448, borne basse 425).
+Depuis #668, la configuration initiale paie une drachme par travailleur et par jour : un atelier de deux travailleurs paie 12 oboles de salaires par jour, et les marges, salaires et hébergement déduits, restent dans leur borne.
+Mesure historique de #668 (avant #714 et #721, 21 novembre 2026) : de 495 oboles pour le charbon à 1 120 pour le moulin, le chai à 448, borne basse 425.
+Mesure actuelle à quatre cités (run `ci` 46606162520, a5272e1, 1er décembre 2026) : de 445 oboles (le chai) à 1 120 (le moulin), le charbon à 494, dans la borne de 432 à 1 728 (médiane des dix-huit matières premières : 864 oboles).
 Depuis #669, la configuration initiale retire la laine au terroir de Kallistè (6.1).
 Le banc à une cité, qui joue Kallistè seule et sans armateur, lui rend toutes ses matières premières dans son scénario, pour que ses tisserands tondent leurs moutons sur place.
 Ses mesures n'en changent pas, ni ses bornes : hausse du coût du panier de 0,08 %, besoins vitaux couverts à 99,1 % au moins, population de 9 775 à 10 236.
@@ -670,8 +673,9 @@ Chacune des douze cités importe désormais au moins un bien vital, ou l'intrant
 Le banc à une cité rend toujours toutes ses matières premières à Kallistè, le sel compris : ses mesures et ses bornes sont celles d'avant (hausse du coût du panier de 0,08 %, besoins vitaux couverts à 99,1 % au moins, population de 9 775 à 10 236).
 Dans le banc à quatre cités, la maison de Kallistè qui raffinait le sel pêche un second site de poisson, un armateur d'Elaia porte le sel à Kallistè, et un d'Halos à Ampélos, qui le tenait de Kallistè.
 Un armateur de plus à chaque bout suffit : la demande de sel est la plus faible des quatre biens vitaux.
-À quatre cités : coût du panier inchangé, besoins vitaux couverts à 100 %, masse de 2 177 949 oboles au dernier jour mesuré, population de 1 252 à 1 259 habitants par cité.
-À douze cités : coût du panier inchangé dans chaque cité, besoins vitaux couverts à 98,4 % au moins (les hippeis d'Agrotera), marges des ateliers dans leur borne, aucun site arrêté, masse de 6 544 860 oboles au dernier jour mesuré, population de 1 247 (Delphis) à 1 268 (Agrotera) habitants par cité.
+Mesures historiques de la livraison de #714 (21 novembre 2026), avant #721 et #1093, remplacées plus haut et plus bas par celles de `main` :
+à quatre cités : coût du panier inchangé, besoins vitaux couverts à 100 %, masse de 2 177 949 oboles au dernier jour mesuré, population de 1 252 à 1 259 habitants par cité ;
+à douze cités : coût du panier inchangé dans chaque cité, besoins vitaux couverts à 98,4 % au moins (les hippeis d'Agrotera), marges des ateliers dans leur borne, aucun site arrêté, masse de 6 544 860 oboles au dernier jour mesuré, population de 1 247 (Delphis) à 1 268 (Agrotera) habitants par cité.
 Le rapport du simulateur, configuration d'avant #714 contre configuration d'après, n'a aucun écart aux bancs à quatre et à douze cités, hors la marge du sel de Kallistè, qu'elle ne mesure plus.
 Un test du banc vérifie que chaque scénario a un armateur pour chaque bien vital que le terroir d'une cité ne produit pas (sauf le bois, qu'une cité tire de ses voisines).
 
@@ -684,11 +688,14 @@ Calibrage à quatre cités (#283), éprouvé par le banc à quatre cités (`apps
   Un armateur affiche ses prix : il vend les biens du panier à leur référence, le vin 52 oboles (ce qu'un tick du revenu des PNJ d'Ampélos ou d'Halos en paie), et n'achète jamais au-dessus de la référence.
   Chaque maison confie à un intendant ses récoltes, vendues à 90 % de la référence, et les biens du panier que font ses ateliers, vendus à leur référence.
   Le blé de Kallistè et d'Elaia couvre de 104 à 121 % de sa demande ; le pain, l'huile et le vin manquent un peu (deux moulins et un pressoir par cité, cinq chais à Kallistè), mais leurs intendants les vendent à la référence, et les armateurs n'en paient pas plus.
-- **Mesure.** Le coût du panier ne bouge dans aucune cité, les besoins vitaux sont couverts à 100 % chaque jour, la population croît de 2,4 % dans chaque cité, aucun site ne s'arrête, et les marges des ateliers restent dans leur borne (#285).
+- **Mesure.** Le coût du panier ne bouge dans aucune cité, les besoins vitaux sont couverts à 98 % au moins chaque jour (98,3 % au plus bas, au dixième jour, chez les hippeis de Kallistè ; 100 % dans les trois autres cités), la population croît de 2,4 % dans chaque cité (de 2,35 à 2,36 %), aucun site ne s'arrête, et les marges des ateliers restent dans leur borne (#285 ; de 445 à 1 120 oboles, voir plus haut).
+  Mesure du run `ci` 46606162520 (`main` au commit a5272e1, 1er décembre 2026).
   Les prix du panier sont donc ceux qu'affichent armateurs et intendants : la borne de 0 à 2 % vérifie que l'approvisionnement les tient et que chaque bien s'échange dans chaque cité à chaque fenêtre ; elle ne mesure pas l'inflation que produirait un marché sans prix affichés.
-- **Masse.** Une borne contre l'emballement : moins de +200 % sur les 30 jours mesurés, ce que ferait le seul revenu public sans aucun puits (+201 % mesuré), et une création nette quotidienne des dix derniers jours d'au plus 110 % de celle des dix premiers (99 % mesuré).
-  Avec les paramètres de #668, la masse croît de 178 % : le revenu public crée environ 52 700 oboles par jour, les puits en détruisent environ 6 600.
-- **Puits (#668).** Part de chaque puits dans la monnaie détruite des jours mesurés : entretien des sites 41,6 %, taxe de marché 31,9 %, grands travaux 7,8 %, fêtes 7,7 %, droit de port 3,8 %, provisions 2,2 %, entretien des navires 2,2 %, rénovations 1,8 %, entretien des biens 0,9 %.
+- **Masse.** Une borne contre l'emballement : moins de +200 % sur les 30 jours mesurés, ce que ferait le seul revenu public sans aucun puits (+201 % mesuré à l'origine), et une création nette quotidienne des dix derniers jours d'au plus 110 % de celle des dix premiers.
+  Mesure historique de #283 et #668, avant les liturgies de #721 (21 novembre 2026) : 99 % de création nette, masse en hausse de 178 % (le revenu public créait environ 52 700 oboles par jour, les puits en détruisaient environ 6 600).
+  Mesure actuelle : voir « Calibrage des liturgies » plus bas (+16,9 %, 18 %).
+- **Puits (#668).** Part de chaque puits dans la monnaie détruite des jours mesurés, à quatre cités (run `ci` 46606162520, a5272e1) : liturgies 80,6 %, entretien des sites 8,3 %, taxe de marché 6,3 %, grands travaux 1,5 %, fêtes 1,3 %, droit de port 0,5 %, entretien des navires 0,5 %, rénovations 0,4 %, provisions 0,3 %, entretien des biens 0,2 %.
+  Mesure historique de #668, avant les liturgies : entretien des sites 41,6 %, taxe de marché 31,9 %, grands travaux 7,8 %, fêtes 7,7 %, droit de port 3,8 %, provisions 2,2 %, entretien des navires 2,2 %, rénovations 1,8 %, entretien des biens 0,9 %.
   Les achats de sites, de navires et de biens tombent dans la mise en route.
   La borne de −5 % à +25 % attendait les liturgies, que la feuille de route place en phase 3 (17).
   Le banc à douze cités la tient depuis #721 (« Calibrage des liturgies » plus bas).
@@ -696,7 +703,7 @@ Calibrage à quatre cités (#283), éprouvé par le banc à quatre cités (`apps
 Calibrage à douze cités (#712), éprouvé par le même banc avec `BALANCE_SCENARIO=twelve` (graine fixe, 10 jours de mise en route puis 30 mesurés), dans le workflow `balance-nightly` :
 
 - **Où et pourquoi.** Le banc à douze cités joue chaque nuit et à chaque envoi sur `main`, sans bloquer les demandes de fusion ; un échec y laisse un job rouge sur `main`.
-  Décision (#712) : il dure trop pour chaque demande de fusion (36,2 minutes en local, où le banc à quatre cités en dure 10,9, soit environ 17 minutes en `ci`), et le banc à quatre cités reste dans le job `balance` (celui à une cité, dans les tests d'intégration).
+  Décision (#712) : il dure trop pour chaque demande de fusion (à la date de #712, 20 novembre 2026 : 36,2 minutes en local, où le banc à quatre cités en dure 10,9, soit environ 17 minutes en `ci` ; à `main` a5272e1, 24,7 minutes à douze cités et 7,8 à quatre), et le banc à quatre cités reste dans le job `balance` (celui à une cité, dans les tests d'intégration).
   Le workflow joue aussi le test du simulateur (#284) sur ce scénario (10 minutes en local, sous sa limite de 30) ; la commande `simulate` le joue avec `BALANCE_SCENARIO=twelve`.
   Un simulateur en mémoire, sans base, a été écarté (#904, ADR 0012) : les règles du jeu n'ont qu'une source, la base et le moteur, et le temps du banc est dans les allers-retours à la base, pas dans le calcul.
   Le simulateur joue à la place sa référence et sa candidate en parallèle.
@@ -707,8 +714,12 @@ Calibrage à douze cités (#712), éprouvé par le même banc avec `BALANCE_SCEN
 - **Armateurs.** Dix-sept caboteurs de plus : trois pour chaque cité ravitaillée en blé et en pain, quatre pour Chalkeia, qu'aucune cité à blé ne borde, par une escale à Myrrhinè (4.6), où l'armateur ne vend ni n'achète rien.
   Un relais porte pour une autre cité ce qu'un second armateur y apporte (le sel d'Elaia pour Dikaia, par Delphis) : la demande de la cité de relais compte celle de la cité servie.
 - **Mesure.** Le coût du panier reste dans sa borne dans chaque cité, les besoins vitaux sont couverts à 98 % au moins chaque jour mesuré (98,6 % au dernier jour, les hippeis d'Agrotera), et aucun site ne s'arrête.
-  Les quatre premières cités gardent leurs mesures de #283 ; la population des douze croît de 1,4 % (Delphis) à 2,4 %.
-  Les marges des ateliers vont de 437 oboles (le chai) à 1 169 (le moulin), dans la borne de 421 à 1 685 : la médiane des dix-huit matières premières, toutes au terroir d'une cité, est de 842,5 oboles.
+  Les quatre premières cités n'ont plus les mesures de #283, mais s'en approchent : couverture minimale de 98,3 % à Kallistè et de 100 % dans les trois autres, population en hausse de 2,35 à 2,36 %.
+  La population des douze croît de 1,4 % (Delphis) à 2,4 %, 2,0 % à Chalkeia.
+  Couverture minimale par cité sur les 30 jours mesurés : 100 % à Elaia, Ampélos, Halos, Gamelia, Myrrhinè et Emporion, 99,9 % à Chalkeia, 99,7 % à Delphis et à Phrourion, 99,6 % à Dikaia, 98,3 % à Kallistè, 98,1 % à Agrotera.
+  Les marges des ateliers vont de 436 oboles (le chai) à 1 169 (le moulin), dans la borne de 421 à 1 685 : la médiane des dix-huit matières premières, toutes au terroir d'une cité, est de 842,5 oboles.
+  Par cité, toutes recettes confondues, elles vont de 160 oboles (le pain, à Dikaia et à Gamelia) à 1 618 (la farine, à Agrotera) ; à quatre cités, de 231 (le charbon, à Elaia) à 1 617 (la farine, à Elaia).
+  Mesure du run `balance-nightly` 46606162572 (`main` au commit a5272e1, 1er décembre 2026).
 - **Masse.** Elle croît de 16,6 % sur les 30 jours mesurés (1 982 501 à 2 311 729 oboles), sous la borne de 25 % de #721.
   La création nette quotidienne des dix derniers jours vaut 52 % de celle des dix premiers (14 428 contre 27 588 oboles par jour), sous la borne de 110 %.
 
@@ -739,13 +750,15 @@ Aucune ne s'est encore dissoute à la fin des bancs : leur stock, au prix de ré
 Inégalité des fortunes (#718) : le banc mesure chaque jour le Gini des fortunes de ses maisons, par cité et pour le monde, par `game.house_wealth`, et le rapporte au premier et au dernier jour mesurés, sans borne (journal du test et champ `gini` du fichier `BALANCE_REPORT`).
 Le simulateur le compare de même (groupe `gini`, `gini/<cité>/first` et `gini/<cité>/last`).
 Les mesures et les bornes des bancs ne changent pas : la mesure ne fait que lire.
-Les chiffres ci-dessous ont été mesurés avant les terroirs resserrés de #714, qui changent le banc à quatre cités : ils donnent un ordre de grandeur, pas une référence.
-À quatre cités, le Gini du monde passe de 2 305 à 3 966 points de base sur les 30 jours mesurés, de 870 à 1 215 à Kallistè et de 1 826 à 4 644 à Ampélos (10,5 minutes en local).
-À douze cités, il passe de 2 476 à 3 886 points dans le monde ; Phrourion reste la plus égale (de 531 à 862), Delphis et Chalkeia finissent au-delà de 6 000 points (de 2 840 à 6 221 et de 2 895 à 6 073) (38 minutes en local, dont une partie en parallèle d'un autre banc).
+Mesures des runs `ci` 46606162520 (quatre cités) et `balance-nightly` 46606162572 (douze cités), `main` au commit a5272e1, 1er décembre 2026, aux premier et dernier jours mesurés.
+À quatre cités, le Gini du monde passe de 1 275 à 2 386 points de base, de 1 178 à 2 593 à Kallistè et de 1 092 à 1 880 à Ampélos.
+À douze cités, il passe de 1 453 à 2 387 points dans le monde ; Emporion reste la plus égale (de 834 à 938), Phrourion finit la plus inégale (de 1 473 à 3 000), et aucune cité ne dépasse 3 000 points.
+Mesure historique de #718 (21 novembre 2026), avant #714, #721 et #1093, périmée : de 2 305 à 3 966 points à quatre cités, de 2 476 à 3 886 à douze, Delphis et Chalkeia au-delà de 6 000 points.
 
 Calibrage des liturgies (#721, 6.4) : le banc à douze cités tient de −5 % à +25 % de masse monétaire sur les 30 jours mesurés, borne écrite à la main dans `balance-world.bench.ts`.
 Le banc à quatre cités garde sa borne de moins de 200 % ; il joue la même configuration, et sa masse croît de 16,9 % (640 880 à 749 400 oboles) contre 167,1 % avant #721.
 Le banc à une cité joue les liturgies sans stratégie d'accomplissement : toutes ses maisons sont prélevées d'office, sa masse finale tombe à 1 837 291 oboles au lieu de 2 819 234 et `sink_liturgies` pèse 72,8 % de la monnaie détruite ; ses bornes tiennent, mais il ne couvre pas l'accomplissement.
+Ces trois chiffres du banc à une cité sont ceux de #721 (21 novembre 2026) : ce banc ne tourne que dans les tests d'intégration, avec une base, et n'a pas été remesuré.
 
 - **Configuration.** La configuration initiale désigne, à la première clôture de chaque saison, les dix maisons les plus riches de chaque cité dont la fortune liquide atteint 20 000 oboles (`housesPerCity`, `wealthFloor`).
   Le dû est 45 % de la fortune liquide (`dueShareBps`), entre 6 000 et 600 000 oboles, à régler en trois jours de jeu (`dueDays`).
@@ -805,7 +818,7 @@ Le banc à une cité joue les liturgies sans stratégie d'accomplissement : tout
   Celui d'Elaia vers Kallistè (123 oboles par jour avant #1058) a rejoint l'armateur de vin, qui porte son sel au retour.
   Un armateur du jeu réel qui ne porte qu'un bien rare doit lui adjoindre d'autres cargaisons, ce que le banc ne joue pas.
   Le banc de nuit à douze cités tient la même borne (run 46503719797, ci-dessus).
-- **Mesure à douze cités.** Masse du monde de 2 050 041 oboles au premier jour mesuré à 2 335 288 au dernier jour mesuré, soit +15,4 % ; avant, 6 695 725 oboles au dernier jour mesuré (+163,9 % dans la mesure de #717, qui n'avait pas le fonds de roulement des armateurs).
+- **Mesure à douze cités, historique de #721 (21 novembre 2026), remplacée par la mesure de `main` ci-dessous.** Masse du monde de 2 050 041 oboles au premier jour mesuré à 2 335 288 au dernier jour mesuré, soit +15,4 % ; avant, 6 695 725 oboles au dernier jour mesuré (+163,9 % dans la mesure de #717, qui n'avait pas le fonds de roulement des armateurs).
   Cette mesure comptait les 52 000 oboles de fonds de roulement des 26 armateurs, que le banc ne verse plus depuis #1026.
   Création nette quotidienne des dix derniers jours à 50 % de celle des dix premiers (14 061 contre 27 984 oboles par jour).
   Part de `sink_liturgies` dans la monnaie détruite des jours mesurés : 79,4 %, aucune avant.
@@ -814,6 +827,10 @@ Le banc à une cité joue les liturgies sans stratégie d'accomplissement : tout
   Coût du panier inchangé dans chaque cité, besoins vitaux couverts à 98,1 % au moins (comme avant : les hippeis d'Agrotera) et à 98,9 % à Chalkeia, pour une borne de 98 %, population de 14 833 à 15 167 habitants (15 167 au dernier jour avant), aucun site arrêté, marges des ateliers inchangées.
   Durée du banc : 37,9 minutes en local, pour une limite de 45.
   Le rapport du simulateur, configuration d'avant contre configuration d'après, est joint à la demande de fusion de #721.
+- **Mesure à douze cités sur `main`.** Run `balance-nightly` 46606162572, commit a5272e1, 1er décembre 2026, 40 jours dont 30 mesurés.
+  Liturgies : 149 accomplies (1 806 532 oboles) et 61 éludées, prélevées d'office (806 567 oboles), aucune en partie ; `sink_liturgies` pèse 80,1 % de la monnaie détruite.
+  Gini des fortunes du monde : de 1 453 à 2 387 points.
+  Couverture des besoins vitaux à 98,1 % au moins (Agrotera) ; coût du panier dans sa borne partout, aucun site arrêté, durée du banc de 24,7 minutes.
 - **Limite levée (#1093).** La fortune comptait les marchandises en mer au prix observé de leur cité d'arrivée : un départ juste avant la désignation vers une cité sans prix observé les faisait disparaître de la fortune.
   Depuis #1093, la désignation et le dû se règlent sur la fortune liquide (6.4), où ni stocks ni cargaisons ne comptent.
 - **Limite connue (prélèvement non couvert).** En vraie partie, rien ne retient une maison de dépenser le dû d'une liturgie qu'elle élude : le prélèvement d'office, joué à la clôture avant l'entretien, peut alors vider sa trésorerie.
