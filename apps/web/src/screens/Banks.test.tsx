@@ -19,6 +19,7 @@ vi.mock('../data', () => ({
   useClockRules: () => ({ rules: null }),
 }));
 vi.mock('../AgoraNav', () => ({ AgoraNav: () => null }));
+vi.mock('../supabase', () => ({ supabase: {} }));
 const { BanksScreen } = await import('./Banks');
 
 const bank = (extra = {}) => ({

@@ -1,0 +1,206 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import i18next from 'i18next';
+import { I18nextProvider, initReactI18next } from 'react-i18next';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BankRules, MyBank } from '../banks';
+import { HouseProvider } from '../house';
+import fr from '../locales/fr.json';
+
+// Feuille d'offre de prêt (#733) : maisons lues par une base simulée, commande espionnée.
+const db = vi.hoisted(() => ({
+  houses: [] as { id: string; name: string }[],
+  npcs: [] as string[],
+}));
+const api = vi.hoisted(() => ({ offerBankLoan: vi.fn() }));
+vi.mock('../api', () => api);
+vi.mock('../supabase', () => ({
+  supabase: {
+    from: (view: string) => ({
+      select: () => ({
+        ilike: (_column: string, name: string) => ({
+          limit: () =>
+            Promise.resolve({
+              data: db.houses.filter((row) => row.name.toLowerCase() === name.toLowerCase()),
+              error: null,
+            }),
+        }),
+        eq: (_column: string, id: string) => ({
+          limit: () =>
+            Promise.resolve({
+              data: view === 'npc_houses' ? db.npcs.filter((npc) => npc === id) : [],
+              error: null,
+            }),
+        }),
+      }),
+    }),
+  },
+}));
+const { BankOfferSheet } = await import('./BankOfferSheet');
+
+const RULES: BankRules = {
+  charterFee: 600,
+  minCapital: 6000,
+  reserveRatioBps: 2000,
+  depositRate: { min: 100, max: 500 },
+  loanRate: { min: 400, max: 1500 },
+};
+const BANK: MyBank = {
+  id: 'b1',
+  name: 'Trapeza',
+  depositRateBps: 100,
+  loanRateBps: 800,
+  vault: 7200,
+  requiredReserve: 6000,
+  deposits: 1200,
+  depositors: 2,
+  loans: 0,
+};
+const callbacks = {
+  onClose: vi.fn(),
+  onDone: vi.fn((_message: string) => Promise.resolve()),
+  onRefused: vi.fn(() => Promise.resolve()),
+};
+const plain = (node: HTMLElement | null) => node?.textContent?.replace(/\p{Zs}/gu, ' ');
+
+async function show(bank: MyBank = BANK) {
+  const instance = i18next.createInstance();
+  await instance.use(initReactI18next).init({
+    resources: { fr: { translation: fr } },
+    lng: 'fr',
+    interpolation: { escapeValue: false },
+  });
+  const house = {
+    id: 'h1',
+    name: 'Test',
+    cityId: 'c1',
+    accessToken: 'jeton',
+    cityName: 'Kallistè',
+  };
+  render(
+    <I18nextProvider i18n={instance}>
+      <HouseProvider
+        value={{
+          ...house,
+          cityNames: { c1: 'Kallistè', c2: 'Théra' },
+          citizenshipStatus: 'citizen',
+        }}
+      >
+        <BankOfferSheet bank={bank} rules={RULES} {...callbacks} />
+      </HouseProvider>
+    </I18nextProvider>,
+  );
+  return within(screen.getByRole('dialog', { name: 'Offrir un prêt' }));
+}
+const next = () => fireEvent.click(screen.getByRole('button', { name: 'Continuer' }));
+const typeName = (sheet: ReturnType<typeof within>, name: string) =>
+  fireEvent.change(sheet.getByLabelText('Nom de la maison emprunteuse'), {
+    target: { value: name },
+  });
+
+beforeEach(() => {
+  api.offerBankLoan.mockReset();
+  Object.values(callbacks).forEach((fn) => fn.mockClear());
+  db.houses = [
+    { id: 'h2', name: 'Alpha' },
+    { id: 'h1', name: 'Test' },
+    { id: 'h3', name: 'Pnj' },
+  ];
+  db.npcs = ['h3'];
+});
+afterEach(cleanup);
+
+describe('feuille d’offre de prêt (#733)', () => {
+  it('trouve l’emprunteur par son nom, hors sa maison et les maisons de PNJ', async () => {
+    const sheet = await show();
+    const forward = sheet.getByRole('button', { name: 'Continuer' }) as HTMLButtonElement;
+    expect(forward.disabled).toBe(true);
+    typeName(sheet, 'Test');
+    await waitFor(() => expect(sheet.getByText(/ne prête pas à sa propre maison/)).toBeTruthy());
+    expect(forward.disabled).toBe(true);
+    typeName(sheet, 'Pnj');
+    await waitFor(() =>
+      expect(sheet.getByText('Aucune maison de joueur ne porte ce nom.')).toBeTruthy(),
+    );
+    typeName(sheet, 'alpha');
+    await waitFor(() => expect(sheet.getByText('Maison trouvée : Alpha.')).toBeTruthy());
+    expect(forward.disabled).toBe(false);
+  });
+
+  it('borne le principal par ce que le coffre prête au-delà de la réserve, et chiffre l’intérêt', async () => {
+    const sheet = await show();
+    typeName(sheet, 'Alpha');
+    await waitFor(() => expect(sheet.getByText('Maison trouvée : Alpha.')).toBeTruthy());
+    next();
+    expect(sheet.getByText(/^De 1 à 1\s200 oboles : ce que le coffre prête/)).toBeTruthy();
+    fireEvent.change(sheet.getByLabelText(/^Principal offert/), { target: { value: '1201' } });
+    expect((sheet.getByRole('button', { name: 'Continuer' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    fireEvent.change(sheet.getByLabelText(/^Principal offert/), { target: { value: '600' } });
+    // 600 × 8 % × 30 j ÷ 365 = 3,9 : quatre oboles, comptées au-dessus.
+    expect(plain(sheet.getByText(/^Intérêts de /))).toContain('Intérêts de 4 oboles');
+    fireEvent.change(sheet.getByLabelText(/^Taux annuel/), { target: { value: '2000' } });
+    expect((sheet.getByRole('button', { name: 'Continuer' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it('envoie l’offre au taux, à la durée et à la garantie choisis', async () => {
+    api.offerBankLoan.mockResolvedValue({ ok: true, replayed: false, data: {} });
+    const sheet = await show();
+    typeName(sheet, 'Alpha');
+    await waitFor(() => expect(sheet.getByText('Maison trouvée : Alpha.')).toBeTruthy());
+    next();
+    fireEvent.change(sheet.getByLabelText(/^Principal offert/), { target: { value: '600' } });
+    next();
+    fireEvent.change(sheet.getByLabelText('Cité du stock'), { target: { value: 'c2' } });
+    fireEvent.change(sheet.getByLabelText('Bien'), { target: { value: 'olives' } });
+    fireEvent.change(sheet.getByLabelText('Quantité'), { target: { value: '40' } });
+    next();
+    expect(plain(sheet.getByText('Garantie', { selector: 'dt' }).closest('div'))).toContain(
+      '40 Olives à Théra',
+    );
+    fireEvent.click(sheet.getByRole('button', { name: 'Offrir 100 drachmes' }));
+    await waitFor(() =>
+      expect(api.offerBankLoan).toHaveBeenCalledWith(
+        {
+          borrowerHouseId: 'h2',
+          principal: 600,
+          rateBps: 800,
+          termDays: 30,
+          collateral: { kind: 'stock', cityId: 'c2', goodId: 'olives', quantity: 40 },
+        },
+        'jeton',
+        expect.any(String),
+      ),
+    );
+    await waitFor(() => expect(callbacks.onDone).toHaveBeenCalled());
+  });
+
+  it('dit un taux refusé, feuille ouverte, et l’absence de principal prêtable', async () => {
+    api.offerBankLoan.mockResolvedValue({
+      ok: false,
+      error: { code: 'RATE_OUT_OF_BOUNDS', message: 'x' },
+    });
+    const sheet = await show();
+    typeName(sheet, 'Alpha');
+    await waitFor(() => expect(sheet.getByText('Maison trouvée : Alpha.')).toBeTruthy());
+    next();
+    fireEvent.change(sheet.getByLabelText(/^Principal offert/), { target: { value: '100' } });
+    next();
+    fireEvent.change(sheet.getByLabelText('Quantité'), { target: { value: '5' } });
+    next();
+    fireEvent.click(sheet.getByRole('button', { name: /^Offrir/ }));
+    await waitFor(() =>
+      expect(sheet.getByRole('alert').textContent).toContain('hors des bornes du monde'),
+    );
+    expect(callbacks.onDone).not.toHaveBeenCalled();
+    cleanup();
+    const dry = await show({ ...BANK, vault: 6000 });
+    typeName(dry, 'Alpha');
+    await waitFor(() => expect(dry.getByText('Maison trouvée : Alpha.')).toBeTruthy());
+    next();
+    expect(dry.getByText(/ne peut rien prêter pour l'instant/)).toBeTruthy();
+  });
+});
