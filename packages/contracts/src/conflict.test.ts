@@ -4,6 +4,7 @@ import {
   cityProposeDecreeInputSchema,
   decreeSpendingOboles,
 } from './decree';
+import { conflictContributeInputSchema } from './conflict';
 import { domainEventSchema } from './events';
 
 const CITY = '01900000-0000-7000-8000-000000000101';
@@ -144,5 +145,71 @@ describe('décrets de conflit (6.5 ; #741)', () => {
     expect(ended({ outcome: 'expired' })).toBe(false);
     expect(ended({ decreeId: null })).toBe(false);
     expect(ended({ outcome: 'victory' })).toBe(false);
+  });
+});
+
+describe('contributions et résolution des conflits (6.5 ; #742)', () => {
+  const GALLEY = '01900000-0000-7000-8000-0000000000f1';
+  const contribute = (input: object) =>
+    conflictContributeInputSchema.safeParse({
+      conflictId: CONFLICT,
+      oboles: 0,
+      supplies: [],
+      galleyShipIds: [],
+      expectedValueOboles: 10,
+      ...input,
+    }).success;
+
+  it('une contribution donne des oboles, des vivres ou des galères, chacun une fois', () => {
+    expect(contribute({ oboles: 10 })).toBe(true);
+    expect(contribute({ supplies: [{ goodId: 'wheat', quantity: 2 }] })).toBe(true);
+    expect(contribute({ galleyShipIds: [GALLEY] })).toBe(true);
+    expect(contribute({})).toBe(false);
+    expect(contribute({ oboles: -1 })).toBe(false);
+    expect(contribute({ oboles: 1.5 })).toBe(false);
+    const wheat = { goodId: 'wheat', quantity: 2 };
+    expect(contribute({ supplies: [wheat, { ...wheat, quantity: 3 }] })).toBe(false);
+    expect(contribute({ supplies: [{ goodId: 'wheat', quantity: 0 }] })).toBe(false);
+    expect(contribute({ galleyShipIds: [GALLEY, GALLEY.toUpperCase()] })).toBe(false);
+    expect(contribute({ oboles: 1, mercenaries: 3 })).toBe(false);
+  });
+
+  it('événements : une contribution vaut quelque chose ; un tribut ne crée pas de monnaie', () => {
+    const contributed = {
+      contributionId: DECREE,
+      conflictId: CONFLICT,
+      houseId: OTHER,
+      cityId: CITY,
+      side: 'declarer',
+      oboles: 5,
+      supplies: [],
+      galleyShipIds: [],
+      valueOboles: 5,
+    };
+    expect(event('ConflictContributed', contributed)).toBe(true);
+    expect(event('ConflictContributed', { ...contributed, valueOboles: 0 })).toBe(false);
+    const resolved = (extra: object) =>
+      event('ConflictResolved', {
+        conflictId: CONFLICT,
+        outcome: 'expired',
+        resolvedDay: 12,
+        declarerScore: 30,
+        targetScore: 20,
+        winner: 'declarer',
+        tributeOboles: 9,
+        paid: [{ cityId: OTHER, oboles: 9 }],
+        received: [
+          { cityId: CITY, oboles: 5 },
+          { cityId: ALLY, oboles: 4 },
+        ],
+        ...extra,
+      });
+    expect(resolved({})).toBe(true);
+    expect(resolved({ received: [{ cityId: CITY, oboles: 10 }] })).toBe(false);
+    expect(resolved({ paid: [{ cityId: OTHER, oboles: 8 }] })).toBe(false);
+    const none = { tributeOboles: 0, paid: [], received: [] };
+    expect(resolved({ winner: null, ...none })).toBe(true);
+    expect(resolved({ winner: null })).toBe(false);
+    expect(resolved({ outcome: 'peace', winner: null, ...none })).toBe(true);
   });
 });

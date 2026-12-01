@@ -89,3 +89,130 @@ export const conflictEndedSchema = z.strictObject({
     path: ['decreeId'],
   }),
 });
+
+const goodId = z.string().regex(/^[a-z][a-z0-9_]{1,31}$/);
+const supply = z.strictObject({ goodId, quantity: z.number().int().positive().max(1_000_000) });
+const oboles = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+
+/**
+ * Commande `conflict.contribute` (6.5, #742) : une maison citoyenne d'une cité d'un camp d'un conflit en cours y
+ * contribue en oboles (mercenaires, détruites), en vivres de son stock libre dans sa cité (détruits) et en galères à quai
+ * (engagées jusqu'à la fin du conflit). La valeur vue fait foi : une autre valeur en vigueur est refusée.
+ */
+export const conflictContributeInputSchema = z
+  .strictObject({
+    conflictId: z.uuid(),
+    oboles: z.number().int().min(0).max(1_000_000_000_000),
+    /** Vivres, dans un ordre quelconque, chaque bien une fois. */
+    supplies: z
+      .array(supply)
+      .max(20)
+      .refine((rows) => new Set(rows.map((row) => row.goodId)).size === rows.length, {
+        message: 'each good is listed once',
+      }),
+    /** Galères de la maison, chacune une fois. */
+    galleyShipIds: z
+      .array(z.uuid())
+      .max(20)
+      .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length, {
+        message: 'each galley is listed once',
+      }),
+    /** Valeur que le joueur a vue : une autre valeur en vigueur est refusée (`VALUE_CHANGED`), rien n'est versé. */
+    expectedValueOboles: oboles,
+  })
+  .refine(
+    (input) => input.oboles > 0 || input.supplies.length > 0 || input.galleyShipIds.length > 0,
+    { message: 'a contribution gives oboles, supplies or galleys', path: ['oboles'] },
+  );
+export type ConflictContributeInput = z.infer<typeof conflictContributeInputSchema>;
+
+export const conflictContributeOutputSchema = z.object({
+  contributionId: z.uuid(),
+  conflictId: z.uuid(),
+  side: z.enum(CONFLICT_SIDES),
+  oboles,
+  /** Vivres versés, dans l'ordre des identifiants. */
+  supplies: z.array(supply),
+  /** Galères engagées, dans l'ordre des identifiants. */
+  galleyShipIds: z.array(z.uuid()),
+  valueOboles: oboles,
+});
+export type ConflictContributeOutput = z.infer<typeof conflictContributeOutputSchema>;
+
+export const CONFLICT_CONTRIBUTE_ERROR_CODES = [
+  'HOUSE_NOT_FOUND',
+  /** La configuration en vigueur n'ouvre aucune contribution (section `conflicts` absente). */
+  'CONTRIBUTIONS_CLOSED',
+  /** Conflit inconnu du monde de la maison, ou fini. */
+  'CONFLICT_NOT_FOUND',
+  /** La maison n'est pas citoyenne de sa cité (métèque) : seule une maison citoyenne contribue. */
+  'NOT_CITIZEN',
+  /** La cité de la maison n'est dans aucun camp du conflit. */
+  'NOT_IN_CONFLICT',
+  /** Un bien n'est pas un vivre de la configuration en vigueur. */
+  'GOOD_NOT_SUPPLY',
+  /** Navire inconnu, ou d'une autre maison : indiscernables. */
+  'SHIP_NOT_FOUND',
+  /** Le navire n'est pas une galère : sa classe porte une cargaison, ou n'est plus en service. */
+  'SHIP_NOT_GALLEY',
+  /** La galère est en mer ou désarmée. */
+  'SHIP_NOT_READY',
+  /** La galère est déjà engagée dans un conflit en cours. */
+  'SHIP_ENGAGED',
+  /** La valeur en vigueur n'est pas celle que le client a envoyée : rien n'est versé. */
+  'VALUE_CHANGED',
+  /** La valeur de la contribution, ou le score de son camp, dépasserait le plus grand entier sûr : rien n'est versé. */
+  'CONTRIBUTION_TOO_LARGE',
+  'INSUFFICIENT_FUNDS',
+  /** Le stock libre de la maison dans sa cité, hors réservations des ventes, ne couvre pas les vivres. */
+  'INSUFFICIENT_STOCK',
+] as const;
+export type ConflictContributeErrorCode = (typeof CONFLICT_CONTRIBUTE_ERROR_CODES)[number];
+
+/** Une contribution : sa maison, sa cité et son camp, ce qu'elle donne et sa valeur au score de son camp. */
+export const conflictContributedSchema = z.strictObject({
+  type: z.literal('ConflictContributed'),
+  payload: z.strictObject({
+    contributionId: z.uuid(),
+    conflictId: z.uuid(),
+    houseId: z.uuid(),
+    cityId: z.uuid(),
+    side: z.enum(CONFLICT_SIDES),
+    oboles,
+    supplies: z.array(supply),
+    galleyShipIds: z.array(z.uuid()),
+    valueOboles: oboles.refine((value) => value > 0, 'a contribution is worth something'),
+  }),
+});
+
+const share = z.strictObject({ cityId: z.uuid(), oboles: oboles.refine((value) => value > 0) });
+/**
+ * Résolution d'un conflit fini (6.5, #742) : le score de chaque camp, le vainqueur (aucun à égalité ni après une paix),
+ * le tribut versé par chaque cité vaincue et reçu par chaque cité victorieuse, du même total, et le nombre de maisons
+ * créditées de Timè.
+ */
+export const conflictResolvedSchema = z.strictObject({
+  type: z.literal('ConflictResolved'),
+  payload: z
+    .strictObject({
+      conflictId: z.uuid(),
+      outcome: z.enum(CONFLICT_OUTCOMES),
+      resolvedDay: z.number().int().nonnegative(),
+      declarerScore: oboles,
+      targetScore: oboles,
+      winner: z.enum(CONFLICT_SIDES).nullable(),
+      tributeOboles: oboles,
+      paid: z.array(share),
+      received: z.array(share),
+    })
+    .refine((r) => r.winner !== null || r.tributeOboles === 0, {
+      message: 'only a winner levies a tribute',
+      path: ['tributeOboles'],
+    })
+    .refine(
+      (r) =>
+        r.paid.reduce((sum, s) => sum + s.oboles, 0) === r.tributeOboles &&
+        r.received.reduce((sum, s) => sum + s.oboles, 0) === r.tributeOboles,
+      { message: 'a tribute creates no money', path: ['received'] },
+    ),
+});
