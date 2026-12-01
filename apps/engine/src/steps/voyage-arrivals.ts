@@ -19,6 +19,9 @@ const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * Navire perdu à Némésis (7.2, #735) : un voyage que la clôture a condamné ne tire pas sa perte ; toute sa cargaison
  * passe de `in_transit` à l'extrémité `nemesis`, rattachée au présage, et le navire accoste à vide, sans
  * `CargoLostAtSea` (l'événement `NemesisStruck` de la clôture l'a dit).
+ * Convoi (#740) : chaque galère d'escorte a son voyage, à la même échéance que le voyage escorté, sans cargaison ni
+ * risque ; il arrive comme un navire sur lest, au même tick. La base refuse un convoi arrivé en partie (contrôle
+ * différé) : un voyage du convoi verrouillé ailleurs ferait échouer le tick, repris au passage suivant.
  * Tous sont déchargés dans la seule transaction du tick : une erreur sur l'un d'eux fait échouer tout le tick
  * du monde, demande des PNJ comprise (échec à la télémétrie, compté par la Vigie, tick repris au passage
  * suivant).

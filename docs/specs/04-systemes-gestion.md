@@ -578,6 +578,11 @@ Galère d'escorte et escorte, dans la phase 3 (#740) :
   Décision : un convoi a un seul navire de commerce, le navire escorté ; deux navires de commerce qui partent ensemble ont chacun leurs galères.
 - Une cargaison sur un navire de capacité nulle est refusée par la commande (`CARGO_OVER_CAPACITY`, comme toute cargaison au-delà de la capacité).
   Décision : la base, qui ne lit pas la configuration, ne la refuse que pour une escorte (`an escort carries no cargo`) ; une galère seule, sur lest, n'est tenue que par la commande.
+- À l'arrivée, chaque galère accoste avec le navire escorté, au même tick, comme un navire sur lest, que sa cargaison soit déchargée ou perdue : `VoyageArrived` est émis pour chaque voyage du convoi.
+  La base refuse un convoi arrivé en partie : un voyage du convoi verrouillé ailleurs ferait échouer le tick, repris au passage suivant.
+- Une galère s'achète par `ship.acquire` et s'entretient à la clôture comme les autres navires : au tarif de sa classe, désarmée faute de trésorerie, réarmée par une clôture qui la paie.
+- Hors périmètre de #740 : l'escorte vendue à une autre maison (fret d'escorte) et le combat.
+  Décision : la feuille de départ ne propose pas encore d'escorte ; sans classe de galère dans la configuration initiale, aucune maison n'en possède avant « P62 », qui l'ajoutera avec elle.
 
 ## 4.7 Le savoir
 

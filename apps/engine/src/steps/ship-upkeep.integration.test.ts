@@ -21,7 +21,7 @@ const owner = createDb(DATABASE_URL);
 /** La configuration initiale, à paramètres économiques neutres : chaque essai règle le tarif qu'il éprouve (#668). */
 const initial = neutralEconomy(INITIAL_CONFIG as GameConfig);
 const clock = { tickMinutes: 10, dailyCloseHour: 4, timezone: 'Europe/Paris', seasonDays: 7 };
-/** Champ : ⌈30 × 1,25⌉ = 38 par jour. Caboteur 25, navire rond 40. */
+/** Champ : ⌈30 × 1,25⌉ = 38 par jour. Caboteur 25, navire rond 40, galère d'escorte 12 (#740). */
 const [COASTER, ROUND] = [25, 40];
 const sites = {
   ...initial.sites,
@@ -30,7 +30,7 @@ const sites = {
     dailyOboles: { ...initial.sites.upkeep.dailyOboles, field: 30 },
   },
 };
-const upkeepOf = { coaster: COASTER, round_ship: ROUND } as Record<string, number>;
+const upkeepOf = { coaster: COASTER, round_ship: ROUND, galley: 12 } as Record<string, number>;
 const ships = (classes = initial.ships.classes) => ({
   ...initial.ships,
   classes: classes.map((row) => ({ ...row, dailyUpkeepOboles: upkeepOf[row.id] ?? 0 })),
@@ -208,6 +208,49 @@ describe('entretien des navires à la clôture quotidienne', () => {
           rearmed: [round, coaster],
         },
       ],
+    ]);
+  });
+
+  it('une galère d’escorte (#740) s’entretient comme les autres navires : payée, ou désarmée faute de trésorerie', async () => {
+    const galley = { id: 'galley', capacityUnits: 0, speedBps: 8_000, purchaseCostOboles: 100 };
+    // Entretien 12 : `ships` le règle par classe.
+    const withGalley = configWith({
+      ships: ships([
+        ...initial.ships.classes,
+        { ...galley, dailyUpkeepOboles: 0, lossRiskReductionBps: 5_000 },
+      ]),
+    });
+    // 30 : caboteur 25 (reste 5), galère 12 impayée, désarmée ; puis 37 de plus : la galère est réarmée.
+    const house = await newHouse(30, ['coaster', 'galley']);
+    const [coaster, rowed] = house.shipIds;
+    await close(house.worldId, TODAY - 1, withGalley);
+    expect([await balances(house), await laidUp(house)]).toEqual([
+      [5, 0, 25],
+      [false, true],
+    ]);
+    await sql`with entry as (insert into game.ledger_entries (world_id, kind) values (${house.worldId}, 'test.seed') returning id)
+      insert into game.ledger_lines (entry_id, account_id, amount)
+      select entry.id, a.id, case when a.kind = 'house' then 32 else -32 end from entry, game.accounts a
+      where a.world_id = ${house.worldId} and ((a.kind = 'house' and a.house_id = ${house.houseId}) or a.system_key = 'faucet_starting_grant')`.execute(
+      owner,
+    );
+    await close(house.worldId, TODAY, withGalley);
+    expect([await balances(house), await laidUp(house)]).toEqual([
+      [0, 0, 62],
+      [false, false],
+    ]);
+    expect((await shipsSettled(house))[1]).toEqual([
+      37,
+      {
+        upkeepOboles: 37,
+        paid: [
+          { shipId: coaster, oboles: COASTER },
+          { shipId: rowed, oboles: 12 },
+        ],
+        unpaid: [],
+        laidUp: [],
+        rearmed: [rowed],
+      },
     ]);
   });
 
