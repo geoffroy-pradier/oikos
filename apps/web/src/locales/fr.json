@@ -1777,6 +1777,25 @@
     "cast": "Inscrire un nom",
     "counting": "Le vote est clos. Il sera dépouillé à la prochaine clôture quotidienne."
   },
+  "banks": {
+    "title": "Banques",
+    "intro": "Les banques de joueurs de chaque cité, avec les taux qu'elles affichent. Les montants sont en drachmes et oboles.",
+    "nav": {
+      "label": "Sections de l'agora",
+      "markets": "Marchés",
+      "banks": "Banques"
+    },
+    "perYear": "{{rate}} l'an",
+    "list": {
+      "title": "Banques du monde",
+      "empty": "Aucune banque n'est fondée dans ce monde.",
+      "yours": "Votre banque",
+      "depositRate": "Taux de dépôt",
+      "loanRate": "Taux de prêt",
+      "balance": "Votre dépôt",
+      "ownNote": "C'est la banque de votre maison : vous y versez du capital, vous n'y déposez pas."
+    }
+  },
   "finances": {
     "title": "Finances",
     "intro": "Vos dettes en cours et le Trésor du temple. Les montants sont en drachmes et oboles.",

@@ -36,6 +36,7 @@ vi.mock('../data', () => ({
     return { rows: state.seen.get(view), failed: false, reload };
   },
 }));
+vi.mock('../AgoraNav', () => ({ AgoraNav: () => null }));
 vi.mock('./PriceHistory', () => ({
   usePriceHistory: (cityId: string) => ({ cityId }),
   PriceQuote: () => null,

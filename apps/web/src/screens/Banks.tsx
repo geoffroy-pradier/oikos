@@ -1,0 +1,109 @@
+import { Badge, Card, Coins, EmptyState, Landmark, Percent, StatCard } from '@oikos/ui';
+import { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AgoraNav } from '../AgoraNav';
+import { BANK_COLUMNS, DEPOSIT_COLUMNS, parseBanks, parseDeposits, type Bank } from '../banks';
+import { useRows } from '../data';
+import { useHouse } from '../house';
+import { useMoney } from '../money';
+import { ScreenHeader } from '../ScreenHeader';
+import { LoadProblem, Loading } from './LoadProblem';
+import { SectionTitle } from './SectionTitle';
+
+/**
+ * Banques de l'agora (5.4, 10) : les banques de joueurs de chaque cité avec les taux qu'elles affichent, le dépôt de la
+ * maison dans chacune. Une lecture en échec ou illisible est annoncée et se réessaie : jamais prise pour « aucune
+ * banque ». L'API fait foi.
+ */
+export function BanksScreen() {
+  const { t, i18n } = useTranslation();
+  const house = useHouse();
+  const money = useMoney();
+  const title = useRef<HTMLHeadingElement>(null);
+  const mine = { house_id: house.id };
+  const bankRows = useRows<unknown>('banks', BANK_COLUMNS, 'name');
+  const depositRows = useRows<unknown>('my_deposits', DEPOSIT_COLUMNS, 'created_at', mine);
+  const banks = bankRows.rows === null ? null : parseBanks(bankRows.rows);
+  const deposits = depositRows.rows === null ? null : parseDeposits(depositRows.rows);
+  const loading = [bankRows, depositRows].some((read) => read.rows === null && !read.failed);
+  const failed =
+    bankRows.failed || depositRows.failed || (!loading && (banks === null || deposits === null));
+  const reload = () => Promise.all([bankRows, depositRows].map((read) => read.reload()));
+  const percent = new Intl.NumberFormat(i18n.language, {
+    style: 'percent',
+    maximumFractionDigits: 2,
+  });
+  const cityIds = [...new Set((banks ?? []).map((bank) => bank.cityId))].sort((a, b) =>
+    (house.cityNames[a] ?? a).localeCompare(house.cityNames[b] ?? b, i18n.language),
+  );
+  const card = (bank: Bank) => {
+    const balance = deposits?.get(bank.id) ?? 0;
+    const own = bank.houseId === house.id;
+    return (
+      <li
+        key={bank.id}
+        data-bank={bank.id}
+        className="flex flex-col gap-3 rounded-xl border border-border-subtle p-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="flex items-center gap-2 font-semibold">
+            <Landmark aria-hidden="true" className="size-5 text-accent" />
+            {bank.name}
+          </h4>
+          {own && <Badge tone="primary">{t('banks.list.yours')}</Badge>}
+        </div>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <StatCard
+            definition
+            label={t('banks.list.depositRate')}
+            value={t('banks.perYear', { rate: percent.format(bank.depositRateBps / 10_000) })}
+            icon={<Percent />}
+          />
+          <StatCard
+            definition
+            label={t('banks.list.loanRate')}
+            value={t('banks.perYear', { rate: percent.format(bank.loanRateBps / 10_000) })}
+            icon={<Percent />}
+          />
+          {!own && (
+            <StatCard
+              definition
+              label={t('banks.list.balance')}
+              value={money(balance)}
+              icon={<Coins />}
+            />
+          )}
+        </dl>
+        {own && <p className="text-sm text-muted-foreground">{t('banks.list.ownNote')}</p>}
+      </li>
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-4 [overflow-wrap:anywhere]">
+      <ScreenHeader title={t('banks.title')} />
+      <AgoraNav />
+      <p className="text-muted-foreground">{t('banks.intro')}</p>
+      <Card className="flex flex-col gap-4">
+        <SectionTitle ref={title} tabIndex={-1} icon={<Landmark />}>
+          {t('banks.list.title')}
+        </SectionTitle>
+        {loading && <Loading />}
+        {failed && <LoadProblem heading={title} onRetry={reload} />}
+        {!loading && !failed && banks?.length === 0 && (
+          <EmptyState compact illustration="noEvent" title={t('banks.list.empty')} />
+        )}
+        {!failed &&
+          banks &&
+          cityIds.map((cityId) => (
+            <section key={cityId} className="flex flex-col gap-3">
+              <h3 className="font-semibold">{house.cityNames[cityId] ?? cityId}</h3>
+              <ul className="flex flex-col gap-3">
+                {banks.filter((bank) => bank.cityId === cityId).map(card)}
+              </ul>
+            </section>
+          ))}
+      </Card>
+    </div>
+  );
+}

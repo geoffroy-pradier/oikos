@@ -1777,6 +1777,25 @@
     "cast": "Write a name",
     "counting": "Voting is closed. It will be counted at the next daily close."
   },
+  "banks": {
+    "title": "Banks",
+    "intro": "The player banks of each city, with the rates they display. Amounts are in drachmas and obols.",
+    "nav": {
+      "label": "Agora sections",
+      "markets": "Markets",
+      "banks": "Banks"
+    },
+    "perYear": "{{rate}} a year",
+    "list": {
+      "title": "Banks of the world",
+      "empty": "No bank is founded in this world.",
+      "yours": "Your bank",
+      "depositRate": "Deposit rate",
+      "loanRate": "Loan rate",
+      "balance": "Your deposit",
+      "ownNote": "This is your house's bank: you pay capital into it, you do not deposit."
+    }
+  },
   "finances": {
     "title": "Finances",
     "intro": "Your current debts and the Temple Treasury. Amounts are in drachmas and obols.",

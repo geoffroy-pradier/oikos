@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
 import { AccountsScreen } from './screens/Accounts';
 import { AgoraScreen } from './screens/Agora';
+import { BanksScreen } from './screens/Banks';
 import { CityScreen } from './screens/City';
 import { FinancesScreen } from './screens/Finances';
 import { HomeScreen } from './screens/Home';
@@ -33,6 +34,7 @@ const routeTree = rootRoute.addChildren([
   route('/carte', MapScreen),
   route('/carte/navire/$shipId', ShipScreen),
   route('/agora', AgoraScreen),
+  route('/agora/banques', BanksScreen),
   route('/cite', CityScreen),
   route('/cite/temple', TempleScreen),
   // Liturgie de la maison (6.4), ouverte depuis l'alerte du tableau de bord et l'onglet Cité.
