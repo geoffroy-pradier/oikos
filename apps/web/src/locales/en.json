@@ -2259,7 +2259,8 @@
     },
     "gone": "This merchant has left the port: the sheet is closed, nothing was traded.",
     "dialogue": {
-      "title": "Write to the merchant",
+      "open": "Write to the merchant",
+      "title": "Dialogue with the merchant",
       "aiNote": "An AI reads your message and lends its voice to the merchant, but it decides no price: the price and quantity are the ones you write, with their unit. Nothing is concluded until you send the proposal.",
       "label": "Your message",
       "hint": "Write the quantity and the price per unit, with the currency unit (obol or drachma). Example: \"I sell you 10 jars at 3 drachmas each.\"",

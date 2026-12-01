@@ -11,6 +11,11 @@ import type { MerchantOffer } from '../merchants';
 // Feuille de négociation (#747) : commande espionnée, rendue seule.
 const api = vi.hoisted(() => ({ counterMerchant: vi.fn() }));
 vi.mock('../api', () => api);
+// Dialogue de l'offre (lu par `MerchantDialogue`) : une réponse du marchand, avec sa proposition lue.
+const dialogues = vi.hoisted(() => ({ rows: [] as unknown[] }));
+vi.mock('../data', () => ({
+  useRows: () => ({ rows: dialogues.rows, failed: false, reload: () => Promise.resolve([]) }),
+}));
 const { MerchantNegotiateSheet } = await import('./MerchantNegotiateSheet');
 
 const OFFER = '01900000-0000-7000-8000-0000000000a1';
@@ -85,6 +90,7 @@ async function propose(sheet: ReturnType<typeof within>, quantity: string, price
 
 beforeEach(() => {
   api.counterMerchant.mockReset();
+  dialogues.rows = [];
   api.counterMerchant.mockResolvedValue(answer());
   for (const fn of Object.values(callbacks)) fn.mockClear();
 });
@@ -158,7 +164,9 @@ describe('feuille de négociation avec un marchand (#747)', () => {
     const sheet = await show();
     await propose(sheet, '10', '20');
     await waitFor(() =>
-      expect(sheet.getByRole('alert').textContent).toContain('ne négocie plus cette offre'),
+      expect(sheet.getAllByRole('alert').map((alert) => alert.textContent)).toContainEqual(
+        expect.stringContaining('ne négocie plus cette offre'),
+      ),
     );
     expect(callbacks.onRefused).toHaveBeenCalled();
     expect(sheet.getByRole('button', { name: /^Proposer/ })).toBeTruthy();
@@ -182,5 +190,29 @@ describe('feuille de négociation avec un marchand (#747)', () => {
     cleanup();
     sheet = await show({ offer: offer({ side: 'sell' }), treasury: 0 });
     expect(sheet.getByText(/^Votre trésorerie ne couvre pas une unité/)).toBeTruthy();
+  });
+
+  it('reprend dans le formulaire la proposition lue dans un message, avec son total avant l’envoi', async () => {
+    dialogues.rows = [
+      {
+        id: 'd1',
+        offer_id: OFFER,
+        status: 'answered',
+        reply: 'Voyons cela.',
+        price_oboles: 20,
+        quantity: 10,
+        refusal: null,
+        created_at: '2999-01-01T10:00:00+00:00',
+      },
+    ];
+    const sheet = await show();
+    fireEvent.click(sheet.getByText('Écrire au marchand'));
+    fireEvent.click(sheet.getByRole('button', { name: 'Reprendre dans le formulaire' }));
+    expect((sheet.getByLabelText(/^Quantité vendue/) as HTMLInputElement).value).toBe('10');
+    expect((sheet.getByLabelText(/^Prix proposé par unité/) as HTMLInputElement).value).toBe('20');
+    next();
+    expect(plain(sheet.getByText('Total reçu').closest('div'))).toContain('33 drachmes 2 oboles');
+    // Rien n'est envoyé tant que le joueur ne confirme pas : l'IA ne conclut rien.
+    expect(api.counterMerchant).not.toHaveBeenCalled();
   });
 });

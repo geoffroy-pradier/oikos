@@ -2259,7 +2259,8 @@
     },
     "gone": "Ce marchand a quitté le port : la feuille est fermée, rien n'a été échangé.",
     "dialogue": {
-      "title": "Écrire au marchand",
+      "open": "Écrire au marchand",
+      "title": "Dialogue avec le marchand",
       "aiNote": "Une IA lit votre message et prête sa voix au marchand, mais elle ne décide d'aucun prix : le prix et la quantité sont ceux que vous écrivez, avec leur unité. Rien n'est conclu avant que vous envoyiez la proposition.",
       "label": "Votre message",
       "hint": "Écrivez la quantité et le prix par unité, avec l'unité de monnaie (obole ou drachme). Exemple : « Je vous vends 10 jarres à 3 drachmes l'unité. »",
