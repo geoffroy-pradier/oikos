@@ -1878,6 +1878,7 @@
     "mine": {
       "title": "Your bank",
       "none": "Your house has no bank: found one to take deposits and offer secured loans.",
+      "closed": "Founding banks is closed for now.",
       "vault": "Vault",
       "reserve": "Required reserve",
       "reserveHint": "The larger of the minimum capital and the share of deposits the bank owes.",
@@ -1885,6 +1886,35 @@
       "depositors_one": "{{count}} depositor",
       "depositors_other": "{{count}} depositors",
       "loans": "Loans outstanding"
+    },
+    "found": {
+      "open": "Found a bank",
+      "title": "Found a bank",
+      "stepName": "Name",
+      "stepCapital": "Capital",
+      "stepRecap": "Summary",
+      "name": "Bank name",
+      "nameHint": "3 to 24 letters, spaces, apostrophes or hyphens, unique in the world.",
+      "nameError": "The name must be 3 to 24 characters, starting and ending with a letter.",
+      "fee": "Charter fee",
+      "minCapital": "Minimum capital",
+      "capital": "Capital paid into the vault (obols)",
+      "capitalHint": "From {{min}} to {{max}} obols, after the fee",
+      "capitalError": "Enter a whole capital from {{min}} to {{max}} obols.",
+      "noFunds": "Your treasury does not cover the fee and the minimum capital: you cannot found a bank for now.",
+      "recap": "You found {{bank}}, in {{city}}.",
+      "total": "Total paid",
+      "recapNote": "The fee is destroyed. The capital moves from your treasury to the bank's vault; you can take it back beyond the required reserve. Starting rates are the world's lowest.",
+      "confirm": "Found {{bank}}",
+      "done": "Bank {{bank}} founded, with {{capital}} in the vault.",
+      "errors": {
+        "BANKS_CLOSED": "Founding banks is closed for now: nothing was paid.",
+        "FEE_CHANGED": "The charter fee has changed since it was displayed: nothing was paid. Check the new fee and try again.",
+        "CAPITAL_TOO_LOW": "This capital is below the minimum capital: nothing was paid.",
+        "BANK_EXISTS": "Your house already has its bank.",
+        "NAME_TAKEN": "A bank in this world already has this name: choose another.",
+        "INSUFFICIENT_FUNDS": "Your treasury does not cover the fee and the capital: nothing was paid."
+      }
     }
   },
   "finances": {

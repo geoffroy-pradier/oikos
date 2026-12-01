@@ -167,7 +167,7 @@ export function BanksScreen() {
             </section>
           ))}
       </Card>
-      <MyBank />
+      <MyBank onDone={announce} onChanged={reload} />
       <LoanOffers onDone={announce} />
       {moved && moving && (
         <BankDepositSheet

@@ -56,6 +56,41 @@ export function parseDeposits(rows: unknown): Map<string, number> | null {
   return new Map(parsed.data.map((row) => [row.bank_id, row.balance]));
 }
 
+/** Règles des banques (`bank_rules`) : droit de fondation, capital minimal, réserve, bornes des taux. */
+export interface BankRules {
+  charterFee: number;
+  minCapital: number;
+  reserveRatioBps: number;
+  depositRate: { min: number; max: number };
+  loanRate: { min: number; max: number };
+}
+export const BANK_RULES_COLUMNS =
+  'charter_fee_oboles, min_capital_oboles, reserve_ratio_bps, deposit_rate_min_bps, deposit_rate_max_bps, loan_rate_min_bps, loan_rate_max_bps';
+const rulesRow = z.object({
+  charter_fee_oboles: money,
+  min_capital_oboles: money,
+  reserve_ratio_bps: z.number().int().min(0).max(10_000),
+  deposit_rate_min_bps: rate,
+  deposit_rate_max_bps: rate,
+  loan_rate_min_bps: rate,
+  loan_rate_max_bps: rate,
+});
+/** Sans ligne, aucune banque ne se fonde ni ne prête : `'closed'` ; `null` si la ligne est illisible. */
+export function parseBankRules(rows: unknown): BankRules | 'closed' | null {
+  if (!Array.isArray(rows)) return null;
+  if (rows.length === 0) return 'closed';
+  const parsed = rulesRow.safeParse(rows[0]);
+  if (!parsed.success) return null;
+  const row = parsed.data;
+  return {
+    charterFee: row.charter_fee_oboles,
+    minCapital: row.min_capital_oboles,
+    reserveRatioBps: row.reserve_ratio_bps,
+    depositRate: { min: row.deposit_rate_min_bps, max: row.deposit_rate_max_bps },
+    loanRate: { min: row.loan_rate_min_bps, max: row.loan_rate_max_bps },
+  };
+}
+
 /** Colonnes lues dans `my_bank`. */
 export const MY_BANK_COLUMNS =
   'id, name, deposit_rate_bps, loan_rate_bps, vault, required_reserve, deposits, depositors, loans';
