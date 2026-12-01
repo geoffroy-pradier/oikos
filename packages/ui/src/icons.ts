@@ -93,6 +93,7 @@ export {
   TrendingDown,
   TrendingUp,
   TriangleAlert,
+  Trophy,
   Users,
   Vote,
   Warehouse,

@@ -16,6 +16,7 @@ import {
   PillTabs,
   ScrollText,
   Sparkles,
+  Trophy,
   TriangleAlert,
   UserMinus,
   Users,
@@ -39,6 +40,7 @@ import { CityLiturgies } from './CityLiturgies';
 import { CityOstracism } from './CityOstracism';
 import { CityChronicle } from './CityChronicle';
 import { CityEvents } from './CityEvents';
+import { CityGames } from './CityGames';
 import { CityPolitics } from './CityPolitics';
 import { CityTreasury } from './CityTreasury';
 import { LoadProblem, Loading } from './LoadProblem';
@@ -78,7 +80,7 @@ export function Meter({ share }: { share: number }) {
 
 /**
  * Onglet Cité : sous l'en-tête, les pastilles (vie politique, assemblée, liturgies et ostracisme (6.4), trésor, événements (7.4) et chronique
- * (6.6)) et leur panneau, comme sur Maison (#862) ; puis l'identité de la cité de la maison (6.1, vue
+ * (6.6) et palmarès des Jeux (6.6)) et leur panneau, comme sur Maison (#862) ; puis l'identité de la cité de la maison (6.1, vue
  * `city_identity`), sa population classe par classe et la couverture de ses besoins vitaux (5.2, vue
  * `city_population`), son marché du travail (4.4) et son parc de logements (4.5). Les panneaux restent montés :
  * une commande en vol ou une saisie survit au changement.
@@ -144,6 +146,7 @@ export function CityScreen() {
     ['treasury', <Coins key="treasury" />, <CityTreasury key="treasury" />],
     ['events', <Sparkles key="events" />, <CityEvents key="events" />],
     ['chronicle', <ScrollText key="chronicle" />, <CityChronicle key="chronicle" />],
+    ['games', <Trophy key="games" />, <CityGames key="games" />],
   ] as const;
 
   return (

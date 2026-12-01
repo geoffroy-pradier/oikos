@@ -110,9 +110,10 @@ describe('onglet Cité : sous-sections en pastilles (#697)', () => {
       'Trésor',
       'Événements',
       'Chronique',
+      'Jeux',
     ]);
     expect(screen.getByRole('tabpanel', { name: 'Vie politique' })).toBeTruthy();
-    expect(screen.getAllByRole('tabpanel', { hidden: true })).toHaveLength(7);
+    expect(screen.getAllByRole('tabpanel', { hidden: true })).toHaveLength(8);
     fireEvent.click(screen.getByRole('tab', { name: 'Trésor' }));
     const panel = screen.getByRole('tabpanel', { name: 'Trésor' });
     expect(panel.querySelector('h2')?.textContent).toBe(fr.treasury.title);

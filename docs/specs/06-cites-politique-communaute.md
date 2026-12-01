@@ -338,6 +338,12 @@ Un joueur lit le palmarès (`public.games_results`) et les titres (`public.title
 Décision (ambiguïté du ticket) : le score ne sort pas de la base, seuls le rang, la récompense et le titre sont publics.
 Hors de la phase : la plus belle fête jugée par les joueurs, les concours des fêtes de saison et l'écran du palmarès ; la fiche publique d'une maison n'affiche pas encore ses titres.
 Limite connue : une commande dont la transaction commence avant la clôture qui conclut et valide après la lecture des scores n'y est pas comptée.
+Dans la phase 3 (ticket 749), l'onglet Cité a une pastille Jeux : le palmarès des Olympiades conclues, lu dans `public.games_results`.
+Il montre, de la plus récente à la plus ancienne, chaque Olympiade avec ses dates, puis chaque épreuve et ses rangs.
+Un rang nomme la maison (lien vers sa fiche, 6.6) ou la cité classée, avec sa récompense si elle n'est pas nulle ; jamais de score.
+La lecture est bornée à 120 rangs : si elle atteint cette borne, l'Olympiade la plus ancienne, peut-être coupée, n'est pas montrée et l'écran dit que les plus anciennes ne le sont pas.
+L'Olympiade en cours (jours restants, épreuves) reste à faire : la configuration `games` n'a pas de vue lisible par le client.
+Le classement provisoire de la maison reste à faire aussi, après le ticket 1253.
 
 Dans la phase 3 (ticket 705), la fiche publique d'une maison est l'écran `/maison/<identifiant>`.
 Elle montre le blason, le nom, la cité, le statut de métèque ou de citoyenne, la Timè (4.1), et les mandats en cours puis passés.
