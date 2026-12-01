@@ -76,6 +76,7 @@ describe('écran du temple : Charis (#272)', () => {
       fr.temple.city.title,
       fr.temple.pythia.consulted,
       fr.hubris.tierLabel,
+      fr.hubris.omen.title,
     ]);
     // Le taux, commun aux dieux qui déclinent, n'est dit qu'une fois, sous le titre (#869).
     expect(

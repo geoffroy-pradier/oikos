@@ -275,6 +275,11 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    Hybris (#736) : une carte « Hybris et présages » ferme l'écran du temple, sous le titre « Hybris et présages ».
    Elle dit le palier de la maison en mots (`my_hubris_tier`, 7.2), de Sereine à Maudite, jamais la valeur de la jauge ; sans ligne, le palier est le plus bas, et un palier au-delà du dernier mot se lit au dernier mot.
    Elle dit en une phrase ce qui fait monter l'Hybris et ce qui la fait baisser, sans seuil ni poids chiffré.
+   Un présage en attente (`my_omens`, sans issue ; au plus un par maison) s'y lit dans la langue de l'interface, en texte brut, jamais interprété comme du balisage.
+   Il dit son échéance par la date civile de son jour de jeu (`gameDayDate`) et le moyen de l'éviter : faire redescendre l'Hybris avant l'échéance.
+   Les 10 sanctions réglées les plus récentes suivent, chacune avec son échéance, son texte et son effet : évitée (rien n'est arrivé), incendie d'entrepôt (quantité et bien brûlés), procès (amende), artisan déserté (atelier arrêté jusqu'à sa reprise, ou repris), navire perdu (cargaison perdue).
+   Un effet dont la ligne manque d'un détail (bien d'un incendie, reprise d'un atelier) se dit sans lui.
+   Le modèle d'une sanction ne se lit qu'une fois réglée ; l'ampleur et la baisse de la jauge ne se lisent jamais.
    Une lecture qui échoue est dite, avec son bouton pour réessayer.
 8. Messages (#274) : le canal de la cité et les conversations privées de la maison, chacun avec ses messages non lus, puis les derniers messages du canal ouvert, nommés et datés ; un message masqué est dit tel.
    Décision (le ticket ne dit pas où se tient la lecture) : les non lus se comptent sur l'appareil, par une marque de lecture de chaque canal en stockage local, l'instant du dernier message lu.
