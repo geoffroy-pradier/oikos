@@ -34,6 +34,12 @@ import {
   type MarketCancelOrderOutput,
   type MarketPlaceOrderInput,
   type MarketPlaceOrderOutput,
+  type MerchantCounterOfferInput,
+  type MerchantCounterOfferOutput,
+  type MerchantSubmitDialogueInput,
+  type MerchantSubmitDialogueOutput,
+  type MerchantTradeInput,
+  type MerchantTradeOutput,
   type ModerationAppealOutput,
   type PropertyBuyInput,
   type PropertyBuyListedInput,
@@ -311,6 +317,24 @@ export const withdrawFromBank = (input: BankWithdrawInput, accessToken: string, 
   sendCommand<BankWithdrawOutput>('bank.withdraw', input, accessToken, key);
 export const acceptLoanOffer = (input: LoanAcceptOfferInput, accessToken: string, key: string) =>
   sendCommand<LoanAcceptOfferOutput>('loan.acceptOffer', input, accessToken, key);
+
+/**
+ * Commandes des marchands PNJ (8.1, #744 à #746). `merchant.trade` envoie le prix affiché que le joueur a vu ; la
+ * contre-offre et le dialogue ne concluent rien d'eux-mêmes. `idempotencyKey` : la même clé tant que cette intention
+ * n'a pas reçu de réponse.
+ */
+export const tradeWithMerchant = (input: MerchantTradeInput, accessToken: string, key: string) =>
+  sendCommand<MerchantTradeOutput>('merchant.trade', input, accessToken, key);
+export const counterMerchant = (
+  input: MerchantCounterOfferInput,
+  accessToken: string,
+  key: string,
+) => sendCommand<MerchantCounterOfferOutput>('merchant.counterOffer', input, accessToken, key);
+export const writeToMerchant = (
+  input: MerchantSubmitDialogueInput,
+  accessToken: string,
+  key: string,
+) => sendCommand<MerchantSubmitDialogueOutput>('merchant.submitDialogue', input, accessToken, key);
 
 export const foundBank = (input: BankFoundInput, accessToken: string, key: string) =>
   sendCommand<BankFoundOutput>('bank.found', input, accessToken, key);

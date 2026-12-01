@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
 const oboles = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
-const quantity = z.number().int().positive().max(1_000_000);
+/** Plus grande quantité d'une commande de marchand, reprise par le client pour lire un dialogue (#746, #747). */
+export const MAX_MERCHANT_QUANTITY = 1_000_000;
+const quantity = z.number().int().positive().max(MAX_MERCHANT_QUANTITY);
 /** Sens d'une offre, vu du marchand : il achète aux maisons (`buy`) ou leur vend (`sell`). */
 const side = z.enum(['buy', 'sell']);
 
