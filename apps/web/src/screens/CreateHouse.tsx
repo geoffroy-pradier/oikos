@@ -1,4 +1,7 @@
+import { AGE_RULES } from '@oikos/config/age';
 import {
+  BIRTH_YEAR_MIN,
+  birthSchema,
   BLAZON_EMBLEMS,
   BLAZON_SHAPES,
   BLAZON_TINCTURES,
@@ -44,6 +47,10 @@ interface Props {
 /** Refus qui se corrigent au nom, ou au choix de la cité : l'écran y ramène le joueur. */
 const NAME_ERRORS = ['VALIDATION_FAILED', 'HOUSE_NAME_TAKEN', 'MESSAGE_REJECTED', 'SILENCED'];
 const CITY_ERRORS = ['CITY_REQUIRED', 'NO_WORKERS_AVAILABLE'];
+/** Refus qui se corrigent au mois et à l'année de naissance (#750). */
+const BIRTH_ERRORS = ['BIRTH_REQUIRED', 'BIRTH_IN_FUTURE', 'TOO_YOUNG'];
+/** Champ qui reçoit le foyer quand un refus ramène à son étape. */
+const FOCUS_BY_STEP: Record<string, string> = { name: '#name', birth: '#birth-month' };
 
 export function CreateHouse({ cities, accessToken, onCreated }: Props) {
   const { t, i18n } = useTranslation();
@@ -56,6 +63,8 @@ export function CreateHouse({ cities, accessToken, onCreated }: Props) {
   );
   const identities = read.rows === null ? null : parseCityIdentities(read.rows);
   const [name, setName] = useState('');
+  // Mois et année de naissance (#750), envoyés avec la fondation et jamais gardés par le client.
+  const [birth, setBirth] = useState({ month: '', year: '' });
   // Aucune cité n'est choisie d'avance : le joueur choisit lui-même, d'après dieu et terroir.
   const [cityId, setCityId] = useState('');
   const [blazon, setBlazon] = useState<Blazon>({
@@ -81,17 +90,26 @@ export function CreateHouse({ cities, accessToken, onCreated }: Props) {
   // Le foyer suit le joueur à l'étape où se corrige le refus ; la région vivante annonce le message.
   useEffect(() => {
     if (back.round === 0) return;
-    const field = back.step === 'name' ? '#name' : 'input[name="city"]';
+    const field = FOCUS_BY_STEP[back.step] ?? 'input[name="city"]';
     document.querySelector<HTMLElement>(field)?.focus();
   }, [back]);
 
   const nameError = errorCode !== null && NAME_ERRORS.includes(errorCode);
   const cityError = errorCode !== null && CITY_ERRORS.includes(errorCode);
+  const birthError = errorCode !== null && BIRTH_ERRORS.includes(errorCode);
   const checkName = () => {
     const valid = HOUSE_NAME_PATTERN.test(normalizeHouseName(name));
     if (!valid) setErrorCode('VALIDATION_FAILED');
     else if (nameError) setErrorCode(null);
     return valid;
+  };
+  const checkBirth = () => {
+    const complete = birth.month !== '' && birth.year !== '';
+    // Un mois postérieur au mois en cours ne part pas : le contrat le refuserait.
+    const past = birthSchema.safeParse({ year: Number(birth.year), month: Number(birth.month) });
+    if (!complete || !past.success) setErrorCode(complete ? 'BIRTH_IN_FUTURE' : 'BIRTH_REQUIRED');
+    else if (birthError) setErrorCode(null);
+    return complete && past.success;
   };
   const checkCity = () => {
     if (!cityId) setErrorCode('CITY_REQUIRED');
@@ -101,7 +119,12 @@ export function CreateHouse({ cities, accessToken, onCreated }: Props) {
   async function confirm() {
     setErrorCode(null);
     setBusy(true);
-    const input = { cityId, name: normalizeHouseName(name), blazon };
+    const input = {
+      cityId,
+      name: normalizeHouseName(name),
+      blazon,
+      birth: { year: Number(birth.year), month: Number(birth.month) },
+    };
     const result = await createHouse(input, accessToken);
     if (result.ok || result.error.code === 'HOUSE_ALREADY_EXISTS') await onCreated();
     if (!result.ok) {
@@ -111,7 +134,13 @@ export function CreateHouse({ cities, accessToken, onCreated }: Props) {
         setFullCityIds((full) => [...new Set([...full, cityId])]);
         setCityId('');
       }
-      const step = NAME_ERRORS.includes(code) ? 'name' : CITY_ERRORS.includes(code) ? 'city' : null;
+      const step = NAME_ERRORS.includes(code)
+        ? 'name'
+        : BIRTH_ERRORS.includes(code)
+          ? 'birth'
+          : CITY_ERRORS.includes(code)
+            ? 'city'
+            : null;
       if (step) setBack((previous) => ({ step, round: previous.round + 1 }));
     }
     setBusy(false);
@@ -127,7 +156,9 @@ export function CreateHouse({ cities, accessToken, onCreated }: Props) {
         ? t('createHouse.nameRejected')
         : errorCode === 'SILENCED'
           ? t('createHouse.silenced')
-          : errorCode && t([`errors.${errorCode}`, 'errors.INTERNAL']);
+          : errorCode === 'TOO_YOUNG'
+            ? t('createHouse.tooYoung', { age: AGE_RULES.minimumAge })
+            : errorCode && t([`errors.${errorCode}`, 'errors.INTERNAL']);
 
   const select = <K extends keyof Blazon>(part: K, options: readonly Blazon[K][]) => (
     <Select
@@ -262,6 +293,40 @@ export function CreateHouse({ cities, accessToken, onCreated }: Props) {
     </Select>
   );
 
+  // Mois nommés dans la langue de l'écran ; années de la plus récente à la première admise.
+  const monthName = (month: number) =>
+    new Intl.DateTimeFormat(i18n.language, { month: 'long', timeZone: 'UTC' }).format(
+      Date.UTC(2000, month - 1, 15),
+    );
+  const years = Array.from(
+    { length: new Date().getFullYear() - BIRTH_YEAR_MIN + 1 },
+    (_, index) => new Date().getFullYear() - index,
+  );
+  // Le refus se dit sous un seul champ : l'année si elle seule manque, le mois sinon.
+  const birthErrorOn =
+    birthError && (birth.month === '' || errorCode !== 'BIRTH_REQUIRED') ? 'month' : 'year';
+  const birthSelect = (part: 'month' | 'year', values: number[], label: (v: number) => string) => (
+    <Select
+      id={`birth-${part}`}
+      label={t(`createHouse.birth${part === 'month' ? 'Month' : 'Year'}`)}
+      required
+      aria-describedby="birth-why"
+      error={birthError && birthErrorOn === part ? errorText : undefined}
+      value={birth[part]}
+      onChange={(event) => {
+        setBirth({ ...birth, [part]: event.target.value });
+        if (birthError) setErrorCode(null);
+      }}
+    >
+      <option value="">{t('createHouse.birthChoose')}</option>
+      {values.map((value) => (
+        <option key={value} value={String(value)}>
+          {label(value)}
+        </option>
+      ))}
+    </Select>
+  );
+
   const chosenIdentity = chosen && identities?.get(chosen.id);
   const chosenLines = describe(chosenIdentity);
 
@@ -298,6 +363,23 @@ export function CreateHouse({ cities, accessToken, onCreated }: Props) {
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
+            ),
+          },
+          {
+            id: 'birth',
+            title: t('createHouse.steps.birth'),
+            check: checkBirth,
+            content: (
+              <fieldset className="flex flex-col gap-3">
+                <legend className="sr-only">{t('createHouse.birth')}</legend>
+                <p id="birth-why" className="text-sm text-muted-foreground">
+                  {t('createHouse.birthWhy', { minimum: AGE_RULES.minimumAge })}
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  {birthSelect('month', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], monthName)}
+                  {birthSelect('year', years, String)}
+                </div>
+              </fieldset>
             ),
           },
           {
@@ -402,6 +484,12 @@ export function CreateHouse({ cities, accessToken, onCreated }: Props) {
                   </div>
                   <div>
                     <dt className="text-sm text-muted-foreground">
+                      {t('createHouse.summaryBirth')}
+                    </dt>
+                    <dd>{birth.month && `${monthName(Number(birth.month))} ${birth.year}`}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-sm text-muted-foreground">
                       {t('createHouse.summaryCity')}
                     </dt>
                     <dd className="flex items-center gap-3">
@@ -423,7 +511,7 @@ export function CreateHouse({ cities, accessToken, onCreated }: Props) {
                   </div>
                 </dl>
                 <p id="summary-error" role="alert" className="font-semibold text-danger">
-                  {errorCode && !nameError && !cityError ? errorText : ''}
+                  {errorCode && !nameError && !cityError && !birthError ? errorText : ''}
                 </p>
               </div>
             ),

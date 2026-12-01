@@ -42,10 +42,19 @@ async function mount() {
   });
   return onCreated;
 }
+/** Étape de l'âge (#750) : mois et année de naissance, choisis s'ils sont demandés. */
+function fillBirth(month = '3', year = '2008') {
+  const field = screen.queryByLabelText('Mois de naissance');
+  if (!field) return;
+  fireEvent.change(field, { target: { value: month } });
+  fireEvent.change(screen.getByLabelText('Année de naissance'), { target: { value: year } });
+}
 /** Avance d'étape en étape jusqu'à la liste des cités, puis choisit la cité. */
 function pick(name: string) {
-  while (screen.queryAllByRole('radio').length === 0)
+  while (screen.queryAllByRole('radio').length === 0) {
+    fillBirth();
     fireEvent.click(screen.getByRole('button', { name: 'Continuer' }));
+  }
   fireEvent.click(screen.getByRole('radio', { name }));
 }
 /** Passe au récapitulatif (les étapes valables s'enchaînent), puis fonde. */

@@ -40,6 +40,13 @@ async function mount() {
 }
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Continuer' }));
 afterEach(cleanup);
+/** Étape de l'âge (#750) : mois et année de naissance, choisis s'ils sont demandés. */
+function fillBirth(month = '3', year = '2008') {
+  const field = screen.queryByLabelText('Mois de naissance');
+  if (!field) return;
+  fireEvent.change(field, { target: { value: month } });
+  fireEvent.change(screen.getByLabelText('Année de naissance'), { target: { value: year } });
+}
 
 describe('création de maison par étapes', () => {
   it('un nom invalide garde l’étape et se dit près du champ ; Entrée avance quand il est valable', async () => {
@@ -51,7 +58,7 @@ describe('création de maison par étapes', () => {
     expect(field.getAttribute('aria-invalid')).toBe('true');
     fireEvent.change(field, { target: { value: 'Alcméonides' } });
     fireEvent.keyDown(field, { key: 'Enter' });
-    expect(screen.getByRole('heading', { name: /Étape 2 sur 4/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Étape 2 sur 5/ })).toBeTruthy();
   });
 
   it('la carte de cité garde son nom court et sa description complète ; le récapitulatif la reprend', async () => {
@@ -59,6 +66,8 @@ describe('création de maison par étapes', () => {
     fireEvent.change(screen.getByLabelText('Nom de la maison'), {
       target: { value: 'Alcméonides' },
     });
+    next();
+    fillBirth();
     next();
     next();
     const radio = screen.getByRole('radio', { name: 'Kallistè' });

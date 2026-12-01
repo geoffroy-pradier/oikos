@@ -174,7 +174,8 @@ export async function chooseLanguage(page: Page, language: 'fr' | 'en') {
 }
 
 /**
- * Fonde la maison par les quatre étapes (nom, blason, cité, récapitulatif), au clavier pour le nom.
+ * Fonde la maison par les cinq étapes (nom, âge, blason, cité, récapitulatif), au clavier pour le nom. L'âge déclaré
+ * (#750) est celui d'un compte majeur : mars 2000.
  * `city` : la carte de cité à choisir, Kallistè par défaut.
  */
 export async function foundHouseForm(
@@ -185,6 +186,9 @@ export async function foundHouseForm(
   const name = page.getByLabel('Nom de la maison');
   await name.fill(houseName);
   await name.press('Enter');
+  await page.getByLabel('Mois de naissance').selectOption('3');
+  await page.getByLabel('Année de naissance').selectOption('2000');
+  await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await city.check();
   await page.getByRole('button', { name: 'Continuer' }).click();
