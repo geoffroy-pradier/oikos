@@ -211,6 +211,7 @@ Ajouts de la phase 2 :
   Le banc de nuit à douze cités la tient : +35,2 oboles par jour en moyenne pour 27 armateurs, avec quatre navires pour Halos (run 46503719797).
   Les navires du banc partent à moitié pleins ou après sept heures, et jamais à vide quand l'autre bout attend une cargaison.
   Il joue la configuration initiale, à trois paramètres de scénario près (population, dotation et prix des logements).
+  Il joue aussi la finance (#764) : des maisons empruntent au temple (taux directeur de 8 %), fondent des banques, y déposent et empruntent sur gage, des armateurs arment une galère d'escorte et prennent des prêts maritimes, et des cargaisons se perdent en mer ; il rapporte le net de `faucet_temple_loans` et de `sink_temple_interest`.
 - **Simulateur d'équilibrage** (#284, 15.2) : `pnpm --filter @oikos/api simulate --candidate config.json` rejoue ce banc avec une configuration candidate (ou `--version <numéro>` pour une version enregistrée), à graine égale, la référence et la candidate en parallèle (sur deux bases avec `SIMULATE_CANDIDATE_DATABASE_URL`, ADR 0012), et écrit un rapport d'écarts en Markdown et en JSON.
   Une candidate que le schéma refuse l'est avant toute simulation, et le rapport dit les champs que le scénario écrase.
 - **Marges des ateliers** (#285, 5.5) : le banc mesure la marge nette quotidienne d'un site, intrants au prix payé, salaires et hébergement compris ; elle reste entre la moitié et le double de la médiane des matières premières.

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { referenceOf } from './city';
-import { deliversTo, shouldDepart, stockTarget, tradeValueOf } from './carrier';
+import { config, referenceOf } from './city';
+import {
+  deliversTo,
+  SEA_LINE_CARRIERS,
+  seaRoles,
+  shipUpkeepDue,
+  shouldDepart,
+  stockTarget,
+  tradeValueOf,
+} from './carrier';
+import { SCENARIOS } from './world';
 
 /*
  * Fortune de négoce de l'armateur et règle de départ du navire (#1058).
@@ -26,6 +35,51 @@ describe('valeur de la marchandise de négoce', () => {
     ];
     expect(tradeValueOf(rows, new Set(['wheat']))).toBe(5 * referenceOf('wheat'));
     expect(tradeValueOf(rows, new Set())).toBe(0);
+  });
+});
+
+describe('rôles de mer des armateurs (#764)', () => {
+  it('seule une ligne de trois armateurs ou plus arme une galère (le premier) et prend des prêts maritimes (le deuxième)', () => {
+    const roles = (size: number) => Array.from({ length: size }, (_, line) => seaRoles(size, line));
+    expect(roles(2)).toEqual([
+      { escorts: false, bottomry: false },
+      { escorts: false, bottomry: false },
+    ]);
+    expect(roles(3)).toEqual([
+      { escorts: true, bottomry: false },
+      { escorts: false, bottomry: true },
+      { escorts: false, bottomry: false },
+    ]);
+    expect(roles(4).filter((role) => role.escorts || role.bottomry)).toHaveLength(2);
+  });
+
+  it.each(Object.values(SCENARIOS))(
+    'le scénario des $name a une ligne qui porte les deux rôles',
+    (scenario) => {
+      expect(scenario.carriers.some((spec) => spec.count >= SEA_LINE_CARRIERS)).toBe(true);
+    },
+  );
+});
+
+describe('entretien des navires d’un armateur', () => {
+  const close = new Date('2026-03-01T04:00:00Z');
+  const [before, after] = [new Date('2026-02-28T12:00:00Z'), new Date('2026-03-01T12:00:00Z')];
+  const upkeep = (id: string) =>
+    config.ships.classes.find((shipClass) => shipClass.id === id)?.dailyUpkeepOboles ?? NaN;
+
+  it('est celui de chaque classe armée avant la clôture : le caboteur, puis la galère d’escorte (#764)', () => {
+    expect(shipUpkeepDue({}, close)).toBe(0);
+    expect(shipUpkeepDue({ shipBoughtAt: before }, close)).toBe(upkeep('coaster'));
+    expect(shipUpkeepDue({ shipBoughtAt: before, galleyBoughtAt: before }, close)).toBe(
+      upkeep('coaster') + upkeep('galley'),
+    );
+    expect(upkeep('galley')).toBeGreaterThan(upkeep('coaster'));
+  });
+
+  it('ne compte pas une galère achetée après la clôture', () => {
+    expect(shipUpkeepDue({ shipBoughtAt: before, galleyBoughtAt: after }, close)).toBe(
+      upkeep('coaster'),
+    );
   });
 });
 

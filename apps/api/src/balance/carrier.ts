@@ -18,6 +18,7 @@ import {
 } from './city';
 import { dateShip } from './dates';
 import { stormyDuration } from './events';
+import { dateLoan, offerBottomry, syncLoans, type Finance } from './finance';
 import { assertAdmitted, place, upkeepOf, type Seller } from './strategy';
 import { stewardPrice } from './steward';
 
@@ -33,6 +34,22 @@ import { stewardPrice } from './steward';
  */
 /** Classe du navire de chaque armateur. */
 const SHIP_CLASS = 'coaster';
+/** Classe de la galère d'escorte (#764, 4.6) qu'arment certains armateurs : elle escorte leur navire à chaque départ. */
+const GALLEY_CLASS = 'galley';
+/** Trésorerie, en multiple du prix de la galère, qu'un armateur veut avoir pour l'acheter. */
+const GALLEY_CASH_MULTIPLE = 2;
+/**
+ * Une ligne de `SEA_LINE_CARRIERS` armateurs ou plus a les rôles de mer (#764) : son premier armateur arme une galère
+ * d'escorte, son deuxième prend un prêt maritime à chaque départ chargé, si une banque l'offre. Les lignes de moins de
+ * trois navires, dont les armateurs ne gagnent que de quoi payer leurs frais (un armateur de sel porte 175 oboles de
+ * marchandise par jour), ne portent ni galère ni prime.
+ */
+export const SEA_LINE_CARRIERS = 3;
+/** Rôles de mer du `line`-ième armateur (à partir de 0) d'une ligne de `lineSize` armateurs. */
+export const seaRoles = (lineSize: number, line: number) => ({
+  escorts: lineSize >= SEA_LINE_CARRIERS && line === 0,
+  bottomry: lineSize >= SEA_LINE_CARRIERS && line === 1,
+});
 /** Stock visé à chaque bout, en jours de la demande de la cité (part de l'armateur). */
 const TARGET_DAYS = 2;
 const HOURS_PER_DAY = 24;
@@ -71,6 +88,14 @@ export interface Carrier extends Seller {
   /** Biens portés vers chaque port, par identifiant de cité, avec la part de leur demande qui revient à l'armateur. */
   deliver: Map<string, Map<string, number>>;
   shipId?: string;
+  /** Galère d'escorte armée (#764) : identifiant, et instant de jeu de son achat (son entretien est dû dès la clôture suivante). */
+  galleyId?: string;
+  galleyBoughtAt?: Date;
+  /** Rôles de mer du banc (#764) : arme une galère d'escorte, prend des prêts maritimes. */
+  escorts?: boolean;
+  bottomry?: boolean;
+  /** Finance du banc : ses banques, qui offrent les prêts maritimes, et ses compteurs. */
+  finance?: Finance;
   /** Instant de jeu de l'achat du navire : la clôture lui demande son entretien dès qu'elle le suit. */
   shipBoughtAt?: Date;
   waitedHours: number;
@@ -90,14 +115,20 @@ export const newVoyageCosts = (): VoyageCosts => ({
   treasuries: new Map(),
 });
 
-const shipClassOf = () => {
-  const shipClass = config.ships.classes.find((candidate) => candidate.id === SHIP_CLASS);
-  if (!shipClass) throw new Error(`Unknown ship class ${SHIP_CLASS}`);
+const shipClassOf = (classId = SHIP_CLASS) => {
+  const shipClass = config.ships.classes.find((candidate) => candidate.id === classId);
+  if (!shipClass) throw new Error(`Unknown ship class ${classId}`);
   return shipClass;
 };
-/** Entretien de navire dû à la clôture `close` (4.6) : celui de sa classe, s'il a été acheté avant elle. */
-export const shipUpkeepDue = (carrier: Carrier, close: Date) =>
-  carrier.shipBoughtAt && carrier.shipBoughtAt < close ? shipClassOf().dailyUpkeepOboles : 0;
+/** Entretien de navire dû à la clôture `close` (4.6) : celui de chaque classe armée, si le navire a été acheté avant elle. */
+export const shipUpkeepDue = (
+  carrier: Pick<Carrier, 'shipBoughtAt' | 'galleyBoughtAt'>,
+  close: Date,
+) =>
+  (carrier.shipBoughtAt && carrier.shipBoughtAt < close ? shipClassOf().dailyUpkeepOboles : 0) +
+  (carrier.galleyBoughtAt && carrier.galleyBoughtAt < close
+    ? shipClassOf(GALLEY_CLASS).dailyUpkeepOboles
+    : 0);
 /**
  * Valeur de la marchandise de négoce de l'armateur, en oboles, au prix de référence : son stock, dans les deux ports, des
  * biens qu'il porte et que son site ne récolte pas, et sa cargaison en mer. La récolte de son site d'attache n'en est
@@ -233,35 +264,78 @@ const nextPort = (carrier: Carrier, from: City) =>
   carrier.via ?? (from === carrier.home ? carrier.source : carrier.home);
 
 /** Coût d'un départ de `from` vers `to` (4.6) : provisions de la route et droit de port de la cité d'arrivée. */
-function departureOf(from: City, to: City) {
+function departureOf(from: City, to: City, classId = SHIP_CLASS) {
   const route = shipRoute(config, from.slug, to.slug);
   if (!route) throw new Error(`No route ${from.slug} ${to.slug}`);
   return departureCost({
-    provisionsOboles: routeProvisionsOboles(route, SHIP_CLASS),
-    portDuesBaseOboles: portDuesBaseOboles(config, SHIP_CLASS),
+    provisionsOboles: routeProvisionsOboles(route, classId),
+    portDuesBaseOboles: portDuesBaseOboles(config, classId),
     cityCoefficientBps: cityPortDuesCoefficientBps(config, to.slug),
     burnShareBps: config.ships.portDues.burnShareBps,
   });
 }
 
-/** Départ d'un voyage, daté de `now`, avec la cargaison donnée (sur lest si elle est vide). */
+/** Galère d'escorte de l'armateur, si elle est à quai à `from` et armée (#764) : elle part avec son navire. */
+async function escortAt(carrier: Carrier, from: City) {
+  if (!carrier.galleyId) return undefined;
+  const galley = await from.db
+    .selectFrom('game.ships')
+    .select(['docked_city_id', 'laid_up_at'])
+    .where('id', '=', carrier.galleyId)
+    .executeTakeFirstOrThrow();
+  return galley.docked_city_id === from.cityId && galley.laid_up_at === null
+    ? carrier.galleyId
+    : undefined;
+}
+
+/**
+ * Départ d'un voyage, daté de `now`, avec la cargaison donnée (sur lest si elle est vide). La galère d'escorte de
+ * l'armateur, si elle est à quai, part avec lui et paie les provisions de sa classe (#764) ; un armateur à prêt
+ * maritime l'emprunte à une banque sur ce voyage s'il est chargé, et le principal paie une part du départ.
+ */
 async function depart(carrier: Carrier, from: City, to: City, cargo: CargoLine[], now: Date) {
-  const cost = departureOf(from, to);
+  const escort = await escortAt(carrier, from);
+  const costs = [departureOf(from, to), ...(escort ? [departureOf(from, to, GALLEY_CLASS)] : [])];
+  const cargoValue = cargo.reduce((sum, line) => sum + line.quantity * referenceOf(line.goodId), 0);
+  const sea =
+    carrier.bottomry && carrier.finance && carrier.shipId && cargoValue > 0
+      ? await offerBottomry(
+          from,
+          carrier,
+          { shipId: carrier.shipId, fromCityId: from.cityId, toCityId: to.cityId, cargoValue },
+          carrier.finance,
+        )
+      : undefined;
   const departed = await from.send(carrier.user, 'voyage.depart', {
     shipId: carrier.shipId,
     fromCityId: from.cityId,
     toCityId: to.cityId,
     cargo,
-    expectedCostOboles: cost.totalOboles,
+    ...(escort && { escortShipIds: [escort] }),
+    ...(sea && { bottomryLoan: sea }),
+    expectedCostOboles: costs.reduce((sum, cost) => sum + cost.totalOboles, 0),
   });
   assertAdmitted(departed, false, 'voyage.depart');
-  await backdateVoyage(from, departed.data.voyageId, now, to);
-  carrier.paid.provisions += cost.provisionsOboles;
-  carrier.paid.portDuesBurned += cost.portDues.burned;
-  carrier.paid.treasuries.set(
-    to.cityId,
-    (carrier.paid.treasuries.get(to.cityId) ?? 0) + cost.portDues.treasury,
-  );
+  for (const { voyageId } of [
+    { voyageId: departed.data.voyageId },
+    ...(departed.data.escorts ?? []),
+  ])
+    await backdateVoyage(from, voyageId, now, to);
+  if (sea && carrier.finance) {
+    await dateLoan(from, departed.data.bottomryLoan.loanId, sea.termDays, now);
+    await syncLoans(from, carrier);
+    carrier.finance.bottomryLoans += 1;
+    carrier.finance.bottomryOboles += sea.principal;
+  }
+  if (escort && carrier.finance) carrier.finance.escorted += 1;
+  for (const cost of costs) {
+    carrier.paid.provisions += cost.provisionsOboles;
+    carrier.paid.portDuesBurned += cost.portDues.burned;
+    carrier.paid.treasuries.set(
+      to.cityId,
+      (carrier.paid.treasuries.get(to.cityId) ?? 0) + cost.portDues.treasury,
+    );
+  }
   carrier.waitedHours = 0;
 }
 
@@ -372,6 +446,25 @@ export async function carrierMorning(carrier: Carrier, now: Date, demandOf: Dema
       carrier.shipBoughtAt = now;
     }
   }
+  const galley = shipClassOf(GALLEY_CLASS);
+  if (
+    carrier.escorts &&
+    carrier.shipId &&
+    !carrier.galleyId &&
+    (await cash(home, carrier.houseId)) >= galley.purchaseCostOboles * GALLEY_CASH_MULTIPLE
+  ) {
+    const armed = await home.send(carrier.user, 'ship.acquire', {
+      classId: GALLEY_CLASS,
+      expectedCostOboles: galley.purchaseCostOboles,
+    });
+    assertAdmitted(armed, true, 'ship.acquire');
+    if (armed.ok) {
+      [carrier.galleyId, carrier.galleyBoughtAt] = [armed.data.shipId, now];
+      bought += galley.purchaseCostOboles;
+      await dateShip(home, armed.data.shipId, now);
+      if (carrier.finance) carrier.finance.galleys += 1;
+    }
+  }
   await harvest(home, carrier, now);
   await relist(carrier, home);
   await relist(carrier, source);
@@ -386,6 +479,8 @@ export async function carrierMorning(carrier: Carrier, now: Date, demandOf: Dema
  */
 export async function carrierStep(carrier: Carrier, now: Date, demandOf: Demand) {
   if (!carrier.shipId) return;
+  // Un prêt maritime se rembourse à l'arrivée : l'armateur ne dépense pas ce qu'il doit (#764).
+  if (carrier.bottomry) await syncLoans(carrier.home, carrier);
   const docked = (
     await carrier.home.db
       .selectFrom('game.ships')

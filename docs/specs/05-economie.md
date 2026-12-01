@@ -888,6 +888,51 @@ Ces trois chiffres du banc à une cité sont ceux de #721 (21 novembre 2026) : c
   Le prélèvement d'office, joué avant l'entretien, pouvait alors vider sa trésorerie : ses sites s'arrêtaient, et un prêt du temple pris juste après tombait en défaut.
   Depuis #1029, il est la dernière étape de la clôture et ne prend que ce que l'entretien et l'échéance des prêts laissent (plus haut, « Liturgies »).
 
+Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, les risques en mer et la galère d'escorte entrent par la configuration initiale, et le banc à douze cités les joue.
+
+- **Configuration.**
+  Temple (`templeTreasury`) : taux directeur de 8 % l'an (800 points de base), durées de 7, 14 et 28 jours, plafonds du principal de 3 000, 8 000, 20 000 et 50 000 oboles aux paliers de Timè de 0, 100, 300 et 1 000.
+  Une maison sans Timè emprunte déjà au premier palier ; une liturgie accomplie (100 Timè) ouvre le suivant ; une dérobade (300 Timè perdus) la fait tomber sous le premier palier, et le temple lui est fermé.
+  La perte de Timè d'un défaut reste nulle et la marque de déshonneur de 28 jours : ces deux paramètres ne sont pas ceux de ce ticket.
+  Banques (`banks`) : droit de fondation de 1 500 oboles, capital minimal de 10 000, réserve de 20 % des dépôts, taux de dépôt de 1 % à 10 % l'an, taux de prêt de 5 % à 120 % l'an.
+  Un prêt gagé du banc est au taux bas de 5 %, sous les 8 % du temple, qui prête sans gage mais plafonné par la Timè.
+  Le taux de prêt le plus haut est celui d'un prêt maritime d'un jour : 0,33 % de prime, de l'ordre du risque d'une traversée (le prêt maritime est l'assurance du jeu, 5.4).
+  Routes (`ships.routes`) : 0,03 % de risque de perte par heure de route (de 0,09 % à 0,27 % la traversée), et un point de plus pendant une tempête de la route.
+  Galère d'escorte (`ships.classes`) : aucune cargaison, vitesse de 12 000, 3 600 oboles à l'achat, 36 par jour d'entretien (six marins au salaire de 6), des provisions de sa classe sur chaque route, aucun droit de port, six dixièmes du risque retirés à son convoi.
+- **Le banc.**
+  Les maisons scriptées empruntent au temple (une sur quatre, au plafond de son palier, pour sept jours, et elle recommence dès qu'elle ne doit plus rien), fondent des banques (dans Kallistè, Dikaia et Emporion, la maison la plus riche qui peut payer droit et capital au-delà de sa réserve), déposent (une sur quatre, une fois, le tiers de sa trésorerie disponible) et empruntent sur gage (une sur cinq, la moitié de son stock libre d'un bien qu'elle produit, pour 14 jours).
+  Une ligne d'au moins trois armateurs arme une galère d'escorte pour son premier armateur, et son deuxième prend un prêt maritime d'un jour à chaque départ chargé, sur la moitié de la valeur de référence de la cargaison.
+  Aucune maison ne dépense ce qu'elle doit : la trésorerie de décision du banc déduit le reste dû de ses prêts, si bien que chaque échéance est prélevée et qu'aucun prêt ne passe en défaut.
+  Les coffres des banques comptent dans la masse monétaire du rapprochement, le droit de fondation est un puits (`sink_bank_charter`), et le banc lit les intérêts et le principal du temple sur la table des prêts avant de les rapprocher du grand livre.
+  Il rapporte le net de `faucet_temple_loans` (le principal encore dû) et de `sink_temple_interest` (les intérêts détruits) sur les jours mesurés, et vérifie que des prêts du temple ont été pris et remboursés, qu'aucun n'est en défaut, qu'une banque est fondée, que des maisons y déposent et y empruntent, que des galères escortent, que des prêts maritimes sont pris et, à douze cités, que les risques des voyages chargés font attendre au moins une cargaison perdue en mer.
+  Il rapporte les pertes réelles sans en exiger : les tirages viennent des identifiants des voyages, que le banc ne fixe pas, et deux pertes pour 2,5 attendues sont une partie ordinaire.
+- **Effet du taux directeur.**
+  Banc à quatre cités, mêmes 27 prêts du temple (226 000 oboles prêtés en tout, 24 000 encore dus à la fin), taux directeur de 400, 800 puis 1 600 points de base : 161, 299 et 588 oboles d'intérêts détruits sur les 30 jours mesurés (2, 3 et 6 points de base de la monnaie détruite), masse monétaire à +16,35 %, +16,34 % et +16,31 %.
+  Chaque tranche de 100 points ajoute environ 37 oboles d'intérêts détruits et ôte environ 23 oboles à la masse : le levier est linéaire, et trop faible pour peser sur la masse à cette échelle, où une maison emprunte 3 000 à 20 000 oboles pour une fortune de dizaines de milliers.
+  Décision : 8 % l'an, le taux d'un prêt sans gage (le temple ne saisit rien, il plafonne par la Timè), au-dessus des 5 % d'une banque qui prête sur gage et des 1 à 10 % qu'une banque sert à ses déposants ; plus bas, le temple serait un crédit presque gratuit.
+  Le banc n'emprunte pas moins quand le taux monte : l'effet du taux directeur sur la demande de crédit, donc sur l'inflation, reste à lire sur de vrais joueurs.
+- **Mesure à douze cités.**
+  Run local du 1er décembre 2026, 40 jours dont 30 mesurés, qui a duré 53,7 minutes sous la charge de la machine (24,7 minutes sur `main`, au nightly).
+  Besoins vitaux couverts à 98,1 % au moins chaque jour mesuré (Agrotera), coût du panier dans sa borne partout, aucun site ni navire arrêté.
+  Masse du monde de 1 964 151 à 2 272 225 oboles, soit +17,2 % (+16,6 % sur `main`), dans la borne de −5 % à +25 % ; création nette quotidienne de 33 308 oboles par jour pour les dix premiers jours mesurés et de 3 808 pour les dix derniers.
+  Temple : 87 prêts (832 000 oboles prêtés en tout), net du robinet `faucet_temple_loans` de +107 000 oboles (le principal encore dû) et du puits `sink_temple_interest` de 1 081 oboles (3 points de base de la monnaie détruite).
+  Banques : deux fondées (Kallistè et Dikaia ; aucune maison d'Emporion ne paie droit et capital au-delà de sa réserve), 15 dépôts (76 265 oboles), 36 prêts gagés (37 128 oboles), 499 prêts maritimes (360 042 oboles).
+  Aucun prêt n'est en défaut : 592 sont remboursés, 30 en cours.
+  Mer : 6 galères d'escorte armées pour 669 départs escortés, 2 voyages perdus en mer pour 2,5 attendus, aucun prêt maritime éteint.
+  Fortune de négoce des armateurs : +19 oboles par jour en moyenne (+35,2 sur `main`), trésorerie +22.
+- **Pertes en mer et couverture.**
+  Les tirages des pertes viennent des identifiants des voyages, que le banc ne fixe pas : la partie n'est pas la même d'une exécution à l'autre.
+  À 0,2 % de risque par heure, trois parties à quatre cités ont perdu de 3 à 6 voyages, et l'une a fait tomber la couverture de Halos à 97,4 % au quinzième jour ; la partie à douze cités, celle de Chalkeia à 95,5 %.
+  À 0,1 % par heure, une partie à douze cités a perdu 12 voyages et fait tomber celle de Chalkeia à 95,9 % au vingt-troisième jour, quatre jours après une livraison perdue vers Myrrhine.
+  À 0,03 % par heure, elle en a perdu deux, dont une livraison vers Myrrhine, et la couverture de Chalkeia est tombée à 97,0 % deux jours après : les armateurs de Myrrhine et de Chalkeia achètent à Phrourion les mêmes biens, et ceux de Myrrhine rachètent ce que la perte leur a ôté.
+  Décision : une cité privée d'une livraison par une perte en mer, celle d'arrivée ou une que la cité de départ de la cargaison approvisionne par ses armateurs (`linkedCities`), n'est exigée qu'à 90 % de couverture le jour prévu de l'arrivée et les cinq suivants (`excusedByLoss`) ; les autres jours, la borne de 98 % reste entière.
+  Les approvisionnements du banc n'ont aucune marge (5.5, « Armateurs ») : une cargaison de 300 unités perdue vers Halos ou Chalkeia manque pendant le trajet suivant.
+  Un joueur s'en couvre par un stock plus grand, une galère d'escorte, qui réduit le risque, ou un prêt maritime, qui reporte la perte sur la banque.
+- **Limites connues.**
+  Le banc ne joue aucune demande de crédit : ses maisons empruntent quel que soit le taux, si bien qu'il mesure ce que le taux directeur coûte et détruit, et non ce qu'il retient d'emprunteurs (l'effet du taux sur l'inflation passe par cette demande, que seuls de vrais joueurs montrent).
+  Aucune maison du banc ne se met en défaut : la saisie d'un gage, le défaut d'un prêt maritime et la ruée sur une banque restent couverts par les tests d'intégration, non par le banc.
+  Les maisons du banc n'investissent pas ce qu'elles empruntent : le principal reste en trésorerie, et la masse monétaire croît de ce qui reste dû.
+
 ## 5.6 Fiscalité
 
 Chaque cité vote ses taux dans des bornes fixées par le monde : droit de port, taxe de marché, impôt sur la fortune levé en cas de crise, taxe de résidence des métèques.

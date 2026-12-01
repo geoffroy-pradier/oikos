@@ -51,7 +51,7 @@ export interface BenchBank {
   citySlug: string;
   user: string;
 }
-/** Ce que le banc a emprunté, fondé et déposé. */
+/** Ce que le banc a emprunté, fondé, déposé, et armé en mer. */
 export interface Finance {
   banks: BenchBank[];
   /** Droits de fondation payés, en oboles (puits `sink_bank_charter`). */
@@ -62,6 +62,12 @@ export interface Finance {
   depositedOboles: number;
   pledgedLoans: number;
   pledgedOboles: number;
+  /** Prêts maritimes pris au départ d'un voyage (#764), et leur principal. */
+  bottomryLoans: number;
+  bottomryOboles: number;
+  /** Galères d'escorte armées, et départs qu'elles ont escortés. */
+  galleys: number;
+  escorted: number;
 }
 export const newFinance = (): Finance => ({
   banks: [],
@@ -72,6 +78,10 @@ export const newFinance = (): Finance => ({
   depositedOboles: 0,
   pledgedLoans: 0,
   pledgedOboles: 0,
+  bottomryLoans: 0,
+  bottomryOboles: 0,
+  galleys: 0,
+  escorted: 0,
 });
 
 /** Rôle de la maison de rang `rank` : vrai si `rank` est celui que `every` désigne. */
@@ -89,7 +99,7 @@ export function templeAsk(rules: TempleTreasuryRules, honor: number) {
  * Prêt daté de l'instant de jeu `now` : la base le date de l'instant réel, et la clôture juge de son échéance à l'instant
  * de jeu (comme `dateShip`). Emprunté ce jour-là, il échoit à la clôture `termDays` jours après.
  */
-async function dateLoan(city: City, loanId: string, termDays: number, now: Date) {
+export async function dateLoan(city: City, loanId: string, termDays: number, now: Date) {
   const borrowedDay = gameDayAt(now, config.clock);
   await city.owner.transaction().execute(async (trx) => {
     await sql`alter table game.loans disable trigger loans_guard`.execute(trx);
@@ -104,7 +114,7 @@ async function dateLoan(city: City, loanId: string, termDays: number, now: Date)
  * Reste dû des prêts de la maison, que sa trésorerie de décision déduit, et stock qu'une banque retient pour ceux qui
  * sont en cours ; dit si elle doit encore au temple et à une banque.
  */
-async function syncLoans(city: City, house: Seller) {
+export async function syncLoans(city: City, house: Seller) {
   const loans = await sql<{ outstanding: string; lender: string }>`select outstanding, lender
     from game.loans where borrower_house_id = ${house.houseId} and status <> 'repaid'`.execute(
     city.db,
@@ -144,7 +154,7 @@ export function pledgeOffer(
 }
 
 /** Ce que la banque peut encore prêter : son coffre moins la réserve que ses dépôts, intérêts compris, exigent. */
-async function lendableOf(city: City, bank: BenchBank, rules: BankRules) {
+export async function lendableOf(city: City, bank: BenchBank, rules: BankRules) {
   const { rows } = await sql<{ vault: string; owed: string }>`select
       (select balance from game.bank_vaults() where bank_id = ${bank.bankId}) as vault,
       (select coalesce(sum(balance), 0) from game.bank_deposits where bank_id = ${bank.bankId}) as owed`.execute(
@@ -310,6 +320,51 @@ export async function templeBalance(city: City) {
       coalesce(sum(principal - principal_repaid), 0) as lent, coalesce(sum(interest_repaid), 0) as interest
     from game.loans where world_id = ${city.worldId} and lender = 'temple'`.execute(city.db);
   return { lent: Number(rows[0]?.lent ?? 0), interest: Number(rows[0]?.interest ?? 0) };
+}
+
+/** Part de la valeur de référence de la cargaison qu'un prêt maritime avance (points de base). */
+const BOTTOMRY_LOAN_TO_VALUE_BPS = 5_000;
+/** Durée d'un prêt maritime, en jours de jeu : le voyage le plus long du banc arrive dans la journée. */
+const BOTTOMRY_TERM_DAYS = 1;
+
+/**
+ * Prêt maritime qu'une banque offre pour le voyage de `shipId` de `from` à `to` (#764) : la moitié de la valeur de
+ * référence de la cargaison, au plus ce que la banque peut prêter, au taux le plus haut qu'elle admet (c'est
+ * l'assurance du jeu, 5.4). Rien sans banque d'une autre maison, sans cargaison ou sans de quoi prêter.
+ */
+export async function offerBottomry(
+  city: City,
+  carrier: Seller,
+  voyage: { shipId: string; fromCityId: string; toCityId: string; cargoValue: number },
+  finance: Finance,
+) {
+  const rules = config.banks;
+  if (!rules) return undefined;
+  for (const bank of finance.banks.filter((each) => each.houseId !== carrier.houseId)) {
+    const principal = Math.min(
+      Math.floor((voyage.cargoValue * BOTTOMRY_LOAN_TO_VALUE_BPS) / 10_000),
+      await lendableOf(city, bank, rules),
+    );
+    if (principal <= 0) continue;
+    const terms = {
+      principal,
+      rateBps: rules.loanRateBps.max,
+      termDays: BOTTOMRY_TERM_DAYS,
+    };
+    const offered = await city.send(bank.user, 'bank.offerLoan', {
+      borrowerHouseId: carrier.houseId,
+      ...terms,
+      collateral: {
+        kind: 'voyage',
+        shipId: voyage.shipId,
+        fromCityId: voyage.fromCityId,
+        toCityId: voyage.toCityId,
+      },
+    });
+    assertAdmitted(offered, false, 'bank.offerLoan');
+    return { offerId: offered.data.offerId as string, ...terms };
+  }
+  return undefined;
 }
 
 /** Voyages perdus en mer, prêts maritimes et escortes d'un monde, d'après les tables (#764). */

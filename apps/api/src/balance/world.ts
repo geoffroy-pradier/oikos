@@ -1,5 +1,5 @@
 import type { NpcHouses } from '@oikos/config';
-import { cityProperties, npcDemand, voyageArrivals } from '@oikos/engine';
+import { bottomryArrivals, cityProperties, npcDemand, voyageArrivals } from '@oikos/engine';
 import { config, type City, type Role } from './city';
 import type { Seller } from './strategy';
 
@@ -404,5 +404,8 @@ export interface Settlement {
   houses: Seller[];
 }
 
-/** Étapes des ticks du banc : le parc de logements des cités (4.5), la demande des PNJ, puis l'arrivée des voyages (4.6). */
-export const WORLD_STEPS = [cityProperties, npcDemand, voyageArrivals];
+/**
+ * Étapes des ticks du banc : le parc de logements des cités (4.5), la demande des PNJ, l'arrivée des voyages (4.6),
+ * puis le règlement des prêts maritimes à l'arrivée (5.4, #764).
+ */
+export const WORLD_STEPS = [cityProperties, npcDemand, voyageArrivals, bottomryArrivals];
