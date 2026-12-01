@@ -378,6 +378,41 @@ describe('échéance des prêts du temple (#725)', () => {
     expect(rows).toEqual([{ halted: true }]);
   });
 
+  it('une liturgie échue le même jour ne prend que ce que le prêt et l’entretien laissent (#1029)', async () => {
+    // Champ de blé à 30 oboles par jour, prêt de 501, liturgie de 1 000 : 200 oboles restent après le prêt et l'entretien.
+    const sites = {
+      ...initial.sites,
+      upkeep: {
+        coefficientBps: 10_000,
+        dailyOboles: { ...initial.sites.upkeep.dailyOboles, field: 30 },
+      },
+    };
+    const { worldId, ids } = await newWorld([
+      { treasury: OWED + 30 + 200, recipes: ['grow_wheat'] },
+    ]);
+    await owner.transaction().execute(async (trx) => {
+      await sql`set local session_replication_role = replica`.execute(trx);
+      await sql`insert into game.liturgies (world_id, city_id, house_id, season, genre, due, designated_day, due_day, due_at)
+        select ${worldId}, c.id, ${ids[0]}, 0, 'festival', 1000, ${DUE - 3}, ${DUE}, ${dailyCloseAt(DUE, clock)}
+        from game.cities c where c.world_id = ${worldId}`.execute(trx);
+    });
+    const outcome = await close(worldId, DUE, CLOSE_STEPS, sites);
+    expect(outcome.summary['loanCollection']).toMatchObject({
+      collectedOboles: OWED,
+      defaulted: 0,
+    });
+    expect(outcome.summary['liturgyLevy']).toEqual({ levied: 1, leviedOboles: 200, partial: 1 });
+    // Prêt soldé sans défaut, trésorerie vide, Timè de la seule dérobade ; le site, payé, tourne.
+    expect(await stateOf(worldId)).toEqual([
+      `repaid:0:-:0:${-(initial.liturgies?.evasionHonorLoss ?? 0)}`,
+    ]);
+    const { rows } = await sql<{
+      halted: boolean;
+    }>`select halted_at is not null as halted from game.sites
+      where house_id = ${ids[0]}`.execute(db);
+    expect(rows).toEqual([{ halted: false }]);
+  });
+
   it('un remboursement qui tient l’agora : la clôture l’attend, puis ne prend que ce qui reste', async () => {
     const { worldId, ids } = await newWorld([{ treasury: PRINCIPAL }]);
     const houseId = ids[0] ?? '';

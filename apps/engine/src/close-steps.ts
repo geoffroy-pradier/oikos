@@ -44,14 +44,15 @@ import { worldEventPlanning } from './steps/world-event-planning';
  * l'ordre de `liturgy.perform`, les Timè des maisons dont un prêt du temple échoit (5.4, #725), dans le même ordre, le
  * déclin de la Charis (7.1, #265),
  * l'application des décrets de taux (5.6, #262), le règlement des
- * décrets de dépense (5.5, #263), les loyers des baux (4.5, #257), le prélèvement d'office des liturgies échues
- * (#720), sur ce que les loyers laissent, l'échéance des prêts du temple (#725), qui prélève ce qui reste et fait
- * passer en défaut un prêt qui reste dû, l'intérêt des dépôts (5.4, #727), sous l'agora qu'elle tient déjà, sans
+ * décrets de dépense (5.5, #263), les loyers des baux (4.5, #257), l'échéance des prêts du temple (#725), qui
+ * prélève ce que les loyers laissent et fait passer en défaut un prêt qui reste dû, l'intérêt des dépôts (5.4, #727),
+ * sous l'agora qu'elle tient déjà, sans
  * toucher la monnaie, la vétusté des biens immobiliers (4.5), le retrait des maisons PNJ devant
  * les joueurs (8.3, #717), les présages et les sanctions de Némésis (7.2, #735), qui prennent sur ce qui reste, sous
  * les verrous de l'entretien, avant que le marché du travail compte les ateliers, le marché du travail du jour (4.4,
  * #258), la fondation des maisons PNJ de secours (8.3,
- * #715), le revenu public des PNJ (5.5, #632), leur surplus (8.3, #716), puis l'entretien.
+ * #715), le revenu public des PNJ (5.5, #632), leur surplus (8.3, #716), l'entretien, puis le prélèvement d'office des
+ * liturgies échues (#720), sur ce qui reste (#1029).
  * Les maisons PNJ ne touchent que leur robinet et la maison qu'elles fondent, sans verrou d'agora : leurs sites,
  * créés après l'instant de la clôture, n'entrent ni dans le marché du travail ni dans l'entretien du jour.
  * Leur retrait et leur surplus prennent les verrous de l'entretien, dans son ordre, et leur puits avant les
@@ -71,10 +72,14 @@ import { worldEventPlanning } from './steps/world-event-planning';
  * ni monnaie ni bien : placées après elles, les loyers ne leur font pas tenir le verrou de l'agora.
  * Le marché du travail fixe le salaire et le prix de l'hébergement que l'entretien prélève : il lit les
  * logements après la fin des baux impayés et la vétusté du jour, et ne touche ni monnaie ni bien.
- * L'entretien reste la DERNIÈRE : il tient le verrou des appariements du monde, le puits et les
+ * L'entretien est l'avant-dernière : il tient le verrou des appariements du monde, le puits et les
  * trésoreries jusqu'à la validation de la clôture, et tout ce qui s'exécuterait après lui allongerait
  * l'attente des ordres, des récoltes et des relances. La vétusté prend ce verrou juste avant lui, pour
  * verrouiller les biens sous lui.
+ * Seul le prélèvement d'office des liturgies le suit (#1029) : un dû non couvert ne vide plus la trésorerie avant
+ * l'entretien, les salaires ni l'échéance d'un prêt, et ne prend que ce qu'ils laissent.
+ * Il ne joue que les jours où une liturgie échoit, quelques maisons par cité et par saison, sous des verrous que la
+ * clôture tient déjà (agora, puits de l'entretien), et n'allonge guère l'attente.
  */
 export const CLOSE_STEPS: readonly CloseStep[] = [
   citizenship,
@@ -96,7 +101,6 @@ export const CLOSE_STEPS: readonly CloseStep[] = [
   decreeApplication,
   decreeSpending,
   leaseRent,
-  liturgyLevy,
   loanCollection,
   bankInterest,
   propertyWear,
@@ -107,4 +111,5 @@ export const CLOSE_STEPS: readonly CloseStep[] = [
   npcPublicIncome,
   npcHouseSurplusStep,
   siteUpkeep,
+  liturgyLevy,
 ];

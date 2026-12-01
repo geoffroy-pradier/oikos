@@ -511,7 +511,8 @@ Le puits des offrandes (`sink_offerings`) ne compte plus les fêtes : il reste c
 Trésor du temple (#724, 5.4) : le principal d'un prêt est créé par le robinet `faucet_temple_loans` (écriture `loan.temple_disburse`), et le principal remboursé recrédite ce robinet, qui ne compte donc en net que le principal encore dû.
 Les intérêts sont détruits par le puits `sink_temple_interest` (dans l'écriture `loan.repay`, ou `loan.collect` pour un prélèvement de la clôture, #725) : c'est le coût du crédit pour la masse, et le taux directeur est le levier de cette ligne.
 Un prêt en défaut garde son reste dû : le robinet compte encore le principal qui n'est pas revenu, et les clôtures suivantes le font revenir à mesure que la trésorerie de la maison le couvre.
-Le prélèvement d'un prêt échu vient après celui des liturgies et avant l'entretien : un prélèvement qui vide la trésorerie peut laisser l'entretien impayé (sites à l'arrêt).
+Le prélèvement d'un prêt échu vient après les loyers et avant l'entretien : un prélèvement qui vide la trésorerie peut laisser l'entretien impayé (sites à l'arrêt).
+Depuis #1029, il passe avant le prélèvement d'office des liturgies, qui ne le fait plus tomber en défaut.
 La base vérifie que chaque prêt est décaissé par sa propre écriture `loan.temple_disburse` et chaque remboursement payé par sa propre écriture `loan.repay` ou `loan.collect`, qu'une écriture de ces natures règle un prêt, et qu'un prélèvement partiel vide la trésorerie (12).
 Elle ne lie pas pour autant ces comptes à ces natures : comme pour les autres robinets et puits, une écriture d'une autre nature peut encore mouvoir `faucet_temple_loans` ou `sink_temple_interest`.
 
@@ -525,7 +526,11 @@ Cette désignation ne fait bouger aucune monnaie : c'est l'accomplissement ou le
 Puits des liturgies (`sink_liturgies`, #720) : il détruit le dû et le faste d'une liturgie accomplie (écriture `liturgy.perform`) et ce que le prélèvement d'office prend à l'échéance (écriture `liturgy.levy`).
 Décision (#720) : un puits à part de celui des offrandes, pour que le tableau de bord distingue ce que les joueurs donnent de ce que la cité leur impose.
 La base vérifie que chaque règlement est payé par sa propre écriture, de la trésorerie de sa maison à ce puits, et qu'un prélèvement partiel vide la trésorerie ; elle ne lie pas, en sens inverse, une écriture vers ce puits à une liturgie, comme pour les autres puits (12).
-Le prélèvement d'office vient après les loyers et avant l'entretien : un dû qui vide la trésorerie peut laisser l'entretien impayé (sites à l'arrêt).
+Décision (#1029) : le prélèvement d'office est la dernière étape de la clôture, après l'entretien et l'échéance des prêts.
+Tout ce que la clôture joue avant l'entretien passe donc aussi avant lui : l'intérêt des dépôts, le retrait des maisons PNJ, les présages et sanctions de Némésis, le revenu public et le surplus des maisons PNJ.
+Un dû non couvert ne prend que ce qu'ils laissent : il n'arrête aucun site, ne désarme aucun navire et ne fait tomber aucun prêt en défaut.
+Raison : c'est la règle la plus simple qui ne crée ni dette ni solde négatif ; un fonds d'entretien protégé demanderait de prévoir l'entretien du jour avant de le jouer, et un dû restant à recouvrer serait une dette.
+Une maison qui a dépensé le dû n'a plus, le lendemain, que les recettes du jour pour son entretien : c'est sa gestion, pas la liturgie, qui arrête alors ses sites.
 Dans l'ordre de la clôture, elle vient après la planification des événements du monde et avant le déclin de la Charis, donc avant tout ce qui touche la monnaie et avant l'entretien.
 
 Masse monétaire, dans la première version : la somme des soldes de tous les comptes du grand livre qui ne sont pas des comptes système, soit les trésoreries des maisons, leurs séquestres à l'agora et les trésors des cités.
@@ -624,7 +629,7 @@ La clôture verrouille en plus, après ces deux puits, ceux de l'entretien des n
 Elle prend avant tout le verrou de l'agora du monde, et la vétusté des biens le prend juste avant l'entretien : l'achat et la rénovation d'un bien le prennent aussi d'abord, si bien qu'aucun d'eux ne verrouille un bien que la clôture attendrait.
 Les loyers des baux (#257), avant la vétusté, prennent le verrou de l'agora, puis les puits de l'entretien dans le même ordre (cinq depuis l'hébergement, #258), sans les mouvementer, puis les trésoreries des parties par identifiant : la relance d'un site, qui verrouille ses puits avant sa trésorerie sans prendre l'agora, ne peut donc pas attendre une trésorerie que la clôture tient pendant que la clôture attend ses puits.
 Un site dont la recette n'est plus dans la configuration, qui n'a pas de tarif, est relancé sans rien payer.
-La monnaie sous séquestre ne paie pas non plus une relance. Les relances d'un monde se font l'une après l'autre et, quand une clôture a commencé à prélever l'entretien, attendent qu'elle soit validée tout entière (l'entretien est donc la dernière étape d'une clôture, pour que cette attente soit la plus courte) ;
+La monnaie sous séquestre ne paie pas non plus une relance. Les relances d'un monde se font l'une après l'autre et, quand une clôture a commencé à prélever l'entretien, attendent qu'elle soit validée tout entière (l'entretien vient donc en fin de clôture, suivi du seul prélèvement d'office des liturgies depuis #1029, pour que cette attente soit la plus courte) ;
 si la clôture vient d'arrêter le site pendant cette attente, la relance est refusée (« le site vient de changer ») et se rejoue.
 Une relance validée alors qu'une clôture est déjà commencée n'en dispense pas : si la trésorerie ne couvre plus le dû du site (entretien et salaires), le site est arrêté de nouveau par cette clôture, à l'instant où elle a commencé — le cycle repris y perd au plus la durée de la clôture.
 
@@ -833,10 +838,9 @@ Ces trois chiffres du banc à une cité sont ceux de #721 (21 novembre 2026) : c
   Couverture des besoins vitaux à 98,1 % au moins (Agrotera) ; coût du panier dans sa borne partout, aucun site arrêté, durée du banc de 24,7 minutes.
 - **Limite levée (#1093).** La fortune comptait les marchandises en mer au prix observé de leur cité d'arrivée : un départ juste avant la désignation vers une cité sans prix observé les faisait disparaître de la fortune.
   Depuis #1093, la désignation et le dû se règlent sur la fortune liquide (6.4), où ni stocks ni cargaisons ne comptent.
-- **Limite connue (prélèvement non couvert).** En vraie partie, rien ne retient une maison de dépenser le dû d'une liturgie qu'elle élude : le prélèvement d'office, joué à la clôture avant l'entretien, peut alors vider sa trésorerie.
-  Ses sites, dont l'entretien reste impayé, peuvent s'arrêter, et un prêt du Trésor du temple dont l'échéance est prise juste après le prélèvement (`loanCollection`) peut tomber en défaut.
-  Le banc ne le montre pas : ses maisons qui éludent gardent le dû en trésorerie (`owedToLevy`, déduit par `cash`), et le banc échoue si un site s'arrête.
-  Suivi dans #1029.
+- **Limite levée (prélèvement non couvert, #1029).** En vraie partie, rien ne retient une maison de dépenser le dû d'une liturgie qu'elle élude.
+  Le prélèvement d'office, joué avant l'entretien, pouvait alors vider sa trésorerie : ses sites s'arrêtaient, et un prêt du temple pris juste après tombait en défaut.
+  Depuis #1029, il est la dernière étape de la clôture et ne prend que ce que l'entretien et l'échéance des prêts laissent (plus haut, « Liturgies »).
 
 ## 5.6 Fiscalité
 
