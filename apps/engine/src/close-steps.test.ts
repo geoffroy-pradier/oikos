@@ -30,10 +30,12 @@ import { siteUpkeep } from './steps/site-upkeep';
 import { worldEventPlanning } from './steps/world-event-planning';
 
 describe('étapes de la clôture quotidienne du moteur', () => {
-  it('l’entretien des sites est joué, et en dernier : il tient ses verrous jusqu’à la validation', () => {
+  it('l’entretien des sites est joué juste avant le prélèvement d’office des liturgies, le dernier (#1029)', () => {
     expect(CLOSE_STEPS).toContain(siteUpkeep);
     expect(CLOSE_STEPS).toContain(npcPopulation);
-    expect(CLOSE_STEPS.at(-1)).toBe(siteUpkeep);
+    // Le prélèvement d'office prend ce que l'entretien, les salaires et l'échéance des prêts laissent (#1029).
+    expect(CLOSE_STEPS.at(-1)).toBe(liturgyLevy);
+    expect(CLOSE_STEPS.at(-2)).toBe(siteUpkeep);
     // Avant l'entretien (ordre de clôture de la phase 2), sans monnaie ni stock : la citoyenneté (une
     // maison promue ce jour vote déjà), puis le dépouillement, la Timè des mandats finis (#704), puis
     // l'ouverture du mandat suivant ; la
@@ -52,9 +54,9 @@ describe('étapes de la clôture quotidienne du moteur', () => {
     // L'ostracisme (#722) : son dépouillement avant celui des élections, qui écarte l'ostracisé ; l'ouverture de
     // son vote juste après le dépouillement des décrets, qui l'adopte. Les liturgies (#719), sans monnaie ni stock ni
     // agora, lisent la fortune après les événements du monde et avant tout ce qui touche la monnaie ; la dérobade
-    // (#720) prend les Timè et les liturgies échues avant les Charis et l'agora, le prélèvement suit les loyers.
+    // (#720) prend les Timè et les liturgies échues avant les Charis et l'agora, le prélèvement suit l'entretien (#1029).
     // L'échéance des prêts du temple (#725) : les Timè des maisons en défaut possible avec la dérobade, avant l'agora ;
-    // le prélèvement après celui des liturgies, avant l'entretien, qui paie avec ce qui reste. L'intérêt des dépôts (#727)
+    // le prélèvement juste après les loyers, avant l'entretien, qui paie avec ce qui reste. L'intérêt des dépôts (#727)
     // juste après, sous l'agora que l'échéance tient déjà.
     // La jauge d'Hybris (#734), sans monnaie ni stock ni agora, après les événements du monde et avant les liturgies.
     // Némésis (#735) après le retrait des maisons PNJ, sous les verrous de l'entretien, avant le marché du travail.
@@ -78,7 +80,6 @@ describe('étapes de la clôture quotidienne du moteur', () => {
       decreeApplication,
       decreeSpending,
       leaseRent,
-      liturgyLevy,
       loanCollection,
       bankInterest,
       propertyWear,
@@ -89,19 +90,19 @@ describe('étapes de la clôture quotidienne du moteur', () => {
       npcPublicIncome,
       npcHouseSurplusStep,
       siteUpkeep,
+      liturgyLevy,
     ].map((step) => CLOSE_STEPS.indexOf(step));
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(CLOSE_STEPS.indexOf(npcHouseSurplusStep)).toBe(CLOSE_STEPS.length - 2);
-    expect(CLOSE_STEPS.indexOf(npcPublicIncome)).toBe(CLOSE_STEPS.length - 3);
-    expect(CLOSE_STEPS.indexOf(npcHouses)).toBe(CLOSE_STEPS.length - 4);
-    expect(CLOSE_STEPS.indexOf(laborMarket)).toBe(CLOSE_STEPS.length - 5);
-    expect(CLOSE_STEPS.indexOf(nemesis)).toBe(CLOSE_STEPS.length - 6);
-    expect(CLOSE_STEPS.indexOf(npcHouseRetreatStep)).toBe(CLOSE_STEPS.length - 7);
-    expect(CLOSE_STEPS.indexOf(propertyWear)).toBe(CLOSE_STEPS.length - 8);
-    expect(CLOSE_STEPS.indexOf(bankInterest)).toBe(CLOSE_STEPS.length - 9);
-    expect(CLOSE_STEPS.indexOf(loanCollection)).toBe(CLOSE_STEPS.length - 10);
-    expect(CLOSE_STEPS.indexOf(liturgyLevy)).toBe(CLOSE_STEPS.length - 11);
+    expect(CLOSE_STEPS.indexOf(npcHouseSurplusStep)).toBe(CLOSE_STEPS.length - 3);
+    expect(CLOSE_STEPS.indexOf(npcPublicIncome)).toBe(CLOSE_STEPS.length - 4);
+    expect(CLOSE_STEPS.indexOf(npcHouses)).toBe(CLOSE_STEPS.length - 5);
+    expect(CLOSE_STEPS.indexOf(laborMarket)).toBe(CLOSE_STEPS.length - 6);
+    expect(CLOSE_STEPS.indexOf(nemesis)).toBe(CLOSE_STEPS.length - 7);
+    expect(CLOSE_STEPS.indexOf(npcHouseRetreatStep)).toBe(CLOSE_STEPS.length - 8);
+    expect(CLOSE_STEPS.indexOf(propertyWear)).toBe(CLOSE_STEPS.length - 9);
+    expect(CLOSE_STEPS.indexOf(bankInterest)).toBe(CLOSE_STEPS.length - 10);
+    expect(CLOSE_STEPS.indexOf(loanCollection)).toBe(CLOSE_STEPS.length - 11);
     expect(CLOSE_STEPS.indexOf(leaseRent)).toBe(CLOSE_STEPS.length - 12);
     expect(CLOSE_STEPS.indexOf(decreeApplication)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 2);
     expect(CLOSE_STEPS.indexOf(decreeSpending)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 1);

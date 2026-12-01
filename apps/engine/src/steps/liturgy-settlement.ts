@@ -3,6 +3,7 @@ import { recordHonorChange } from '@oikos/db';
 import { honorChange, levyLiturgies } from '@oikos/sim';
 import { sql } from 'kysely';
 import type { CloseStep } from '../close';
+import { lockUpkeepSinks } from './site-upkeep';
 
 /**
  * Dérobade aux liturgies (docs/specs/06-cites-politique-communaute.md, 6.4 ; #720), première des deux étapes du
@@ -67,11 +68,13 @@ export const liturgyEvasion: CloseStep = {
 };
 
 /**
- * Prélèvement d'office des liturgies (6.4, #720), après les loyers et avant l'entretien : chaque liturgie échue à
- * l'instant de la clôture et encore désignée, dans l'ordre de leurs échéances, prend son dû sur la trésorerie de sa
- * maison, hors séquestre, en entier ou pour ce qu'elle couvre (`levyLiturgies`), sans gain ni dette, par une écriture
- * `liturgy.levy` vers le puits `sink_liturgies` (aucune s'il n'y a rien à prendre). Elle passe à `levied` et émet
- * `LiturgyLevied` avec la Timè perdue à l'étape `liturgyEvasion`. Verrous : l'agora, puis les trésoreries par
+ * Prélèvement d'office des liturgies (6.4, #720), dernière étape de la clôture, après l'entretien (#1029) : chaque
+ * liturgie échue à l'instant de la clôture et encore désignée, dans l'ordre de leurs échéances, prend son dû sur la
+ * trésorerie de sa maison, en entier ou pour ce qu'elle couvre (`levyLiturgies`), sans gain ni dette, par une écriture
+ * `liturgy.levy` vers le puits `sink_liturgies` (aucune s'il n'y a rien à prendre). Elle ne prend donc que ce que
+ * l'entretien, les salaires, l'hébergement et l'échéance des prêts laissent : un dû non couvert n'arrête aucun site ni
+ * ne fait tomber un prêt en défaut. Elle passe à `levied` et émet `LiturgyLevied` avec la Timè perdue à l'étape
+ * `liturgyEvasion`. Verrous : l'agora, les puits de l'entretien (que la clôture tient déjà), puis les trésoreries par
  * identifiant, puis le puits ; la base n'admet qu'un règlement par liturgie, dans la transaction qui enregistre la
  * clôture de son jour : rejouée, la clôture ne prélève rien deux fois.
  */
@@ -82,6 +85,8 @@ export const liturgyLevy: CloseStep = {
     await sql`select pg_advisory_xact_lock(hashtextextended(${`market:${worldId}`}, 0))`.execute(
       trx,
     );
+    // Comme toute étape qui verrouille une trésorerie : les puits de l'entretien d'abord, après l'agora.
+    await lockUpkeepSinks(trx, worldId);
     const due = await trx
       .selectFrom('game.liturgies')
       .select(['id', 'house_id', 'city_id', 'season', 'due'])

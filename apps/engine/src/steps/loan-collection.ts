@@ -94,7 +94,8 @@ export const loanDefaultLocks: CloseStep = {
 };
 
 /**
- * Échéance des prêts du temple (5.4, #725), après le prélèvement d'office des liturgies et avant l'entretien : chaque
+ * Échéance des prêts du temple (5.4, #725), après les loyers et avant l'entretien et le prélèvement d'office des
+ * liturgies (#1029) : chaque
  * prêt échu à l'instant de la clôture et encore dû prend sur la trésorerie de son emprunteur, hors séquestre, ce qu'elle
  * couvre, intérêts d'abord (`collectDueLoans`), par une écriture `loan.collect` (aucune s'il n'y a rien à prendre) ; ce
  * qui reste dû reste dû, sans intérêt de plus, et se prélève aux clôtures suivantes. Un prêt en cours qui reste dû passe

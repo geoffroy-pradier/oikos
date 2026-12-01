@@ -167,7 +167,9 @@ Décision (#720, ambiguïté de « s'y dérober », et pour que le puits tienne 
 La clôture dont l'instant atteint l'échéance, ou la suivante si elle a manqué, prend sur la trésorerie de la maison, hors séquestre, le dû entier, ou tout ce qu'elle a s'il ne le couvre pas (`levyLiturgies`) ; le reste est abandonné, sans dette, avec la même perte.
 Plusieurs liturgies échues d'une maison se prélèvent dans l'ordre de leurs échéances.
 Deux étapes de la clôture le font : `liturgyEvasion`, avant le déclin de la Charis, écrit la perte de Timè (motif `liturgy_evaded`, rognée aux bornes) et verrouille les liturgies échues ;
-`liturgyLevy`, après les loyers et avant l'entretien, prélève par une écriture `liturgy.levy` vers `sink_liturgies`, aucune si la trésorerie est vide, et émet `LiturgyLevied` (dû, prélevé, Timè perdue).
+`liturgyLevy`, dernière étape de la clôture depuis #1029, prélève par une écriture `liturgy.levy` vers `sink_liturgies`, aucune si la trésorerie est vide, et émet `LiturgyLevied` (dû, prélevé, Timè perdue).
+Décision (#1029) : le prélèvement vient après l'entretien et l'échéance des prêts, et ne prend que ce qu'ils laissent ; un dû non couvert n'arrête aucun site et ne fait tomber aucun prêt en défaut (5.5).
+L'intérêt des dépôts, le retrait des maisons PNJ et les sanctions de Némésis passent aussi avant lui : une amende de Némésis se paie avant le dû.
 Rejouée, ou jouée par deux moteurs, la clôture ne prélève rien et ne retire aucune Timè deux fois : la base n'admet qu'un règlement par liturgie, dans la transaction qui enregistre la clôture de son jour.
 Une maison dont le compte a été exclu depuis la désignation est prélevée comme les autres : la liturgie lui a été confiée.
 Les joueurs lisent l'état réglé de chaque liturgie (`city_liturgies`), jamais ce qu'une autre maison a payé, ni son faste, qui diraient une part de sa fortune (4.1).
