@@ -1,15 +1,16 @@
-import { honorSchema, liturgiesSchema, templeTreasurySchema } from '@oikos/config';
+import { conflictsSchema, honorSchema, liturgiesSchema, templeTreasurySchema } from '@oikos/config';
 import { HONOR_REASONS } from '@oikos/contracts';
 import { expect, it } from 'vitest';
 
 /**
- * Motifs dont la variation est réglée hors de `honor.changes` : par la section `liturgies` (#719, #720) ou par la
- * section `templeTreasury` (#725).
+ * Motifs dont la variation est réglée hors de `honor.changes` : par la section `liturgies` (#719, #720), par la
+ * section `templeTreasury` (#725) ou par la section `conflicts` (#742).
  */
 const ELSEWHERE = {
   liturgy_performed: [liturgiesSchema, 'honorGain'],
   liturgy_evaded: [liturgiesSchema, 'evasionHonorLoss'],
   loan_defaulted: [templeTreasurySchema, 'defaultHonorLoss'],
+  conflict_contribution: [conflictsSchema, 'honorGain'],
 } as const;
 
 it('chaque motif de la Timè a sa variation dans la configuration, et aucune autre (#704)', () => {

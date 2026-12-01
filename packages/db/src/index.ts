@@ -1029,6 +1029,23 @@ export interface GameDatabase {
     ledger_entry_id: ColumnType<string | null, string | null, never>;
     created_at: ColumnType<Date, never, never>;
   };
+  /**
+   * Résolution d'un conflit fini (#742), une fois, par la clôture qui y met fin : scores (sommes des contributions),
+   * vainqueur, part et tribut, payé par son écriture `conflict.tribute`. Immuable.
+   */
+  'game.conflict_resolutions': {
+    conflict_id: ColumnType<string, string, never>;
+    world_id: ColumnType<string, string, never>;
+    outcome: ColumnType<ConflictOutcome, ConflictOutcome, never>;
+    resolved_day: ColumnType<number, number, never>;
+    declarer_score: ColumnType<string, number | bigint, never>;
+    target_score: ColumnType<string, number | bigint, never>;
+    winner_side: ColumnType<ConflictSide | null, ConflictSide | null, never>;
+    tribute_share_bps: ColumnType<number, number, never>;
+    tribute_oboles: ColumnType<string, number, never>;
+    ledger_entry_id: ColumnType<string | null, string | null, never>;
+    created_at: ColumnType<Date, never, never>;
+  };
   /** Galères engagées dans un conflit (#742), avec une contribution de leur maison ; immuables. */
   'game.conflict_galleys': {
     conflict_id: ColumnType<string, string, never>;

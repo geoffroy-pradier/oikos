@@ -14,6 +14,8 @@ export const HONOR_REASONS = [
   'liturgy_evaded',
   /** Prêt passé en défaut à son échéance (5.4, #725), une perte ; référence : le prêt. */
   'loan_defaulted',
+  /** Contribution à un conflit (6.5, #742), un gain à sa fin, une fois par maison ; référence : sa première contribution. */
+  'conflict_contribution',
 ] as const;
 export type HonorReason = (typeof HONOR_REASONS)[number];
 
