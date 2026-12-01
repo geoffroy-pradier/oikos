@@ -106,6 +106,9 @@ describe('étapes de la clôture quotidienne du moteur', () => {
     expect(CLOSE_STEPS.indexOf(leaseRent)).toBe(CLOSE_STEPS.length - 12);
     expect(CLOSE_STEPS.indexOf(decreeApplication)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 2);
     expect(CLOSE_STEPS.indexOf(decreeSpending)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 1);
+    // Ligues (#738) : les décrets de ligue passent avant les dépenses, si bien qu'une contribution et le départ de sa
+    // cité réglés par la même clôture ne la bloquent pas : la contribution, réglée après le départ, devient caduque.
+    expect(CLOSE_STEPS.indexOf(leagueDecrees)).toBeLessThan(CLOSE_STEPS.indexOf(decreeSpending));
     expect(CLOSE_STEPS.indexOf(favorDecay)).toBe(CLOSE_STEPS.indexOf(decreeApplication) - 1);
     expect(CLOSE_STEPS.indexOf(ostracismTally)).toBe(CLOSE_STEPS.indexOf(archonTally) - 1);
     expect(CLOSE_STEPS.indexOf(ostracismOpening)).toBe(CLOSE_STEPS.indexOf(decreeTally) + 1);
