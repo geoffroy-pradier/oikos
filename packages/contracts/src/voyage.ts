@@ -38,6 +38,19 @@ const voyageDepartFields = z.strictObject({
    * refusé (`PRICE_CHANGED`), pas prélevé. Obligatoire : aucun client antérieur ne l'omet.
    */
   expectedCostOboles: oboles,
+  /**
+   * Prêt maritime (#731) : l'offre reçue d'une banque, garantie par ce voyage (ce navire, de cette cité à celle-ci), et
+   * les conditions que le joueur a vues (`my_loan_offers`). Le départ l'accepte et verse le principal, qui compte pour
+   * payer le départ. Absent : aucun prêt.
+   */
+  bottomryLoan: z
+    .strictObject({
+      offerId: z.uuid(),
+      principal: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+      rateBps: z.number().int().min(0).max(1_000_000),
+      termDays: z.number().int().min(1).max(366),
+    })
+    .optional(),
 });
 export const voyageDepartInputSchema = voyageDepartFields.refine(
   ({ shipId, escortShipIds = [] }) =>
@@ -80,6 +93,22 @@ export const voyageDepartOutputSchema = z.object({
    * départ antérieur aux pertes en mer.
    */
   lossRiskBps: z.number().int().min(0).max(10_000).optional(),
+  /**
+   * Prêt maritime accepté par ce départ (#731) : principal versé, intérêt fixé (la prime), reste dû et échéance. Absent
+   * sans prêt.
+   */
+  bottomryLoan: z
+    .strictObject({
+      loanId: z.uuid(),
+      offerId: z.uuid(),
+      bankId: z.uuid(),
+      principal: z.number().int().min(1),
+      interest: oboles,
+      outstanding: z.number().int().min(1),
+      dueDay: z.number().int().nonnegative(),
+      dueAt: z.iso.datetime(),
+    })
+    .optional(),
 });
 export type VoyageDepartOutput = z.infer<typeof voyageDepartOutputSchema>;
 
@@ -113,6 +142,20 @@ export const VOYAGE_DEPART_ERROR_CODES = [
   'INSUFFICIENT_FUNDS',
   /** Le coût en vigueur n'est pas celui que le client a envoyé : rien n'est payé ni chargé. */
   'PRICE_CHANGED',
+  /** Prêt maritime (#731) : aucune offre reçue par la maison ne porte cet identifiant. */
+  'LOAN_OFFER_NOT_FOUND',
+  /** L'offre est retirée, ou déjà acceptée. */
+  'LOAN_OFFER_CLOSED',
+  /** Les conditions de l'offre ne sont pas celles que le client a envoyées. */
+  'LOAN_TERMS_CHANGED',
+  /** L'offre n'est pas garantie par ce voyage : autre garantie, autre navire ou autre route. */
+  'LOAN_NOT_FOR_VOYAGE',
+  /** La configuration en vigueur n'a pas de section `banks` : aucune banque ne prête. */
+  'BANKS_CLOSED',
+  /** La maison porte une marque de déshonneur (#725) : elle n'emprunte pas. */
+  'DISHONORED',
+  /** Le coffre, moins le principal, passerait sous la réserve exigée ; le message donne ce que la banque peut prêter. */
+  'RESERVE_SHORT',
 ] as const;
 export type VoyageDepartErrorCode = (typeof VOYAGE_DEPART_ERROR_CODES)[number];
 
