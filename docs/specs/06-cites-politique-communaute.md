@@ -99,6 +99,7 @@ La conversion d'une intention en langage naturel attend une phase suivante.
 Le ticket 722 ajoute l'ostracisme, un modèle sans paramètre, fermé au départ (6.4).
 Le ticket 737 ajoute les quatre modèles des ligues, fondation, demande d'entrée, admission et départ, fermés au départ (6.5).
 Le ticket 738 ajoute la contribution d'une cité au trésor de sa ligue (`league_contribution`), fermée au départ, une dépense de la cité (6.5).
+Le ticket 741 ajoute la déclaration d'un conflit et la paix, fermées au départ (6.5).
 Les bornes de chaque paramètre et les règles du vote viennent de la configuration (`decrees`) ; un modèle qu'elle ne borne pas ne se propose pas (`DECREE_MODEL_CLOSED`).
 Taux de la taxe et coefficient du droit de port sont bornés par le monde.
 Une dépense (grands travaux, fête, contribution à la ligue) a un montant borné, et ne dépasse pas à la proposition la part `spendingCapShareBps` du trésor de la cité, arrondie à l'obole inférieure ; elle sera contrôlée de nouveau à son application (ticket 263).
@@ -125,6 +126,8 @@ Couvert par le trésor de sa cité à cet instant (au plus la part `spendingCapS
 Une fête relève ensuite la demande des PNJ de sa cité pour ses biens, pendant ses jours (5.2, 7.5).
 Règlement d'un décret de ligue (ticket 737) : la clôture qui le trouve adopté le règle juste après l'ouverture des ostracismes, une seule fois même rejouée.
 Il est appliqué avec son effet, ou devient caduc (`lapsed`) si son modèle n'est plus ouvert ou si les ligues ne le permettent plus, et `DecreeLapsed` dit pourquoi (6.5).
+Règlement d'un décret de conflit (ticket 741) : la clôture qui le trouve adopté le règle après les décrets de dépense, sous le verrou de l'agora, une seule fois même rejouée.
+Il est appliqué avec son effet, ou devient caduc (`lapsed`) si son modèle n'est plus ouvert ou si les conflits ne le permettent plus, et `DecreeLapsed` dit pourquoi (6.5).
 Les joueurs connectés lisent les règles en vigueur (`decree_rules`), les décrets de chaque cité et leur décompte après le dépouillement (12).
 
 ## 6.4 Mécaniques civiques
@@ -252,7 +255,31 @@ Une fondatrice seule qui s'en va n'en laisse aucune : le trésor revient alors t
 Décision : le tarif préférentiel est une remise sur le droit de port d'un navire d'une maison d'une cité membre arrivant dans le port d'une autre cité membre (`leagues.portDuesDiscountBps`, nulle au départ, 5.6).
 Une cité qui vote une contribution et le départ de la ligue réglés par la même clôture ne bloque pas la clôture : les décrets de ligue passent avant les dépenses, si bien que la contribution devient caduque (`not_in_league`).
 Tout joueur connecté lit le solde et les flux du trésor de chaque ligue de son monde (`league_treasury`, `league_treasury_flows`, 12).
-La défense mutuelle, l'élection de l'hégémon (« P37 ») et l'écran viennent ensuite.
+La défense mutuelle vient avec les conflits (ticket 741, ci-dessous) ; l'élection de l'hégémon (« P37 ») et l'écran viennent ensuite.
+
+Conflits (ticket 741).
+Décision : un conflit se déclare par un décret de l'assemblée (`conflict_declare`), qui vise une cité ou une ligue et dit le genre du conflit : embargo, blocus ou guerre de course.
+Décision (défense mutuelle) : la ligue de la cité qui déclare et celle de la cité visée entrent au conflit avec toutes leurs cités ; la base écrit les deux camps à la déclaration, et ils ne changent plus.
+Décision (la règle la plus simple) : une cité entrée dans une ligue après la déclaration n'entre pas au conflit, et une cité qui en sort y reste.
+Une cité ne déclare de conflit ni à elle-même, ni à sa ligue, ni à une cité de sa ligue, et une cité n'est dans un camp qu'une fois.
+Deux cités sont opposées dans un conflit en cours au plus : une déclaration qui opposerait de nouveau deux cités déjà opposées est caduque.
+La durée en jours de jeu, la majoration de l'embargo et l'allongement de la guerre de course viennent de la configuration (`decrees.models.conflict_declare`), avec les genres ouverts ; ils sont fixés au conflit à sa déclaration.
+Décision (paramètres neutres) : les deux modèles sont fermés au départ, et la configuration initiale n'en ouvre aucun.
+Le conflit court du jour que la clôture de sa déclaration ouvre jusqu'à la clôture de son dernier jour, qui le fait expirer (`expired`).
+Il finit plus tôt par la paix : chaque camp applique un décret `conflict_peace` d'une de ses cités, qui désigne le conflit, et l'application du second le finit (`peace`).
+Une paix appliquée vaut pour toute la vie du conflit ; une paix d'une cité hors du conflit, ou dans un conflit fini, est caduque.
+Décision : la clôture fait expirer les conflits avant de régler les paix ; une paix réglée le jour du terme est caduque.
+La résolution par les contributions (« P40 ») vient avec le ticket suivant, qui donnera au terme un vainqueur.
+Effets, sous le verrou de l'agora, pendant les jours du conflit seulement (4.6, 5.6) :
+- embargo : le droit de port d'un navire d'une maison du camp visé (sa citoyenneté, métèque comprise) est majoré dans les ports du camp déclarant ;
+- blocus : aucun départ entre une cité d'un camp et une cité de l'autre (`ROUTE_BLOCKADED`) ;
+- guerre de course : un trajet entre les deux camps s'allonge comme par une tempête de cette ampleur, sans perte.
+Aucun effet ne retire un bien ni une obole à une maison au-delà du droit de port majoré.
+Un décret de conflit devient caduc quand son modèle ou son genre est fermé (`model_closed`, `kind_closed`), sa cible inconnue du monde ou une ligue dissoute (`target_inactive`), dans le camp de la cité (`same_camp`), ou les camps déjà opposés (`in_conflict`) ; une paix, quand le conflit est fini ou inconnu (`conflict_inactive`) ou la cité hors du conflit (`not_in_conflict`).
+À la proposition, l'API refuse déjà ce que les conflits ne permettent plus : `CONFLICT_TARGET_NOT_FOUND`, `SAME_CAMP`, `ALREADY_IN_CONFLICT`, `CONFLICT_NOT_FOUND` et `NOT_IN_CONFLICT`.
+Événements : `ConflictDeclared` et `ConflictEnded` (issue, et décret de la paix), que la chronique de chaque cité des deux camps annonce, face à son adversaire.
+Les joueurs connectés lisent les conflits de leur monde et leurs camps, en cours et finis (12).
+Limite connue : la feuille de départ ne lit pas encore la majoration de l'embargo, si bien qu'un navire d'une maison sous embargo y est refusé (« le prix a changé ») jusqu'à l'écran des conflits.
 
 ## 6.6 Outils communautaires
 

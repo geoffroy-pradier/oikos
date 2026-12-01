@@ -23,7 +23,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
 | Logistique | `ships`, `voyages`, `voyage_cargo`, `freight_offers` |
 | Immobilier | `properties`, `leases`, `renovations` |
 | Finance | `banks`, `deposits`, `loans`, `collaterals`, `companies`, `shares` |
-| Cité | `citizenships`, `offices`, `elections`, `ballots`, `decrees`, `ostracisms`, `ostraca`, `liturgies`, `city_budget`, `public_works`, `leagues`, `league_members`, `games_results`, `titles` |
+| Cité | `citizenships`, `offices`, `elections`, `ballots`, `decrees`, `ostracisms`, `ostraca`, `liturgies`, `city_budget`, `public_works`, `leagues`, `league_members`, `conflicts`, `conflict_sides`, `games_results`, `titles` |
 | Sacré | `favor`, `offerings`, `graces_used`, `hubris`, `hubris_ledger`, `nemesis_omens`, `oracles`, `festivals` |
 | Événements | `world_events`, `event_effects`, `quests`, `domain_events` |
 | IA | `npcs`, `npc_memories`, `ai_calls`, `prompts` |
@@ -346,6 +346,13 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   Comptes publics : `public.league_treasury` (solde) et `public.league_treasury_flows` (flux par ligue, jour de jeu et nature : `contribution`, `dissolution`, `other`) sont rendus aux joueurs connectés, pour les ligues de leur monde, par `game.league_treasuries()` et `game.league_treasury_flows()`, au nom du propriétaire ; un visiteur anonyme ne lit rien, et le compte et ses lignes restent fermés (pgTAP 738_league_reads).
   Tarif préférentiel : `game.city_rates(monde, règles, maison)` rend les taux de `game.city_rates(monde, règles)` et la remise du droit de port de chaque port pour cette maison, `leagues.portDuesDiscountBps` dans le port d'une autre cité d'une ligue dont la cité de la maison est membre, nulle ailleurs et dans son propre port.
   `public.city_rates` gagne la ligue de chaque cité (`league_id`) et la remise de son port entre membres (`port_dues_discount_bps`), par `game.city_league_rates_in_force()`.
+- Conflits (6.5, #741) : `conflicts` (monde, genre, décret de déclaration, cité qui déclare et sa ligue, cité ou ligue visée, effet en points de base, jour de début et dernier jour, déclaré le, fin, jour de fin, issue `peace` ou `expired`, décret de la paix) et `conflict_sides` (conflit, cité, camp `declarer` ou `target`).
+  La base garantit qu'un conflit naît maintenant, par la clôture en cours, d'un décret de déclaration adopté de sa cité, au genre et vers la cible votés, avec les ligues du jour ; elle écrit elle-même ses camps (`game.conflict_camps`), et le service n'en écrit aucun.
+  Elle refuse une cible inactive, une cité dans les deux camps et deux cités déjà opposées dans un conflit en cours (`game.conflict_obstacle`, sous le verrou de la clôture du monde).
+  Un conflit finit une fois, maintenant, par la clôture en cours : au terme de son dernier jour, ou par la paix, sous le décret appliqué maintenant d'une cité d'un camp quand une cité de l'autre a appliqué le sien.
+  Un décret de conflit adopté passe une fois à `applied` avec son effet, ou à `lapsed` ; une déclaration caduque n'a pas de conflit.
+  `game.opposing_conflict` dit le conflit en cours qui oppose deux cités ; `game.city_rates`, pour une maison, y lit l'embargo.
+  Les joueurs connectés lisent les conflits de leur monde (`public.conflicts`) et leurs camps (`public.conflict_sides`) : un conflit d'un autre monde est invisible ; aucun joueur n'y écrit.
 - Liturgies (6.4, #719) : `liturgies` porte la maison désignée, la cité de son foyer, la saison (indice `seasonOfGameDay`), le genre (`festival`, `trierarchy`, `choregia`), le dû en oboles, le jour de jeu de la clôture qui désigne, l'échéance (jour de jeu et instant de sa clôture) et l'état : `assigned` (désignée), puis `performed` (accomplie) ou `levied` (prélevée d'office).
   Une liturgie au plus par maison et par saison (index unique `liturgies_one_per_season`) : rejouée, la désignation n'en écrit pas une seconde.
   La base garantit qu'une liturgie naît maintenant, désignée, avec un dû d'au moins une obole et une échéance après la désignation, pour une maison de joueur (jamais `npc`) qui a son foyer dans la cité et dont le compte n'est pas exclu (exclusion validée en vigueur) ;

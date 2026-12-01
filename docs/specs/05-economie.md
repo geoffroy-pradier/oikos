@@ -904,6 +904,10 @@ Le dernier décret appliqué est le plus récemment appliqué ; deux décrets d'
 Un seul calcul, celui de la base (`game.city_rates`), donne ces taux à toutes les commandes et étapes qui taxent : l'agora (`market.placeOrder`), les achats des PNJ, la revente d'un bien (`property.buyListed`) et le départ d'un navire (`voyage.depart`).
 Chacune le lit sous le verrou de l'agora du monde, que prend aussi la clôture qui applique un décret : un échange ou un départ validé après elle paie le taux nouveau.
 
+Embargo, décision du ticket #741 (6.5) : dans le port d'une cité qui a déclaré un embargo en cours à la cité d'une maison, ou dont la ligue l'a fait, le coefficient du droit de port de cette maison est multiplié par (10 000 + majoration) ÷ 10 000, arrondi au point supérieur.
+La majoration est celle de la configuration à la déclaration (`embargoSurchargeBps`), de 0 à 10 000.
+`game.city_rates`, pour une maison, la calcule avec la remise des ligues, sous le verrou de l'agora ; le droit majoré se partage comme tout droit de port, entre le puits et le trésor de la cité.
+
 Dans la première version : le trésor de la cité est un compte du grand livre, un par cité, ouvert par la base à la création de la cité.
 Il n'est jamais débiteur (la cité ne dépense que ce qu'elle a reçu), et le service de jeu ne peut ni l'ouvrir ni en modifier le solde hors des journaux.
 
