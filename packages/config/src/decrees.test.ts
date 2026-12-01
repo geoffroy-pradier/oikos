@@ -129,6 +129,48 @@ describe('décrets (6.3)', () => {
     expect(with_({ league_found: { name: 'Délos' } })).toEqual(['decrees.models.league_found']);
   });
 
+  it('conflits : fermés au départ ; genres connus, chacun une fois ; durée et effets bornés (6.5 ; #741)', () => {
+    const models = decrees().models;
+    expect(models.conflict_declare).toBeUndefined();
+    expect(models.conflict_peace).toBeUndefined();
+    const declare = {
+      kinds: ['embargo', 'blockade', 'privateering'],
+      days: 7,
+      embargoSurchargeBps: 5000,
+      privateeringDelayBps: 5000,
+    };
+    const with_ = (patch: Record<string, unknown>, peace: unknown = {}) =>
+      fieldsOf({
+        ...decrees(),
+        models: { ...models, conflict_declare: { ...declare, ...patch }, conflict_peace: peace },
+      });
+    expect(with_({})).toEqual([]);
+    expect(
+      with_({
+        kinds: ['blockade'],
+        days: 366,
+        embargoSurchargeBps: 0,
+        privateeringDelayBps: 10_000,
+      }),
+    ).toEqual([]);
+    expect(with_({ kinds: [] })).toEqual(['decrees.models.conflict_declare.kinds']);
+    expect(with_({ kinds: ['war'] })).toEqual(['decrees.models.conflict_declare.kinds[0]']);
+    expect(with_({ kinds: ['embargo', 'blockade', 'embargo'] })).toEqual([
+      'decrees.models.conflict_declare.kinds[2]',
+    ]);
+    for (const [key, value] of [
+      ['days', 0],
+      ['days', 367],
+      ['embargoSurchargeBps', -1],
+      ['embargoSurchargeBps', 10_001],
+      ['privateeringDelayBps', 10_001],
+      ['privateeringDelayBps', 0.5],
+    ] as const)
+      expect(with_({ [key]: value })).toEqual([`decrees.models.conflict_declare.${key}`]);
+    expect(with_({ tribute: 1 })).toEqual(['decrees.models.conflict_declare']);
+    expect(with_({}, { days: 1 })).toEqual(['decrees.models.conflict_peace']);
+  });
+
   it('biens d’une fête : connus de la configuration, chacun une fois, au moins un', () => {
     const models = decrees().models;
     const festival = models.festival;

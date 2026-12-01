@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CONFLICT_KINDS, type ConflictKind } from './conflict';
 import { houseNameSchema } from './house';
 
 /**
@@ -17,6 +18,8 @@ export const DECREE_MODELS = [
   'league_admit',
   'league_leave',
   'league_contribution',
+  'conflict_declare',
+  'conflict_peace',
 ] as const;
 export type DecreeModel = (typeof DECREE_MODELS)[number];
 
@@ -31,6 +34,13 @@ const coefficientBps = z.number().int().min(0).max(100_000);
  * majuscule y ferait d'une même ligue une autre (#737).
  */
 const target = z.uuid().toLowerCase();
+
+/** Cible d'une déclaration de conflit : une cité ou une ligue, pas les deux. */
+const conflictTarget = <K extends z.ZodType<ConflictKind>>(kind: K) =>
+  z.union([
+    z.strictObject({ kind, targetCityId: target }),
+    z.strictObject({ kind, targetLeagueId: target }),
+  ]);
 
 /** Bornes des paramètres de chaque modèle ouvert (`decrees.models` de la configuration). */
 export interface DecreeModelBounds {
@@ -58,6 +68,16 @@ export interface DecreeModelBounds {
   league_leave?: Record<string, never> | undefined;
   /** Contribution d'une cité au trésor de sa ligue (6.5, #738) : un montant pris au trésor de la cité. */
   league_contribution?: { minOboles: number; maxOboles: number } | undefined;
+  /** Conflits (6.5, #741) : genres ouverts ; la durée et les effets se fixent au conflit, à sa déclaration. */
+  conflict_declare?:
+    | {
+        kinds: readonly ConflictKind[];
+        days: number;
+        embargoSurchargeBps: number;
+        privateeringDelayBps: number;
+      }
+    | undefined;
+  conflict_peace?: Record<string, never> | undefined;
 }
 
 const distinct = (values: readonly string[]) => new Set(values).size === values.length;
@@ -87,6 +107,9 @@ export const decreeProposalSchema = z.discriminatedUnion('model', [
   proposal('league_leave', z.strictObject({})),
   /** Contribution (#738) : un montant du trésor de la cité au trésor de la ligue visée, dont elle est membre. */
   proposal('league_contribution', z.strictObject({ leagueId: target, amountOboles: oboles })),
+  /** Conflits (#741) : déclarer un conflit d'un genre à une cité ou à une ligue ; faire la paix dans un conflit. */
+  proposal('conflict_declare', conflictTarget(z.enum(CONFLICT_KINDS))),
+  proposal('conflict_peace', z.strictObject({ conflictId: target })),
 ]);
 export type DecreeProposal = z.infer<typeof decreeProposalSchema>;
 
@@ -138,6 +161,12 @@ export function boundedDecreeParamsSchemas(bounds: DecreeModelBounds): BoundedDe
       leagueId: target,
       amountOboles: between(oboles, contribution.minOboles, contribution.maxOboles),
     });
+  const conflict = bounds.conflict_declare;
+  if (conflict)
+    schemas.conflict_declare = conflictTarget(
+      z.enum(CONFLICT_KINDS).refine((kind) => conflict.kinds.includes(kind), 'not an open kind'),
+    );
+  if (bounds.conflict_peace) schemas.conflict_peace = z.strictObject({ conflictId: target });
   return schemas;
 }
 
@@ -314,7 +343,32 @@ export const LEAGUE_LAPSE_REASONS = [
   'league_full',
   'not_in_league',
 ] as const;
-export const DECREE_LAPSE_REASONS = ['uncovered', 'model_closed', ...LEAGUE_LAPSE_REASONS] as const;
+/**
+ * Raison de la caducité d'un décret de conflit (#741) : déclaration d'un genre que la configuration n'ouvre plus, cible
+ * inconnue du monde ou ligue dissoute, cible dans le camp de la cité (elle-même ou sa ligue), ou camps déjà opposés dans
+ * un conflit en cours ; paix dans un conflit fini ou inconnu, ou d'une cité qui n'y est pas.
+ */
+export const CONFLICT_DECLARE_LAPSE_REASONS = [
+  'kind_closed',
+  'target_inactive',
+  'same_camp',
+  'in_conflict',
+] as const;
+export const CONFLICT_PEACE_LAPSE_REASONS = ['conflict_inactive', 'not_in_conflict'] as const;
+export const DECREE_LAPSE_REASONS = [
+  'uncovered',
+  'model_closed',
+  ...LEAGUE_LAPSE_REASONS,
+  ...CONFLICT_DECLARE_LAPSE_REASONS,
+  ...CONFLICT_PEACE_LAPSE_REASONS,
+] as const;
+/** Raisons propres à chaque modèle de conflit, en plus de `model_closed`. */
+const conflictReasons: Partial<Record<DecreeModel, readonly string[]>> = {
+  conflict_declare: CONFLICT_DECLARE_LAPSE_REASONS,
+  conflict_peace: CONFLICT_PEACE_LAPSE_REASONS,
+};
+const isConflictReason = (reason: string) =>
+  Object.values(conflictReasons).some((reasons) => reasons.includes(reason));
 const isLeagueModel = (model: DecreeModel) => model.startsWith('league_');
 const isLeagueReason = (reason: string) =>
   (LEAGUE_LAPSE_REASONS as readonly string[]).includes(reason);
@@ -348,6 +402,15 @@ export const decreeLapsedSchema = z.strictObject({
       message: 'only a spending decree is uncovered',
       path: ['reason'],
     })
+    .refine(
+      (payload) => {
+        const own = conflictReasons[payload.decree.model];
+        return own
+          ? payload.reason === 'model_closed' || own.includes(payload.reason)
+          : !isConflictReason(payload.reason);
+      },
+      { message: 'a conflict decree, and only it, lapses for a conflict reason', path: ['reason'] },
+    )
     .refine((payload) => (payload.reason === 'uncovered') === (payload.capOboles !== undefined), {
       message: 'an uncovered decree, and only it, says what the treasury allowed',
       path: ['capOboles'],

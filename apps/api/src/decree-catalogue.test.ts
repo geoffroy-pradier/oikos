@@ -1,5 +1,5 @@
-import { decreesSchema } from '@oikos/config';
-import { DECREE_MODELS, decreeProposalSchema } from '@oikos/contracts';
+import { CONFLICT_KINDS as CONFIG_CONFLICT_KINDS, decreesSchema } from '@oikos/config';
+import { CONFLICT_KINDS, DECREE_MODELS, decreeProposalSchema } from '@oikos/contracts';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -16,7 +16,10 @@ const contractParams = (model: string) => {
     (candidate) => candidate.shape.model.value === model,
   );
   if (!option) throw new Error(`model ${model} missing from the contracts`);
-  return option.shape.params.shape as Record<string, unknown>;
+  // Une déclaration de conflit (#741) vise une cité ou une ligue : ses paramètres sont une union, sans bornes ici.
+  const params = option.shape.params;
+  if (!('shape' in params)) throw new Error(`model ${model} has no single parameter shape`);
+  return params.shape as Record<string, unknown>;
 };
 
 describe('catalogue des décrets : configuration et contrats alignés', () => {
@@ -41,6 +44,10 @@ describe('catalogue des décrets : configuration et contrats alignés', () => {
     expect(expected.every((value) => value !== null)).toBe(true);
     expect(range(bounds[`min${bound}`])).toEqual(expected);
     expect(range(bounds[`max${bound}`])).toEqual(expected);
+  });
+
+  it('conflits (#741) : mêmes genres, dans le même ordre', () => {
+    expect([...CONFIG_CONFLICT_KINDS]).toEqual([...CONFLICT_KINDS]);
   });
 
   it('une fête ne célèbre pas plus de biens que le plafond de `maxGoods`', () => {
