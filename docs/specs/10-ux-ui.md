@@ -323,6 +323,20 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    Le tableau de bord alerte d'un prêt dont l'échéance tombe dans les trois jours de jeu (ou est passée sans prélèvement) et d'un prêt en défaut, avec le lien vers l'écran Finances.
    Décision (#732) : les trois jours sont un seuil d'affichage (`DUE_SOON_DAYS`), pas une règle de jeu ; un jour de jeu y vaut vingt-quatre heures.
 
+10. Banques (#733) : pastille Banques de l'onglet Agora (`/agora/banques`), à côté de Marchés.
+   Les banques du monde (`banks`) sont rangées par cité, chacune avec son taux de dépôt et son taux de prêt affichés ; la banque de la maison est marquée et ne reçoit pas de dépôt.
+   « Déposer » et « Retirer » ouvrent une feuille de deux étapes : le montant (boutons ± et raccourcis, borné par la trésorerie lue ou par le solde du dépôt `my_deposits`), puis le récapitulatif dont la confirmation envoie le taux de dépôt vu.
+   Un taux changé (`RATE_CHANGED`) ou un coffre qui ne couvre pas le retrait (`VAULT_SHORT`) est dit dans la feuille, qui reste ouverte, et l'écran relit.
+   Les offres de prêt reçues (`my_loan_offers`) montrent la banque, le principal, le taux, la durée, l'intérêt fixé et la garantie ; « Accepter » ouvre un récapitulatif dont la confirmation envoie les conditions vues (`TERMS_CHANGED` sinon).
+   Une offre de prêt maritime n'a pas de bouton : elle s'accepte au départ du navire (`ACCEPTED_AT_DEPARTURE`).
+   Sans banque, la maison la fonde en trois étapes (nom, capital entre le capital minimal et ce que la trésorerie laisse après le droit, récapitulatif), sur les règles de `bank_rules` ; sans règles, la fondation est dite fermée.
+   Avec une banque, la carte montre le coffre, la réserve exigée, les dépôts dus, les prêts en cours et les taux affichés (`my_bank`), puis les offres ouvertes (`my_bank_loan_offers`), que « Retirer l'offre » retire.
+   « Offrir un prêt » ouvre une feuille de quatre étapes : l'emprunteur nommé, le principal (borné par `bankLendable`), le taux dans les bornes du monde et la durée avec l'intérêt calculé (`loanInterest`), la garantie, puis le récapitulatif.
+   Décision (#733) : la garantie offerte par cet écran est un stock de l'emprunteur (cité, bien, quantité) que le banquier saisit sans le lire, puisque l'offre n'apprend rien au banquier du stock ni des logements de l'emprunteur (5.4) ; l'acceptation la vérifie.
+   L'écran n'offre donc que la garantie en stock.
+   La garantie en logement attend une lecture du banquier, qui demande une décision sensible (#1173), et celle en voyage l'extension de sa lecture (#1147).
+   La feuille de départ d'un navire (fiche du navire) propose, au récapitulatif, les offres de prêt maritime ouvertes pour ce navire et cette route ; « Partir sans prêt » est le choix de départ, et un prêt choisi envoie l'offre et les conditions vues (`bottomryLoan`).
+
 ## Direction artistique
 
 Décidée le 19 novembre 2026 (ADR 0011), elle remplace la direction inspirée de la céramique grecque.
