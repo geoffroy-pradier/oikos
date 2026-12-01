@@ -239,6 +239,7 @@ describe('règlement des décrets de dépense à la clôture', () => {
       bounded: 0,
       lapsed: 1,
       unreadable: 0,
+      leaguesShared: 0,
     });
     // Rejouée : la clôture du jour est déjà écrite ; l'étape seule ne trouve plus rien à régler.
     expect(await close(world.worldId)).toEqual([]);

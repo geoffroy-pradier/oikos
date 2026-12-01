@@ -2,11 +2,13 @@ import {
   decreeAppliedSchema,
   decreeLapsedSchema,
   decreeProposalSchema,
+  leagueTreasurySharedSchema,
   type DecreeProposal,
 } from '@oikos/contracts';
 import { lockLeagueTreasury, type Db } from '@oikos/db';
 import {
   decreeSpendingDecision,
+  leagueTreasuryShares,
   type DecreeSpendingDecision,
   type SystemAccountKey,
 } from '@oikos/sim';
@@ -34,6 +36,8 @@ type Decision = DecreeSpendingDecision | { applied: false; reason: 'not_in_leagu
  * `DecreeApplied` avec le montant payé ; caduc : l'état `lapsed` et l'événement `DecreeLapsed`, qui dit pourquoi. Les
  * deux portent le jour de jeu de la clôture : la base les lie à la clôture qu'elle enregistre, si bien qu'une clôture
  * rejouée ne règle rien deux fois. Une fête relève la demande des PNJ à partir de ce jour.
+ * Puis chaque ligue dissoute par cette clôture (étape `leagueDecrees`) verse son trésor (`leagueTreasuryShares`) par
+ * une écriture `league.dissolution`, et l'événement `LeagueTreasuryShared` ; la base exige qu'elle le verse en entier.
  * Un décret adopté il y a longtemps est réglé de même, contre le trésor et la configuration de la clôture.
  * Ordre des verrous : l'agora du monde, les puits de l'entretien (que l'étape ne mouvemente pas), ceux des
  * dépenses, les trésors des cités par identifiant, puis ceux des ligues par identifiant, que la clôture seule
@@ -48,6 +52,7 @@ export const decreeSpending: CloseStep = {
       bounded: 0,
       lapsed: 0,
       unreadable: 0,
+      leaguesShared: 0,
     };
     const due = await trx
       .selectFrom('game.decrees')
@@ -58,7 +63,15 @@ export const decreeSpending: CloseStep = {
       .orderBy('voting_closes_at')
       .orderBy('id')
       .execute();
-    if (due.length === 0) return summary;
+    // Ligues dissoutes par la transaction de cette clôture : seules à pouvoir garder un trésor (migration 602).
+    const dissolved = await trx
+      .selectFrom('game.leagues')
+      .select(['id', 'name', 'hegemon_city_id'])
+      .where('world_id', '=', worldId)
+      .where('dissolved_at', '=', sql<Date>`now()`)
+      .orderBy('id')
+      .execute();
+    if (due.length === 0 && dissolved.length === 0) return summary;
     await sql`select pg_advisory_xact_lock(hashtextextended(${`market:${worldId}`}, 0))`.execute(
       trx,
     );
@@ -79,7 +92,25 @@ export const decreeSpending: CloseStep = {
         return [row.id, decree && isSpending(decree) ? decree : null];
       }),
     );
-    const cityIds = due.map((row) => row.city_id);
+    const lastCities =
+      dissolved.length === 0
+        ? []
+        : await trx
+            .selectFrom('game.league_members')
+            .select(['league_id', 'city_id'])
+            .where(
+              'league_id',
+              'in',
+              dissolved.map((league) => league.id),
+            )
+            .where('exit_reason', '=', 'dissolved')
+            .orderBy('id')
+            .execute();
+    const cityIds = [
+      ...due.map((row) => row.city_id),
+      ...dissolved.map((league) => league.hegemon_city_id),
+      ...lastCities.map((member) => member.city_id),
+    ];
     const treasuries = await trx
       .selectFrom('game.accounts')
       .select(['id', 'city_id', 'balance'])
@@ -94,13 +125,14 @@ export const decreeSpending: CloseStep = {
     const treasuryOf = new Map(
       treasuries.map((row) => [row.city_id, { id: row.id, balance: BigInt(row.balance) }]),
     );
-    // Trésors des ligues visées par les contributions, après ceux des cités.
+    // Trésors des ligues visées par les contributions et des ligues dissoutes, après ceux des cités.
     const leagueIds = [
-      ...new Set(
-        [...parsed.values()].flatMap((decree) =>
+      ...new Set([
+        ...[...parsed.values()].flatMap((decree) =>
           decree?.model === 'league_contribution' ? [decree.params.leagueId] : [],
         ),
-      ),
+        ...dissolved.map((league) => league.id),
+      ]),
     ].sort();
     const vaultOf = new Map<string, { accountId: string; balance: bigint }>();
     for (const leagueId of leagueIds) {
@@ -199,6 +231,55 @@ export const decreeSpending: CloseStep = {
         .execute();
     }
 
+    for (const league of dissolved) {
+      at?.(`league ${league.id}`);
+      const vault = vaultOf.get(league.id);
+      if (!vault || vault.balance === 0n) continue;
+      const shares = leagueTreasuryShares({
+        totalOboles: vault.balance,
+        lastCityIds: lastCities
+          .filter((member) => member.league_id === league.id)
+          .map((member) => member.city_id),
+        hegemonCityId: league.hegemon_city_id,
+      });
+      const credits = shares.map((share) => {
+        const treasury = treasuryOf.get(share.cityId);
+        if (!treasury) throw new Error(`City ${share.cityId} has no treasury`);
+        return { account_id: treasury.id, amount: share.oboles };
+      });
+      const entry = await trx
+        .insertInto('game.ledger_entries')
+        .values({
+          world_id: worldId,
+          kind: 'league.dissolution',
+          meta: JSON.stringify({ leagueId: league.id, gameDay }),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto('game.ledger_lines')
+        .values(
+          [{ account_id: vault.accountId, amount: -Number(vault.balance) }, ...credits].map(
+            (line) => ({ ...line, entry_id: entry.id }),
+          ),
+        )
+        .execute();
+      const event = leagueTreasurySharedSchema.parse({
+        type: 'LeagueTreasuryShared',
+        payload: {
+          leagueId: league.id,
+          name: league.name,
+          totalOboles: Number(vault.balance),
+          shares,
+        },
+      });
+      await trx
+        .insertInto('game.domain_events')
+        .values({ command_id: null, type: event.type, payload: JSON.stringify(event.payload) })
+        .execute();
+      vault.balance = 0n;
+      summary.leaguesShared += 1;
+    }
     return summary;
   },
 };
