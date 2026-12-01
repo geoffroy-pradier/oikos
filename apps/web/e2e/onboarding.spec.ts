@@ -69,6 +69,25 @@ test('lien magique refusé à l’ouverture : l’échec de connexion cite la r�
   expect(failure).toContain('Request rate limit reached');
 });
 
+test('lien magique expiré : la redirection de Supabase Auth porte l’erreur, que l’échec de connexion cite', async ({
+  page,
+  baseURL,
+}) => {
+  // Ce que GoTrue renvoie pour un lien expiré ou déjà servi : une redirection vers le jeu, l'erreur dans le fragment.
+  const error = 'error=access_denied&error_code=otp_expired';
+  const description = 'error_description=Email+link+is+invalid+or+has+expired';
+  await page.route(
+    (url) => url.pathname.endsWith('/auth/v1/verify'),
+    (route) =>
+      route.fulfill({ status: 303, headers: { location: `${baseURL}/#${error}&${description}` } }),
+  );
+  const email = `e2e-${randomUUID()}@example.test`;
+  const failure = String(await signIn(page, email).catch((reason: unknown) => reason));
+  expect(failure).toContain(
+    `Lien magique de ${email} refusé par Supabase Auth : Email link is invalid or has expired.`,
+  );
+});
+
 test('inscription, création de maison, puis coquille de navigation', async ({ page }) => {
   const id = randomUUID();
   const email = `e2e-${id}@example.test`;
