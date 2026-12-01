@@ -2255,6 +2255,31 @@
       "again": "New proposal",
       "done": "{{reply}} {{quantity}} {{good}} at {{price}} each, for {{amount}}."
     },
-    "gone": "This merchant has left the port: the sheet is closed, nothing was traded."
+    "gone": "This merchant has left the port: the sheet is closed, nothing was traded.",
+    "dialogue": {
+      "title": "Write to the merchant",
+      "aiNote": "An AI reads your message and lends its voice to the merchant, but it decides no price: the price and quantity are the ones you write, with their unit. Nothing is concluded until you send the proposal.",
+      "label": "Your message",
+      "hint": "Write the quantity and the price per unit, with the currency unit (obol or drachma). Example: \"I sell you 10 jars at 3 drachmas each.\"",
+      "send": "Send the message",
+      "pending": "Message sent: the merchant has not answered yet.",
+      "refresh": "Check for the answer",
+      "unavailable": "The AI is off for now, or your quota for the day is reached: the merchant does not read your messages. The counter-offer form stays open, and it covers the whole game.",
+      "ambience": "Flavour text: this reply concludes nothing and sets no price.",
+      "proposal": "Proposal read in your message: {{quantity}} {{good}} at {{price}} each, {{total}} in all.",
+      "use": "Use it in the form",
+      "refusals": {
+        "AI_UNAVAILABLE": "The AI is off for now.",
+        "INVALID_PROPOSAL": "The merchant could not read a proposal in your message. Use the form.",
+        "AMBIGUOUS": "The numbers in your message are ambiguous: write a single price and a single quantity, as whole numbers, or use the form.",
+        "NO_OFFER": "Your message does not write a price with its unit and a quantity. Rewrite it, or use the form."
+      },
+      "errors": {
+        "AI_UNAVAILABLE": "The AI is off for now, or your quota for the day is reached: use the counter-offer form.",
+        "DIALOGUE_PENDING": "A message is already waiting for its answer on this offer.",
+        "MERCHANT_NOT_IN_PORT": "This merchant has left the port."
+      },
+      "retry": "Try again"
+    }
   }
 }
