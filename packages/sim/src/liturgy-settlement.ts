@@ -63,3 +63,24 @@ export function levyLiturgies<T extends LiturgyToLevy>(
     return { ...liturgy, levied };
   });
 }
+
+/**
+ * Ordres d'achat ouverts qu'un prélèvement d'office annule quand la trésorerie ne couvre pas le dû (#1029) : dans l'ordre
+ * donné (les plus récents d'abord), jusqu'à ce que leur séquestre couvre le manque `shortfall`, et aucun s'il ne manque
+ * rien. Un ordre s'annule en entier : le séquestre rendu peut dépasser le manque, l'excédent reste à la trésorerie. Un
+ * séquestre négatif est refusé.
+ */
+export function ordersToRelease<T extends { escrow: bigint }>(
+  shortfall: bigint,
+  newestFirst: readonly T[],
+): T[] {
+  const released: T[] = [];
+  let covered = 0n;
+  for (const order of newestFirst) {
+    if (order.escrow < 0n) throw new RangeError('escrow must not be negative');
+    if (covered >= shortfall) break;
+    released.push(order);
+    covered += order.escrow;
+  }
+  return released;
+}

@@ -39,7 +39,7 @@ beforeAll(async () => {
 });
 afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
 
-it('une annulation envoyée pendant que la clôture tient la trésorerie l’attend, puis rend le séquestre', async () => {
+it('une annulation envoyée pendant que la clôture tient la trésorerie l’attend : prélevée, rien rendu deux fois', async () => {
   // Trésorerie de 100, un achat de 700 sous séquestre, 500 dus à la clôture.
   const [worldId, cityId, houseId, user, orderId] = [1, 2, 3, 4, 5].map(() => randomUUID());
   await owner.transaction().execute(async (trx) => {
@@ -128,15 +128,20 @@ it('une annulation envoyée pendant que la clôture tient la trésorerie l’att
   }
   const outcome = await closing;
   expect(outcome.status).toBe('done');
-  expect(outcome.summary['liturgyLevy']).toEqual({ levied: 1, leviedOboles: 100, partial: 1 });
-  // La commande, servie après la clôture, rend le séquestre de l'ordre, une fois.
+  // La clôture a repris le séquestre en annulant l'ordre (#1029) : la commande, servie après elle, ne rend rien.
+  expect(outcome.summary['liturgyLevy']).toEqual({
+    levied: 1,
+    leviedOboles: 500,
+    partial: 0,
+    drawnOboles: 700,
+  });
   const reply = (await (await cancelling).json()) as { ok: boolean; error?: { code: string } };
-  expect(reply).toMatchObject({ ok: true, data: { status: 'cancelled', released: 1 } });
+  expect(reply).toMatchObject({ ok: false, error: { code: 'ORDER_NOT_OPEN' } });
   const { rows } = await sql<{ s: string }>`select
       (select string_agg(status || ':' || paid, ' ') from game.liturgies where world_id = ${worldId}) || ' '
       || (select count(*) from game.ledger_entries where world_id = ${worldId} and kind = 'market.escrow_release')
       || ' ' || (select balance from game.accounts where house_id = ${houseId} and kind = 'house') as s`.execute(
     owner,
   );
-  expect(rows[0]?.s).toBe('levied:100 1 700');
+  expect(rows[0]?.s).toBe('levied:500 1 300');
 }, 30_000);

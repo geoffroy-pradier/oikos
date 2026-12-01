@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { levyLiturgies, liturgyGain, maxSplendor } from './liturgy-settlement';
+import { levyLiturgies, liturgyGain, maxSplendor, ordersToRelease } from './liturgy-settlement';
 
 const MAX = BigInt(Number.MAX_SAFE_INTEGER);
 const due = fc.bigInt({ min: 1n, max: MAX });
@@ -113,6 +113,41 @@ describe('prélèvement d’office (#720)', () => {
             expect(taken + (left.get(id) ?? 0n)).toBe(value > 0n ? value : 0n);
             expect((left.get(id) ?? 0n) >= 0n).toBe(true);
           }
+        },
+      ),
+    );
+  });
+});
+
+describe('réserves tirées par un prélèvement d’office non couvert (#1029)', () => {
+  it('exemples : les ordres les plus récents d’abord, en entier, jusqu’à couvrir le manque', () => {
+    const orders = [
+      { id: 'c', escrow: 300n },
+      { id: 'b', escrow: 0n },
+      { id: 'a', escrow: 500n },
+    ];
+    expect(ordersToRelease(0n, orders)).toEqual([]);
+    expect(ordersToRelease(-5n, orders)).toEqual([]);
+    expect(ordersToRelease(300n, orders).map((order) => order.id)).toEqual(['c']);
+    // 301 : le premier ne suffit pas, le second ne rend rien, le troisième couvre (800 rendus pour 301).
+    expect(ordersToRelease(301n, orders).map((order) => order.id)).toEqual(['c', 'b', 'a']);
+    expect(ordersToRelease(5_000n, orders)).toHaveLength(3);
+    expect(() => ordersToRelease(1n, [{ escrow: -1n }])).toThrow(RangeError);
+  });
+
+  it('propriété : le séquestre rendu couvre le manque ou épuise les ordres, et l’ordre rendu le dernier était nécessaire', () => {
+    fc.assert(
+      fc.property(
+        fc.bigInt({ min: -10n, max: 2_000_000n }),
+        fc.array(fc.bigInt({ min: 0n, max: 500_000n }), { maxLength: 8 }),
+        (shortfall, escrows) => {
+          const orders = escrows.map((escrow, index) => ({ index, escrow }));
+          const released = ordersToRelease(shortfall, orders);
+          const sum = (list: typeof orders) => list.reduce((total, o) => total + o.escrow, 0n);
+          // Un préfixe de la liste donnée.
+          expect(released).toEqual(orders.slice(0, released.length));
+          if (released.length < orders.length) expect(sum(released) >= shortfall).toBe(true);
+          if (released.length > 0) expect(sum(released.slice(0, -1)) < shortfall).toBe(true);
         },
       ),
     );

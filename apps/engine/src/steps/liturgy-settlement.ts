@@ -3,6 +3,7 @@ import { recordHonorChange } from '@oikos/db';
 import { honorChange, levyLiturgies } from '@oikos/sim';
 import { sql } from 'kysely';
 import type { CloseStep } from '../close';
+import { drawLiquidReserves } from './liturgy-reserves';
 import { lockUpkeepSinks } from './site-upkeep';
 
 /**
@@ -71,7 +72,9 @@ export const liturgyEvasion: CloseStep = {
  * Prélèvement d'office des liturgies (6.4, #720), dernière étape de la clôture, après l'entretien (#1029) : chaque
  * liturgie échue à l'instant de la clôture et encore désignée, dans l'ordre de leurs échéances, prend son dû sur la
  * trésorerie de sa maison, en entier ou pour ce qu'elle couvre (`levyLiturgies`), sans gain ni dette, par une écriture
- * `liturgy.levy` vers le puits `sink_liturgies` (aucune s'il n'y a rien à prendre). Elle ne prend donc que ce que
+ * `liturgy.levy` vers le puits `sink_liturgies` (aucune s'il n'y a rien à prendre). Si la trésorerie ne couvre pas les
+ * dus de la maison, la clôture y ramène d'abord ce que l'assiette du dû compte ailleurs (`drawLiquidReserves`), jusqu'à
+ * couvrir le manque. Elle ne prend donc que ce que
  * l'entretien, les salaires, l'hébergement et l'échéance des prêts laissent : un dû non couvert n'arrête aucun site ni
  * ne fait tomber un prêt en défaut. Elle passe à `levied` et émet `LiturgyLevied` avec la Timè perdue à l'étape
  * `liturgyEvasion`. Verrous : l'agora, les puits de l'entretien (que la clôture tient déjà), puis les trésoreries par
@@ -81,7 +84,7 @@ export const liturgyEvasion: CloseStep = {
 export const liturgyLevy: CloseStep = {
   name: 'liturgyLevy',
   async run({ trx, worldId, gameDay, closeAt, at }) {
-    const summary = { levied: 0, leviedOboles: 0, partial: 0 };
+    const summary = { levied: 0, leviedOboles: 0, partial: 0, drawnOboles: 0 };
     await sql`select pg_advisory_xact_lock(hashtextextended(${`market:${worldId}`}, 0))`.execute(
       trx,
     );
@@ -107,6 +110,23 @@ export const liturgyLevy: CloseStep = {
       .forUpdate()
       .execute();
     const accountOf = new Map(treasuries.map((account) => [account.house_id, account.id]));
+    // Une trésorerie qui ne couvre pas les dus de sa maison : la clôture y ramène d'abord ce que l'assiette compte
+    // ailleurs (#1029), jusqu'à couvrir le manque.
+    const owed = new Map<string, bigint>();
+    for (const liturgy of due)
+      owed.set(liturgy.house_id, (owed.get(liturgy.house_id) ?? 0n) + BigInt(liturgy.due));
+    const balances = new Map<string, bigint>();
+    for (const account of treasuries) {
+      const houseId = account.house_id ?? '';
+      at?.(`house ${houseId}`);
+      const drawn = await drawLiquidReserves(trx, {
+        houseId,
+        shortfall: (owed.get(houseId) ?? 0n) - BigInt(account.balance),
+      });
+      const added = drawn.escrow;
+      balances.set(houseId, BigInt(account.balance) + added);
+      summary.drawnOboles += Number(added);
+    }
     const sink = await trx
       .selectFrom('game.accounts')
       .select('id')
@@ -114,7 +134,7 @@ export const liturgyLevy: CloseStep = {
       .where('system_key', '=', 'sink_liturgies')
       .executeTakeFirstOrThrow(() => new Error(`World ${worldId} has no sink_liturgies`));
     const levies = levyLiturgies(
-      new Map(treasuries.map((account) => [account.house_id ?? '', BigInt(account.balance)])),
+      balances,
       due.map((liturgy) => ({ ...liturgy, houseId: liturgy.house_id, due: BigInt(liturgy.due) })),
     );
     for (const liturgy of levies) {
