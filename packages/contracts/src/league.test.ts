@@ -5,6 +5,7 @@ import {
   decreeSpendingOboles,
 } from './decree';
 import { domainEventSchema } from './events';
+import { leagueVoteHegemonInputSchema } from './league';
 
 const CITY = '01900000-0000-7000-8000-000000000101';
 const OTHER = '01900000-0000-7000-8000-000000000103';
@@ -99,5 +100,15 @@ describe('décrets de ligue (6.5 ; #737)', () => {
     expect(event('HegemonElected', tie)).toBe(false);
     expect(event('HegemonElected', { ...elected, outcome: 'dissolved' })).toBe(false);
     expect(event('HegemonElected', { ...elected, chosenBy: [CITY] })).toBe(false);
+  });
+
+  it('league.voteHegemon : une élection et une cité ; le bulletin déposé ne nomme pas la cité choisie (#739)', () => {
+    const input = (value: object) => leagueVoteHegemonInputSchema.safeParse(value).success;
+    expect(input({ electionId: DECREE, cityId: OTHER })).toBe(true);
+    expect(input({ electionId: DECREE })).toBe(false);
+    expect(input({ electionId: DECREE, cityId: OTHER, houseId: CITY })).toBe(false);
+    const cast = { electionId: DECREE, leagueId: LEAGUE, cityId: CITY, houseId: OTHER };
+    expect(event('HegemonBallotCast', cast)).toBe(true);
+    expect(event('HegemonBallotCast', { ...cast, candidateCityId: OTHER })).toBe(false);
   });
 });

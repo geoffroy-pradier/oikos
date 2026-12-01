@@ -506,6 +506,8 @@
     "ALREADY_IN_CONFLICT": "Ces camps sont déjà opposés dans un conflit en cours.",
     "CONFLICT_NOT_FOUND": "Aucun conflit en cours ne porte cet identifiant.",
     "NOT_IN_CONFLICT": "La cité n'est dans aucun camp de ce conflit.",
+    "CANDIDATE_NOT_IN_LEAGUE": "Seule une cité membre de la ligue peut être choisie.",
+    "HEGEMON_ELECTION_NOT_FOUND": "Cette élection de l'hégémon est introuvable.",
     "OSTRACISM_NOT_FOUND": "Ce vote d'ostracisme est introuvable.",
     "TARGET_NOT_CITIZEN": "Seul un citoyen de la cité peut être nommé.",
     "DECREE_NOT_FOUND": "Ce décret est introuvable.",

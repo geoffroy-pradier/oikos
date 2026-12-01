@@ -43,7 +43,7 @@ Tous les agents utilisent ces termes, dans le code (en anglais : `house`, `city`
 | Citoyen (citizen) | Maison citoyenne de sa cité, après quelques jours de jeu comme métèque : elle vote et peut être élue (`citizen`) |
 | Archonte (archon) | Magistrat élu par les citoyens d'une cité pour une année de jeu (4 semaines) ; seul magistrat de la phase 2 (`archon`) |
 | Ligue (league) | Alliance d'une à cinq cités d'un monde (sa fondatrice seule, jusqu'à la première admission), fondée, rejointe et quittée par décret ; une cité est dans une ligue au plus (`league`) |
-| Hégémon (hegemon) | Cité membre qui conduit une ligue et y admet les cités qui le demandent : sa fondatrice, puis son plus ancien membre si elle s'en va (`hegemon`) |
+| Hégémon (hegemon) | Cité membre qui conduit une ligue et y admet les cités qui le demandent : sa fondatrice, puis la cité qu'élisent à chaque mandat les archontes des cités membres, ou le plus ancien membre si l'hégémon s'en va (`hegemon`) |
 | Trésor de la ligue (league treasury) | Compte du grand livre d'une ligue, alimenté par les contributions de ses cités membres, versé à ses dernières cités à sa dissolution (`league treasury`) |
 | Tarif préférentiel (preferential tariff) | Remise sur le droit de port d'un navire d'une maison d'une cité membre arrivant dans le port d'une cité de la même ligue (`portDuesDiscountBps`) |
 | Conflit (conflict) | Embargo, blocus ou guerre de course qu'une cité déclare par décret à une cité ou à une ligue, pour un nombre de jours ; les ligues des deux cités y entrent, et il finit à son terme ou par la paix des deux camps (`conflict`) |

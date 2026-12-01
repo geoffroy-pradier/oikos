@@ -41,6 +41,7 @@ import {
 } from './decree';
 import { honorChangedSchema } from './honor';
 import {
+  hegemonBallotCastSchema,
   hegemonElectedSchema,
   leagueFoundedSchema,
   leagueJoinedSchema,
@@ -236,6 +237,7 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   leagueJoinedSchema,
   leagueLeftSchema,
   leagueTreasurySharedSchema,
+  hegemonBallotCastSchema,
   hegemonElectedSchema,
   liturgyAssignedSchema,
   liturgyPerformedSchema,
