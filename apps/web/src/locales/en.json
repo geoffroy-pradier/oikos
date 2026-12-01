@@ -2254,6 +2254,7 @@
       "noRoundLeft": "No round left today on this offer: come back tomorrow, or take it at the displayed price.",
       "again": "New proposal",
       "done": "{{reply}} {{quantity}} {{good}} at {{price}} each, for {{amount}}."
-    }
+    },
+    "gone": "This merchant has left the port: the sheet is closed, nothing was traded."
   }
 }

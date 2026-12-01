@@ -1,5 +1,14 @@
-import { Badge, Button, Card, EmptyState, HandCoins, ShoppingCart, Store } from '@oikos/ui';
-import { useRef, useState } from 'react';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  HandCoins,
+  MessagesSquare,
+  ShoppingCart,
+  Store,
+} from '@oikos/ui';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { parseBalanceSheet } from '../accounts';
 import { AgoraNav } from '../AgoraNav';
@@ -17,6 +26,7 @@ import { useMoney } from '../money';
 import { ScreenHeader } from '../ScreenHeader';
 import { noticeClass } from './CommandNotice';
 import { LoadProblem, Loading } from './LoadProblem';
+import { MerchantNegotiateSheet } from './MerchantNegotiateSheet';
 import { MerchantTradeSheet } from './MerchantTradeSheet';
 import { SectionTitle } from './SectionTitle';
 
@@ -51,8 +61,18 @@ export function MerchantsScreen() {
       : (parseBalanceSheet(sheetRows.rows[0] ?? null)?.treasury ?? null);
   const reload = () => Promise.all([offerRows, stockRows, sheetRows].map((read) => read.reload()));
   const [announcement, setAnnouncement] = useState('');
-  const [trading, setTrading] = useState<string | null>(null);
-  const traded = offers?.find((offer) => offer.id === trading) ?? null;
+  // Feuille ouverte : le marché au prix affiché ou la négociation, sur une offre.
+  const [opened, setOpened] = useState<{ offerId: string; kind: 'trade' | 'negotiate' } | null>(
+    null,
+  );
+  const traded = offers?.find((offer) => offer.id === opened?.offerId) ?? null;
+  // L'escale a pris la mer pendant que la feuille était ouverte : le dire, plutôt que la fermer sans un mot.
+  const gone = opened !== null && offers !== null && traded === null;
+  useEffect(() => {
+    if (!gone) return;
+    setOpened(null);
+    setAnnouncement(t('merchants.gone'));
+  }, [gone, t]);
   const announce = async (message: string) => {
     setAnnouncement(message);
     await reload();
@@ -66,6 +86,8 @@ export function MerchantsScreen() {
   const cityIds = [...new Set(visits.map((visit) => visit.cityId))].sort((a, b) =>
     (house.cityNames[a] ?? a).localeCompare(house.cityNames[b] ?? b, i18n.language),
   );
+
+  const OpenSheet = opened?.kind === 'negotiate' ? MerchantNegotiateSheet : MerchantTradeSheet;
 
   const offerRow = (offer: MerchantOffer) => {
     const exhausted = offer.remaining === 0;
@@ -112,9 +134,19 @@ export function MerchantsScreen() {
                 )
               }
               aria-haspopup="dialog"
-              onClick={() => setTrading(offer.id)}
+              onClick={() => setOpened({ offerId: offer.id, kind: 'trade' })}
             >
               {t(`merchants.trade.${offer.side === 'buy' ? 'sell' : 'buy'}.open`, {
+                good: t(`goods.${offer.goodId}`, { defaultValue: offer.goodId }),
+              })}
+            </Button>
+            <Button
+              variant="secondary"
+              icon={<MessagesSquare aria-hidden="true" />}
+              aria-haspopup="dialog"
+              onClick={() => setOpened({ offerId: offer.id, kind: 'negotiate' })}
+            >
+              {t('merchants.counter.open', {
                 good: t(`goods.${offer.goodId}`, { defaultValue: offer.goodId }),
               })}
             </Button>
@@ -167,16 +199,16 @@ export function MerchantsScreen() {
             </section>
           ))}
       </Card>
-      {traded && (
-        <MerchantTradeSheet
-          key={traded.id}
+      {traded && opened && (
+        <OpenSheet
+          key={`${traded.id}.${opened.kind}`}
           offer={traded}
           cityName={house.cityNames[traded.cityId] ?? traded.cityId}
           free={
             stockRows.rows === null ? null : freeStock(stockRows.rows, traded.cityId, traded.goodId)
           }
           treasury={treasury}
-          onClose={() => setTrading(null)}
+          onClose={() => setOpened(null)}
           onDone={announce}
           onRefused={reload}
         />
