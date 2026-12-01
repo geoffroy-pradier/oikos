@@ -288,11 +288,21 @@ jobs:
       # version du dépôt, téléchargée à part (environ 1,2 Go) pour que sa durée ne pèse pas sur le délai des tests.
       - name: Pull Playwright image
         run: docker pull "mcr.microsoft.com/playwright:v$(node -p "require('@playwright/test/package.json').version")-noble"
+      # Navigateur et dépendances système (#1177) : un dépôt Ubuntu qui ne répond pas fait échouer l'installation sans
+      # que le code y soit pour rien ; elle est retentée trois fois, les tests eux-mêmes jamais.
+      - name: Install browser
+        run: |
+          for attempt in 1 2 3; do
+            pnpm exec playwright install --with-deps chromium && exit 0
+            echo "Installation du navigateur : essai $attempt en échec" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$attempt" -lt 3 ] && sleep 30
+          done
+          exit 1
       - name: End-to-end tests
         env:
           APP: ${{ matrix.app }}
           SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
-        run: pnpm exec playwright install --with-deps chromium && pnpm --filter "@oikos/$APP" test:e2e "--shard=$SHARD"
+        run: pnpm --filter "@oikos/$APP" test:e2e "--shard=$SHARD"
       # Connexion en échec (#953) : les réponses en erreur et les avertissements de Supabase Auth, pour en établir la
       # cause sans la trace.
       - name: Supabase Auth errors
