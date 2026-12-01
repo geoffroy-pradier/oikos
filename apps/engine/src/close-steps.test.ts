@@ -6,7 +6,7 @@ import { archonTally } from './steps/archon-tally';
 import { bankInterest } from './steps/bank-interest';
 import { citizenship } from './steps/citizenship';
 import { conflictDecrees } from './steps/conflict-decrees';
-import { conflictResolution } from './steps/conflict-resolution';
+import { conflictHonorLocks, conflictResolution } from './steps/conflict-resolution';
 import { decreeApplication } from './steps/decree-application';
 import { decreeSpending } from './steps/decree-spending';
 import { decreeTally } from './steps/decree-tally';
@@ -66,7 +66,8 @@ describe('étapes de la clôture quotidienne du moteur', () => {
     // La jauge d'Hybris (#734), sans monnaie ni stock ni agora, après les événements du monde et avant les liturgies.
     // Némésis (#735) après le retrait des maisons PNJ, sous les verrous de l'entretien, avant le marché du travail.
     // Les Jeux de l'Olympiade (#748) juste avant l'entretien, sous ses verrous : leurs récompenses paient l'entretien.
-    // La résolution des conflits (#742) juste après les conflits, qui les finissent, sous l'agora, avant l'entretien.
+    // Les conflits (#742) : la Timè des contributeurs verrouillée avec celle des prêts échus, avant l'agora ; la
+    // résolution juste après les conflits, qui les finissent, sous l'agora, avant l'entretien.
     const order = [
       citizenship,
       ostracismTally,
@@ -85,6 +86,7 @@ describe('étapes de la clôture quotidienne du moteur', () => {
       liturgyAssignment,
       liturgyEvasion,
       loanDefaultLocks,
+      conflictHonorLocks,
       favorDecay,
       decreeApplication,
       decreeSpending,
@@ -135,9 +137,11 @@ describe('étapes de la clôture quotidienne du moteur', () => {
     // mandat suivant ouvert ; une cité sortie ce jour ne vote plus et n'est plus choisie.
     expect(CLOSE_STEPS.indexOf(hegemonTally)).toBe(CLOSE_STEPS.indexOf(leagueDecrees) + 1);
     expect(CLOSE_STEPS.indexOf(hegemonOpening)).toBe(CLOSE_STEPS.indexOf(hegemonTally) + 1);
-    expect(CLOSE_STEPS.indexOf(liturgyAssignment)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 3);
-    expect(CLOSE_STEPS.indexOf(liturgyEvasion)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 2);
-    expect(CLOSE_STEPS.indexOf(loanDefaultLocks)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 1);
+    expect(CLOSE_STEPS.indexOf(liturgyAssignment)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 4);
+    expect(CLOSE_STEPS.indexOf(liturgyEvasion)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 3);
+    expect(CLOSE_STEPS.indexOf(loanDefaultLocks)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 2);
+    // La Timè des contributeurs (#742) juste après, avant l'agora : les deux prennent des Timè dans l'ordre des maisons.
+    expect(CLOSE_STEPS.indexOf(conflictHonorLocks)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 1);
     const names = CLOSE_STEPS.map((step) => step.name);
     expect(new Set(names).size).toBe(names.length);
   });
