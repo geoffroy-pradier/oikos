@@ -8,6 +8,7 @@ export type ThemeChoice = (typeof THEME_CHOICES)[number];
 
 const THEME_KEY = 'oikos.theme';
 const LANGUAGE_KEY = 'oikos.language';
+const PENDING_LANGUAGE_KEY = 'oikos.language.pending';
 
 /** Lecture tolérante : le stockage peut être indisponible (navigation privée) ou contenir n'importe quoi. */
 function read<T extends string>(key: string, allowed: readonly T[]): T | null {
@@ -30,6 +31,10 @@ function write(key: string, value: string | null): void {
 
 export const storedLanguage = (): Language | null => read(LANGUAGE_KEY, LANGUAGES);
 export const storeLanguage = (language: Language) => write(LANGUAGE_KEY, language);
+/** Langue choisie sur cet appareil que le compte n'a pas encore prise (#756) ; `null` : rien à envoyer. */
+export const pendingLanguage = (): Language | null => read(PENDING_LANGUAGE_KEY, LANGUAGES);
+export const storePendingLanguage = (language: Language | null) =>
+  write(PENDING_LANGUAGE_KEY, language);
 
 /** Thème mémorisé, sinon celui du système. */
 export function initialTheme(prefersDark: boolean): Theme {
