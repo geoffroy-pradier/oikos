@@ -38,7 +38,10 @@ export function convoyDurationSeconds(routeHours: number, speedsBps: readonly nu
 }
 
 export interface PortDues {
-  /** Le droit dû : ⌈forfait × coefficient de la cité ÷ 10 000⌉. */
+  /**
+   * Le droit dû : ⌈forfait × coefficient de la cité ÷ 10 000⌉, puis, entre membres d'une ligue (#738), moins la remise
+   * arrondie à l'obole inférieure : ⌈droit × (10 000 − remise) ÷ 10 000⌉.
+   */
   oboles: number;
   /** Part détruite (puits `sink_port_dues`) : ⌈droit × part détruite ÷ 10 000⌉. */
   burned: number;
@@ -49,18 +52,26 @@ export interface PortDues {
 /**
  * Droit de port d'une arrivée et sa répartition. Le forfait de la classe est modulé par le coefficient de
  * la cité d'arrivée (points de base, 10 000 = ×1), puis partagé comme la taxe de marché : la part détruite
- * d'abord, arrondie à l'obole supérieure, le reste au trésor.
+ * d'abord, arrondie à l'obole supérieure, le reste au trésor. La remise d'un tarif préférentiel (`discountBps`, 6.5),
+ * nulle par défaut, s'applique au droit avant ce partage.
  */
 export function portDues(rule: {
   baseOboles: number;
   cityCoefficientBps: number;
   burnShareBps: number;
+  discountBps?: number;
 }): PortDues {
   nonNegative('baseOboles', rule.baseOboles);
   nonNegative('cityCoefficientBps', rule.cityCoefficientBps);
   if (!Number.isInteger(rule.burnShareBps) || rule.burnShareBps < 0 || rule.burnShareBps > BPS)
     throw new RangeError(`burnShareBps must be an integer between 0 and ${BPS}`);
-  const oboles = shareRoundedUp(rule.baseOboles, rule.cityCoefficientBps);
+  const discountBps = rule.discountBps ?? 0;
+  if (!Number.isInteger(discountBps) || discountBps < 0 || discountBps > BPS)
+    throw new RangeError(`discountBps must be an integer between 0 and ${BPS}`);
+  const oboles = shareRoundedUp(
+    shareRoundedUp(rule.baseOboles, rule.cityCoefficientBps),
+    BPS - discountBps,
+  );
   const burned = shareRoundedUp(oboles, rule.burnShareBps);
   return { oboles, burned, treasury: oboles - burned };
 }
@@ -73,18 +84,23 @@ export interface DepartureCost {
   totalOboles: number;
 }
 
-/** Ce que coûte un départ : les provisions de la route pour la classe, plus le droit de port d'arrivée. */
+/**
+ * Ce que coûte un départ : les provisions de la route pour la classe, plus le droit de port d'arrivée, avec la remise
+ * entre membres d'une ligue (`portDuesDiscountBps`, nulle par défaut).
+ */
 export function departureCost(cost: {
   provisionsOboles: number;
   portDuesBaseOboles: number;
   cityCoefficientBps: number;
   burnShareBps: number;
+  portDuesDiscountBps?: number;
 }): DepartureCost {
   nonNegative('provisionsOboles', cost.provisionsOboles);
   const dues = portDues({
     baseOboles: cost.portDuesBaseOboles,
     cityCoefficientBps: cost.cityCoefficientBps,
     burnShareBps: cost.burnShareBps,
+    ...(cost.portDuesDiscountBps !== undefined && { discountBps: cost.portDuesDiscountBps }),
   });
   const totalOboles = cost.provisionsOboles + dues.oboles;
   if (!Number.isSafeInteger(totalOboles)) throw new RangeError('departure cost is too large');
