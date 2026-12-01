@@ -12,9 +12,9 @@ const record = (trx: Db, event: DomainEvent) =>
 
 /**
  * Prêts maritimes à l'arrivée de leur voyage (5.4, #731), juste après `voyageArrivals`, dans la même transaction du
- * tick : seuls les prêts encore en cours des voyages que ce tick vient de décharger (`arrived_at`, l'instant du tick),
- * et que l'arrivée n'a pas encore prélevés (écriture qui nomme le voyage) : un prêt n'est réglé qu'une fois à son
- * arrivée, même si l'étape est rejouée.
+ * tick : les prêts encore en cours des voyages arrivés à l'instant du tick ou avant, que l'arrivée n'a pas encore réglés
+ * (écriture qui nomme le voyage) : un prêt n'est réglé qu'une fois à son arrivée, même si l'étape est rejouée, et un
+ * voyage déchargé par un moteur sans cette étape l'est au premier tick qui l'a (#731, relecture).
  * Cargaison perdue en mer (`lost_at_sea`, #730) : le prêt s'éteint sans paiement (`game.loan_cancellations`), son reste
  * dû remis ; la banque perd ce qui restait, et `BottomryLoanCancelled` le dit. Un navire sur lest, qui n'a rien à
  * perdre, et un voyage perdu à Némésis (#735), dont la cargaison ne périt pas en mer, ne l'éteignent pas.
@@ -40,10 +40,12 @@ export const bottomryArrivals: TickStep = {
       interest_due: string;
       outstanding: string;
       lost: boolean;
+      arrived_at: Date;
     }>`select o.id, o.borrower_house_id as house_id, o.bank_id, o.voyage_id, o.interest - o.interest_repaid as interest_due,
+        v.arrived_at,
         o.outstanding, exists (select 1 from game.stock_ledger s where s.voyage_id = v.id and s.to_system = 'lost_at_sea') as lost
       from game.loans o join game.voyages v on v.id = o.voyage_id
-      where o.world_id = ${worldId} and o.status = 'active' and v.arrived_at = ${scheduledAt}
+      where o.world_id = ${worldId} and o.status = 'active' and v.arrived_at <= ${scheduledAt}
         and not exists (select 1 from game.loan_repayments r join game.ledger_entries e on e.id = r.ledger_entry_id
                         where r.loan_id = o.id and e.meta ->> 'voyageId' = v.id::text)
       order by o.borrower_house_id, o.id
@@ -66,7 +68,7 @@ export const bottomryArrivals: TickStep = {
             houseId: loan.house_id,
             voyageId: loan.voyage_id,
             writtenOff: Number(loan.outstanding),
-            arrivedAt: scheduledAt.toISOString(),
+            arrivedAt: loan.arrived_at.toISOString(),
           },
         }),
       );

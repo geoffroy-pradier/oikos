@@ -508,6 +508,8 @@ Voyages, dans la phase 2 (#252) :
   Dans une seule transaction, le voyage part (arrivée prévue : le départ plus la durée du trajet), la cargaison sort du stock vers l'extrémité système `in_transit` du journal des stocks, rattachée au voyage, le navire quitte le quai, et provisions et droit de port sont payés par une écriture `voyage.departure` (nature `transport`, 4.1) ; un montant nul n'a pas de ligne, et un départ qui ne coûte rien n'a pas d'écriture.
   Un événement de domaine `VoyageDeparted` l'annonce.
   La commande prend le verrou d'agora du monde, puis la trésorerie, le navire et les stocks dans l'ordre des biens : elle ne s'intercale pas dans l'entretien d'une clôture, qui prend le même verrou d'abord.
+  Prêt maritime (5.4, #731) : le départ peut accepter une offre de banque garantie par ce voyage (`bottomryLoan`) ; le principal est versé dans la même transaction et compte pour payer le départ.
+  La maison et sa Timè sont alors verrouillées avant l'agora, comme par `loan.acceptOffer`, puis l'offre et le coffre après les stocks.
 - Le stock en mer n'est dans aucun stock de la maison : aucun ordre ne le réserve, aucun PNJ ne l'achète, et la demande des PNJ, qui ne lit pas les stocks, n'en dépend pas.
 - L'arrivée est une étape du tick, jouée par le moteur après la demande des PNJ (#253, écart assumé avec l'évaluation paresseuse des trajets, 13).
   Chaque tick décharge les voyages de son monde dont l'arrivée prévue est atteinte à son instant de jeu (début de son intervalle), et seulement eux.
@@ -555,6 +557,7 @@ Pertes en mer, dans la phase 3 (#730) :
   Rejouer l'arrivée ne perd rien deux fois : le tick n'est joué qu'une fois, et la base refuse qu'un bien sorte deux fois de `in_transit` (12).
   Le tirage ne dépend pas du tick : un voyage déchargé après une panne a la même issue qu'à son échéance.
   Le résumé de l'étape compte les voyages perdus et leurs unités (`lostVoyages`, `lostUnits`), seulement s'il y en a.
+  Prêt maritime (5.4, #731) : une étape du tick, juste après l'arrivée et dans sa transaction (`bottomryArrivals`), éteint le prêt d'un voyage dont la cargaison est perdue, ou prélève le principal et la prime sur la trésorerie de l'emprunteur pour le coffre de la banque.
 - La chronique de la cité d'arrivée (6.6) compte les cargaisons perdues de la journée par route, c'est-à-dire par cité de départ, sans nommer de maison : elle ne lit pas la maison de `CargoLostAtSea`.
   Décision : la perte est dite là où le navire accoste à vide, comme son arrivée, qu'elle compte aussi.
 - Le joueur lit l'issue de ses voyages (`my_voyages.cargo_lost`, migration 9961) : nulle tant que le voyage est en mer, si bien que rien du tirage ne paraît avant l'arrivée, puis vraie si la cargaison a été perdue, fausse sinon.
