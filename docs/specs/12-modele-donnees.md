@@ -506,3 +506,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   La base garantit qu'elle naît maintenant, avec une offrande de monnaie de la même maison, de la même cité et de la même transaction, qu'elle ne rend que des oracles distincts, de son monde, d'événements de sa cité (une tempête sur une de ses routes comprise) qui n'ont pas commencé, et, à la validation, que son offrande est payée par une écriture `temple.oracle` et sans bien ; une écriture `temple.oracle` ne paie qu'une consultation.
   La base ne lit pas la configuration : le prix et le dieu de la Pythie sont vérifiés par l'API, comme la Charis d'une offrande.
   Les joueurs connectés lisent leurs consultations et les oracles qu'elles ont rendus, sous règles par ligne et sans l'événement ni l'essai de réécriture, par `public.my_oracles`.
+- Langue du compte (10, #756, migration 20261201001400) : `account_locales` porte, par compte, sa langue, `fr` ou `en` (`account_locales_locale`) ; aucune ligne tant que le compte n'a pas choisi.
+  Le compte lit sa seule langue par `public.my_locale`, sous la règle par ligne `account_locales_read_own` ; un autre compte, un visiteur anonyme ou une autre vue ne la lisent pas, et aucune publication Realtime ne la porte (pgTAP 756_account_locales).
+  Aucun client n'y écrit : le service la pose et la change (colonne `locale` seule), par la commande `account.setLocale`, sans jamais la supprimer ni la changer de compte ; il la lit pour les notifications et les courriels.
+  Elle part avec le compte (`on delete cascade`).
