@@ -5,6 +5,7 @@ import { archonOpening } from './steps/archon-opening';
 import { archonTally } from './steps/archon-tally';
 import { bankInterest } from './steps/bank-interest';
 import { citizenship } from './steps/citizenship';
+import { conflictDecrees } from './steps/conflict-decrees';
 import { decreeApplication } from './steps/decree-application';
 import { decreeSpending } from './steps/decree-spending';
 import { decreeTally } from './steps/decree-tally';
@@ -79,6 +80,7 @@ describe('étapes de la clôture quotidienne du moteur', () => {
       favorDecay,
       decreeApplication,
       decreeSpending,
+      conflictDecrees,
       leaseRent,
       loanCollection,
       bankInterest,
@@ -104,11 +106,13 @@ describe('étapes de la clôture quotidienne du moteur', () => {
     expect(CLOSE_STEPS.indexOf(bankInterest)).toBe(CLOSE_STEPS.length - 10);
     expect(CLOSE_STEPS.indexOf(loanCollection)).toBe(CLOSE_STEPS.length - 11);
     expect(CLOSE_STEPS.indexOf(leaseRent)).toBe(CLOSE_STEPS.length - 12);
-    expect(CLOSE_STEPS.indexOf(decreeApplication)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 2);
-    expect(CLOSE_STEPS.indexOf(decreeSpending)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 1);
+    expect(CLOSE_STEPS.indexOf(decreeApplication)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 3);
+    expect(CLOSE_STEPS.indexOf(decreeSpending)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 2);
     // Ligues (#738) : les décrets de ligue passent avant les dépenses, si bien qu'une contribution et le départ de sa
     // cité réglés par la même clôture ne la bloquent pas : la contribution, réglée après le départ, devient caduque.
     expect(CLOSE_STEPS.indexOf(leagueDecrees)).toBeLessThan(CLOSE_STEPS.indexOf(decreeSpending));
+    // Conflits (#741) : sous l'agora des décrets, après les ligues du jour, avant les loyers.
+    expect(CLOSE_STEPS.indexOf(conflictDecrees)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 1);
     expect(CLOSE_STEPS.indexOf(favorDecay)).toBe(CLOSE_STEPS.indexOf(decreeApplication) - 1);
     expect(CLOSE_STEPS.indexOf(ostracismTally)).toBe(CLOSE_STEPS.indexOf(archonTally) - 1);
     expect(CLOSE_STEPS.indexOf(ostracismOpening)).toBe(CLOSE_STEPS.indexOf(decreeTally) + 1);
