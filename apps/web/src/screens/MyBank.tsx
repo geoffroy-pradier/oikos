@@ -19,6 +19,7 @@ import { useHouse } from '../house';
 import { useMoney } from '../money';
 import { BankFoundSheet } from './BankFoundSheet';
 import { BankOfferSheet } from './BankOfferSheet';
+import { BankOffers } from './BankOffers';
 import { LoadProblem, Loading } from './LoadProblem';
 import { SectionTitle } from './SectionTitle';
 
@@ -60,6 +61,7 @@ export function MyBank(props: {
   const reload = () => Promise.all([bankRows, ruleRows, sheetRows].map((read) => read.reload()));
   const [founding, setFounding] = useState(false);
   const [offering, setOffering] = useState(false);
+  const [offered, setOffered] = useState(0);
   const percent = new Intl.NumberFormat(i18n.language, {
     style: 'percent',
     maximumFractionDigits: 2,
@@ -128,6 +130,8 @@ export function MyBank(props: {
           {rules === 'closed' && (
             <p className="rounded-lg bg-muted p-3 text-sm">{t('banks.offer.closed')}</p>
           )}
+          {/* Remontée à chaque offre faite : la liste se relit. */}
+          <BankOffers key={offered} onDone={props.onDone} />
         </>
       )}
       {!loading && !failed && bank === 'none' && (
@@ -154,6 +158,7 @@ export function MyBank(props: {
           rules={rules}
           onClose={() => setOffering(false)}
           onDone={async (message) => {
+            setOffered((count) => count + 1);
             await reload();
             await props.onDone(message);
           }}

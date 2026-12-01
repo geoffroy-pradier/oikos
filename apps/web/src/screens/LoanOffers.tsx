@@ -12,8 +12,7 @@ import {
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { acceptLoanOffer } from '../api';
-
-import { OFFER_COLUMNS, parseLoanOffers, type LoanOffer } from '../banks';
+import { OFFER_COLUMNS, parseLoanOffers, type LoanOffer, type OfferCollateral } from '../banks';
 import { useCommandRun } from '../command-run';
 import { useRows } from '../data';
 import { useHouse } from '../house';
@@ -24,18 +23,19 @@ import { SectionTitle } from './SectionTitle';
 import { SummaryLine } from './SummaryLine';
 
 /** Garantie d'une offre, en une phrase : le stock bloqué, le logement, ou le navire d'un prêt maritime sur sa route. */
-export function useCollateralText() {
+export function useCollateralText(owner: 'me' | 'borrower' = 'me') {
   const { t, i18n } = useTranslation();
   const house = useHouse();
   const properties = useRows<unknown>(
     'my_properties',
     'id, city_id, size_id, lot, condition, upkeep_unpaid_since',
     'lot',
-    { house_id: house.id },
+    // Le banquier ne lit pas les logements de l'emprunteur : rien à lire pour lui.
+    owner === 'me' ? { house_id: house.id } : null,
   );
   const owned = properties.rows === null ? [] : (parseMyProperties(properties.rows) ?? []);
   const city = (id: string) => house.cityNames[id] ?? id;
-  return (offer: LoanOffer) => {
+  return (offer: { collateral: OfferCollateral }) => {
     const c = offer.collateral;
     if (c.kind === 'stock')
       return t('banks.offers.collateral.stock', {
@@ -48,6 +48,7 @@ export function useCollateralText() {
         from: city(c.fromCityId),
         to: city(c.toCityId),
       });
+    if (owner === 'borrower') return t('banks.offers.collateral.borrowerProperty');
     const property = owned.find((row) => row.id === c.propertyId);
     return property
       ? t('banks.offers.collateral.property', {
