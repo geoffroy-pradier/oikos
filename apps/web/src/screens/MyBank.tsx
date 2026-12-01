@@ -1,4 +1,15 @@
-import { Button, Card, Coins, Gauge, Landmark, Percent, Scale, StatCard, Users } from '@oikos/ui';
+import {
+  Button,
+  Card,
+  Coins,
+  Gauge,
+  Landmark,
+  Percent,
+  Scale,
+  ScrollText,
+  StatCard,
+  Users,
+} from '@oikos/ui';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { parseBalanceSheet } from '../accounts';
@@ -7,6 +18,7 @@ import { useRows } from '../data';
 import { useHouse } from '../house';
 import { useMoney } from '../money';
 import { BankFoundSheet } from './BankFoundSheet';
+import { BankOfferSheet } from './BankOfferSheet';
 import { LoadProblem, Loading } from './LoadProblem';
 import { SectionTitle } from './SectionTitle';
 
@@ -47,6 +59,7 @@ export function MyBank(props: {
   const loading = [bankRows, ruleRows].some((read) => read.rows === null && !read.failed);
   const reload = () => Promise.all([bankRows, ruleRows, sheetRows].map((read) => read.reload()));
   const [founding, setFounding] = useState(false);
+  const [offering, setOffering] = useState(false);
   const percent = new Intl.NumberFormat(i18n.language, {
     style: 'percent',
     maximumFractionDigits: 2,
@@ -102,6 +115,19 @@ export function MyBank(props: {
               icon={<Percent />}
             />
           </dl>
+          {rules && rules !== 'closed' && (
+            <Button
+              className="self-start"
+              icon={<ScrollText aria-hidden="true" />}
+              aria-haspopup="dialog"
+              onClick={() => setOffering(true)}
+            >
+              {t('banks.offer.open')}
+            </Button>
+          )}
+          {rules === 'closed' && (
+            <p className="rounded-lg bg-muted p-3 text-sm">{t('banks.offer.closed')}</p>
+          )}
         </>
       )}
       {!loading && !failed && bank === 'none' && (
@@ -121,6 +147,18 @@ export function MyBank(props: {
             </Button>
           )}
         </>
+      )}
+      {offering && bank && bank !== 'none' && rules && rules !== 'closed' && (
+        <BankOfferSheet
+          bank={bank}
+          rules={rules}
+          onClose={() => setOffering(false)}
+          onDone={async (message) => {
+            await reload();
+            await props.onDone(message);
+          }}
+          onRefused={reload}
+        />
       )}
       {founding && rules && rules !== 'closed' && (
         <BankFoundSheet

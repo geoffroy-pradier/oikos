@@ -10,6 +10,7 @@ import fr from '../locales/fr.json';
 const state = vi.hoisted(() => ({ views: {} as Record<string, unknown[] | null> }));
 const api = vi.hoisted(() => ({ foundBank: vi.fn() }));
 vi.mock('../api', () => api);
+vi.mock('../supabase', () => ({ supabase: {} }));
 vi.mock('../data', () => ({
   useRows: (view: string) => {
     const rows = view in state.views ? (state.views[view] ?? null) : [];
@@ -92,6 +93,7 @@ describe('banque de la maison (#733)', () => {
     expect(stat('Prêts en cours')).toContain('100 drachmes');
     expect(stat('Taux de dépôt')).toContain('1 %');
     expect(stat('Taux de prêt')).toContain('4 %');
+    expect(screen.getByRole('button', { name: 'Offrir un prêt' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Fonder une banque' })).toBeNull();
   });
 
