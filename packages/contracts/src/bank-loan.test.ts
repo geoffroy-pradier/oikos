@@ -111,3 +111,44 @@ describe('prêts gagés des banques (#728)', () => {
       ).toBe(false);
   });
 });
+
+describe('prêt maritime (#731)', () => {
+  const voyage = {
+    kind: 'voyage' as const,
+    shipId: '01900000-0000-7000-8000-0000000731e1',
+    fromCityId: '01900000-0000-7000-8000-0000000731c1',
+    toCityId: '01900000-0000-7000-8000-0000000731c2',
+  };
+
+  it('une offre peut être garantie par un voyage : un navire et deux cités distinctes', () => {
+    const offer = { borrowerHouseId, ...terms, collateral: voyage };
+    expect(bankOfferLoanInputSchema.parse(offer)).toEqual(offer);
+    for (const collateral of [
+      { ...voyage, toCityId: voyage.fromCityId },
+      { ...voyage, shipId: undefined },
+      { ...voyage, goodId: 'olives' },
+    ])
+      expect(bankOfferLoanInputSchema.safeParse({ ...offer, collateral }).success).toBe(false);
+  });
+
+  it('BottomryLoanCancelled se relit par l’union, avec un reste dû remis positif', () => {
+    const cancelled = {
+      type: 'BottomryLoanCancelled',
+      payload: {
+        loanId: offerId,
+        bankId: offerId,
+        houseId: borrowerHouseId,
+        voyageId: offerId,
+        writtenOff: 1010,
+        arrivedAt: '2026-12-01T10:00:00.000Z',
+      },
+    };
+    expect(domainEventSchema.parse(cancelled)).toEqual(cancelled);
+    expect(
+      domainEventSchema.safeParse({
+        ...cancelled,
+        payload: { ...cancelled.payload, writtenOff: 0 },
+      }).success,
+    ).toBe(false);
+  });
+});

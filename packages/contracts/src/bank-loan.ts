@@ -10,7 +10,11 @@ const owed = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const rate = z.number().int().min(0).max(1_000_000);
 const term = z.number().int().min(1).max(366);
 
-/** Garantie : un stock de l'emprunteur (cité, bien, quantité), bloqué dans sa cité, ou l'un de ses logements. */
+/**
+ * Garantie : un stock de l'emprunteur (cité, bien, quantité), bloqué dans sa cité, l'un de ses logements, ou le voyage
+ * de l'un de ses navires d'une cité à une autre (prêt maritime, #731), qui s'accepte par le départ de ce navire sur
+ * cette route (`voyage.depart`) et s'éteint si la cargaison est perdue en mer.
+ */
 export const loanCollateralSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('stock'),
@@ -19,6 +23,16 @@ export const loanCollateralSchema = z.discriminatedUnion('kind', [
     quantity: positive,
   }),
   z.strictObject({ kind: z.literal('property'), propertyId: z.uuid() }),
+  z
+    .strictObject({
+      kind: z.literal('voyage'),
+      shipId: z.uuid(),
+      fromCityId: z.uuid(),
+      toCityId: z.uuid(),
+    })
+    .refine((voyage) => voyage.fromCityId !== voyage.toCityId, {
+      message: 'a voyage links two different cities',
+    }),
 ]);
 export type LoanCollateral = z.infer<typeof loanCollateralSchema>;
 
@@ -59,7 +73,10 @@ export const BANK_OFFER_LOAN_ERROR_CODES = [
   'OWN_HOUSE',
   /** Le taux est hors des bornes du monde (`bank_rules`), que le message donne. */
   'RATE_OUT_OF_BOUNDS',
-  /** La garantie nomme une cité, un bien ou un logement que ce monde n'a pas. */
+  /**
+   * La garantie nomme une cité, un bien ou un logement que ce monde n'a pas, un navire qui n'est pas à l'emprunteur, ou
+   * deux cités qu'aucune route de la configuration en vigueur ne relie.
+   */
   'COLLATERAL_NOT_FOUND',
 ] as const;
 export type BankOfferLoanErrorCode = (typeof BANK_OFFER_LOAN_ERROR_CODES)[number];
@@ -118,6 +135,8 @@ export const LOAN_ACCEPT_OFFER_ERROR_CODES = [
   'RESERVE_SHORT',
   /** La garantie n'est pas libre : stock libre insuffisant, logement d'une autre maison, offert, déjà gagé ou loué à la banque. */
   'COLLATERAL_NOT_FREE',
+  /** Un prêt maritime (#731) s'accepte par le départ de son navire sur sa route (`voyage.depart`), pas ici. */
+  'ACCEPTED_AT_DEPARTURE',
 ] as const;
 export type LoanAcceptOfferErrorCode = (typeof LOAN_ACCEPT_OFFER_ERROR_CODES)[number];
 
@@ -133,10 +152,35 @@ export const loanOfferWithdrawnSchema = z.strictObject({
   payload: z.strictObject({ offerId: z.uuid(), bankId: z.uuid(), houseId: z.uuid() }),
 });
 
-/** Une maison a accepté l'offre d'une banque : le prêt, ses conditions et sa garantie. Lu par le seul serveur. */
+/**
+ * Une maison a accepté l'offre d'une banque : le prêt, ses conditions et sa garantie ; pour un prêt maritime (#731), le
+ * voyage dont le départ l'a acceptée. Lu par le seul serveur.
+ */
 export const loanOfferAcceptedSchema = z.strictObject({
   type: z.literal('LoanOfferAccepted'),
-  payload: z.strictObject({ ...accepted, collateral: loanCollateralSchema, houseId: z.uuid() }),
+  payload: z.strictObject({
+    ...accepted,
+    collateral: loanCollateralSchema,
+    houseId: z.uuid(),
+    voyageId: z.uuid().optional(),
+  }),
+});
+
+/**
+ * Le voyage d'un prêt maritime est arrivé sans sa cargaison, perdue en mer (#731) : le prêt s'éteint sans paiement, son
+ * reste dû (`writtenOff`) remis ; la banque perd ce qui restait. Émis au tick de l'arrivée, après `CargoLostAtSea`. Lu
+ * par le seul serveur.
+ */
+export const bottomryLoanCancelledSchema = z.strictObject({
+  type: z.literal('BottomryLoanCancelled'),
+  payload: z.strictObject({
+    loanId: z.uuid(),
+    bankId: z.uuid(),
+    houseId: z.uuid(),
+    voyageId: z.uuid(),
+    writtenOff: positive,
+    arrivedAt: z.iso.datetime(),
+  }),
 });
 
 /**

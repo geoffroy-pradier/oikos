@@ -3,7 +3,7 @@ import type { GameConfig } from '@oikos/config';
 import type { LoanCollateral } from '@oikos/contracts';
 import { sql } from 'kysely';
 import { fund, KALLISTE, newPlayer, owner, send } from './property.integration-fixtures';
-import { appWithConfig, type App } from './voyage.integration-fixtures';
+import { appWithConfig, ELAIA, type App, type Shipowner } from './voyage.integration-fixtures';
 
 // Prêts gagés des banques (#728), contre Supabase local : capital minimal de 1 500, réserve de 20 % des dépôts, taux
 // de prêt de 3 à 50 % l'an ; le temple prête 1 000 oboles au plus, pour qu'un défaut marque une maison.
@@ -101,3 +101,26 @@ export const statusOf = async (offerId: string) =>
       status: string;
     }>`select status from game.bank_loan_offers where id = ${offerId}`.execute(owner)
   ).rows[0]?.status;
+
+/** Prêt maritime (#731) : 1 000 oboles à 36,5 % sur 10 jours, 10 de prime, 1 010 dus. */
+export const BOTTOMRY_TERMS = { principal: 1_000, rateBps: 3_650, termDays: 10 };
+/** Garantie : le voyage du navire `shipId` (le caboteur de l'armateur) de Kallistè vers `toCityId`. */
+export const voyageOf = (player: Shipowner, toCityId: string = ELAIA, shipId = player.shipId) => ({
+  kind: 'voyage',
+  shipId,
+  fromCityId: KALLISTE,
+  toCityId,
+});
+/** Offre de la banque à l'armateur, garantie par le voyage de son caboteur vers Elaia, sauf ce que `patch` change. */
+export const bottomry = async (
+  bankUser: string,
+  player: Shipowner,
+  patch: Record<string, unknown> = {},
+) =>
+  (
+    await offer(bankUser, player.houseId, {
+      ...BOTTOMRY_TERMS,
+      collateral: voyageOf(player),
+      ...patch,
+    })
+  ).body.data.offerId as string;
