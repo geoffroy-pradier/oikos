@@ -4,6 +4,8 @@ import {
   merchantCounterOfferEventSchema,
   merchantCounterOfferInputSchema,
   merchantCounterOfferOutputSchema,
+  merchantDialogueSubmittedEventSchema,
+  merchantSubmitDialogueInputSchema,
   merchantTradeEventSchema,
   merchantTradeInputSchema,
 } from './merchant';
@@ -98,6 +100,37 @@ describe('merchant.counterOffer (#745)', () => {
       merchantCounterOfferEventSchema.safeParse({
         ...event,
         payload: { ...event.payload, outcome: 'maybe' },
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('merchant.submitDialogue (#746)', () => {
+  const offerId = '01900000-0000-7000-8000-0000000000e1';
+  const ok = (input: unknown) => merchantSubmitDialogueInputSchema.safeParse(input).success;
+
+  it('une offre et un texte de 1 à 500 caractères, espaces rognés ; rien d’autre', () => {
+    expect(ok({ offerId, text: 'trois amphores à 10 oboles' })).toBe(true);
+    expect(merchantSubmitDialogueInputSchema.parse({ offerId, text: '  oui \n' }).text).toBe('oui');
+    expect(ok({ offerId, text: '   ' })).toBe(false);
+    expect(ok({ offerId, text: 'é'.repeat(500) })).toBe(true);
+    expect(ok({ offerId, text: 'é'.repeat(501) })).toBe(false);
+    expect(ok({ offerId: 'x', text: 'oui' })).toBe(false);
+    expect(ok({ offerId, text: 'oui', priceOboles: 10 })).toBe(false);
+  });
+
+  it('l’événement ne porte ni texte ni réponse', () => {
+    const houseId = '01900000-0000-7000-8000-0000000000a1';
+    const event = {
+      type: 'MerchantDialogueSubmitted' as const,
+      payload: { houseId, offerId, dialogueId: '01900000-0000-7000-8000-0000000000d1' },
+    };
+    expect(merchantDialogueSubmittedEventSchema.parse(event)).toEqual(event);
+    expect(domainEventSchema.parse(event)).toEqual(event);
+    expect(
+      merchantDialogueSubmittedEventSchema.safeParse({
+        ...event,
+        payload: { ...event.payload, text: 'trois amphores' },
       }).success,
     ).toBe(false);
   });

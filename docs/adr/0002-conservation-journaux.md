@@ -29,6 +29,7 @@ fin, ni être purgé au hasard.
 | Appels de la passerelle IA (`telemetry.ai_calls`) | Rétention de la télémétrie, au moins 32 jours | Le plafond mensuel s'y lit ; sans texte de joueur (ADR 0005) ; purge par la fonction du propriétaire, comme les passages de tick et de clôture (migrations 41 et 50) |
 | Messages de la discussion (`game.messages`, 6.6) | `chat.retentionDays` de la configuration : 30 jours au départ, jamais moins d'un jour | Conservation limitée des messages (18) ; purge par la fonction du propriétaire `game.purge_messages`, tâche du moteur distincte de celle de la télémétrie (migration 92) |
 | Texte des consignes d'intendant (`game.steward_instructions.text`, 4.4) | `chat.retentionDays`, comme les messages, jamais moins d'un jour | Texte libre d'un joueur ; effacé par la fonction du propriétaire `game.purge_steward_instructions`, la consigne et sa proposition restant (migration 350) |
+| Texte des messages aux marchands (`game.merchant_dialogues.text`, 8.1, #746) | Effacé par la réponse du moteur, dans la même écriture, sans attendre la conservation | Texte libre d'un joueur ; il ne vit que le temps d'attendre le moteur, le dialogue et sa réponse restant (migration 1210) |
 | Opérations des intendants (`game.steward_operations`, 4.4) | `stewards.operationsRetentionDays` de la configuration : 30 jours au départ, jamais moins d'un jour | Un refus durable en inscrit une par tick ; purge par la fonction du propriétaire `game.purge_steward_operations`, qui garde la dernière de chaque intendant et celles du dernier tick de son monde (migration 440) |
 
 - **Idempotence.** Un client ne renvoie une clé que tant qu'il attend une réponse (quelques minutes au
@@ -68,6 +69,7 @@ fin, ni être purgé au hasard.
   Il ne vit que dans `game.messages`, à la conservation de la discussion, et ni la réponse ni l'événement `MessagePosted` ne le portent.
   Une empreinte de texte très court se devine par essais : seule l'administration lit ce journal.
   Il en va de même d'une consigne d'intendant (`steward.submitInstruction`, #280) : son texte ne vit que dans `game.steward_instructions`, jusqu'à son effacement à la conservation de la discussion.
+  Il en va de même d'un message à un marchand (`merchant.submitDialogue`, #746) : le journal des commandes ne garde de `{offerId, text}` que la taille et l'empreinte, et son texte ne vit que dans `game.merchant_dialogues`, jusqu'à la réponse du moteur qui l'efface.
   Il est envoyé au fournisseur de la passerelle IA comme donnée, jamais écrit au journal de ses appels.
 
 ## Conséquences
