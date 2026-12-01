@@ -16,6 +16,7 @@ export const SYSTEM_ACCOUNT_KEYS = [
   'faucet_npc_public_income',
   'faucet_npc_house_grant',
   'faucet_merchant_purchases',
+  'faucet_games_rewards',
   'sink_npc_house_surplus',
   'sink_npc_wages',
   'sink_npc_lodging',
