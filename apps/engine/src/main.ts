@@ -5,6 +5,7 @@ import { PgBoss } from 'pg-boss';
 import { purgeMessages, purgeStewardInstructions } from './chat-retention';
 import { writeAllChronicles } from './chronicle/task';
 import { CLOSE_STEPS } from './close-steps';
+import { answerAllMerchantDialogues } from './merchant-dialogue/task';
 import { cancelClockChangingActivations, purgeTelemetry } from './maintenance';
 import { triageAllReports } from './moderation-triage/task';
 import { rewriteAllOracles } from './oracle/task';
@@ -18,6 +19,7 @@ const QUEUE = 'world-clock';
 const CHRONICLE_QUEUE = 'city-chronicle';
 const ORACLE_QUEUE = 'pythia-oracles';
 const STEWARD_INSTRUCTION_QUEUE = 'steward-instructions';
+const MERCHANT_DIALOGUE_QUEUE = 'merchant-dialogues';
 const REPORT_TRIAGE_QUEUE = 'report-triage';
 
 const databaseUrl = process.env['DATABASE_URL'];
@@ -143,6 +145,22 @@ await boss.work(REPORT_TRIAGE_QUEUE, async () => {
   }))
     if (attempted > 0)
       console.log(`World ${worldId}: triaged ${categorized} of ${attempted} reported messages`);
+});
+// Messages aux marchands (#746), dans leur propre file : chaque message en attente est lu une fois par l'IA ; IA coupée,
+// il reçoit aussitôt son refus et le joueur garde le formulaire de contre-offre.
+await boss.createQueue(MERCHANT_DIALOGUE_QUEUE);
+await boss.schedule(MERCHANT_DIALOGUE_QUEUE, '* * * * *');
+await boss.work(MERCHANT_DIALOGUE_QUEUE, async () => {
+  const now = await databaseNow(db);
+  for (const { worldId, answered, proposed } of await answerAllMerchantDialogues(db, {
+    now,
+    config: loader,
+    ...ai,
+  }))
+    if (answered > 0)
+      console.log(
+        `World ${worldId}: answered ${answered} merchant messages, ${proposed} with an offer`,
+      );
 });
 console.log('OIKOS engine started');
 
