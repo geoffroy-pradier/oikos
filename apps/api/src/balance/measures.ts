@@ -68,13 +68,17 @@ export async function measureDay(
     select coalesce(c.city_id, a.city_id) as city_id, sum(a.balance) as balance
     from game.accounts a left join game.citizenships c on c.house_id = a.house_id
     where a.world_id = ${worldId} and a.kind <> 'system' and not a.npc_purse and a.bank_id is null
+      and a.league_id is null
     group by 1`.execute(db);
-  // Bourses des PNJ de chaque cité (#632) et coffres des banques (#726), que le service lit par les fonctions de la
-  // base ; un coffre compte dans la cité de sa banque.
+  // Bourses des PNJ de chaque cité (#632), coffres des banques (#726) et trésors des ligues (#738), que le service lit
+  // par les fonctions de la base ; un coffre compte dans la cité de sa banque, un trésor de ligue dans sa cité hégémon.
   const purses = await sql<{ city_id: string; balance: string }>`select city_id, balance
     from game.npc_purses() where world_id = ${worldId}
     union all
     select b.city_id, v.balance from game.bank_vaults() v join game.banks b on b.id = v.bank_id
+    where v.world_id = ${worldId}
+    union all
+    select l.hegemon_city_id, v.balance from game.league_vaults() v join game.leagues l on l.id = v.league_id
     where v.world_id = ${worldId}`.execute(db);
   measure.supply['world'] = 0;
   for (const row of [...balances.rows, ...purses.rows]) {

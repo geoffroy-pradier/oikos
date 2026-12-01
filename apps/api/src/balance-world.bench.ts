@@ -211,7 +211,7 @@ it(
     // que le rapprochement tire des flux comptés.
     const expectedNet = Object.fromEntries(
       Object.entries(ledger.expected)
-        .filter(([key]) => key !== 'treasury' && key !== 'npc_purse')
+        .filter(([key]) => key !== 'treasury' && key !== 'npc_purse' && key !== 'league_treasury')
         .map(([key, balance]) => [key, 0 - balance]),
     );
     expect(measured).toEqual(expectedNet);

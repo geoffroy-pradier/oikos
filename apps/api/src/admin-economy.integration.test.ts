@@ -60,7 +60,8 @@ const get = (user: string, query = '') =>
   app.request(`/api/admin/economy${query}`, { headers: { authorization: `Bearer aal2:${user}` } });
 /**
  * Écriture posée par le propriétaire, datée de `ms` millisecondes après le début du jour de jeu
- * `today + day`. `lines` : montant par compte (clé d'un compte système, `treasury`, `npc_purse`, `vault`, ou maison).
+ * `today + day`. `lines` : montant par compte (clé d'un compte système, `treasury`, `npc_purse`, `vault`, `league` ou
+ * maison).
  */
 async function entry(
   kind: string,
@@ -79,7 +80,8 @@ async function entry(
       await sql`insert into game.ledger_lines (entry_id, account_id, amount)
         select ${rows[0]?.id}, a.id, ${amount} from game.accounts a where a.world_id = ${WORLD}
           and ${ref} in (a.system_key, a.house_id::text,
-            case when a.npc_purse then 'npc_purse' when a.bank_id is not null then 'vault' else a.kind end)
+            case when a.npc_purse then 'npc_purse' when a.bank_id is not null then 'vault'
+                 when a.league_id is not null then 'league' else a.kind end)
           and a.kind <> 'escrow'`.execute(trx);
     }
   });
@@ -152,6 +154,47 @@ beforeAll(async () => {
       deposit_rate_bps, loan_rate_bps, charter_fee)
     values (${WORLD}, ${CITY}, ${a}, 'Trapeza Alpha', 0, 0, 0) returning id`.execute(owner);
   await entry('bank.capital_in', -1, 2 * HOUR, { [a]: -40, vault: 40 }, { bankId: bank[0]?.id });
+  // Ligue de l'Agora (#738), posée garde levée, et son trésor de 25 oboles venu d'un robinet (garde des trésors de
+  // ligue levée) : il compte dans la masse, à part (`other`), comme le service le lit par `game.league_vaults()`.
+  await owner.transaction().execute(async (trx) => {
+    for (const table of ['elections', 'offices', 'decrees', 'leagues'])
+      await sql`alter table ${sql.table(`game.${table}`)} disable trigger ${sql.ref(`${table}_guard`)}`.execute(
+        trx,
+      );
+    await sql`with e as (insert into game.elections (world_id, city_id, office, candidacy_opens_at, voting_opens_at,
+          voting_closes_at, term_ends_at, tallied_at)
+        values (${WORLD}, ${CITY}, 'archon', now() - interval '9 days', now() - interval '8 days', now() - interval '7 days',
+          now() + interval '20 days', now()) returning *),
+      o as (insert into game.offices (world_id, city_id, office, house_id, election_id, starts_at, ends_at)
+        select world_id, city_id, office, ${a}, id, voting_closes_at, term_ends_at from e returning *),
+      d as (insert into game.decrees (world_id, city_id, model, params, office_id, proposed_by, proposed_at,
+          voting_closes_at, quorum_bps, status, tallied_at, electorate, votes_for, votes_against, applied_at)
+        select world_id, city_id, 'league_found', '{"name": "Ligue de l''Agora"}', id, house_id, now() - interval '3 days',
+          now() - interval '2 days', 0, 'applied', now() - interval '2 days', 0, 0, 0, now() - interval '1 day' from o
+        returning *)
+      insert into game.leagues (world_id, name, hegemon_city_id, founding_decree_id)
+      select world_id, 'Ligue de l''Agora', city_id, id from d`.execute(trx);
+    for (const table of ['elections', 'offices', 'decrees', 'leagues'])
+      await sql`alter table ${sql.table(`game.${table}`)} enable trigger ${sql.ref(`${table}_guard`)}`.execute(
+        trx,
+      );
+    // Trésor de la ligue, au jour -1 : la garde des trésors de ligue levée le temps de cette transaction.
+    await sql`alter table game.ledger_lines disable trigger ledger_lines_league_treasury`.execute(
+      trx,
+    );
+    const at = new Date(dailyCloseAt(today - 1, config.clock).getTime() + 3 * HOUR);
+    await sql`with e as (insert into game.ledger_entries (world_id, kind, created_at) values (${WORLD}, 'test.league', ${at})
+        returning id)
+      insert into game.ledger_lines (entry_id, account_id, amount)
+      select e.id, a.id, case when a.league_id is null then -25 else 25 end from e, game.accounts a
+      where a.world_id = ${WORLD} and (a.league_id is not null or a.system_key = 'faucet_temple_loans')`.execute(
+      trx,
+    );
+    await sql`set constraints all immediate`.execute(trx);
+    await sql`alter table game.ledger_lines enable trigger ledger_lines_league_treasury`.execute(
+      trx,
+    );
+  });
 });
 
 async function read(id: string, query = '') {
@@ -199,14 +242,17 @@ it('masse monétaire par nature de compte, robinets et puits en cumul et par jou
   const { data, world } = await read(WORLD);
   expect(data.windowDays).toBe(30);
   expect(world.moneySupply).toEqual({
-    total: String(2 * GRANT - ORCHARD + 584),
+    total: String(2 * GRANT - ORCHARD + 609),
     houses: String(2 * GRANT - ORCHARD + 412),
     escrow: '70',
     cityTreasuries: '2',
     npcPurses: '60',
     bankVaults: '40',
-    other: '0',
+    other: '25',
   });
+  // Au nom du propriétaire, qui voit tous les comptes, la même masse : le trésor de la ligue n'y compte qu'une fois.
+  const asOwner = (await readEconomy(owner, config, 30)).worlds.find((w) => w.worldId === WORLD);
+  expect(asOwner?.moneySupply).toEqual(world.moneySupply);
   expect(moved(world)).toEqual({
     faucet_starting_grant: [String(2 * GRANT), [0, String(2 * GRANT)]],
     faucet_rewards: ['557', [-29, '1'], [-3, '7'], [-2, '40']],
@@ -214,6 +260,7 @@ it('masse monétaire par nature de compte, robinets et puits en cumul et par jou
     sink_upkeep: ['30', [-3, '30']],
     sink_market_tax: ['3', [-3, '3']],
     faucet_npc_public_income: ['60', [-1, '60']],
+    faucet_temple_loans: ['25', [-1, '25']],
   });
   for (const row of world.systemAccounts) expect(row.key.startsWith(`${row.kind}_`)).toBe(true);
   // Monde sans maison ni écriture : tout est nul, rien n'est absent.

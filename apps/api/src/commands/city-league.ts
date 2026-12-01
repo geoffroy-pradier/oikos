@@ -8,13 +8,17 @@ import { refuse } from './city-election';
 /** Forme d'un nom de ligue en base, celle d'un nom de maison : Postgres et JavaScript n'ont pas les mêmes lettres. */
 const NAME_IN_DATABASE = `^[[:alpha:]][[:alpha:] '-]{1,22}[[:alpha:]]$`;
 
-const inLeague = async (trx: Db, cityId: string) =>
-  (await trx
-    .selectFrom('game.league_members')
-    .select('id')
-    .where('city_id', '=', cityId)
-    .where('left_at', 'is', null)
-    .executeTakeFirst()) !== undefined;
+/** Ligue en activité de la cité ; aucune hors de toute ligue. */
+const leagueOf = async (trx: Db, cityId: string) =>
+  (
+    await trx
+      .selectFrom('game.league_members')
+      .select('league_id')
+      .where('city_id', '=', cityId)
+      .where('left_at', 'is', null)
+      .executeTakeFirst()
+  )?.league_id;
+const inLeague = async (trx: Db, cityId: string) => (await leagueOf(trx, cityId)) !== undefined;
 
 /** Ligue en activité du monde, et sa cité hégémon. */
 const activeLeague = (trx: Db, worldId: string, leagueId: string) =>
@@ -27,7 +31,7 @@ const activeLeague = (trx: Db, worldId: string, leagueId: string) =>
     .executeTakeFirst();
 
 /**
- * Contrôles d'un décret de ligue à sa proposition (6.5, #737), lus sans verrou : la clôture refait chacun à
+ * Contrôles d'un décret de ligue à sa proposition (6.5, #737, #738), lus sans verrou : la clôture refait chacun à
  * l'application et rend caduc le décret que les ligues ne permettent plus. Le nom d'une ligue est un texte public,
  * comme un nom de maison : filtré par le vocabulaire de la discussion, refusé à un compte réduit au silence.
  */
@@ -99,6 +103,11 @@ export async function leagueRefusal(
       return (await inLeague(trx, house.city_id))
         ? null
         : refuse('NOT_IN_LEAGUE', 'The city is in no league.');
+    // Contribution (#738) : au trésor de la ligue dont la cité est membre, et d'elle seule.
+    case 'league_contribution':
+      return (await leagueOf(trx, house.city_id)) === decree.params.leagueId
+        ? null
+        : refuse('NOT_IN_LEAGUE', 'The city is not a member of this league.');
     default:
       return null;
   }

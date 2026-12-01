@@ -11,7 +11,7 @@ import {
   voyageDepartInputSchema,
   voyageDepartOutputSchema,
 } from '@oikos/contracts';
-import { cityRatesOf } from '@oikos/db';
+import { houseCityRatesOf } from '@oikos/db';
 import {
   cargoUnits,
   convoyDurationSeconds,
@@ -37,7 +37,8 @@ const NO_STOCK = { code: 'INSUFFICIENT_STOCK', message: 'Not enough free stock t
 /**
  * Un navire part d'une cité vers une autre (4.6) : sa cargaison sort du stock libre de la maison vers
  * l'extrémité `in_transit`, rattachée au voyage ; la maison paie les provisions (puits) et le droit de port
- * de la cité d'arrivée (5.6 : coefficient de cette cité, part détruite, reste au trésor de la cité) dans une écriture
+ * de la cité d'arrivée (5.6 : coefficient de cette cité, remise entre membres d'une ligue, part détruite, reste au
+ * trésor de la cité) dans une écriture
  * `voyage.departure`. L'arrivée est jouée par le moteur (#253). Un autre coût que le coût vu est refusé.
  * Un départ pendant une tempête de sa route (7.4, #267) allonge le trajet de l'ampleur de la plus forte (à égalité,
  * le plus petit identifiant, soit la planification la plus ancienne) ; le retard est
@@ -160,9 +161,16 @@ export const voyageDepart = defineCommand({
     if (!route) return refuse('NO_ROUTE', 'No sea route links these cities.');
     if (cargoUnits(input.cargo) > shipClass.capacityUnits)
       return refuse('CARGO_OVER_CAPACITY', `This ship carries ${shipClass.capacityUnits} units.`);
-    // Coefficient de la cité d'arrivée (5.6) : dernier décret appliqué, sinon la configuration, lu sous le
-    // verrou de l'agora, que prend aussi la clôture qui applique un décret.
-    const arrival = await cityRatesOf(trx, owned.world_id, input.toCityId, config);
+    // Coefficient de la cité d'arrivée (5.6) : dernier décret appliqué, sinon la configuration, et remise d'un port de la
+    // ligue de la cité de la maison (6.5, #738), lus sous le verrou de l'agora, que prend aussi la clôture qui applique
+    // un décret ou règle les ligues.
+    const arrival = await houseCityRatesOf(
+      trx,
+      owned.world_id,
+      input.toCityId,
+      owned.house_id,
+      config,
+    );
     // Le coût du convoi : celui de chaque navire, aux tarifs de sa classe, arrondi pour lui seul.
     const costs = convoy.map((member) =>
       departureCost({
@@ -170,6 +178,7 @@ export const voyageDepart = defineCommand({
         portDuesBaseOboles: portDuesBaseOboles(config, member.shipClass.id),
         cityCoefficientBps: arrival.portDuesCoefficientBps,
         burnShareBps: config.ships.portDues.burnShareBps,
+        portDuesDiscountBps: arrival.portDuesDiscountBps,
       }),
     );
     const sum = (part: (one: (typeof costs)[number]) => number) =>
@@ -403,6 +412,7 @@ export const voyageDepart = defineCommand({
           // Le trésor de la cité, ni sa bourse des PNJ (#632) ni un coffre (#726), quel que soit le rôle de la connexion.
           .where('npc_purse', '=', false)
           .where('bank_id', 'is', null)
+          .where('league_id', 'is', null)
           .executeTakeFirstOrThrow(
             () => new Error(`World ${owned.world_id} has no account with ${column} ${value}`),
           );

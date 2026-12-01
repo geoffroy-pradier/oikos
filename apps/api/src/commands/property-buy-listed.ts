@@ -69,6 +69,7 @@ export const propertyBuyListed = defineCommand({
         // Le trésor de la cité, ni sa bourse des PNJ (#632) ni un coffre (#726), quel que soit le rôle de la connexion.
         .where('npc_purse', '=', false)
         .where('bank_id', 'is', null)
+        .where('league_id', 'is', null)
         .executeTakeFirstOrThrow(
           () => new Error(`World ${house.world_id} has no ${value} account`),
         );

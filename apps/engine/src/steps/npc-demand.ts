@@ -109,9 +109,11 @@ export const npcDemand: TickStep = {
         .select('id')
         .where('world_id', '=', worldId)
         .where(column, '=', value)
-        // Le trésor de la cité, ni sa bourse des PNJ (#632) ni un coffre (#726), quel que soit le rôle de la connexion.
+        // Le trésor de la cité, ni sa bourse des PNJ (#632), ni un coffre (#726), ni le trésor d'une ligue (#738), quel que
+        // soit le rôle de la connexion.
         .where('npc_purse', '=', false)
         .where('bank_id', 'is', null)
+        .where('league_id', 'is', null)
         .executeTakeFirstOrThrow(() => new Error(`World ${worldId} has no ${value} account`));
       accountIds.set(value, id);
       return id;
