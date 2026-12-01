@@ -18,6 +18,16 @@ describe('catalogueTexts', () => {
       ['a.c.0', 'y'],
       ['a.c.1', 'z'],
       ['d', 'w'],
+      ['e', ''],
+    ]);
+  });
+
+  it('une valeur nulle, un groupe vide ou une liste vide comptent pour un texte vide', () => {
+    expect([...catalogueTexts({ a: null, b: {}, c: [], d: { e: [] } })]).toEqual([
+      ['a', ''],
+      ['b', ''],
+      ['c', ''],
+      ['d.e', ''],
     ]);
   });
 });
@@ -54,6 +64,18 @@ describe('translationGaps', () => {
     expect(translationGaps({ fr: { a: 'x' }, en: { a: { b: 'y' } } })).toEqual([
       'en: missing "a"',
       'fr: missing "a.b"',
+    ]);
+  });
+
+  it('nomme une valeur nulle, et un groupe ou une liste vide face à une clé absente de l’autre côté', () => {
+    expect(
+      translationGaps({ fr: { a: null, b: {}, c: [], d: 'x' }, en: { a: 'A', d: 'y' } }),
+    ).toEqual([
+      'fr: empty "a"',
+      'fr: empty "b"',
+      'en: missing "b"',
+      'fr: empty "c"',
+      'en: missing "c"',
     ]);
   });
 

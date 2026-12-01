@@ -8,12 +8,18 @@ export const LOCALES = ['fr', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
 export const localeSchema = z.enum(LOCALES);
 
-/** Textes d'un catalogue de traduction par chemin : clés pointées, rang d'une liste compris (`drought.2`). */
+/**
+ * Textes d'un catalogue de traduction par chemin : clés pointées, rang d'une liste compris (`drought.2`). Une valeur
+ * nulle, un groupe vide ou une liste vide comptent pour un texte vide à leur chemin : ils ne passent pas inaperçus.
+ */
 export function catalogueTexts(node: unknown, path = ''): Map<string, string> {
   const texts = new Map<string, string>();
   const visit = (value: unknown, at: string) => {
-    if (typeof value === 'object' && value !== null) {
-      for (const [key, child] of Object.entries(value)) visit(child, at ? `${at}.${key}` : key);
+    if (value === null || value === undefined) texts.set(at, '');
+    else if (typeof value === 'object') {
+      const entries = Object.entries(value);
+      if (entries.length === 0) texts.set(at, '');
+      for (const [key, child] of entries) visit(child, at ? `${at}.${key}` : key);
     } else texts.set(at, String(value));
   };
   visit(node, path);

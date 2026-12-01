@@ -20,6 +20,13 @@ const TEXT_ATTRIBUTES = new Set([
   'placeholder',
   'title',
 ]);
+/** Nom d'un paramètre qui porte un texte à lire. */
+const TEXT_NAME = /(?:alt|caption|description|label|message|placeholder|text|title)$/i;
+const LOGICAL = new Set([
+  ts.SyntaxKind.QuestionQuestionToken,
+  ts.SyntaxKind.BarBarToken,
+  ts.SyntaxKind.AmpersandAmpersandToken,
+]);
 const SOURCE = fileURLToPath(new URL('./', import.meta.url));
 const hasLetter = (text: string) => /\p{L}/u.test(text);
 
@@ -38,21 +45,36 @@ function hardCodedTexts(file: string, code: string): string[] {
     const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
     found.push(`${file}:${line} « ${text.trim()} »`);
   };
-  const literal = (node: ts.Node | undefined) =>
-    node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
-      ? node.text
-      : null;
+  /** Textes qu'une expression peut rendre : chaîne, gabarit (avec ou sans substitution), condition, repli. */
+  const texts = (node: ts.Node | undefined): string[] => {
+    if (!node) return [];
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return [node.text];
+    if (ts.isTemplateExpression(node))
+      return [[node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join('…')];
+    if (ts.isParenthesizedExpression(node)) return texts(node.expression);
+    if (ts.isConditionalExpression(node))
+      return [...texts(node.whenTrue), ...texts(node.whenFalse)];
+    if (ts.isBinaryExpression(node) && LOGICAL.has(node.operatorToken.kind))
+      return [...texts(node.left), ...texts(node.right)];
+    return [];
+  };
+  const check = (node: ts.Node, expression: ts.Node | undefined) => {
+    for (const text of texts(expression)) if (hasLetter(text)) report(node, text);
+  };
   const visit = (node: ts.Node) => {
     if (ts.isJsxText(node) && hasLetter(node.text)) report(node, node.text);
-    if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent)) {
-      const text = literal(node.expression);
-      if (text !== null && hasLetter(text)) report(node, text);
-    }
+    if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent)) check(node, node.expression);
     if (ts.isJsxAttribute(node) && TEXT_ATTRIBUTES.has(node.name.getText(source))) {
       const value = node.initializer;
-      const text = value && ts.isJsxExpression(value) ? literal(value.expression) : literal(value);
-      if (text !== null && hasLetter(text)) report(node, text);
+      check(node, value && ts.isJsxExpression(value) ? value.expression : value);
     }
+    // Paramètre par défaut d'un texte (`closeLabel = 'Fermer'`) : les autres (`tone = 'info'`) sont des valeurs.
+    if (
+      (ts.isParameter(node) || ts.isBindingElement(node)) &&
+      ts.isIdentifier(node.name) &&
+      TEXT_NAME.test(node.name.text)
+    )
+      check(node, node.initializer);
     ts.forEachChild(node, visit);
   };
   visit(source);
@@ -76,12 +98,20 @@ describe('aucun texte en dur dans @oikos/ui (#756)', () => {
       'export const A = () => <p title="Titre">Bonjour</p>;',
       "export const B = () => <button aria-label={'Fermer'}>{'Ok'}</button>;",
       'export const C = ({ label }: { label: string }) => <p aria-label={label} className="p-2">{label} 3</p>;',
+      "export const D = ({ open, n }: { open: boolean; n: number }) => <p title={open ? 'Ouvert' : label}>{n > 1 ? `${n} sites` : (x ?? 'Aucun')}</p>;",
+      "export function E({ closeLabel = 'Fermer', tone = 'info', size = 2 }) { return <p className={tone}>{closeLabel}{size}</p>; }",
+      "export function F(emptyText = `Rien`, variant = 'ghost') { return <p className={open ? 'block' : 'hidden'}>{emptyText}{variant}</p>; }",
     ].join('\n');
     expect(hardCodedTexts('x.tsx', code)).toEqual([
       'x.tsx:1 « Titre »',
       'x.tsx:1 « Bonjour »',
       'x.tsx:2 « Fermer »',
       'x.tsx:2 « Ok »',
+      'x.tsx:4 « Ouvert »',
+      'x.tsx:4 « … sites »',
+      'x.tsx:4 « Aucun »',
+      'x.tsx:5 « Fermer »',
+      'x.tsx:6 « Rien »',
     ]);
   });
 });
