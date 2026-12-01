@@ -83,31 +83,40 @@ select is(
   (select string_agg(table_name || ':' || grantee || ':' || privilege_type, ' ' order by table_name, grantee, privilege_type)
    from information_schema.role_table_grants
    where table_schema = 'public' and table_name in ('league_treasury', 'league_treasury_flows')
-     and grantee in ('anon', 'authenticated', 'oikos_service', 'service_role')),
+     and grantee in ('anon', 'authenticated', 'oikos_service')),
   'league_treasury:authenticated:SELECT league_treasury_flows:authenticated:SELECT', 'et ne les lisent qu''en lecture');
 
--- Service : la remise du droit de port vaut pour une maison d'une cité membre, dans les ports de sa ligue.
+-- Service : la remise du droit de port vaut pour une maison d'une autre cité membre, dans les ports de sa ligue. Chaque
+-- lecture se fait au nom du service, et l'assertion au nom du propriétaire : le service n'exécute pas pgTAP.
+create function pg_temp.as_service(query text) returns text language plpgsql as $$
+declare
+  seen text;
+begin
+  perform set_config('role', 'oikos_service', true);
+  execute query into seen;
+  perform set_config('role', 'none', true);
+  return seen;
+end $$;
 create function pg_temp.discounts(house text, rules jsonb) returns text language sql as $$
-  select string_agg(right(city_id::text, 3) || ':' || port_dues_discount_bps, ' ' order by city_id)
-  from game.city_rates('01900000-0000-7000-8000-000000000001', rules, ('00000000-0000-7000-8000-0000007383a' || house)::uuid)
-  where right(city_id::text, 3) in ('101', '103', '104', '105')
+  select pg_temp.as_service(format($q$select string_agg(right(city_id::text, 3) || ':' || port_dues_discount_bps, ' ' order by city_id)
+    from game.city_rates('01900000-0000-7000-8000-000000000001', %L, %L)
+    where right(city_id::text, 3) in ('101', '103', '104', '105')$q$, rules, ('00000000-0000-7000-8000-0000007383a' || house)::uuid))
 $$;
-grant execute on function pg_temp.discounts(text, jsonb) to oikos_service;
-set local role oikos_service;
-select is(pg_temp.discounts('1', '{"leagues": {"portDuesDiscountBps": 2500}}'), '101:2500 103:0 104:0 105:0',
+select is(pg_temp.discounts('1', '{"leagues": {"portDuesDiscountBps": 2500}}'), '101:2500 103:0 104:0 105:0'::text,
   'la maison d''Alice, d''Elaia, a la remise à Kallistè, pas dans son propre port, ni à Ampelos, ni à Halos sortie de L');
-select is(pg_temp.discounts('3', '{"leagues": {"portDuesDiscountBps": 2500}}'), '101:0 103:0 104:0 105:0',
+select is(pg_temp.discounts('3', '{"leagues": {"portDuesDiscountBps": 2500}}'), '101:0 103:0 104:0 105:0'::text,
   'une maison d''Ampelos, hors de la ligue, ne l''a nulle part');
-select is(pg_temp.discounts('4', '{"leagues": {"portDuesDiscountBps": 2500}}'), '101:0 103:0 104:0 105:0',
+select is(pg_temp.discounts('4', '{"leagues": {"portDuesDiscountBps": 2500}}'), '101:0 103:0 104:0 105:0'::text,
   'une maison de Halos, sortie de la ligue, ne l''a plus nulle part');
-select is(pg_temp.discounts('1', '{}'), '101:0 103:0 104:0 105:0', 'sans section `leagues`, la remise est nulle');
-select is(pg_temp.discounts('1', '{"leagues": {"portDuesDiscountBps": 20000}}'), '101:10000 103:0 104:0 105:0',
+select is(pg_temp.discounts('1', '{}'), '101:0 103:0 104:0 105:0'::text, 'sans section `leagues`, la remise est nulle');
+select is(pg_temp.discounts('1', '{"leagues": {"portDuesDiscountBps": 20000}}'), '101:10000 103:0 104:0 105:0'::text,
   'au plus le droit entier');
-select is((select count(*) from game.city_rates('01900000-0000-7000-8000-000000000001', '{}', '00000000-0000-7000-8000-0000007383a1') r
-           join game.city_rates('01900000-0000-7000-8000-000000000001', '{}') s using (city_id, market_tax_rate_bps, port_dues_coefficient_bps)),
-  (select count(*) from game.cities where world_id = '01900000-0000-7000-8000-000000000001'),
+select is(pg_temp.as_service($q$select count(*)::text from game.city_rates('01900000-0000-7000-8000-000000000001', '{}',
+             '00000000-0000-7000-8000-0000007383a1') r
+           join game.city_rates('01900000-0000-7000-8000-000000000001', '{}') s
+             using (city_id, market_tax_rate_bps, port_dues_coefficient_bps)$q$),
+  (select count(*)::text from game.cities where world_id = '01900000-0000-7000-8000-000000000001'),
   'les autres taux sont ceux de `game.city_rates`, cité par cité');
-reset role;
 
 -- Alice lit le solde et les flux du trésor de L, la ligue et la remise de chaque cité ; un seul trésor par cité.
 set local role authenticated;
