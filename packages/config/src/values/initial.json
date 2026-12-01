@@ -508,7 +508,43 @@
       }
     }
   },
-  "games": { "olympiadDays": 112, "events": [] },
+  "games": {
+    "olympiadDays": 112,
+    "events": [
+      {
+        "id": "operating_result",
+        "ranks": [
+          { "rewardOboles": 0, "title": "victor" },
+          { "rewardOboles": 0, "title": "laureate" },
+          { "rewardOboles": 0, "title": "laureate" }
+        ]
+      },
+      {
+        "id": "sea_hours",
+        "ranks": [
+          { "rewardOboles": 0, "title": "victor" },
+          { "rewardOboles": 0, "title": "laureate" },
+          { "rewardOboles": 0, "title": "laureate" }
+        ]
+      },
+      {
+        "id": "liturgy_spending",
+        "ranks": [
+          { "rewardOboles": 0, "title": "victor" },
+          { "rewardOboles": 0, "title": "laureate" },
+          { "rewardOboles": 0, "title": "laureate" }
+        ]
+      },
+      {
+        "id": "festival_spending",
+        "ranks": [
+          { "rewardOboles": 0, "title": "victor" },
+          { "rewardOboles": 0, "title": "laureate" },
+          { "rewardOboles": 0, "title": "laureate" }
+        ]
+      }
+    ]
+  },
   "ships": {
     "classes": [
       {
