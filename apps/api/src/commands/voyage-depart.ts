@@ -49,6 +49,9 @@ const NO_STOCK = { code: 'INSUFFICIENT_STOCK', message: 'Not enough free stock t
  * Un vent favorable en attente de la maison (7.1, #266), le plus ancien, raccourcit ensuite le trajet
  * (`fairWindSeconds`, sur la durée que la tempête a fixée) et se consomme ; s'il ne retire pas une seconde, il reste
  * en attente. Les grâces en attente sont verrouillées en dernier, après les stocks, comme par une récolte.
+ * Conflits (6.5, #741) : un blocus en cours entre les deux cités refuse le départ (`ROUTE_BLOCKADED`) ; une guerre de
+ * course allonge le trajet comme une tempête de son ampleur, après elle, sans majorer le risque ; un embargo du port
+ * d'arrivée contre la cité de la maison majore son droit de port (`game.city_rates`).
  * Escorte (#740) : des galères de la maison (classes sans cargaison), à quai et armées dans la cité de départ, partent
  * avec le navire. Chacune a son voyage, sans cargaison ni risque, qui désigne celui qu'elle escorte ; le convoi va à la
  * vitesse du plus lent, et la meilleure réduction de ses navires réduit le risque du navire escorté. L'écriture
@@ -161,9 +164,17 @@ export const voyageDepart = defineCommand({
     if (!route) return refuse('NO_ROUTE', 'No sea route links these cities.');
     if (cargoUnits(input.cargo) > shipClass.capacityUnits)
       return refuse('CARGO_OVER_CAPACITY', `This ship carries ${shipClass.capacityUnits} units.`);
+    // Conflit en cours entre les deux cités (6.5, #741), lu sous le verrou de l'agora, que prend aussi la clôture qui
+    // déclare et finit les conflits : un blocus refuse le départ, sans rien payer ni charger.
+    const conflict = await sql<{ conflict_id: string; kind: string; effect_bps: number }>`
+      select conflict_id, kind, effect_bps from game.opposing_conflict(${input.fromCityId}, ${input.toCityId})`
+      .execute(trx)
+      .then(({ rows }) => rows[0]);
+    if (conflict?.kind === 'blockade')
+      return refuse('ROUTE_BLOCKADED', 'A blockade closes the route between these cities.');
     // Coefficient de la cité d'arrivée (5.6) : dernier décret appliqué, sinon la configuration, et remise d'un port de la
-    // ligue de la cité de la maison (6.5, #738), lus sous le verrou de l'agora, que prend aussi la clôture qui applique
-    // un décret ou règle les ligues.
+    // ligue de la cité de la maison (6.5, #738), majoré d'un embargo de ce port contre la cité de la maison (#741), lus
+    // sous le verrou de l'agora, que prend aussi la clôture qui applique un décret ou règle les ligues et les conflits.
     const arrival = await houseCityRatesOf(
       trx,
       owned.world_id,
@@ -261,6 +272,11 @@ export const voyageDepart = defineCommand({
       convoy.map((member) => member.shipClass.speedBps),
     );
     const stormy = storm ? stormDurationSeconds(calm, storm.magnitude_bps) : calm;
+    // Guerre de course (#741) : le trajet s'allonge comme par une tempête de son ampleur, sans majorer le risque.
+    const raided =
+      conflict?.kind === 'privateering'
+        ? stormDurationSeconds(stormy, conflict.effect_bps)
+        : stormy;
     const pending = await trx
       .selectFrom('game.graces_used')
       .select(['id', 'grace_id', 'magnitude_bps', 'invoked_at'])
@@ -274,9 +290,9 @@ export const voyageDepart = defineCommand({
     const wind = graceToConsume(
       pending.map((row) => ({ ...row, effect: 'fair_wind', invokedAt: row.invoked_at })),
       'fair_wind',
-      (candidate) => fairWindSeconds(stormy, candidate.magnitude_bps) < stormy,
+      (candidate) => fairWindSeconds(raided, candidate.magnitude_bps) < raided,
     );
-    const seconds = wind ? fairWindSeconds(stormy, wind.magnitude_bps) : stormy;
+    const seconds = wind ? fairWindSeconds(raided, wind.magnitude_bps) : raided;
     const lossRiskBps = voyageLossRiskBps({
       routeRiskBps: routeLossRiskBps(route),
       stormRiskBps: routeStormLossRiskBps(route),
@@ -373,7 +389,7 @@ export const voyageDepart = defineCommand({
     const fairWind = wind && {
       graceUseId: wind.id,
       graceId: wind.grace_id,
-      savedSeconds: stormy - seconds,
+      savedSeconds: raided - seconds,
     };
     if (fairWind)
       await trx
@@ -473,6 +489,10 @@ export const voyageDepart = defineCommand({
         portDues: dues,
         lossRiskBps,
         ...(storm && delaySeconds > 0 && { storm: { eventId: storm.id, delaySeconds } }),
+        ...(conflict &&
+          raided > stormy && {
+            privateering: { conflictId: conflict.conflict_id, delaySeconds: raided - stormy },
+          }),
         ...(fairWind && { fairWind }),
       },
     });

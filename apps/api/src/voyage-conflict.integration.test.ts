@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { shipRoute } from '@oikos/config';
-import { convoyDurationSeconds } from '@oikos/sim';
+import { voyageArrivals } from '@oikos/engine';
+import { convoyDurationSeconds, createRng, tickIndexAt, tickStart } from '@oikos/sim';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
 import { newWorld } from './city-decree.integration-fixtures';
 import { TEST_CONFIG } from './test-config';
 import { appWithConfig, db, give, owner, pricedConfig, send } from './voyage.integration-fixtures';
 
-// Embargo au départ d'un navire (5.6, 6.5, #741), contre Supabase local. Chaque test a son monde,
+// Effets des conflits au départ d'un navire (4.6, 5.6, 6.5, #741), contre Supabase local. Chaque test a son monde,
 // Kallistè et Elaia ; Elaia déclare un conflit à Kallistè, posé garde levée, fini de même.
 afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
 
@@ -18,6 +19,17 @@ const leagued = appWithConfig((config) => ({
   ...pricedConfig(30, 41, 12_500)(config),
   leagues: { portDuesDiscountBps: 2_500 },
 }));
+/** Les mêmes tarifs, et Kallistè–Elaia à 3 % de risque, majoré de 12 % pendant une tempête. */
+const risky = appWithConfig((config) => {
+  const base = pricedConfig(30, 41, 12_500)(config);
+  const routes = base.ships.routes.map((route) =>
+    [...route.cities].sort().join(' ') === 'elaia kalliste'
+      ? { ...route, lossRiskBps: 300, stormLossRiskBps: 1_200 }
+      : route,
+  );
+  return { ...base, ships: { ...base.ships, routes } };
+});
+const { tickMinutes } = TEST_CONFIG.config.clock;
 /** Trajet de Kallistè à Elaia d'un caboteur, par temps calme, en secondes. */
 const CALM = convoyDurationSeconds(shipRoute(TEST_CONFIG.config, 'kalliste', 'elaia')?.hours ?? 0, [
   TEST_CONFIG.config.ships.classes.find((row) => row.id === 'coaster')?.speedBps ?? 0,
@@ -198,6 +210,65 @@ describe('voyage.depart : effets d’un conflit en cours entre les deux cités',
     expect((await player.depart(88, leagued)).body.data).toMatchObject({
       portDuesOboles: 58,
       costOboles: 88,
+    });
+  });
+
+  it('blocus : le départ entre les deux camps est refusé, sans rien payer ni charger ; fini, le navire part', async () => {
+    const world = await newWorld();
+    const blockade = await conflict(world, 'blockade', 0);
+    const player = await shipowner(world);
+    const before = await player.holdings();
+    expect((await player.depart(82)).body.error?.code).toBe('ROUTE_BLOCKADED');
+    expect(await player.holdings()).toEqual(before);
+    await blockade.end();
+    expect((await player.depart(82)).body.data).toMatchObject({ costOboles: 82 });
+  });
+
+  it('guerre de course : le trajet s’allonge comme par une tempête, au même coût et au même risque ; tout est déchargé', async () => {
+    const world = await newWorld();
+    const { conflictId } = await conflict(world, 'privateering', 4_000);
+    const player = await shipowner(world);
+    const before = await player.holdings();
+    const sailed = await player.depart(82);
+    expect(sailed.body.data).toMatchObject({ costOboles: 82 });
+    const raided = Math.ceil((CALM * 14_000) / 10_000);
+    expect(await course(sailed)).toEqual({
+      seconds: raided,
+      privateering: { conflictId, delaySeconds: raided - CALM },
+    });
+    // Sur une route à risque, le risque est celui du temps calme (3 %), jamais celui d'une tempête (15 %).
+    const other = await shipowner(world);
+    expect((await other.depart(82, risky)).body.data).toMatchObject({ lossRiskBps: 300 });
+    // Le voyage échoit au tick en cours : l'étape d'arrivée décharge toute la cargaison à Elaia.
+    const tick = tickStart(tickIndexAt(new Date(), tickMinutes), tickMinutes);
+    await owner.transaction().execute(async (trx) => {
+      await sql`alter table game.voyages disable trigger voyages_guard, disable trigger voyages_settled`.execute(
+        trx,
+      );
+      await sql`update game.voyages set departed_at = ${tick}::timestamptz - interval '4 hours', arrives_at = ${tick}
+        where id = ${sailed.body.data.voyageId}`.execute(trx);
+      await sql`alter table game.voyages enable trigger voyages_guard, enable trigger voyages_settled`.execute(
+        trx,
+      );
+    });
+    await db.transaction().execute((trx) =>
+      voyageArrivals.run({
+        trx,
+        worldId: world.worldId,
+        index: tickIndexAt(tick, tickMinutes),
+        scheduledAt: tick,
+        config: TEST_CONFIG.config,
+        rng: createRng('0'),
+        dailyClose: false,
+        seasonSwitch: false,
+        catchUp: false,
+      }),
+    );
+    expect(await player.holdings()).toEqual({
+      balance: before.balance - 82,
+      here: before.here - 10,
+      there: 10,
+      moves: 'voyage.departure:10:in_transit voyage.arrival:10:stock',
     });
   });
 });
