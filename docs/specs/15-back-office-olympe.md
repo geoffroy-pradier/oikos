@@ -188,6 +188,10 @@ Un compte porte un seul rôle : pas de cumul en v0. Une personne qui tient deux 
 
 La liste des rôles admis dans chaque module est écrite une seule fois, dans les contrats partagés (`ADMIN_MODULE_ROLES`) : l'API ouvre ses routes de lecture d'après elle, l'application compose sa navigation d'après elle.
 Un compte connecté sans rôle n'a accès à rien ; il voit son identifiant, à transmettre à un super-administrateur.
+Le support et le super-administrateur corrigent la déclaration de naissance d'un compte vers un âge plus grand (`admin.correctBirth`, 18, #750), sur une demande écrite du compte, jamais pour leur propre compte.
+L'équipe ne lit pas la déclaration, mais la commande en laisse deviner une borne : un refus `BIRTH_NOT_OLDER` dit que la déclaration n'est pas plus tardive que la valeur proposée, un succès qu'elle l'était.
+L'audit nomme donc le compte visé de chaque essai, réussi ou refusé, avec son instant et son issue, jamais le mois ni l'année : un sondage répété se voit.
+Cette commande n'a pas encore d'écran : elle attend la fiche joueur.
 Le module Accès, réservé au super-administrateur, liste les comptes qui portent un rôle par `GET /api/admin/roles` : identifiant du compte, rôle, compte qui l'a accordé et date, du plus ancien au plus récent (la date et l'ordre sont ceux du dernier changement de rôle du compte : un rôle remplacé repart de l'instant du remplacement) ;
 ni adresse ni autre donnée du compte. Il y accorde un rôle à un compte désigné par son identifiant (un rôle déjà porté est remplacé, et l'écran le dit) et retire un rôle après confirmation : la confirmation nomme le compte et le rôle, pose le foyer sur « Annuler », et la répétition d'une touche Entrée tenue n'ouvre, ne valide ni n'annule rien, de sorte qu'un retrait demande toujours un second geste voulu ;
 chaque refus de l'API y est expliqué.

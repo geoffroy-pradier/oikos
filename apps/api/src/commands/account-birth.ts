@@ -1,7 +1,11 @@
 import {
   ACCOUNT_CORRECT_BIRTH_ERROR_CODES,
+  ADMIN_CORRECT_BIRTH_ERROR_CODES,
   accountCorrectBirthInputSchema,
   accountCorrectBirthOutputSchema,
+  adminCorrectBirthInputSchema,
+  adminCorrectBirthOutputSchema,
+  BIRTH_CORRECTION_ROLES,
 } from '@oikos/contracts';
 import { isYoungerDeclaration, localTime } from '@oikos/sim';
 import { defineCommand, type CommandResult } from '../registry';
@@ -62,5 +66,47 @@ export const accountCorrectBirth = defineCommand({
     if (!corrected.corrected_at) throw new Error('The database did not date the correction');
     emit({ type: 'BirthCorrected', payload: { userId, by: 'account' } });
     return { ok: true, data: { correctedAt: corrected.corrected_at.toISOString() } };
+  },
+});
+
+/**
+ * L'équipe corrige la déclaration d'un compte vers un âge plus grand (#750), sur sa demande écrite au support, sans
+ * aucune pièce d'identité : une commande d'Olympe, tracée au journal d'audit (compte visé, instant, issue), sans le mois
+ * ni l'année. Un refus `BIRTH_NOT_OLDER` apprend à l'équipe que la déclaration n'est pas plus tardive que la valeur
+ * proposée : chaque essai est donc tracé avec son compte visé. Jamais pour son propre compte ; la base le garde aussi.
+ */
+export const adminCorrectBirth = defineCommand({
+  name: 'admin.correctBirth',
+  admin: BIRTH_CORRECTION_ROLES,
+  input: adminCorrectBirthInputSchema,
+  output: adminCorrectBirthOutputSchema,
+  errors: ADMIN_CORRECT_BIRTH_ERROR_CODES,
+  personalFields: ['birth'],
+  async handler({ trx, userId, emit }, input) {
+    if (input.userId === userId)
+      return refuse('SELF_CORRECTION', 'The team does not correct its own declarations.');
+    const current = await trx
+      .selectFrom('game.birth_declarations')
+      .select(['birth_year', 'birth_month'])
+      .where('user_id', '=', input.userId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!current) return refuse('BIRTH_NOT_DECLARED', 'This account has declared no birth.');
+    if (
+      !isYoungerDeclaration({ year: current.birth_year, month: current.birth_month }, input.birth)
+    )
+      return refuse('BIRTH_NOT_OLDER', 'The account itself declares a later birth.');
+    const corrected = await trx
+      .updateTable('game.birth_declarations')
+      .set({ birth_year: input.birth.year, birth_month: input.birth.month, corrected_by: userId })
+      .where('user_id', '=', input.userId)
+      .returning('corrected_at')
+      .executeTakeFirstOrThrow();
+    if (!corrected.corrected_at) throw new Error('The database did not date the correction');
+    emit({ type: 'BirthCorrected', payload: { userId: input.userId, by: 'team' } });
+    return {
+      ok: true,
+      data: { userId: input.userId, correctedAt: corrected.corrected_at.toISOString() },
+    };
   },
 });

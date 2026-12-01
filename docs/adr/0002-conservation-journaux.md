@@ -71,6 +71,7 @@ fin, ni être purgé au hasard.
   Il en va de même d'une consigne d'intendant (`steward.submitInstruction`, #280) : son texte ne vit que dans `game.steward_instructions`, jusqu'à son effacement à la conservation de la discussion.
   Il en va de même d'un message à un marchand (`merchant.submitDialogue`, #746) : le journal des commandes ne garde de `{offerId, text}` que la taille et l'empreinte, et son texte ne vit que dans `game.merchant_dialogues`, jusqu'à la réponse du moteur qui l'efface.
   Il est envoyé au fournisseur de la passerelle IA comme donnée, jamais écrit au journal de ses appels.
+  Le mois et l'année de naissance (#750) se devineraient par leur empreinte en quelques milliers d'essais : une commande nomme ses données personnelles (`personalFields`), que le registre retire de l'entrée avant le journal, de sa forme en clair comme de son empreinte ; le rejeu d'une clé compare l'entrée sans elles.
 
 ## Conséquences
 

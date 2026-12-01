@@ -33,6 +33,17 @@ Ces cibles sont des hypothèses de travail à recaler sur les mesures de l'alpha
 
 - **RGPD** : hébergement en France, registre des traitements, politique de confidentialité, export et suppression depuis le back-office, contrat de sous-traitance avec le fournisseur d'IA, aucune donnée personnelle dans les prompts au-delà du pseudonyme.
 - **Mineurs** : inscription à partir de 15 ans, âge du consentement numérique en France ; achats réservés aux majeurs.
+  Dans la phase 3 (#750), le joueur déclare son mois et son année de naissance à la fondation de sa première maison, et rien de plus : ni jour, ni pièce d'identité, ni contrôle parental.
+  `house.create` refuse un compte qui n'a pas 15 ans révolus au jour de la commande, dans le fuseau de l'horloge du jeu (`TOO_YOUNG`), sans rien enregistrer de plus.
+  Décision (le jour de naissance est inconnu) : le mois de naissance compte en entier, de sorte que l'âge n'est jamais surestimé ; né en mars 2008, on a 18 ans révolus le 1er avril 2026, jour compris (`isAdult`, `packages/sim`).
+  Les deux âges sont des règles de droit, pas d'équilibrage : ils vivent dans `packages/config` (`AGE_RULES`), hors de la configuration versionnée, et Olympe ne les règle pas.
+  Une déclaration se corrige vers un âge plus jeune par le joueur (`account.correctBirth`), ouverte même à un compte suspendu, car rectifier sa donnée n'est pas jouer ; vers un âge plus grand seulement par l'équipe (`admin.correctBirth`, 15.3), jamais pour son propre compte, et la base garde ce sens.
+  Un compte corrigé sous 15 ans garde sa maison : le contrôle parental est hors du périmètre ; il n'est plus majeur, et n'achète rien.
+  Un compte d'avant #750 n'a pas de déclaration : il n'est pas majeur, et aucune commande ne lui en fait déclarer une aujourd'hui.
+  Une naissance postérieure au mois en cours est refusée, à la fondation comme à la correction : par le contrat au-delà du mois en cours au fuseau le plus avancé (UTC+14), comme la base, et par la commande au fuseau du jeu (`TOO_YOUNG` à la fondation, `BIRTH_IN_FUTURE` à la correction).
+  Donnée personnelle : seul le compte lit sa déclaration (`public.my_birth`, 12) ; aucune vue publique, aucun événement, aucune réponse ni aucun journal ne la porte, pas même l'empreinte de l'entrée d'une commande (`personalFields`, ADR 0002).
+  Il en reste des traces dérivées, au registre des traitements : le code `TOO_YOUNG` d'un refus dit une tranche d'âge, et une correction par l'équipe lui apprend une borne (15.3).
+  Elle part avec le compte ; elle figure au registre des traitements et dans la politique de confidentialité (`docs/conformite/`).
 - **Contenus** : conditions d'utilisation, charte de conduite, procédure de signalement et d'appel, conservation limitée des messages.
   Dans la phase 2 (ticket 275), le joueur signale un message sous un motif de la configuration (6.6), et voit en tête de chaque écran ses sanctions pas encore finies, avec leur effet, leur motif, leur fin (« sans fin » pour une exclusion) et le moyen d'en faire appel (10).
   Décision (le ticket ne dit pas de quelle sanction on fait appel) : on fait appel d'une sanction pas encore finie, une seule fois, par un texte d'au plus `moderation.maxAppealLength` caractères (1 000) ; une sanction finie ne se conteste plus (`SANCTION_ENDED`).
