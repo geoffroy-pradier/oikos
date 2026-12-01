@@ -79,6 +79,11 @@ export const decreesSchema = z.strictObject({
     league_join: z.strictObject({}).optional(),
     league_admit: z.strictObject({ maxCities: z.number().int().min(2).max(5) }).optional(),
     league_leave: z.strictObject({}).optional(),
+    /**
+     * Contribution d'une cité au trésor de sa ligue (6.5, #738) : un montant pris au trésor de la cité, dans la part
+     * `spendingCapShareBps` comme une dépense, versé au trésor de la ligue visée.
+     */
+    league_contribution: z.strictObject({ minOboles: oboles, maxOboles: oboles }).optional(),
   }),
 });
 export type Decrees = z.infer<typeof decreesSchema>;

@@ -34,6 +34,7 @@ describe('catalogue des décrets : configuration et contrats alignés', () => {
     ['public_works', 'amountOboles', 'Oboles'],
     ['festival', 'amountOboles', 'Oboles'],
     ['festival', 'days', 'Days'],
+    ['league_contribution', 'amountOboles', 'Oboles'],
   ] as const)('%s.%s : mêmes plafonds techniques que min%s et max%s', (model, param, bound) => {
     const bounds = configBounds(model);
     const expected = range(contractParams(model)[param]);
