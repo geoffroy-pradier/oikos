@@ -7,6 +7,7 @@ import {
 import { domainEventSchema } from './events';
 
 const CITY = '01900000-0000-7000-8000-000000000101';
+const ALLY = '01900000-0000-7000-8000-000000000102';
 const OTHER = '01900000-0000-7000-8000-000000000103';
 const LEAGUE = '01900000-0000-7000-8000-0000000000e1';
 const DECREE = '01900000-0000-7000-8000-0000000000d1';
@@ -89,5 +90,59 @@ describe('décrets de conflit (6.5 ; #741)', () => {
         capOboles: 0,
       }),
     ).toBe(false);
+  });
+
+  it('événements : deux camps disjoints, menés par la cité qui déclare et par la cible', () => {
+    const camps = {
+      conflictId: CONFLICT,
+      kind: 'embargo',
+      cityId: CITY,
+      declaringLeague: { leagueId: LEAGUE, name: 'Ligue de Délos' },
+      targetCityId: OTHER,
+      targetLeague: null,
+      declarers: [CITY, ALLY],
+      targets: [OTHER],
+    };
+    const declared = (extra: object) =>
+      event('ConflictDeclared', {
+        ...camps,
+        decreeId: DECREE,
+        effectBps: 5000,
+        startDay: 10,
+        endDay: 17,
+        ...extra,
+      });
+    expect(declared({})).toBe(true);
+    expect(declared({ targetCityId: null, targetLeague: null })).toBe(false);
+    expect(declared({ declarers: [ALLY] })).toBe(false);
+    expect(declared({ targets: [OTHER, ALLY] })).toBe(false);
+    expect(declared({ targets: [ALLY] })).toBe(false);
+    expect(declared({ endDay: 10 })).toBe(false);
+    expect(declared({ effectBps: 10_001 })).toBe(false);
+    expect(declared({ kind: 'blockade', effectBps: 0 })).toBe(true);
+    expect(declared({ kind: 'blockade', effectBps: 1 })).toBe(false);
+    // Une ligue visée : aucune cité visée, la ligue nommée.
+    expect(
+      declared({
+        declaringLeague: null,
+        declarers: [CITY],
+        targetCityId: null,
+        targetLeague: { leagueId: LEAGUE, name: 'Ligue de Délos' },
+        targets: [ALLY, OTHER],
+      }),
+    ).toBe(true);
+    const ended = (extra: object) =>
+      event('ConflictEnded', {
+        ...camps,
+        outcome: 'peace',
+        decreeId: DECREE,
+        endedDay: 12,
+        ...extra,
+      });
+    expect(ended({})).toBe(true);
+    expect(ended({ outcome: 'expired', decreeId: null })).toBe(true);
+    expect(ended({ outcome: 'expired' })).toBe(false);
+    expect(ended({ decreeId: null })).toBe(false);
+    expect(ended({ outcome: 'victory' })).toBe(false);
   });
 });
