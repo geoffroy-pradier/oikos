@@ -5,6 +5,7 @@ import type {
   ConflictOutcome,
   ConflictSide,
   DecreeModel,
+  HegemonOutcome,
   HonorReason,
   LiturgyGenre,
   OstracismOutcome,
@@ -905,6 +906,35 @@ export interface GameDatabase {
     left_at: ColumnType<Date | null, never, Date>;
     exit_reason: ColumnType<'left' | 'dissolved' | null, never, 'left' | 'dissolved'>;
     exit_decree_id: ColumnType<string | null, never, string | null>;
+  };
+  /**
+   * Élections de la cité hégémon d'une ligue (6.5, #739) : ouvertes par la clôture, au calendrier immuable, dépouillées
+   * une fois par la clôture, dont la base recompte l'issue et l'hégémon qui en sort (garde).
+   */
+  'game.hegemon_elections': {
+    id: ColumnType<string, never, never>;
+    world_id: ColumnType<string, string, never>;
+    league_id: ColumnType<string, string, never>;
+    voting_opens_at: ColumnType<Date, Date, never>;
+    /** Fin du vote, début du mandat. */
+    voting_closes_at: ColumnType<Date, Date, never>;
+    term_ends_at: ColumnType<Date, Date, never>;
+    created_at: ColumnType<Date, never, never>;
+    tallied_at: ColumnType<Date | null, never, Date>;
+    ballots: ColumnType<number | null, never, number>;
+    outcome: ColumnType<HegemonOutcome | null, never, HegemonOutcome>;
+    /** Hégémon après le dépouillement, nul pour une ligue dissoute. */
+    hegemon_city_id: ColumnType<string | null, never, string | null>;
+  };
+  /** Bulletins de l'élection de l'hégémon : un par cité membre, par la charge de son archonte, datés, définitifs. */
+  'game.hegemon_ballots': {
+    id: ColumnType<string, never, never>;
+    election_id: ColumnType<string, string, never>;
+    world_id: ColumnType<string, string, never>;
+    city_id: ColumnType<string, string, never>;
+    office_id: ColumnType<string, string, never>;
+    candidate_city_id: ColumnType<string, string, never>;
+    cast_at: ColumnType<Date, never, never>;
   };
   /**
    * Conflits (6.5, #741) : déclarés par le décret `conflict_declare` adopté de leur cité, datés par la base, avec l'effet

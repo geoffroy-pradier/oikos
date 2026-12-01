@@ -76,4 +76,28 @@ describe('décrets de ligue (6.5 ; #737)', () => {
     expect(left({ reason: 'left', hegemonCityId: null, dissolved: false })).toBe(false);
     expect(left({ reason: 'left', hegemonCityId: OTHER, dissolved: true })).toBe(false);
   });
+
+  it('élection de l’hégémon : l’élue, ou l’hégémon gardé par une égalité ; jamais plus de voix que de bulletins (#739)', () => {
+    const elected = {
+      leagueId: LEAGUE,
+      name: 'Ligue de Délos',
+      electionId: DECREE,
+      outcome: 'elected',
+      cityId: OTHER,
+      previousCityId: CITY,
+      votes: 2,
+      ballots: 3,
+      termStartsAt: '2026-12-01T03:00:00.000Z',
+      termEndsAt: '2026-12-29T03:00:00.000Z',
+    };
+    expect(event('HegemonElected', elected)).toBe(true);
+    expect(event('HegemonElected', { ...elected, cityId: CITY })).toBe(true);
+    expect(event('HegemonElected', { ...elected, votes: 4 })).toBe(false);
+    expect(event('HegemonElected', { ...elected, ballots: 6 })).toBe(false);
+    const tie = { ...elected, outcome: 'tie', votes: 0, ballots: 0 };
+    expect(event('HegemonElected', { ...tie, cityId: CITY })).toBe(true);
+    expect(event('HegemonElected', tie)).toBe(false);
+    expect(event('HegemonElected', { ...elected, outcome: 'dissolved' })).toBe(false);
+    expect(event('HegemonElected', { ...elected, chosenBy: [CITY] })).toBe(false);
+  });
 });

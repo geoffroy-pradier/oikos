@@ -11,6 +11,13 @@ export type LeagueExitReason = (typeof LEAGUE_EXIT_REASONS)[number];
 
 const league = { leagueId: z.uuid(), name: z.string().min(1) };
 
+/**
+ * Issue du dépouillement de l'élection de l'hégémon (#739) : la cité seule en tête est élue (`elected`), une égalité,
+ * sans bulletin comprise, garde l'hégémon sortant (`tie`) ; une ligue dissoute avant le dépouillement n'élit personne.
+ */
+export const HEGEMON_OUTCOMES = ['elected', 'tie', 'dissolved'] as const;
+export type HegemonOutcome = (typeof HEGEMON_OUTCOMES)[number];
+
 /** Fondation : la cité du décret fonde la ligue, en est le premier membre et l'hégémon. */
 export const leagueFoundedSchema = z.strictObject({
   type: z.literal('LeagueFounded'),
@@ -83,5 +90,44 @@ export const leagueTreasurySharedSchema = z.strictObject({
       (payload) =>
         payload.shares.reduce((sum, share) => sum + share.oboles, 0) === payload.totalOboles,
       { message: 'the shares make up the whole treasury', path: ['shares'] },
+    ),
+});
+
+/**
+ * Bulletins comptés : cinq au plus, un par cité membre. Ce plafond recopie celui des membres d'une ligue en base
+ * (`league_members_at_most_five`, migration 20261122000500 ; rappelé sur `hegemon_elections.ballots`, migration
+ * 20261201001000) et de `league_admit.maxCities` : ils changent ensemble.
+ */
+const count = z.number().int().min(0).max(5);
+/**
+ * Dépouillement de l'élection de l'hégémon (#739), sauf pour une ligue dissoute : `cityId` est l'hégémon du mandat qui
+ * commence, l'élue (`elected`) ou l'hégémon sortant `previousCityId` gardé par une égalité (`tie`). `votes` : ses voix ;
+ * `ballots` : les bulletins comptés, ceux des cités membres au dépouillement, pour une cité membre, cinq au plus.
+ * Le vote est secret : l'événement ne dit pas quelle cité a choisi laquelle.
+ */
+export const hegemonElectedSchema = z.strictObject({
+  type: z.literal('HegemonElected'),
+  payload: z
+    .strictObject({
+      ...league,
+      electionId: z.uuid(),
+      outcome: z.enum(['elected', 'tie']),
+      cityId: z.uuid(),
+      previousCityId: z.uuid(),
+      votes: count,
+      ballots: count,
+      termStartsAt: z.iso.datetime(),
+      termEndsAt: z.iso.datetime(),
+    })
+    .refine((payload) => payload.votes <= payload.ballots, {
+      message: 'the hegemon has at most the ballots cast',
+      path: ['votes'],
+    })
+    .refine(
+      (payload) => payload.outcome === 'elected' || payload.cityId === payload.previousCityId,
+      {
+        message: 'a tie keeps the hegemon',
+        path: ['cityId'],
+      },
     ),
 });
