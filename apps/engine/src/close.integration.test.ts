@@ -11,6 +11,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runDailyClose, type CloseStep } from './close';
 import { advanceWorld, closeAllWorlds, closeWorld } from './scheduler';
+import { onlyWorlds } from './worlds.integration-fixtures';
 
 const DATABASE_URL =
   process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
@@ -152,7 +153,12 @@ describe('clôtures quotidiennes d’un monde', () => {
         return {};
       },
     };
-    const results = await closeAllWorlds(db, { now: during(D), config, steps: [probe, flaky] });
+    // Ces deux mondes seuls, pas ceux que d'autres essais ont laissés dans la base (#878).
+    const results = await closeAllWorlds(onlyWorlds(db, [worldId, other]), {
+      now: during(D),
+      config,
+      steps: [probe, flaky],
+    });
     const byWorld = new Map(results.map((result) => [result.worldId, result]));
     expect(byWorld.get(worldId)).toEqual({
       worldId,
