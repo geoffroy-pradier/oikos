@@ -28,6 +28,15 @@ export function voyageDurationSeconds(routeHours: number, speedBps: number): num
   return Math.ceil(reference / speedBps);
 }
 
+/**
+ * Durée du trajet d'un convoi (#740) : ses navires partent et arrivent ensemble, à la vitesse du plus lent,
+ * soit la plus longue de leurs durées. Un convoi a au moins un navire.
+ */
+export function convoyDurationSeconds(routeHours: number, speedsBps: readonly number[]): number {
+  if (speedsBps.length === 0) throw new RangeError('a convoy has at least one ship');
+  return Math.max(...speedsBps.map((speedBps) => voyageDurationSeconds(routeHours, speedBps)));
+}
+
 export interface PortDues {
   /** Le droit dû : ⌈forfait × coefficient de la cité ÷ 10 000⌉. */
   oboles: number;

@@ -25,10 +25,13 @@ const shipsSchema = z.object({
   classes: z.array(
     z.object({
       id: name,
-      capacityUnits: positiveInt,
+      // Nulle pour une galère d'escorte (#740), qui ne porte rien.
+      capacityUnits: z.number().int().nonnegative(),
       speedBps: positiveInt,
       purchaseCostOboles: positiveInt,
       dailyUpkeepOboles: upkeepDailyObolesSchema.default(0),
+      // Version publiée avant l'escorte (#740) : aucune réduction du risque, comme pour l'API.
+      lossRiskReductionBps: shipLossRiskBpsSchema.default(0),
     }),
   ),
   // Version publiée avant les voyages : aucune route, aucun droit de port, comme pour l'API.

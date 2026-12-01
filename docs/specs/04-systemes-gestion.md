@@ -454,6 +454,7 @@ Les prix diffèrent d'une cité à l'autre ; le transport est le métier qui les
 Un trajet a une durée (2 à 20 heures réelles), un coût, une capacité et un risque (tempête, piraterie), réduit par la saison, l'escorte et la faveur de Poséidon.
 Trois classes de navires au lancement : caboteur, navire rond de commerce, galère d'escorte.
 La phase 2 n'en a que deux, le caboteur et le navire rond : la galère d'escorte et l'escorte attendent les conflits de la phase 3 (décision du ticket #251).
+La phase 3 les apporte (#740, galère d'escorte et escorte, ci-dessous).
 Le fret peut être vendu à d'autres joueurs.
 Décision (#711) : un navire n'est pas un bien du catalogue (5.1).
 Il reste acheté à la cité (`ship.acquire`, ci-dessous), jamais échangé à l'agora.
@@ -555,6 +556,18 @@ Pertes en mer, dans la phase 3 (#730) :
 - Navire perdu à Némésis (7.2, #735) : un voyage que la clôture a condamné ne tire pas sa perte à l'arrivée ; toute sa cargaison passe de `in_transit` à l'extrémité `nemesis`, et le navire accoste à vide.
   `VoyageArrived` ne porte rien de déchargé, aucun `CargoLostAtSea` n'est émis (la clôture a émis `NemesisStruck`), et le résumé de l'étape compte ces voyages et leurs unités (`nemesisVoyages`, `nemesisUnits`), seulement s'il y en a.
   Le joueur lit ce voyage perdu (`my_voyages.cargo_lost`), comme une cargaison perdue en mer.
+
+Galère d'escorte et escorte, dans la phase 3 (#740) :
+
+- Une classe de navire peut avoir une capacité nulle : elle ne porte aucune cargaison.
+  C'est la galère d'escorte, qui part sur lest ou escorte les navires de sa maison.
+- Une classe peut porter une réduction du risque de perte (`lossRiskReductionBps`), en points de base du risque, de 0 à 10 000 ; absente, elle est nulle.
+  C'est une règle publique (vue `ship_rules`) ; une version publiée avant l'escorte se lit sans réduction.
+  Décision (paramètres neutres) : la configuration initiale n'a pas de classe de galère ; « P62 » l'y ajoutera.
+- Le risque d'un voyage escorté est celui de 4.6 (route, tempête, borne à 10 000), réduit de la meilleure réduction du convoi : ⌈risque × (10 000 − réduction) ÷ 10 000⌉ (`voyageLossRiskBps`, `convoyLossRiskReductionBps`, `packages/sim`).
+  Décision : la réduction est une part du risque, comme l'ampleur d'une tempête ou d'un vent favorable est une part de la durée, et non des points retirés au risque.
+  Décision : seule la meilleure galère compte, les autres ne s'ajoutent pas ; un risque non nul le reste, arrondi au point supérieur, tant que la réduction n'est pas de 10 000.
+- Un convoi part et arrive ensemble, à la vitesse du plus lent : sa durée est la plus longue de celles de ses navires (`convoyDurationSeconds`).
 
 ## 4.7 Le savoir
 

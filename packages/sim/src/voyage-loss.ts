@@ -13,15 +13,31 @@ const isBps = (value: number) => Number.isSafeInteger(value) && value >= 0 && va
 /**
  * Risque de perte d'un voyage, fixé au départ : celui de la route, plus sa majoration si une tempête de la route
  * est en cours au départ (une tempête qui commence en mer ne le change pas, comme pour la durée), borné à 10 000.
+ * L'escorte (#740) le réduit ensuite de sa réduction, en points de base du risque, arrondi au point supérieur :
+ * ⌈risque × (10 000 − réduction) ÷ 10 000⌉. Seule une réduction de 10 000 annule un risque non nul.
  */
 export function voyageLossRiskBps(rule: {
   routeRiskBps: number;
   stormRiskBps: number;
   storm: boolean;
+  /** Réduction de la meilleure galère du convoi (`convoyLossRiskReductionBps`) ; absente, nulle. */
+  escortReductionBps?: number;
 }): number {
-  if (!isBps(rule.routeRiskBps) || !isBps(rule.stormRiskBps))
+  const reduction = rule.escortReductionBps ?? 0;
+  if (!isBps(rule.routeRiskBps) || !isBps(rule.stormRiskBps) || !isBps(reduction))
     throw new RangeError(`loss risks must be integers between 0 and ${BPS}`);
-  return Math.min(BPS, rule.routeRiskBps + (rule.storm ? rule.stormRiskBps : 0));
+  const risk = Math.min(BPS, rule.routeRiskBps + (rule.storm ? rule.stormRiskBps : 0));
+  return Math.ceil((risk * (BPS - reduction)) / BPS);
+}
+
+/**
+ * Réduction du risque d'un convoi (#740) : celle de son meilleur navire, en points de base ; les autres ne
+ * s'ajoutent pas. Nulle sans escorte.
+ */
+export function convoyLossRiskReductionBps(reductions: readonly number[]): number {
+  if (!reductions.every(isBps))
+    throw new RangeError(`reductions must be integers between 0 and ${BPS}`);
+  return Math.max(0, ...reductions);
 }
 
 /** Graine du tirage d'un voyage : celle du monde, puis l'identifiant du voyage. */

@@ -43,6 +43,20 @@ describe('règles du transport lues par le client', () => {
     for (const bad of [-1, 10_001, 2.5]) expect(read({ lossRiskBps: bad })).toBeUndefined();
   });
 
+  it('galère d’escorte (#740) : capacité nulle et réduction du risque lues, nulle pour une version antérieure', () => {
+    const [coaster] = SHIPS.classes;
+    const read = (patch: Record<string, unknown>) =>
+      parseShipRules({ ships: { ...SHIPS, classes: [{ ...coaster, ...patch }] } })?.classes[0];
+    expect(read({})).toMatchObject({ lossRiskReductionBps: 0 });
+    expect(read({ capacityUnits: 0, lossRiskReductionBps: 5_000 })).toMatchObject({
+      capacityUnits: 0,
+      lossRiskReductionBps: 5_000,
+    });
+    for (const bad of [-1, 10_001, 2.5])
+      expect(read({ lossRiskReductionBps: bad })).toBeUndefined();
+    expect(read({ capacityUnits: -1 })).toBeUndefined();
+  });
+
   it('une valeur fausse fait échouer la lecture, jamais un prix inventé', () => {
     const [coaster] = SHIPS.classes;
     for (const purchaseCostOboles of [0, -1, 2.5, '2400'])
