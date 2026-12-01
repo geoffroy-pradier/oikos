@@ -76,6 +76,7 @@ describe('account.setLocale (#756)', () => {
         .select('payload')
         .where('type', '=', 'AccountLocaleSet')
         .where(sql<boolean>`payload->>'userId' = ${user}`)
+        .orderBy('seq')
         .execute()
     ).map((row) => row.payload);
     expect(event).toEqual({ userId: user, locale: 'en' });
