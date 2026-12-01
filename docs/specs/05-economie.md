@@ -906,6 +906,16 @@ Le trésor n'est donc jamais débiteur.
 Les décrets d'une même clôture se règlent dans l'ordre de la fin de leur vote, chacun contre le trésor que les précédents ont laissé.
 Un décret adopté depuis longtemps (par exemple avant ce ticket) est réglé à la première clôture qui le trouve, contre le trésor et la configuration de cette clôture ; une fête court à partir du jour que cette clôture ouvre, jamais sur une période passée.
 
+Contributions et tarif préférentiel des ligues, décisions du ticket #738 (6.5).
+Le trésor d'une cité paie aussi ses décrets `league_contribution` appliqués, au trésor de la ligue visée, réglés à la clôture comme une dépense : même plafond `spendingCapShareBps`, même ordre de la fin des votes, caducs s'il ne les couvre pas, si le modèle n'est plus ouvert ou si la cité n'est plus membre de cette ligue (`not_in_league`).
+Le droit de port d'un navire d'une maison dont la cité (sa citoyenneté, métèque comprise) est membre d'une ligue, arrivant dans le port d'une autre cité de la même ligue, a la remise `leagues.portDuesDiscountBps` (points de base, sans section : nulle, comme dans la configuration initiale).
+Décision (relecture) : la remise ne vaut qu'entre cités membres différentes, jamais dans le port de la propre cité de la maison ; une cité sortie de la ligue ne la donne ni ne la reçoit plus.
+Décision : la remise porte sur le droit déjà modulé par le coefficient de la cité d'arrivée, arrondie à l'obole inférieure, si bien que le droit dû est ⌈droit × (10 000 − remise) ÷ 10 000⌉ ; la part détruite se calcule ensuite sur ce droit.
+`game.city_rates`, à qui le départ passe la maison, la calcule sous le verrou de l'agora, avec les ligues du moment : la clôture, qui règle les décrets de ligue, prend ce verrou avant sa validation, si bien qu'un départ validé après elle paie au tarif nouveau.
+Le client lit la ligue de chaque cité et la remise de son port entre membres dans `city_rates`, et annonce le même coût que l'API.
+La taxe de marché n'a pas de tarif préférentiel (hors périmètre de #738).
+Les flux d'une contribution apparaissent dans les comptes publics de la cité sous la nature `other`, que le client d'avant connaît ; une nature propre viendra avec l'écran des ligues.
+
 Comptes publics du trésor, décision du ticket #263 (6.2 : « comptes publics visibles de tous ») : tout joueur connecté lit, pour chaque cité de son monde (#875), le solde de son trésor (vue `city_treasury`) et ses flux par jour de jeu et par nature (vue `city_treasury_flows`), un visiteur anonyme rien.
 Les natures sont la part de la taxe de marché que garde la cité (échanges de l'agora, achats des PNJ, revente d'un bien), celle du droit de port, les grands travaux et les fêtes ; `other` recueille toute nature d'écriture que la vue ne connaît pas encore, pour que la somme des flux reste le solde.
 Le jour de jeu se compte comme dans les comptes de la maison (4.1), avec l'horloge en vigueur à la lecture ; un jour dont le net d'une nature est nul n'a pas de ligne.

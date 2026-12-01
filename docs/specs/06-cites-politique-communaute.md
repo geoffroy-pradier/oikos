@@ -98,9 +98,10 @@ Dans la phase 2 (tickets 261 à 263), l'archonte en charge propose seul, sans co
 La conversion d'une intention en langage naturel attend une phase suivante.
 Le ticket 722 ajoute l'ostracisme, un modèle sans paramètre, fermé au départ (6.4).
 Le ticket 737 ajoute les quatre modèles des ligues, fondation, demande d'entrée, admission et départ, fermés au départ (6.5).
+Le ticket 738 ajoute la contribution d'une cité au trésor de sa ligue (`league_contribution`), fermée au départ, une dépense de la cité (6.5).
 Les bornes de chaque paramètre et les règles du vote viennent de la configuration (`decrees`) ; un modèle qu'elle ne borne pas ne se propose pas (`DECREE_MODEL_CLOSED`).
 Taux de la taxe et coefficient du droit de port sont bornés par le monde.
-Une dépense (grands travaux, fête) a un montant borné, et ne dépasse pas à la proposition la part `spendingCapShareBps` du trésor de la cité, arrondie à l'obole inférieure ; elle sera contrôlée de nouveau à son application (ticket 263).
+Une dépense (grands travaux, fête, contribution à la ligue) a un montant borné, et ne dépasse pas à la proposition la part `spendingCapShareBps` du trésor de la cité, arrondie à l'obole inférieure ; elle sera contrôlée de nouveau à son application (ticket 263).
 Une fête a aussi une durée en jours de jeu et des biens, chacun une fois, pris dans la liste de la configuration, au plus `maxGoods`.
 Une cité a au plus `maxOpenPerCity` décrets au vote ; ses propositions se suivent, si bien que des propositions simultanées ne dépassent jamais ce nombre.
 Le vote dure au moins `votingDays` jours de jeu pleins : il se clôt à la clôture qui ouvre le jour `g + votingDays + 1`, g étant le jour de jeu de la proposition.
@@ -119,6 +120,7 @@ Il passe à l'état `applied`, une seule fois même rejouée, et l'événement `
 Ses paramètres sont revalidés à ce moment contre les bornes de la configuration en vigueur : hors des bornes, il s'applique quand même et vaut la borne la plus proche ; si la configuration ne borne plus son modèle, il est sans effet tant qu'elle ne le rouvre pas (5.6).
 Le taux de la cité est désormais celui de son dernier décret appliqué de ce modèle (5.6).
 Règlement d'un décret de dépense (ticket 263) : la clôture qui le trouve adopté le règle juste après les décrets de taux, une seule fois même rejouée.
+Une contribution (ticket 738) se règle de même, au trésor de la ligue visée, et devient aussi caduque si la cité n'en est plus membre (6.5).
 Couvert par le trésor de sa cité à cet instant (au plus la part `spendingCapShareBps`, contrôlée de nouveau sous le verrou du trésor), il est payé, passe à `applied` et `DecreeApplied` dit le montant payé ; sinon, ou si son modèle n'est plus ouvert, il devient caduc (`lapsed`) et `DecreeLapsed` dit pourquoi (5.6).
 Une fête relève ensuite la demande des PNJ de sa cité pour ses biens, pendant ses jours (5.2, 7.5).
 Règlement d'un décret de ligue (ticket 737) : la clôture qui le trouve adopté le règle juste après l'ouverture des ostracismes, une seule fois même rejouée.
@@ -238,7 +240,19 @@ Le nom d'une ligue est un texte public, filtré comme un nom de maison : un term
 Événements : `LeagueFounded`, `LeagueJoined` et `LeagueLeft` (sortie par décret ou par dissolution, hégémon après la sortie), que la chronique de la cité concernée annonce.
 Une demande d'entrée appliquée n'a pas d'événement propre : elle se lit dans `decrees`, et son dépouillement est annoncé comme celui de tout décret.
 Les joueurs connectés lisent les ligues de leur monde et leurs membres, présents et passés (12).
-Le trésor commun et les tarifs préférentiels viennent avec le ticket suivant ; la défense mutuelle, l'élection de l'hégémon (« P37 ») et l'écran ensuite.
+Trésor commun et tarifs préférentiels (ticket 738).
+Décision : le trésor d'une ligue est un compte du grand livre, ouvert par la base à la fondation, jamais débiteur, crédité seulement par les contributions de ses cités membres ; il ne paiera que des contributions aux conflits de la ligue (« P40 »).
+Une cité membre y verse par un décret `league_contribution`, qui désigne sa ligue et un montant borné par la configuration (`decrees.models.league_contribution`, fermé au départ), dans la part `spendingCapShareBps` du trésor de la cité, comme une dépense (6.3, 5.6).
+À la proposition, l'API refuse une contribution à une autre ligue que celle de la cité (`NOT_IN_LEAGUE`) ; la clôture la règle avec les dépenses, payée ou caduque (`uncovered`, `model_closed`, `not_in_league`).
+Une cité qui quitte la ligue ne reprend rien.
+Une ligue dissoute verse tout son trésor, à la clôture qui la dissout, à parts égales aux trésors de ses dernières cités, à l'obole inférieure, le reste à la cité hégémon (`LeagueTreasuryShared`).
+Décision (relecture) : le reste ne va jamais à une cité partie ; si l'hégémon n'est pas parmi les dernières cités, il va à la première d'entre elles par identifiant.
+Décision (ambiguïté de « dernières cités ») : ce sont les cités que la dissolution fait sortir (`dissolved`), et non la cité dont le départ la dissout, qui la quitte et ne reprend rien ; aujourd'hui une seule cité au plus.
+Une fondatrice seule qui s'en va n'en laisse aucune : le trésor revient alors tout entier à l'hégémon, elle-même.
+Décision : le tarif préférentiel est une remise sur le droit de port d'un navire d'une maison d'une cité membre arrivant dans le port d'une autre cité membre (`leagues.portDuesDiscountBps`, nulle au départ, 5.6).
+Une cité qui vote une contribution et le départ de la ligue réglés par la même clôture ne bloque pas la clôture : les décrets de ligue passent avant les dépenses, si bien que la contribution devient caduque (`not_in_league`).
+Tout joueur connecté lit le solde et les flux du trésor de chaque ligue de son monde (`league_treasury`, `league_treasury_flows`, 12).
+La défense mutuelle, l'élection de l'hégémon (« P37 ») et l'écran viennent ensuite.
 
 ## 6.6 Outils communautaires
 
