@@ -1878,6 +1878,7 @@
     "mine": {
       "title": "Votre banque",
       "none": "Votre maison n'a pas de banque : fondez-la pour recevoir des dépôts et offrir des prêts gagés.",
+      "closed": "La fondation de banques est fermée pour l'instant.",
       "vault": "Coffre",
       "reserve": "Réserve exigée",
       "reserveHint": "Le plus grand du capital minimal et de la part des dépôts que la banque doit.",
@@ -1885,6 +1886,35 @@
       "depositors_one": "{{count}} déposant",
       "depositors_other": "{{count}} déposants",
       "loans": "Prêts en cours"
+    },
+    "found": {
+      "open": "Fonder une banque",
+      "title": "Fonder une banque",
+      "stepName": "Nom",
+      "stepCapital": "Capital",
+      "stepRecap": "Récapitulatif",
+      "name": "Nom de la banque",
+      "nameHint": "3 à 24 lettres, espaces, apostrophes ou tirets, unique dans le monde.",
+      "nameError": "Le nom doit faire de 3 à 24 caractères, commencer et finir par une lettre.",
+      "fee": "Droit de fondation",
+      "minCapital": "Capital minimal",
+      "capital": "Capital versé au coffre (oboles)",
+      "capitalHint": "De {{min}} à {{max}} oboles, après le droit",
+      "capitalError": "Écrivez un capital entier de {{min}} à {{max}} oboles.",
+      "noFunds": "Votre trésorerie ne couvre pas le droit et le capital minimal : vous ne pouvez pas fonder de banque pour l'instant.",
+      "recap": "Vous fondez {{bank}}, à {{city}}.",
+      "total": "Total payé",
+      "recapNote": "Le droit est détruit. Le capital passe de votre trésorerie au coffre de la banque ; vous le retirez au-delà de la réserve exigée. Les taux de départ sont les plus bas du monde.",
+      "confirm": "Fonder {{bank}}",
+      "done": "Banque {{bank}} fondée, avec {{capital}} au coffre.",
+      "errors": {
+        "BANKS_CLOSED": "La fondation de banques est fermée pour l'instant : rien n'a été payé.",
+        "FEE_CHANGED": "Le droit de fondation a changé depuis l'affichage : rien n'a été payé. Vérifiez le nouveau droit puis réessayez.",
+        "CAPITAL_TOO_LOW": "Ce capital est sous le capital minimal : rien n'a été payé.",
+        "BANK_EXISTS": "Votre maison a déjà sa banque.",
+        "NAME_TAKEN": "Une banque de ce monde porte déjà ce nom : choisissez-en un autre.",
+        "INSUFFICIENT_FUNDS": "Votre trésorerie ne couvre pas le droit et le capital : rien n'a été payé."
+      }
     }
   },
   "finances": {

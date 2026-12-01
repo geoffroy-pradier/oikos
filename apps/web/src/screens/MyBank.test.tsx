@@ -48,7 +48,7 @@ async function show() {
       <HouseProvider
         value={{ ...house, cityNames: { c1: 'Kallistè' }, citizenshipStatus: 'citizen' }}
       >
-        <MyBank />
+        <MyBank onDone={async () => undefined} onChanged={async () => undefined} />
       </HouseProvider>
     </I18nextProvider>,
   );
