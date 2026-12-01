@@ -89,6 +89,7 @@ Décision (ticket 722) : un mandat ainsi quitté n'est pas mené à son terme et
 Décision (ticket 722) : il compte toutefois parmi les mandats consécutifs de sa maison.
 Décision (ticket 722) : seul le moteur écarte ce mandat de la Timè (`archonHonor`) ; la garde de la Timè en base ne refuse pas une charge quittée.
 Les joueurs connectés lisent le calendrier de chaque cité, les candidatures, les résultats après dépouillement et les magistrats, en charge ou passés (12).
+Dans la phase 3 (ticket 739), l'archonte en charge vote aussi, au nom de sa cité, à l'élection de l'hégémon de sa ligue (6.5).
 
 ## 6.3 Décrets
 
@@ -255,7 +256,7 @@ Une fondatrice seule qui s'en va n'en laisse aucune : le trésor revient alors t
 Décision : le tarif préférentiel est une remise sur le droit de port d'un navire d'une maison d'une cité membre arrivant dans le port d'une autre cité membre (`leagues.portDuesDiscountBps`, nulle au départ, 5.6).
 Une cité qui vote une contribution et le départ de la ligue réglés par la même clôture ne bloque pas la clôture : les décrets de ligue passent avant les dépenses, si bien que la contribution devient caduque (`not_in_league`).
 Tout joueur connecté lit le solde et les flux du trésor de chaque ligue de son monde (`league_treasury`, `league_treasury_flows`, 12).
-La défense mutuelle vient avec les conflits (ticket 741, ci-dessous) ; l'élection de l'hégémon (« P37 ») et l'écran viennent ensuite.
+La défense mutuelle vient avec les conflits (ticket 741, ci-dessous), l'élection de l'hégémon (« P37 ») avec le ticket 739 (ci-dessous) ; l'écran vient ensuite.
 
 Conflits (ticket 741).
 Décision : un conflit se déclare par un décret de l'assemblée (`conflict_declare`), qui vise une cité ou une ligue et dit le genre du conflit : embargo, blocus ou guerre de course.
@@ -280,6 +281,25 @@ Un décret de conflit devient caduc quand son modèle ou son genre est fermé (`
 Événements : `ConflictDeclared` et `ConflictEnded` (issue, et décret de la paix), que la chronique de chaque cité des deux camps annonce, face à son adversaire.
 Les joueurs connectés lisent les conflits de leur monde et leurs camps, en cours et finis (12).
 Limite connue : la feuille de départ ne lit pas encore la majoration de l'embargo, si bien qu'un navire d'une maison sous embargo y est refusé (« le prix a changé ») jusqu'à l'écran des conflits.
+
+Élection de l'hégémon (ticket 739).
+Décision : chaque `leagues.hegemonTermDays` jours de jeu, les archontes en charge des cités membres votent, chacun au nom de sa cité, pour une cité membre, la sienne comprise (`league.voteHegemon`).
+La cité la plus votée, seule en tête, devient hégémon ; une égalité, sans bulletin comprise, garde l'hégémon sortant.
+Une cité sans archonte en charge (charge vacante, finie ou quittée par ostracisme, 6.4) ne vote pas ; une cité vote une fois par élection, même si son archonte change pendant le vote.
+À la commande, l'API refuse `NOT_ARCHON`, `NOT_IN_LEAGUE`, `CANDIDATE_NOT_IN_LEAGUE`, `VOTING_CLOSED`, `ALREADY_VOTED` et `HEGEMON_ELECTION_NOT_FOUND` ; la base refait chaque contrôle et fait foi sous concurrence.
+Le calendrier vient de la configuration (`leagues.hegemonTermDays` et `leagues.hegemonVotingDays`, ensemble, le vote au plus le mandat, absents au départ) : sans eux, aucune élection ne s'ouvre, et la fondatrice reste l'hégémon.
+La clôture ouvre l'élection de chaque ligue en activité qui n'en a pas en cours : le premier mandat commence `hegemonTermDays` jours après cette clôture, chaque suivant à la fin du précédent, et le vote s'ouvre `hegemonVotingDays` jours avant.
+Comme pour l'archonte (ADR 0007), le calendrier est fixé à l'ouverture, et un vote manqué (moteur arrêté) se rouvre entier à la clôture suivante, l'hégémon sortant restant d'ici là.
+La clôture qui suit la fin du vote dépouille, juste après les décrets de ligue et avant l'entretien, une seule fois même rejouée, puis ouvre l'élection suivante.
+Décision (la règle la plus simple) : ne comptent que les bulletins des cités membres au dépouillement, pour une cité membre au dépouillement.
+Une cité qui quitte la ligue pendant le vote, même par un décret réglé par la clôture qui dépouille, ne vote plus, n'est plus choisie, et le bulletin qu'elle avait déposé ne compte pas.
+Seule compte l'appartenance au dépouillement : une cité qui quitte la ligue pendant le vote puis y revient avant le dépouillement y compte de nouveau, avec le bulletin qu'elle avait déposé.
+L'hégémon sortant est celui du moment du dépouillement : si l'hégémon a quitté la ligue pendant le vote, c'est le plus ancien membre restant qu'une égalité garde.
+Une ligue dissoute avant le dépouillement n'élit personne (`dissolved`).
+L'événement `HegemonElected` dit l'issue (`elected` ou `tie`), l'hégémon du mandat, le sortant, ses voix et les bulletins comptés ; une élue qui quitte ensuite la ligue laisse l'hégémonie au plus ancien membre restant, comme avant.
+Décision (ADR 0007) : le vote est secret envers les joueurs ; ni la réponse de `league.voteHegemon` ni l'événement `HegemonBallotCast` ne nomment la cité choisie.
+Comme pour l'archonte, ce secret ne vaut pas envers l'exploitant : le choix reste lié à la cité dans `hegemon_ballots`, et en clair dans le journal des commandes.
+Les joueurs connectés lisent le calendrier et l'issue des élections des ligues de leur monde, le fait que leur cité a voté, sans son choix, et les voix de chaque cité choisie après le dépouillement (12).
 
 ## 6.6 Outils communautaires
 

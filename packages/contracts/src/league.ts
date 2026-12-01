@@ -131,3 +131,46 @@ export const hegemonElectedSchema = z.strictObject({
       },
     ),
 });
+
+/**
+ * Commande `league.voteHegemon` (#739) : l'archonte en charge d'une cité membre vote, au nom de sa cité, pour une cité
+ * membre de la même ligue (`cityId`), la sienne comprise, une fois par cité et par élection, pendant le vote. Le vote
+ * est secret : ni la réponse ni l'événement ne nomment la cité choisie.
+ */
+export const leagueVoteHegemonInputSchema = z.strictObject({
+  electionId: z.uuid(),
+  cityId: z.uuid(),
+});
+export type LeagueVoteHegemonInput = z.infer<typeof leagueVoteHegemonInputSchema>;
+/** `cityId` : la cité qui a voté, celle de l'archonte. */
+export const leagueVoteHegemonOutputSchema = z.object({
+  electionId: z.uuid(),
+  cityId: z.uuid(),
+  castAt: z.iso.datetime(),
+});
+export type LeagueVoteHegemonOutput = z.infer<typeof leagueVoteHegemonOutputSchema>;
+export const LEAGUE_VOTE_HEGEMON_ERROR_CODES = [
+  'HOUSE_NOT_FOUND',
+  /** Aucune élection de l'hégémon de ce monde sous cet identifiant. */
+  'HEGEMON_ELECTION_NOT_FOUND',
+  /** La maison n'est pas l'archonte en charge de sa cité. */
+  'NOT_ARCHON',
+  /** La cité de l'archonte n'est pas membre de la ligue de l'élection. */
+  'NOT_IN_LEAGUE',
+  /** La cité choisie n'est pas membre de la ligue de l'élection. */
+  'CANDIDATE_NOT_IN_LEAGUE',
+  /** Le vote n'est pas ouvert, ou il est dépouillé. */
+  'VOTING_CLOSED',
+  /** La cité a déjà voté à cette élection. */
+  'ALREADY_VOTED',
+] as const;
+/** Un bulletin est déposé : l'événement nomme la cité qui vote et son archonte, jamais la cité choisie. */
+export const hegemonBallotCastSchema = z.strictObject({
+  type: z.literal('HegemonBallotCast'),
+  payload: z.strictObject({
+    electionId: z.uuid(),
+    leagueId: z.uuid(),
+    cityId: z.uuid(),
+    houseId: z.uuid(),
+  }),
+});

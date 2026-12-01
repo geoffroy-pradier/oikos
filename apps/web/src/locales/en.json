@@ -506,6 +506,8 @@
     "ALREADY_IN_CONFLICT": "These camps are already opposed in a conflict under way.",
     "CONFLICT_NOT_FOUND": "No conflict under way bears this identifier.",
     "NOT_IN_CONFLICT": "The city is in neither camp of this conflict.",
+    "CANDIDATE_NOT_IN_LEAGUE": "Only a member city of the league can be chosen.",
+    "HEGEMON_ELECTION_NOT_FOUND": "This hegemon election cannot be found.",
     "OSTRACISM_NOT_FOUND": "This ostracism vote does not exist.",
     "TARGET_NOT_CITIZEN": "Only a citizen of the city can be named.",
     "DECREE_NOT_FOUND": "This decree cannot be found.",

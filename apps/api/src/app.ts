@@ -45,6 +45,7 @@ import { cityVoteDecree } from './commands/city-vote-decree';
 import { cityCastOstracon } from './commands/city-ostracism';
 import { cityStandForElection, cityWithdrawCandidacy } from './commands/city-election';
 import { houseCreate } from './commands/house-create';
+import { leagueVoteHegemon } from './commands/league-vote-hegemon';
 import { houseRename } from './commands/house-rename';
 import { marketCancelOrder } from './commands/market-cancel-order';
 import { moderationAppeal } from './commands/moderation-appeal';
@@ -126,6 +127,7 @@ export const COMMANDS = [
   cityProposeDecree,
   cityVoteDecree,
   cityCastOstracon,
+  leagueVoteHegemon,
   liturgyPerform,
   loanBorrowFromTemple,
   loanRepay,
