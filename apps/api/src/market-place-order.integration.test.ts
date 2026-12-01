@@ -923,11 +923,11 @@ describe('market.cancelOrder', () => {
       );
     const waiting = async () =>
       Number(
+        // Depuis #1029, l'annulation attend l'agora du tick (verrou consultatif), avant même l'ordre.
         (
           await sql<{ n: string }>`select count(*) as n from pg_stat_activity
-            where wait_event_type = 'Lock' and query like '%game%orders%' and query not like '%pg_stat_activity%'`.execute(
-            owner,
-          )
+            where wait_event_type = 'Lock' and (query like '%game%orders%' or query like '%pg_advisory_xact_lock%')
+              and query not like '%pg_stat_activity%'`.execute(owner)
         ).rows[0]?.n,
       );
 

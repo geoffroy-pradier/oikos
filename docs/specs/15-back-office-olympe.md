@@ -216,6 +216,7 @@ Lever une exclusion validée (`admin.liftSanction`) ne rouvre aucun ordre annul�
 Ses stocks et sa trésorerie restent à la maison : leur saisie attend un ticket de suite.
 La réponse de la commande et le journal d'audit ne disent rien de ces ordres ni de ces oboles : un modérateur ne lit aucune donnée économique privée.
 Ordre des verrous : la validation prend le verrou d'agora de chaque monde où le compte a une maison, dans l'ordre des identifiants, avant toute ligne, comme un ordre placé, la demande des PNJ, la clôture et le rachat ;
+depuis #1029, `market.cancelOrder` le prend aussi avant l'ordre : l'annulation d'un ordre attend désormais la fin d'un tick ou d'une clôture du monde.
 puis les ordres, la trésorerie et le séquestre de chaque maison, dans l'ordre de `market.cancelOrder`.
 Le registre lit la sanction dans la transaction d'une commande, à l'heure de l'instruction (`statement_timestamp()`), par la condition partagée avec les intendants (#563) ; `market.placeOrder` la relit sous le verrou d'agora, à l'heure de l'instruction, et refuse alors un compte suspendu ou exclu (`SUSPENDED`), sans rien écrire.
 Un ordre que le compte place pendant la validation, déjà passé au contrôle du registre, est donc annulé avec les autres s'il a pris le verrou avant elle, et refusé (`SUSPENDED`) s'il le prend après : jamais laissé ouvert ;

@@ -55,10 +55,9 @@ export const adminBuyBackGood = defineCommand({
     );
     await lockWorlds(concerned.rows.map((row) => row.world_id));
     // Ordre des verrous : ordres, puis stocks, puis, maison par maison, trésorerie puis séquestre.
-    // `market.cancelOrder`, qui ne prend pas le verrou d'agora, verrouille son ordre, puis la trésorerie,
-    // puis le séquestre : même sens, pas d'interblocage. Un ordre placé, la demande des PNJ et
-    // l'entretien prennent d'abord le verrou d'agora de leur monde, que le rachat tient : ils l'attendent,
-    // quel que soit l'ordre dans lequel ils verrouillent ensuite stocks, ordres et comptes.
+    // Un ordre placé, une annulation (`market.cancelOrder`, depuis #1029), la demande des PNJ et l'entretien prennent
+    // d'abord le verrou d'agora de leur monde, que le rachat tient : ils l'attendent, quel que soit l'ordre dans
+    // lequel ils verrouillent ensuite stocks, ordres et comptes.
     const orders = await trx
       .selectFrom('game.orders')
       .select(['id', 'world_id', 'house_id', 'city_id', 'side', 'price', 'remaining'])

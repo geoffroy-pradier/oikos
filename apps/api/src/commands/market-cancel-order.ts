@@ -4,7 +4,7 @@ import {
   marketCancelOrderOutputSchema,
 } from '@oikos/contracts';
 import { defineCommand } from '../registry';
-import { accountHouseId } from '@oikos/operations';
+import { accountHouseId, lockAgora } from '@oikos/operations';
 
 /**
  * Annule un ordre ouvert de sa propre maison : ce qui a déjà été servi reste acquis, seul le reste est
@@ -21,8 +21,20 @@ export const marketCancelOrder = defineCommand({
   errors: MARKET_CANCEL_ORDER_ERROR_CODES,
   moderation: 'exempt',
   async handler({ trx, userId, emit }, input) {
-    // Verrouille l'ordre : un achat ou un tick qui le sert au même instant passe avant ou après,
-    // jamais pendant. L'état lu ici est donc celui qui sera annulé.
+    // L'agora du monde de l'ordre d'abord, lu sans verrou (#1029), comme la pose d'un ordre, le rachat et la clôture :
+    // la clôture, qui tient la trésorerie depuis l'entretien, verrouille ensuite les ordres d'achat d'une maison
+    // désignée pour reprendre leur séquestre ; verrouiller l'ordre avant l'agora l'interbloquerait avec elle.
+    const seen = await trx
+      .selectFrom('game.orders')
+      .select('world_id')
+      .where('id', '=', input.orderId)
+      .where('house_id', '=', accountHouseId(userId))
+      .executeTakeFirst();
+    // L'ordre d'un autre joueur est indiscernable d'un ordre inexistant.
+    if (!seen) return { ok: false, error: { code: 'ORDER_NOT_FOUND', message: 'Unknown order.' } };
+    await lockAgora(trx, seen.world_id);
+    // Puis l'ordre : un achat ou un tick qui le sert au même instant passe avant ou après, jamais pendant. L'état lu
+    // ici est donc celui qui sera annulé.
     const order = await trx
       .selectFrom('game.orders')
       .select([
@@ -40,7 +52,7 @@ export const marketCancelOrder = defineCommand({
       .where('house_id', '=', accountHouseId(userId))
       .forUpdate()
       .executeTakeFirst();
-    // L'ordre d'un autre joueur est indiscernable d'un ordre inexistant.
+    // Relu sous l'agora et verrouillé ; s'il n'est plus là, refusé comme inconnu.
     if (!order) return { ok: false, error: { code: 'ORDER_NOT_FOUND', message: 'Unknown order.' } };
     if (order.status !== 'open') {
       const message = 'This order is already filled or cancelled.';
