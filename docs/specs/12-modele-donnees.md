@@ -19,7 +19,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
 | Sites | `sites`, `buildings`, `recipes_running`, `workers`, `labor_market`, `artisans`, `stewards`, `steward_rules` |
 | Stocks | `inventories`, `stock_ledger`, `warehouses` |
 | Monnaie | `accounts`, `ledger_entries`, `ledger_lines` |
-| Marchés | `orders`, `trades`, `price_candles`, `contracts`, `auctions`, `bids`, `tenders`, `merchant_visits`, `merchant_offers`, `merchant_counter_offers`, `merchant_memories` |
+| Marchés | `orders`, `trades`, `price_candles`, `contracts`, `auctions`, `bids`, `tenders`, `merchant_visits`, `merchant_offers`, `merchant_counter_offers`, `merchant_memories`, `merchant_dialogues` |
 | Logistique | `ships`, `voyages`, `voyage_cargo`, `freight_offers` |
 | Immobilier | `properties`, `leases`, `renovations` |
 | Finance | `banks`, `deposits`, `loans`, `collaterals`, `companies`, `shares` |
@@ -199,6 +199,10 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   La base ne lit pas la configuration : le nombre de tours par jour, la concession et la limite de la configuration sont calculés par l'API.
   Un fait de mémoire naît maintenant, au jour courant, sous le marchand de son offre ; un marché conclu suit une contre-offre acceptée, un abandon une escale finie où la maison a essuyé un refus après sa dernière contre-offre acceptée sur l'offre, ou sans en avoir ; un fait de chaque sorte par maison et par offre.
   Lecture : un joueur connecté lit les contre-offres de ses maisons par `public.my_merchant_counter_offers`, sans la réserve ni l'écriture, et ce que chaque marchand retient d'elles par `public.my_merchant_memories` ; rien d'une autre maison, rien pour un visiteur.
+- Dialogues des marchands (8.1, 8.4, #746, migration 20261201001210) : `merchant_dialogues`, sans suppression, pour tout rôle.
+  Un message naît maintenant, en attente, avec son texte ; la maison et l'offre sont du même monde, et une maison n'a qu'un message en attente par offre.
+  Il est répondu une fois par le service, qui efface le texte et pose soit la réplique du marchand avec le prix par unité (en oboles) et la quantité lus dans le texte, soit un refus (`AI_UNAVAILABLE`, `INVALID_PROPOSAL`, `AMBIGUOUS`, `NO_OFFER`) ; la base date la réponse.
+  Lecture : un joueur connecté lit les dialogues de ses maisons par `public.my_merchant_dialogues`, jamais le texte ; rien d'une autre maison, rien pour un visiteur.
 - Jeux de l'Olympiade (6.6, #748, migration 20261201000900) : `games_results` et `titles` sont en ajout seul, pour tout rôle.
   Un rang porte son Olympiade, ses premier et dernier jours de jeu, le jour de la clôture qui la conclut, l'épreuve, le rang (1 à 10), la maison classée ou, pour la dépense de fêtes, la cité, son score (strictement positif), sa récompense et l'écriture qui la paie.
   Il naît maintenant, sous le verrou de clôture de son monde, avant que la clôture de son jour soit enregistrée, et cette clôture doit l'être à la validation (`games_results_played_close`).
