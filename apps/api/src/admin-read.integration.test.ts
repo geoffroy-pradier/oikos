@@ -474,6 +474,7 @@ describe('Vigie', () => {
         chronicle: usage({}),
         steward: usage({ capShareBps: 0 }),
         moderation_triage: usage({ enabled: false, capShareBps: 0 }),
+        merchant: usage({ enabled: false, capShareBps: 0 }),
       },
     };
     let current = ai;
@@ -532,6 +533,7 @@ describe('Vigie', () => {
       ['chronicle', null],
       ['steward', 'capped'],
       ['moderation_triage', 'disabled'],
+      ['merchant', 'disabled'],
     ]);
     const chronicle = (rows: typeof after) => rows.find((row) => row.usage === 'chronicle');
     expect(chronicle(after)?.capMicroEuros).toBe(50_000_000_000);
@@ -558,6 +560,7 @@ describe('Vigie', () => {
         chronicle: usage({ enabled: false }),
         steward: usage({ capShareBps: 10_000 }),
         moderation_triage: usage({ enabled: false, capShareBps: 0 }),
+        merchant: usage({ enabled: false, capShareBps: 0 }),
       },
     };
     expect(steward(await read())?.cut).toBeNull();

@@ -90,11 +90,14 @@ const FIXTURE: GameConfig = {
     budgetMicroEurosPerActivePlayerMonth: 80_000,
     expectedActivePlayers: 200,
     stewardDailyQuotaPerHouse: 3,
+    merchantDailyQuotaPerHouse: 5,
+    merchantReplyMaxLength: 160,
     usages: {
       oracle: { ...usage(), enabled: true, capShareBps: 2_500 },
       chronicle: { ...usage(), capShareBps: 5_000 },
       steward: { ...usage(), capShareBps: 2_500 },
       moderation_triage: { ...usage(), capShareBps: 0 },
+      merchant: { ...usage(), capShareBps: 0 },
     },
   },
   starting: { grantOboles: 3000, siteRecipeId: 'grow_wheat' },
@@ -997,8 +1000,22 @@ describe('passerelle IA', () => {
       false,
       false,
       false,
+      false,
     ]);
     expect(Object.isFrozen(DEFAULT_AI)).toBe(true);
+  });
+
+  it('une version publiée avant le dialogue des marchands (#746) le garde coupé, sans quota, réplique de 200 caractères', () => {
+    const older: Record<string, unknown> & { usages: Record<string, unknown> } = clone().ai;
+    delete older.usages.merchant;
+    delete older.merchantDailyQuotaPerHouse;
+    delete older.merchantReplyMaxLength;
+    const result = validateConfig({ ...clone(), ai: older });
+    if (!result.ok) throw new Error(result.errors.join('\n'));
+    expect(result.config.ai.usages.merchant).toEqual(DEFAULT_AI.usages.merchant);
+    expect(result.config.ai.usages.merchant.enabled).toBe(false);
+    expect(result.config.ai.merchantDailyQuotaPerHouse).toBe(0);
+    expect(result.config.ai.merchantReplyMaxLength).toBe(200);
   });
 
   it('plafond mensuel : budget par joueur × joueurs attendus × part de l’usage, à l’unité inférieure', () => {
