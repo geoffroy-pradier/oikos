@@ -1865,5 +1865,40 @@
         "noCap": "Your Timè does not reach the first tier: the temple lends you nothing for now."
       }
     }
+  },
+  "hubris": {
+    "title": "Hubris and omens",
+    "intro": "Hubris is your house's excess in the eyes of the gods. It is hidden: only its tier can be read, in words. Beyond a threshold Nemesis strikes, but always after an omen, and the punishment can be avoided.",
+    "tierLabel": "Your house's tier",
+    "tier": {
+      "calm": {
+        "name": "Serene",
+        "text": "The gods take no notice of you. Nothing threatens your house."
+      },
+      "noticed": {
+        "name": "Noticed",
+        "text": "Your success shows. There is no hurry, but watch what drives it up."
+      },
+      "proud": {
+        "name": "Proud",
+        "text": "Your excess is a worry. An omen may come if it goes on."
+      },
+      "excessive": {
+        "name": "Excessive",
+        "text": "Nemesis is watching. Share your wealth before an omen is sent."
+      },
+      "condemned": {
+        "name": "Cursed",
+        "text": "Your excess is extreme. A punishment is likely unless you share your wealth."
+      }
+    },
+    "raises": {
+      "title": "What raises it.",
+      "text": "An excessive market share in a good, a fortune far above the median, a refused liturgy."
+    },
+    "lowers": {
+      "title": "What lowers it.",
+      "text": "Offerings of money to the temple, liturgies performed. It also fades by itself, slowly."
+    }
   }
 }
