@@ -133,14 +133,19 @@ Les joueurs connectés lisent les règles en vigueur (`decree_rules`), les décr
 - **Grands travaux** : merveilles construites collectivement (port monumental, théâtre, sanctuaire), qui donnent un bonus permanent à la cité.
 
 Liturgies (ticket 719, désignation ; ticket 720, accomplissement et dérobade).
-Décision : la clôture de bascule de saison désigne, dans chaque cité, parmi les maisons qui y ont leur foyer (`citizenships`, métèques comprises), les `liturgies.housesPerCity` plus riches dont la fortune (4.1) atteint le plancher `wealthFloor`.
-Le classement suit la fortune, à égalité la maison la plus ancienne (fondation), puis le plus petit identifiant (`designateLiturgies`).
+Décision : la clôture de bascule de saison désigne, dans chaque cité, parmi les maisons qui y ont leur foyer (`citizenships`, métèques comprises), les `liturgies.housesPerCity` plus riches dont la fortune liquide (4.1) atteint le plancher `wealthFloor`.
+Le classement suit la fortune liquide, à égalité la maison la plus ancienne (fondation), puis le plus petit identifiant (`designateLiturgies`).
 Une maison PNJ de secours (8.3) n'est jamais désignée, ni une maison dont le compte est exclu (exclusion validée en vigueur, 15.4) ; une maison suspendue ou ostracisée l'est, car une suspension finit et l'ostracisme ne touche pas les biens.
 Décision (la règle la plus simple) : la clôture de bascule est la première clôture jouée d'une saison, celle du lundi ou, si elle a manqué, la suivante ; aucune autre clôture de la saison ne désigne.
-Le dû est la part `dueShareBps` de la fortune lue à l'ouverture de la clôture, avant ses loyers et son entretien, arrondie à l'obole supérieure et ramenée entre `minDue` et `maxDue` (`liturgyDue`).
-La configuration exige `minDue` au plus `wealthFloor` : le dû ne dépasse jamais la fortune de la maison désignée.
-Décision (#719, 4.1) : les marchandises en mer comptent dans la fortune, au prix de leur cité d'arrivée : un départ juste avant la désignation ne les fait plus disparaître de la fortune.
-Il peut encore la faire baisser, vers une cité où le bien est moins cher ou n'a pas de prix observé (la cargaison n'y vaut rien) ; le calibrage (#721) mesure si ce départ est rentable et le suit.
+Le dû est la part `dueShareBps` de la fortune liquide lue à l'ouverture de la clôture, avant ses loyers et son entretien, arrondie à l'obole supérieure et ramenée entre `minDue` et `maxDue` (`liturgyDue`).
+La configuration exige `minDue` au plus `wealthFloor` : le dû ne dépasse jamais la fortune liquide de la maison désignée.
+Décision (#1093, 4.1) : désignation et dû se règlent sur la fortune liquide (trésorerie, séquestre, dépôts en banque, fonds propres du coffre de sa banque), et non sur la fortune, qui compte les stocks.
+Au prix observé, un seul échange d'une unité entre deux maisons complices fixait la valeur des stocks d'une maison tierce, donc sa désignation et son dû, ou effaçait les leurs ; aucun échange entre d'autres maisons ne déplace la fortune liquide d'une maison.
+La fortune liquide est aussi ce que le banc mesurait quand #721 a calibré la configuration : ses désignations et ses dus ne changent pas.
+Limite connue : une maison peut convertir sa monnaie en stock, en navires ou en biens pour échapper aux liturgies.
+Acheter à une autre maison de joueur rend celle-ci plus riche en monnaie ; acheter aux PNJ, à une maison PNJ ou à la cité sort la monnaie de l'assiette sans la donner à un autre candidat, et seules les dix maisons les plus riches de chaque cité sont désignées.
+Limite connue : un emprunt compte dans la fortune liquide sans sa dette ; une maison qui emprunte la veille de la désignation paie un dû sur l'argent emprunté, à revoir à l'ouverture des prêts.
+Mettre son stock en mer ne change rien à la désignation : stocks et cargaisons n'y comptent pas.
 L'échéance est la clôture `dueDays` jours de jeu après la désignation ; le genre (fête, triérarchie, chorégie) est tiré dans `genres` par une graine du monde, de la saison et de la maison, et ne change que le libellé.
 Une maison n'a qu'une liturgie par saison (index unique) : rejouée, ou jouée par deux moteurs à la fois, la désignation n'en écrit pas de seconde.
 Les liturgies d'une clôture s'écrivent dans l'ordre des identifiants de maison, et les joueurs n'en lisent ni l'identifiant ni la date : rien de ce qu'ils lisent ne suit le classement des fortunes (4.1).

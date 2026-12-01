@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(28);
 
 -- Jeu d'essai : un monde à lui. Alice (a) y fonde sa banque, 1 000 oboles de capital ; Bob (b) y dépose 10 001 oboles,
 -- Chloé (c) 5 000, qu'elle retire. Dion (d), d'un autre monde, a sa banque et le dépôt d'Eudore (e). Trésoreries :
@@ -94,6 +94,36 @@ select is(
   (select string_agg(right(house_id::text, 2) || ':' || treasury || ':' || wealth, ' ' order by house_id)
    from game.house_wealth('01900000-0000-7000-8000-0000000727e0')),
   'a2:49000:50000 b2:39999:50000 c2:50000:50000', 'chaque fortune reste de 50 000 : la créance compte, la dette se déduit');
+-- Fortune liquide, assiette des liturgies (#1093) : le dépôt de Bob y compte ; le coffre de la banque d'Alice, non.
+select is(
+  (select string_agg(right(house_id::text, 2) || ':' || liquid, ' ' order by house_id)
+   from game.house_liquid_wealth('01900000-0000-7000-8000-0000000727e0')),
+  'a2:50000 b2:50000 c2:50000', 'fortune liquide : trésorerie, dépôts, fonds propres du coffre (11 001 − 10 001)');
+-- Fortune liquide (#1093) : Alice verse 20 000 au coffre, elle n'échappe pas aux liturgies ; puis elle retire du coffre
+-- 2 000 de plus que ses fonds propres : ils comptent pour zéro, jamais pour une dette, et seule sa trésorerie reste.
+create function pg_temp.liquid() returns bigint language sql as $$
+  select liquid from game.house_liquid_wealth('01900000-0000-7000-8000-0000000727e0') where house_id = pg_temp.house('a')
+$$;
+create function pg_temp.capital(kind text, amount bigint) returns void language plpgsql as $$
+declare bank uuid := (select id from game.banks where house_id = pg_temp.house('a'));
+  vault uuid := (select id from game.accounts where bank_id = bank); treasury uuid := pg_temp.treasury('a');
+begin
+  if kind = 'bank.capital_in' then
+    perform pg_temp.post('01900000-0000-7000-8000-0000000727e0', kind, bank, treasury, vault, amount);
+  else
+    perform pg_temp.post('01900000-0000-7000-8000-0000000727e0', kind, bank, vault, treasury, amount);
+  end if;
+end $$;
+create temp table before_move as select pg_temp.liquid() as liquid;
+select pg_temp.capital('bank.capital_in', 20000);
+select is(pg_temp.liquid(), (select liquid from before_move), 'verser sa trésorerie au coffre ne fait pas échapper aux liturgies');
+select pg_temp.capital('bank.capital_out', (select (v.balance - (select sum(x.balance) from game.bank_deposits x where x.bank_id = b.id)
+  + 2000)::bigint from game.banks b join game.accounts v on v.bank_id = b.id where b.house_id = pg_temp.house('a')));
+select is(pg_temp.liquid(), (select balance from game.accounts where id = pg_temp.treasury('a')),
+  'un coffre sous les dépôts qu''il doit compte pour zéro : seule la trésorerie reste');
+-- Coffre de 31 001 puis de 8 001 ; rendu à 11 001, et la trésorerie à 49 000, pour la suite.
+select pg_temp.capital('bank.capital_in', 3000);
+
 select is((select sum(balance)::bigint from game.bank_vaults() where world_id = '01900000-0000-7000-8000-0000000727e0'),
   11001::bigint, 'le coffre d''Alice tient capital et dépôts, que la masse monétaire compte');
 
