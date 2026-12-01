@@ -716,7 +716,7 @@ Paniers des classes aisées (#713, 5.2) : aucune maison des bancs ne fait encore
 À la livraison de #713, les trois bancs gardaient leurs mesures et leurs bornes.
 Les mesures à quatre et à douze cités ci-dessous sont celles de `main` au commit a5272e1 (#1103, runs `ci` 46606162520 et `balance-nightly` 46606162572).
 À une cité : hausse du coût du panier de 0,08 %, besoins vitaux couverts à 99,1 % au moins, population de 9 775 à 10 236.
-À quatre cités : coût du panier dans sa borne, besoins vitaux couverts à 100 %, masse +16,9 %, création nette des dix derniers jours à 18 % de celle des dix premiers.
+À quatre cités : coût du panier dans sa borne, besoins vitaux couverts à 98 % au moins chaque jour mesuré (100 % au dernier jour), masse +16,9 %, création nette des dix derniers jours à 18 % de celle des dix premiers.
 À douze cités : coût du panier dans sa borne, besoins vitaux couverts à 98,6 % au moins au dernier jour mesuré, masse +16,6 %, création nette des dix derniers jours à 52 % de celle des dix premiers.
 Seul l'arrondi de la part publique au point inférieur bouge la masse : 208 oboles de moins dans les douze cités au dernier jour (rapport du simulateur).
 
@@ -730,7 +730,7 @@ Les bancs jouent ces maisons à deux paramètres de scénario près : leurs site
 Dans le scénario à douze cités, la maison d'Emporion qui raffinait le sel ne fait plus que pêcher : la saline PNJ tient le sel d'Emporion et celui que son armateur porte à Gamelia.
 Le banc à une cité garde son scénario sans maison PNJ, et ses mesures : hausse du coût du panier de 0,08 %, masse de 4 149 089 oboles, comme avant.
 À quatre cités, les sept maisons PNJ se retirent pendant la mise en route (pêcheries et salines au troisième jour, greniers au huitième depuis #1093, au septième avant).
-Coût du panier dans sa borne, besoins vitaux couverts à 100 %, masse de +16,9 % (640 880 à 749 400 oboles), création nette des dix derniers jours à 18 % de celle des dix premiers (2 192 contre 12 040 oboles par jour), population de 1 260 à 1 263 habitants par cité au dernier jour.
+Coût du panier dans sa borne, besoins vitaux couverts à 100 % au dernier jour mesuré (98,3 % au plus bas, au dixième jour, chez les hippeis de Kallistè), masse de +16,9 % (640 880 à 749 400 oboles), création nette des dix derniers jours à 18 % de celle des dix premiers (2 192 contre 12 040 oboles par jour), population de 1 260 à 1 263 habitants par cité au dernier jour.
 À douze cités, les quatorze maisons des filières que les maisons scriptées tiennent se retirent du troisième au huitième jour ; la saline d'Emporion tient sa filière jusqu'au bout, et Emporion et Gamelia restent couvertes à 100 %.
 Coût du panier dans sa borne partout, besoins vitaux couverts à 98,6 % au moins au dernier jour mesuré (les hippeis d'Agrotera).
 Masse de +16,6 % (1 982 501 à 2 311 729 oboles), création nette des dix derniers jours à 52 % de celle des dix premiers (14 428 contre 27 588 oboles par jour), population de 1 249 à 1 272 habitants par cité au dernier jour.
