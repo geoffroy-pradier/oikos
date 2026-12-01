@@ -166,7 +166,7 @@ export function BanksScreen() {
             </section>
           ))}
       </Card>
-      <LoanOffers />
+      <LoanOffers onDone={announce} />
       {moved && moving && (
         <BankDepositSheet
           key={`${moved.id}.${moving.mode}`}
