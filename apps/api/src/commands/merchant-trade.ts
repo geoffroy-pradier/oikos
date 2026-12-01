@@ -1,0 +1,147 @@
+import {
+  MERCHANT_TRADE_ERROR_CODES,
+  merchantTradeInputSchema,
+  merchantTradeOutputSchema,
+} from '@oikos/contracts';
+import { accountHouseId, lockAgora } from '@oikos/operations';
+import { merchantTrade as tradeAt } from '@oikos/sim';
+import { sql } from 'kysely';
+import { defineCommand, type CommandResult } from '../registry';
+
+const refuse = (code: string, message: string): CommandResult<never> => ({
+  ok: false,
+  error: { code, message },
+});
+const NO_FUNDS = { code: 'INSUFFICIENT_FUNDS', message: 'Not enough money.' };
+const NO_STOCK = { code: 'INSUFFICIENT_STOCK', message: 'Not enough free stock in this city.' };
+const EXHAUSTED = { code: 'OFFER_EXHAUSTED', message: 'The merchant has not that much left.' };
+
+/**
+ * Marché au prix affiché avec un marchand PNJ en escale (docs/specs/08-ia.md, 8.1 ; 05-economie.md, 5.5 ; #744). Le
+ * marchand qui achète paie la maison depuis son robinet (`faucet_merchant_purchases`) et emporte le bien de son stock
+ * libre dans la cité de l'escale vers `merchant_export` ; celui qui vend reçoit le prix dans son puits
+ * (`sink_merchant_sales`) et le bien entre à ce stock depuis `merchant_import`. Une écriture `merchant.trade`, un
+ * mouvement de stock, dans la transaction de la commande. Refusé hors escale, au-delà du reste de l'offre ou à un prix
+ * autre que celui vu ; la base refait ces contrôles sous concurrence (migration 20261201000110).
+ */
+export const merchantTrade = defineCommand({
+  name: 'merchant.trade',
+  input: merchantTradeInputSchema,
+  output: merchantTradeOutputSchema,
+  errors: MERCHANT_TRADE_ERROR_CODES,
+  // La base fait foi : ni découvert, ni stock réservé vendu. Le reste de l'offre est lu sous le verrou de l'offre, que
+  // sa garde reprend : elle ne refuse rien que la commande n'ait déjà refusé.
+  errorByConstraint: {
+    accounts_no_overdraft: NO_FUNDS,
+    inventories_reserved_within_quantity: NO_STOCK,
+    inventories_quantity_check: NO_STOCK,
+  },
+  async handler({ trx, userId, emit, config }, input) {
+    const house = await trx
+      .selectFrom('game.houses')
+      .select(['id', 'world_id'])
+      .where('id', '=', accountHouseId(userId))
+      .executeTakeFirst();
+    if (!house) return refuse('HOUSE_NOT_FOUND', 'This account has no house.');
+    // Ordre des verrous : l'agora du monde, puis l'offre, puis la trésorerie, puis le stock, comme un ordre ou une
+    // offrande. La clôture prend l'agora avant toute trésorerie et tout stock : elle et le marché se suivent.
+    await lockAgora(trx, house.world_id);
+    const offer = await trx
+      .selectFrom('game.merchant_offers as o')
+      .innerJoin('game.merchant_visits as v', 'v.id', 'o.visit_id')
+      .select(['o.id', 'o.visit_id', 'o.good_id', 'o.side', 'o.quantity', 'o.price_oboles'])
+      .select(['v.city_id', sql<boolean>`v.starts_at <= now() and now() < v.ends_at`.as('in_port')])
+      .where('o.id', '=', input.offerId)
+      .where('o.world_id', '=', house.world_id)
+      .executeTakeFirst();
+    // Un bien que la configuration en vigueur ne connaît plus n'entre ni ne sort (5.1) : l'offre n'existe plus.
+    if (!offer || !config.goods.some((good) => good.id === offer.good_id))
+      return refuse('OFFER_NOT_FOUND', 'Unknown offer.');
+    if (!offer.in_port) return refuse('MERCHANT_NOT_IN_PORT', 'This merchant is not in port.');
+    const price = Number(offer.price_oboles);
+    if (price !== input.expectedPriceOboles)
+      return refuse('PRICE_CHANGED', `The posted price is ${price} oboles.`);
+    // Le reste de l'offre, sous le verrou que la garde de la base reprend.
+    await sql`select pg_advisory_xact_lock(hashtextextended(${`merchant_offer:${offer.id}`}, 0))`.execute(
+      trx,
+    );
+    const { rows } = await sql<{ served: string }>`select coalesce(sum(quantity), 0) as served
+      from game.stock_ledger where merchant_offer_id = ${offer.id}`.execute(trx);
+    const remaining = Number(offer.quantity) - Number(rows[0]?.served ?? 0);
+    const result = tradeAt(offer.side, price, input.quantity, remaining);
+    if (!result.ok) return refuse(EXHAUSTED.code, EXHAUSTED.message);
+    const { oboles, lines, stock } = result.trade;
+
+    const treasury = await trx
+      .selectFrom('game.accounts')
+      .select('id')
+      .where('house_id', '=', house.id)
+      .where('kind', '=', 'house')
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+    const market = { house_id: house.id, city_id: offer.city_id, good_id: offer.good_id };
+    if (offer.side === 'sell')
+      await trx
+        .insertInto('game.inventories')
+        .values({ world_id: house.world_id, ...market })
+        .onConflict((conflict) => conflict.constraint('inventories_unique').doNothing())
+        .execute();
+    const inventory = await trx
+      .selectFrom('game.inventories')
+      .select('id')
+      .where('house_id', '=', house.id)
+      .where('city_id', '=', offer.city_id)
+      .where('good_id', '=', offer.good_id)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!inventory) return refuse(NO_STOCK.code, NO_STOCK.message);
+
+    const merchant = await trx
+      .selectFrom('game.accounts')
+      .select('id')
+      .where('world_id', '=', house.world_id)
+      .where('system_key', '=', lines[1].account)
+      .executeTakeFirstOrThrow();
+    const { quantity } = input;
+    const meta = { houseId: house.id, offerId: offer.id, side: offer.side, quantity, price };
+    const entry = await trx
+      .insertInto('game.ledger_entries')
+      .values({ world_id: house.world_id, kind: 'merchant.trade', meta: JSON.stringify(meta) })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto('game.ledger_lines')
+      .values([
+        { entry_id: entry.id, account_id: treasury.id, amount: lines[0].amount },
+        { entry_id: entry.id, account_id: merchant.id, amount: lines[1].amount },
+      ])
+      .execute();
+    await trx
+      .insertInto('game.stock_ledger')
+      .values({
+        world_id: house.world_id,
+        good_id: offer.good_id,
+        quantity: stock.quantity,
+        ...(stock.from === 'house'
+          ? { from_inventory_id: inventory.id, to_system: stock.to }
+          : { from_system: stock.from, to_inventory_id: inventory.id }),
+        kind: 'merchant.trade',
+        ledger_entry_id: entry.id,
+        merchant_offer_id: offer.id,
+      })
+      .execute();
+
+    const trade = {
+      offerId: offer.id,
+      visitId: offer.visit_id,
+      cityId: offer.city_id,
+      goodId: offer.good_id,
+      side: offer.side,
+      quantity,
+      priceOboles: price,
+      oboles,
+    };
+    emit({ type: 'MerchantTrade', payload: { ...trade, houseId: house.id } });
+    return { ok: true, data: { ...trade, remaining: remaining - quantity } };
+  },
+});
