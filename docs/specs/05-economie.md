@@ -497,6 +497,11 @@ Limite connue : deux marchands différents en escale dans la même cité ne sont
 Le tableau de bord le montrerait sur ces deux lignes ; la configuration doit donc tenir les écarts d'achat de tous les marchands sous les écarts de vente de tous les autres pour un même bien.
 Comme pour les autres robinets et puits, la base ne lie pas ces comptes à leur mécanique en sens inverse (12).
 
+Robinet des Jeux de l'Olympiade (`faucet_games_rewards`, #748, 6.6) : il ne paie que les récompenses des rangs des Jeux, une écriture `games.reward` par rang récompensé, à la trésorerie de la maison ou au trésor de la cité classée.
+La base vérifie que chaque récompense est payée par sa propre écriture, de deux lignes exactement, du robinet au compte classé, du montant du rang (12).
+La configuration initiale tient toutes les récompenses à zéro : cette ligne ne bouge qu'une fois une récompense réglée.
+Une récompense est hors exploitation dans les comptes de la maison (4.1).
+
 Achat de navires (`sink_ship_purchase`, #251) : le prix d'un navire neuf, fixé par la configuration pour sa classe, est détruit par une écriture `ship.acquire` (4.6).
 Il n'y a pas de revente, donc aucun robinet en face.
 Voyages (#252, 4.6) : les provisions d'un voyage sont détruites par le puits `sink_voyage_provisions`, la part détruite du droit de port par `sink_port_dues`, l'entretien quotidien des navires par `sink_ship_upkeep`.

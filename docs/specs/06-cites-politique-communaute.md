@@ -262,6 +262,36 @@ La défense mutuelle, l'élection de l'hégémon (« P37 ») et l'écran viennen
 - **Parrainage** : un vétéran devient le proxène d'un nouveau ; les deux sont récompensés aux paliers de progression du filleul.
 - **Jeux panhelléniques** : à chaque fin d'Olympiade, épreuves économiques par cité et par maison (meilleure marge, plus belle fête, plus longue route), avec titres permanents.
 
+Dans la phase 3 (ticket 748), les Jeux de l'Olympiade concluent chaque Olympiade.
+Une Olympiade dure `games.olympiadDays` jours de jeu (112, soit 16 semaines, 3), comptés comme les saisons depuis le lundi 5 janvier 1970 (`olympiadOfGameDay`) : chaque Olympiade commence avec une saison.
+Ses jours se lisent avec l'horloge en vigueur, comme les comptes de la maison (4.1).
+Épreuves de la phase, chacune ouverte si la configuration la nomme (`games.events`) :
+- meilleur résultat d'exploitation d'une maison sur l'Olympiade (`operating_result`, colonne `operating_result` du compte de résultat, 4.1) ;
+- plus grand nombre d'heures de mer arrivées (`sea_hours`) : la durée prévue, du départ à l'arrivée prévue, de chacun de ses voyages arrivés pendant l'Olympiade, sommée puis arrondie à l'heure inférieure ;
+- plus grande dépense de liturgies (`liturgy_spending`) : dû, faste et prélèvements d'office, nature `liturgies` de ses flux de trésorerie ;
+- pour les cités, plus grande dépense de fêtes (`festival_spending`) : ce que son trésor a versé par des écritures `city.festival` (5.5).
+
+La première clôture jouée d'une Olympiade conclut celle qui s'achève, juste avant l'entretien.
+Après une interruption plus longue qu'une Olympiade, elle conclut chacune de celles qui ont fini depuis la clôture précédente, de la plus ancienne à la plus récente ; la première clôture d'un monde n'en conclut aucune.
+Chaque épreuve classe ses concurrents par score décroissant, à égalité le plus ancien (création, puis identifiant), puis le plus petit identifiant (`rankGamesEvent`, `packages/sim`).
+Ni une maison PNJ de secours (8.3), ni une maison dont le compte est exclu (15.4), ni un concurrent de score nul ou négatif n'est classé.
+Décision (ambiguïté du ticket, « meilleure marge ») : un résultat d'exploitation négatif ne classe pas ; une épreuve sans concurrent n'a pas de rang.
+Le rang n reçoit la récompense et le titre du n-ième rang de son épreuve (`games.events[].ranks`, dix au plus) ; il y a au plus autant de rangs que la configuration en décrit.
+La récompense est payée par le robinet `faucet_games_rewards` (5.5), à la trésorerie de la maison ou au trésor de la cité, en une écriture `games.reward` ; une récompense nulle n'a pas d'écriture.
+Un titre est un identifiant que l'interface traduira (`victor`, `laureate` au départ) ; il ne s'achète pas, ne se perd pas et ne change pas, même si la maison est exclue plus tard.
+La configuration initiale ouvre les quatre épreuves, trois rangs chacune, titre `victor` au premier et `laureate` aux deux suivants, toute récompense nulle.
+Un événement `GamesConcluded` par Olympiade conclue porte ses rangs, même s'il n'en a aucun ; la chronique de chaque cité du monde annonce le premier de chaque épreuve.
+Une Olympiade qui a son événement n'est pas conclue une seconde fois : rejouée, l'étape n'écrit rien, épreuves sans concurrent comprises.
+La base tient un seul événement par monde et par Olympiade, un rang par épreuve et par Olympiade, une maison ou une cité une fois, et des jours qui répondent à l'indice de l'Olympiade pour sa durée.
+La configuration est commune à tous les mondes : `games.olympiadDays` est la durée de l'Olympiade de chacun d'eux.
+Olympe ne doit donc pas la changer dès qu'un monde a conclu une Olympiade.
+Dans un tel monde, les périodes de deux Olympiades pourraient se recouvrir, ou un indice d'Olympiade déjà conclu revenir, et ses épreuves ne seraient alors pas reclassées.
+La base ne l'empêche pas : elle ne vérifie que la cohérence de chaque rang avec sa propre durée.
+Un joueur lit le palmarès (`public.games_results`) et les titres (`public.titles`) des mondes où il a une maison, sans les scores : les comptes d'une maison restent à elle seule (4.1).
+Décision (ambiguïté du ticket) : le score ne sort pas de la base, seuls le rang, la récompense et le titre sont publics.
+Hors de la phase : la plus belle fête jugée par les joueurs, les concours des fêtes de saison et l'écran du palmarès ; la fiche publique d'une maison n'affiche pas encore ses titres.
+Limite connue : une commande dont la transaction commence avant la clôture qui conclut et valide après la lecture des scores n'y est pas comptée.
+
 Dans la phase 3 (ticket 705), la fiche publique d'une maison est l'écran `/maison/<identifiant>`.
 Elle montre le blason, le nom, la cité, le statut de métèque ou de citoyenne, la Timè (4.1), et les mandats en cours puis passés.
 Elle ne lit que des vues publiques : `houses`, `house_honor` et `offices`, jamais une vue `my_*`.
@@ -305,6 +335,7 @@ Ses faits sont lus dans les journaux, jamais inventés : les échanges de l'agor
 Les événements de domaine comptés sont ceux des cités du monde écrits entre la fin de la clôture précédente et la fin de celle-ci ; sans clôture précédente, depuis la clôture de la veille.
 Une nouvelle version de configuration est annoncée quand la clôture a lu une autre version que la clôture précédente : une programmation annulée (par Olympe ou par le moteur) n'est pas annoncée, et un monde sans clôture précédente n'annonce rien.
 Un archonte élu dont la maison est introuvable est annoncé sans nom.
+Depuis #748, la chronique de chaque cité du monde annonce aussi la fin des Jeux de l'Olympiade (6.6) : pour chaque épreuve, la maison ou la cité classée première, sans score ni récompense ; un premier dont la maison est introuvable n'est pas annoncé.
 La chronique n'est écrite que `chronicle.settleSeconds` secondes après la fin de la clôture (60), pour qu'une commande commencée avant cette fin soit validée.
 Seule la dernière clôture d'un monde a sa chronique : comme une clôture manquée (3), une chronique manquée n'est pas rattrapée.
 Le moteur la compose d'abord par des gabarits `fr` et `en` (règle 6) : c'est la chronique que lit le joueur quand l'IA est coupée ou que sa réécriture est rejetée.

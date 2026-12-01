@@ -35,6 +35,16 @@
     "blockade": "blockade",
     "privateering": "privateering war"
   },
+  "games": {
+    "house": "Olympiad Games: the house {{house}} wins the {{event}}.",
+    "city": "Olympiad Games: {{winner}} wins the {{event}}."
+  },
+  "gamesEvents": {
+    "operating_result": "best margin contest",
+    "sea_hours": "longest voyage contest",
+    "liturgy_spending": "greatest liturgies contest",
+    "festival_spending": "finest festival contest"
+  },
   "decrees": {
     "market_tax_rate": "the market tax decree",
     "port_dues": "the port dues decree",

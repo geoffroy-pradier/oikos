@@ -23,6 +23,7 @@ const TYPES: DomainEventType[] = [
   'LeagueLeft',
   'ConflictDeclared',
   'ConflictEnded',
+  'GamesConcluded',
 ];
 // Ce que l'étape de population écrit au journal de la clôture : avant et après, par classe et par cité. Un journal
 // illisible (un nombre négatif ou non entier compris) ne dit rien de la population : il ne bloque pas le monde.
@@ -82,9 +83,11 @@ export async function readChronicleDay(
     .selectFrom('game.domain_events')
     .select(['type', 'payload', 'created_at'])
     .where('type', 'in', TYPES)
-    // Les seules cités du monde, lues dans la base : celle de l'événement, ou l'arrivée d'un voyage.
+    // Les seules cités du monde, lues dans la base : celle de l'événement, ou l'arrivée d'un voyage ; ou le monde
+    // lui-même, pour les Jeux de l'Olympiade (#748).
     .where(
-      sql<boolean>`coalesce(payload ->> 'cityId', payload ->> 'toCityId') = any(${[...slugs.keys()]}::text[])`,
+      sql<boolean>`(coalesce(payload ->> 'cityId', payload ->> 'toCityId') = any(${[...slugs.keys()]}::text[])
+        or payload ->> 'worldId' = ${worldId})`,
     )
     .where('created_at', '>=', from)
     .where('created_at', '<', close.finished_at)
@@ -94,7 +97,14 @@ export async function readChronicleDay(
     const parsed = domainEventSchema.safeParse({ type, payload });
     return parsed.success ? [{ ...parsed.data, at }] : [];
   });
-  const electedIds = events.flatMap((e) => (e.type === 'ArchonElected' ? [e.payload.houseId] : []));
+  // Premier de chaque épreuve des Jeux (#748) : une maison à nommer, ou une cité.
+  const champions = events.flatMap((e) =>
+    e.type === 'GamesConcluded' ? e.payload.results.filter((result) => result.rank === 1) : [],
+  );
+  const electedIds = [
+    ...events.flatMap((e) => (e.type === 'ArchonElected' ? [e.payload.houseId] : [])),
+    ...champions.flatMap((result) => result.houseId ?? []),
+  ];
   const houses = new Map(
     electedIds.length === 0
       ? []
@@ -182,6 +192,22 @@ export async function readChronicleDay(
           ...targets.map((city) => fact(city, slug(cityId), null)),
         ];
       }
+      case 'GamesConcluded':
+        // Les Jeux du monde, annoncés dans la chronique de chacune de ses cités ; une maison introuvable n'est pas nommée.
+        return event.payload.results
+          .filter((result) => result.rank === 1)
+          .flatMap((result) => {
+            const houseName = result.houseId === null ? null : (houses.get(result.houseId) ?? '');
+            if (houseName === '' || (houseName === null && result.cityId === null)) return [];
+            const winnerCityId = result.cityId === null ? null : slug(result.cityId);
+            return cities.map((city) => ({
+              type: 'games' as const,
+              cityId: city.slug,
+              event: result.event,
+              houseName,
+              winnerCityId,
+            }));
+          });
       default:
         return [];
     }

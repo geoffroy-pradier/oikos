@@ -23,7 +23,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
 | Logistique | `ships`, `voyages`, `voyage_cargo`, `freight_offers` |
 | Immobilier | `properties`, `leases`, `renovations` |
 | Finance | `banks`, `deposits`, `loans`, `collaterals`, `companies`, `shares` |
-| Cité | `citizenships`, `offices`, `elections`, `ballots`, `decrees`, `ostracisms`, `ostraca`, `liturgies`, `city_budget`, `public_works`, `leagues`, `league_members` |
+| Cité | `citizenships`, `offices`, `elections`, `ballots`, `decrees`, `ostracisms`, `ostraca`, `liturgies`, `city_budget`, `public_works`, `leagues`, `league_members`, `games_results`, `titles` |
 | Sacré | `favor`, `offerings`, `graces_used`, `hubris`, `hubris_ledger`, `nemesis_omens`, `oracles`, `festivals` |
 | Événements | `world_events`, `event_effects`, `quests`, `domain_events` |
 | IA | `npcs`, `npc_memories`, `ai_calls`, `prompts` |
@@ -199,6 +199,17 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   La base ne lit pas la configuration : le nombre de tours par jour, la concession et la limite de la configuration sont calculés par l'API.
   Un fait de mémoire naît maintenant, au jour courant, sous le marchand de son offre ; un marché conclu suit une contre-offre acceptée, un abandon une escale finie où la maison a essuyé un refus après sa dernière contre-offre acceptée sur l'offre, ou sans en avoir ; un fait de chaque sorte par maison et par offre.
   Lecture : un joueur connecté lit les contre-offres de ses maisons par `public.my_merchant_counter_offers`, sans la réserve ni l'écriture, et ce que chaque marchand retient d'elles par `public.my_merchant_memories` ; rien d'une autre maison, rien pour un visiteur.
+- Jeux de l'Olympiade (6.6, #748, migration 20261201000900) : `games_results` et `titles` sont en ajout seul, pour tout rôle.
+  Un rang porte son Olympiade, ses premier et dernier jours de jeu, le jour de la clôture qui la conclut, l'épreuve, le rang (1 à 10), la maison classée ou, pour la dépense de fêtes, la cité, son score (strictement positif), sa récompense et l'écriture qui la paie.
+  Il naît maintenant, sous le verrou de clôture de son monde, avant que la clôture de son jour soit enregistrée, et cette clôture doit l'être à la validation (`games_results_played_close`).
+  Une maison classée est une maison de joueur dont le compte n'est pas exclu à l'heure de l'instruction (`games_results_house_eligible`).
+  Un rang par épreuve et par Olympiade (`games_results_rank_once`), une maison ou une cité une fois (`games_results_house_once`, `games_results_city_once`).
+  Ses jours répondent à l'indice de l'Olympiade pour leur durée, comptée depuis le jour 4, le lundi 5 janvier 1970 (`games_results_olympiad_days`).
+  Un seul événement `GamesConcluded` par monde et par Olympiade (index unique `domain_events_games_concluded_once`).
+  Une récompense non nulle a son écriture `games.reward` de la même transaction, et une récompense nulle n'en a pas ; à la validation, chaque ligne d'une telle écriture en fait relire la forme : un rang la porte, et elle a deux lignes exactement, le robinet `faucet_games_rewards` de son monde et la trésorerie de la maison ou le trésor de la cité classée, du montant de la récompense (pgTAP 748_games).
+  Un titre naît avec son rang, dans la même transaction, et ne change plus.
+  Lecture (migration 20261201000910) : un joueur connecté lit, dans les mondes de ses maisons, le palmarès par `public.games_results` et les titres par `public.titles`, sans score ni écriture ; aucun client n'écrit (pgTAP 748_games_reads).
+  Scores : `game.games_scores(p_world, p_first_day, p_last_day)`, au nom du propriétaire, exécutable par le seul service, lit le compte de résultat et les flux de trésorerie de toutes les maisons, les voyages arrivés et les fêtes des trésors.
 - Charis (7.1, #265) : `favor` porte la Charis entière d'une maison envers un dieu, de 0 au plus grand entier sûr des clients ; elle n'est que le cumul d'un journal en ajout seul, `favor_ledger`, appliqué par un déclencheur du propriétaire.
   Une ligne d'offrande (`offering`) porte la Charis d'une offrande de la même transaction, de la même maison et du même dieu, une fois par offrande.
   Une ligne de déclin (`decay`) est négative, datée d'un jour de jeu, écrite dans la transaction qui enregistre la clôture de ce jour (même garde que la population), une fois par maison, dieu et jour.

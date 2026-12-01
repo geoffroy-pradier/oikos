@@ -185,6 +185,62 @@ describe('journée d’une chronique (#271)', () => {
     ]);
   });
 
+  it('Jeux de l’Olympiade (#748) : le premier de chaque épreuve dans la chronique de chaque cité du monde', async () => {
+    const { worldId, cities, ids } = await chronicleWorld(owner, versionId);
+    const result = (
+      event: string,
+      rank: number,
+      houseId: string | null,
+      cityId: string | null,
+    ) => ({
+      resultId: randomUUID(),
+      event,
+      rank,
+      houseId,
+      cityId,
+      reward: 0,
+      title: rank === 1 ? 'victor' : null,
+    });
+    const concluded = (world: string, results: unknown[]) => ({
+      type: 'GamesConcluded',
+      payload: JSON.stringify({
+        worldId: world,
+        olympiad: 185,
+        firstDay: 1,
+        lastDay: 112,
+        results,
+      }),
+      created_at: new Date(CLOSE.getTime() + 3000),
+    });
+    await owner
+      .insertInto('game.domain_events')
+      .values([
+        concluded(worldId, [
+          result('operating_result', 1, ids.house, null),
+          result('operating_result', 2, randomUUID(), null),
+          result('sea_hours', 1, randomUUID(), null),
+          result('festival_spending', 1, null, ids.elaia),
+        ]),
+        // Les Jeux d'un autre monde ne sont pas les siens.
+        concluded(randomUUID(), [result('sea_hours', 1, ids.house, null)]),
+      ])
+      .execute();
+    const day = await readChronicleDay(db, worldId, closeOf(versionId), cities, initial.clock);
+    // La maison classée seconde n'est pas annoncée, ni une maison introuvable.
+    const games = (event: string, houseName: string | null, winnerCityId: string | null) =>
+      ['kalliste', 'elaia'].map((cityId) => ({
+        type: 'games',
+        cityId,
+        event,
+        houseName,
+        winnerCityId,
+      }));
+    expect(day.events.filter((event) => event.type === 'games')).toEqual([
+      ...games('operating_result', 'Alcméonides', null),
+      ...games('festival_spending', null, 'elaia'),
+    ]);
+  });
+
   it('la population vient du journal de la clôture, sommée par cité ; un journal illisible n’en dit rien', async () => {
     const { worldId, cities } = await chronicleWorld(owner, versionId);
     const summary = {

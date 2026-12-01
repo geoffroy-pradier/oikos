@@ -155,6 +155,20 @@ describe('chronique de repli', () => {
     });
   });
 
+  it('Jeux de l’Olympiade (#748) : le premier de chaque épreuve, maison ou cité ; ce n’est plus un jour calme', () => {
+    const games = (event: string, houseName: string | null, winnerCityId: string | null) =>
+      ({ type: 'games', cityId: 'kalliste', event, houseName, winnerCityId }) as const;
+    const day = facts([
+      games('operating_result', 'Alcméonides', null),
+      games('festival_spending', null, 'nesos'),
+    ]);
+    expect(isQuietDay(day)).toBe(false);
+    expect(composeChronicle(day, context)).toEqual({
+      fr: "Jeux de l'Olympiade : Nèsos remporte l'épreuve de la plus belle fête. Jeux de l'Olympiade : la maison Alcméonides remporte l'épreuve de la meilleure marge.",
+      en: 'Olympiad Games: Nèsos wins the finest festival contest. Olympiad Games: the house Alcméonides wins the best margin contest.',
+    });
+  });
+
   it('une maison élue introuvable n’est pas nommée', () => {
     const elected = facts([{ type: 'election', cityId: 'kalliste', houseName: '', votes: 2 }]);
     expect(composeChronicle(elected, context)).toEqual({

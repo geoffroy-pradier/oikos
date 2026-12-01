@@ -35,6 +35,16 @@
     "blockade": "blocus",
     "privateering": "guerre de course"
   },
+  "games": {
+    "house": "Jeux de l'Olympiade : la maison {{house}} remporte l'épreuve {{event}}.",
+    "city": "Jeux de l'Olympiade : {{winner}} remporte l'épreuve {{event}}."
+  },
+  "gamesEvents": {
+    "operating_result": "de la meilleure marge",
+    "sea_hours": "de la plus longue route",
+    "liturgy_spending": "des plus grandes liturgies",
+    "festival_spending": "de la plus belle fête"
+  },
   "decrees": {
     "market_tax_rate": "le décret sur la taxe de marché",
     "port_dues": "le décret sur les droits de port",
