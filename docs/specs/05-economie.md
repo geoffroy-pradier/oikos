@@ -706,16 +706,18 @@ Calibrage à douze cités (#712), éprouvé par le même banc avec `BALANCE_SCEN
   Le boulanger cuit son charbon et le garde : vendu, le surplus d'une charbonnière ferait tomber le prix du charbon du monde, et la marge de la filière sous sa borne (309 oboles au premier essai).
 - **Armateurs.** Dix-sept caboteurs de plus : trois pour chaque cité ravitaillée en blé et en pain, quatre pour Chalkeia, qu'aucune cité à blé ne borde, par une escale à Myrrhinè (4.6), où l'armateur ne vend ni n'achète rien.
   Un relais porte pour une autre cité ce qu'un second armateur y apporte (le sel d'Elaia pour Dikaia, par Delphis) : la demande de la cité de relais compte celle de la cité servie.
-- **Mesure.** Le coût du panier ne bouge dans aucune cité, les besoins vitaux sont couverts à 98,4 % au moins chaque jour mesuré (les hippeis d'Agrotera), et aucun site ne s'arrête.
+- **Mesure.** Le coût du panier reste dans sa borne dans chaque cité, les besoins vitaux sont couverts à 98 % au moins chaque jour mesuré (98,6 % au dernier jour, les hippeis d'Agrotera), et aucun site ne s'arrête.
   Les quatre premières cités gardent leurs mesures de #283 ; la population des douze croît de 1,4 % (Delphis) à 2,4 %.
   Les marges des ateliers vont de 437 oboles (le chai) à 1 169 (le moulin), dans la borne de 421 à 1 685 : la médiane des dix-huit matières premières, toutes au terroir d'une cité, est de 842,5 oboles.
-- **Masse.** Elle croît de 170 % sur les 30 jours mesurés, sous la borne de 200 % ; la création nette quotidienne des dix derniers jours vaut 99,5 % de celle des dix premiers (environ 137 000 oboles par jour).
+- **Masse.** Elle croît de 16,6 % sur les 30 jours mesurés (1 982 501 à 2 311 729 oboles), sous la borne de 25 % de #721.
+  La création nette quotidienne des dix derniers jours vaut 52 % de celle des dix premiers (14 428 contre 27 588 oboles par jour), sous la borne de 110 %.
 
 Paniers des classes aisées (#713, 5.2) : aucune maison des bancs ne fait encore les biens finis nouveaux, et la part publique des classes aisées garde leur revenu public d'un jour.
-Les trois bancs gardent leurs mesures et leurs bornes, avant comme après.
+À la livraison de #713, les trois bancs gardaient leurs mesures et leurs bornes.
+Les mesures à quatre et à douze cités ci-dessous sont celles de `main` au commit a5272e1 (#1103, runs `ci` 46606162520 et `balance-nightly` 46606162572).
 À une cité : hausse du coût du panier de 0,08 %, besoins vitaux couverts à 99,1 % au moins, population de 9 775 à 10 236.
-À quatre cités : coût du panier inchangé, besoins vitaux couverts à 100 %, masse +177,6 %.
-À douze cités : coût du panier inchangé, besoins vitaux couverts à 98,4 % au moins, masse +169,6 %, création nette des dix derniers jours à 99,5 % de celle des dix premiers.
+À quatre cités : coût du panier dans sa borne, besoins vitaux couverts à 98 % au moins chaque jour mesuré (100 % au dernier jour), masse +16,9 %, création nette des dix derniers jours à 18 % de celle des dix premiers.
+À douze cités : coût du panier dans sa borne, besoins vitaux couverts à 98,6 % au moins au dernier jour mesuré, masse +16,6 %, création nette des dix derniers jours à 52 % de celle des dix premiers.
 Seul l'arrondi de la part publique au point inférieur bouge la masse : 208 oboles de moins dans les douze cités au dernier jour (rapport du simulateur).
 
 Maisons PNJ de secours dans la configuration initiale (#717, 8.3) : une filière par bien vital brut que le terroir d'une cité admet, quinze dans onze cités, réglées pour la cité entière.
@@ -727,9 +729,11 @@ Décision : le pain, fait d'intrants, n'a pas de filière de secours ; une maiso
 Les bancs jouent ces maisons à deux paramètres de scénario près : leurs sites divisés par huit comme la population (arrondis au-dessus), et sans règle de récolte, le banc récoltant leurs sites à l'heure de jeu.
 Dans le scénario à douze cités, la maison d'Emporion qui raffinait le sel ne fait plus que pêcher : la saline PNJ tient le sel d'Emporion et celui que son armateur porte à Gamelia.
 Le banc à une cité garde son scénario sans maison PNJ, et ses mesures : hausse du coût du panier de 0,08 %, masse de 4 149 089 oboles, comme avant.
-À quatre cités, les sept maisons PNJ se retirent pendant la mise en route (pêcheries et salines au troisième jour, greniers au huitième depuis #1093, au septième avant) ; coût du panier inchangé, besoins vitaux couverts à 100 %, masse de +167,1 % (+171,5 % avant), création nette des dix derniers jours à 99,4 % de celle des dix premiers, population de 1 258 à 1 266 habitants au dernier jour (1 252 à 1 259 sans maison PNJ).
+À quatre cités, les sept maisons PNJ se retirent pendant la mise en route (pêcheries et salines au troisième jour, greniers au huitième depuis #1093, au septième avant).
+Coût du panier dans sa borne, besoins vitaux couverts à 100 % au dernier jour mesuré (98,3 % au plus bas, au dixième jour, chez les hippeis de Kallistè), masse de +16,9 % (640 880 à 749 400 oboles), création nette des dix derniers jours à 18 % de celle des dix premiers (2 192 contre 12 040 oboles par jour), population de 1 260 à 1 263 habitants par cité au dernier jour.
 À douze cités, les quatorze maisons des filières que les maisons scriptées tiennent se retirent du troisième au huitième jour ; la saline d'Emporion tient sa filière jusqu'au bout, et Emporion et Gamelia restent couvertes à 100 %.
-Coût du panier inchangé partout, besoins vitaux couverts à 98,1 % au moins (98,4 % avant, les hippeis d'Agrotera), masse de +163,9 % (+167,7 % avant), création nette des dix derniers jours à 99,1 % de celle des dix premiers, population de 1 254 à 1 272 habitants (1 247 à 1 268 avant).
+Coût du panier dans sa borne partout, besoins vitaux couverts à 98,6 % au moins au dernier jour mesuré (les hippeis d'Agrotera).
+Masse de +16,6 % (1 982 501 à 2 311 729 oboles), création nette des dix derniers jours à 52 % de celle des dix premiers (14 428 contre 27 588 oboles par jour), population de 1 249 à 1 272 habitants par cité au dernier jour.
 Aucune ne s'est encore dissoute à la fin des bancs : leur stock, au prix de référence, se vend après celui des joueurs, à 90 % de la référence.
 
 Inégalité des fortunes (#718) : le banc mesure chaque jour le Gini des fortunes de ses maisons, par cité et pour le monde, par `game.house_wealth`, et le rapporte au premier et au dernier jour mesurés, sans borne (journal du test et champ `gini` du fichier `BALANCE_REPORT`).
@@ -740,7 +744,7 @@ Les chiffres ci-dessous ont été mesurés avant les terroirs resserrés de #714
 À douze cités, il passe de 2 476 à 3 886 points dans le monde ; Phrourion reste la plus égale (de 531 à 862), Delphis et Chalkeia finissent au-delà de 6 000 points (de 2 840 à 6 221 et de 2 895 à 6 073) (38 minutes en local, dont une partie en parallèle d'un autre banc).
 
 Calibrage des liturgies (#721, 6.4) : le banc à douze cités tient de −5 % à +25 % de masse monétaire sur les 30 jours mesurés, borne écrite à la main dans `balance-world.bench.ts`.
-Le banc à quatre cités garde sa borne de moins de 200 % ; il joue la même configuration, et sa masse croît de 16,4 % (692 658 à 781 268 oboles) au lieu de 167,1 %.
+Le banc à quatre cités garde sa borne de moins de 200 % ; il joue la même configuration, et sa masse croît de 16,9 % (640 880 à 749 400 oboles) contre 167,1 % avant #721.
 Le banc à une cité joue les liturgies sans stratégie d'accomplissement : toutes ses maisons sont prélevées d'office, sa masse finale tombe à 1 837 291 oboles au lieu de 2 819 234 et `sink_liturgies` pèse 72,8 % de la monnaie détruite ; ses bornes tiennent, mais il ne couvre pas l'accomplissement.
 
 - **Configuration.** La configuration initiale désigne, à la première clôture de chaque saison, les dix maisons les plus riches de chaque cité dont la fortune liquide atteint 20 000 oboles (`housesPerCity`, `wealthFloor`).
