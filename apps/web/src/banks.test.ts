@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBanks, parseDeposits } from './banks';
+import { parseBanks, parseDeposits, parseLoanOffers } from './banks';
 
 const bank = (extra = {}) => ({
   id: 'b1',
@@ -24,5 +24,67 @@ describe('lectures des banques (#733)', () => {
   it('range les dépôts par banque', () => {
     expect(parseDeposits([{ id: 'd1', bank_id: 'b1', balance: 12 }])?.get('b1')).toBe(12);
     expect(parseDeposits([{ id: 'd1', bank_id: 'b1', balance: 1.5 }])).toBeNull();
+  });
+});
+
+const offer = (extra = {}) => ({
+  id: 'o1',
+  bank_name: 'Trapeza',
+  bank_city_id: 'c1',
+  principal: 600,
+  rate_bps: 800,
+  term_days: 10,
+  interest: 14,
+  collateral_kind: 'stock',
+  collateral_city_id: 'c1',
+  collateral_good_id: 'wheat',
+  collateral_quantity: 40,
+  collateral_property_id: null,
+  collateral_ship_id: null,
+  collateral_to_city_id: null,
+  status: 'open',
+  created_at: '2999-01-01T00:00:00+00:00',
+  ...extra,
+});
+
+describe('offres de prêt reçues (#733)', () => {
+  it('lit les garanties de stock, de logement et de voyage, les offres ouvertes seulement', () => {
+    const parsed = parseLoanOffers([
+      offer(),
+      offer({
+        id: 'o2',
+        collateral_kind: 'property',
+        collateral_city_id: null,
+        collateral_good_id: null,
+        collateral_quantity: null,
+        collateral_property_id: 'p1',
+        created_at: '2999-01-02T00:00:00+00:00',
+      }),
+      offer({
+        id: 'o3',
+        collateral_kind: 'voyage',
+        collateral_good_id: null,
+        collateral_quantity: null,
+        collateral_ship_id: 's1',
+        collateral_to_city_id: 'c2',
+      }),
+      offer({ id: 'o4', status: 'accepted' }),
+    ]);
+    expect(parsed?.map((o) => [o.id, o.collateral.kind])).toEqual([
+      ['o2', 'property'],
+      ['o1', 'stock'],
+      ['o3', 'voyage'],
+    ]);
+    expect(parsed?.[2]?.collateral).toEqual({
+      kind: 'voyage',
+      shipId: 's1',
+      fromCityId: 'c1',
+      toCityId: 'c2',
+    });
+  });
+
+  it('refuse une offre dont la garantie est incomplète', () => {
+    expect(parseLoanOffers([offer({ collateral_good_id: null })])).toBeNull();
+    expect(parseLoanOffers([offer({ collateral_kind: 'voyage' })])).toBeNull();
   });
 });
