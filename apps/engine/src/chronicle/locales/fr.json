@@ -24,6 +24,17 @@
     "leftDissolved": "La cité quitte la ligue « {{league}} », qui se dissout.",
     "dissolved": "La ligue « {{league}} » se dissout : la cité en restait le seul membre."
   },
+  "conflict": {
+    "declared": "La cité entre en conflit contre {{opponent}} : {{kind}}.",
+    "peace": "Le conflit contre {{opponent}} ({{kind}}) prend fin : la paix est conclue.",
+    "expired": "Le conflit contre {{opponent}} ({{kind}}) prend fin à son terme."
+  },
+  "conflictLeague": "la ligue « {{league}} »",
+  "conflictKinds": {
+    "embargo": "embargo",
+    "blockade": "blocus",
+    "privateering": "guerre de course"
+  },
   "decrees": {
     "market_tax_rate": "le décret sur la taxe de marché",
     "port_dues": "le décret sur les droits de port",

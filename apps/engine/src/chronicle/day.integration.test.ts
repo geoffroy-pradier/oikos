@@ -132,6 +132,59 @@ describe('journée d’une chronique (#271)', () => {
     );
   });
 
+  it('conflits (#741) : chaque cité des deux camps, face à la cible ou à la cité qui déclare', async () => {
+    const { worldId, cities, ids } = await chronicleWorld(owner, versionId);
+    const conflict = {
+      conflictId: randomUUID(),
+      kind: 'embargo',
+      cityId: ids.kalliste,
+      declaringLeague: null,
+      declarers: [ids.kalliste],
+      targets: [ids.elaia],
+    };
+    const byCity = { ...conflict, targetCityId: ids.elaia, targetLeague: null };
+    const byLeague = {
+      ...conflict,
+      conflictId: randomUUID(),
+      kind: 'blockade',
+      targetCityId: null,
+      targetLeague: { leagueId: randomUUID(), name: 'Ligue de Délos' },
+    };
+    const at = new Date(CLOSE.getTime() + 3000);
+    const declared = { decreeId: randomUUID(), startDay: DAY, endDay: DAY + 5 };
+    await owner
+      .insertInto('game.domain_events')
+      .values(
+        [
+          ['ConflictDeclared', { ...byCity, ...declared, effectBps: 2500 }],
+          ['ConflictDeclared', { ...byLeague, ...declared, effectBps: 0 }],
+          ['ConflictEnded', { ...byCity, outcome: 'expired', decreeId: null, endedDay: DAY }],
+        ].map(([type, payload]) => ({
+          type: type as string,
+          payload: JSON.stringify(payload),
+          created_at: at,
+        })),
+      )
+      .execute();
+    const day = await readChronicleDay(db, worldId, closeOf(versionId), cities, initial.clock);
+    const fact = (cityId: string, kind: string, change: string, opponent: string | null) => ({
+      type: 'conflict',
+      cityId,
+      kind,
+      change,
+      opponentCityId: opponent?.startsWith('Ligue') ? null : opponent,
+      opponentLeague: opponent?.startsWith('Ligue') ? opponent : null,
+    });
+    expect(day.events.filter((event) => event.type === 'conflict')).toEqual([
+      fact('kalliste', 'embargo', 'declared', 'elaia'),
+      fact('elaia', 'embargo', 'declared', 'kalliste'),
+      fact('kalliste', 'blockade', 'declared', 'Ligue de Délos'),
+      fact('elaia', 'blockade', 'declared', 'kalliste'),
+      fact('kalliste', 'embargo', 'expired', 'elaia'),
+      fact('elaia', 'embargo', 'expired', 'kalliste'),
+    ]);
+  });
+
   it('la population vient du journal de la clôture, sommée par cité ; un journal illisible n’en dit rien', async () => {
     const { worldId, cities } = await chronicleWorld(owner, versionId);
     const summary = {
