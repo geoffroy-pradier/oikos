@@ -122,4 +122,28 @@ describe('marchands PNJ (8.1, #744)', () => {
       'merchants.models.phoenician.offers[0].maxQuantity',
     ]);
   });
+
+  it('négociation (#745) : bornée, concession de départ au plus égale à la plus haute, absente avant elle', () => {
+    const terms = merchants().negotiation;
+    if (!terms) throw new Error('negotiation expected in the initial config');
+    const negotiate = (patch: Record<string, unknown>) =>
+      fieldsOf({ ...merchants(), negotiation: { ...terms, ...patch } });
+    for (const [key, value] of [
+      ['roundsPerDay', 0],
+      ['roundsPerDay', 11],
+      ['baseConcessionBps', -1],
+      ['honorConcessionBpsPer1000', 5_001],
+      ['abandonPenaltyBps', 0.5],
+      ['maxConcessionBps', 5_001],
+    ] as const)
+      expect([key, negotiate({ [key]: value })]).toEqual([key, [`merchants.negotiation.${key}`]]);
+    expect(negotiate({ unknown: 1 })).toEqual(['merchants.negotiation']);
+    expect(negotiate({ baseConcessionBps: 500, maxConcessionBps: 500 })).toEqual([]);
+    expect(negotiate({ baseConcessionBps: 501, maxConcessionBps: 500 })).toEqual([
+      'merchants.negotiation.maxConcessionBps',
+    ]);
+    const older = merchants() as Partial<Merchants>;
+    delete older.negotiation;
+    expect(fieldsOf(older)).toEqual([]);
+  });
 });

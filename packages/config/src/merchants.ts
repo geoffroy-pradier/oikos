@@ -37,6 +37,24 @@ const modelSchema = z.strictObject({
   offers: z.array(offerSchema).min(1).max(20),
 });
 
+/**
+ * Négociation (docs/specs/08-ia.md, 8.1 et 8.2 ; #745) : la marge de concession d'un marchand envers une maison, en
+ * points de base de son prix affiché, calculée hors modèle par `merchantTerms` (`@oikos/sim`). Elle part de
+ * `baseConcessionBps` pour une maison de Timè nulle qu'il n'a jamais vue abandonner, gagne
+ * `honorConcessionBpsPer1000` par mille points de Timè (en perd autant pour une Timè négative), perd
+ * `abandonPenaltyBps` par négociation abandonnée dont il se souvient, et reste entre zéro et `maxConcessionBps`. Une
+ * maison fait au plus `roundsPerDay` contre-offres par offre et par jour de jeu. Absente : pas de contre-offre.
+ */
+const concessionBps = z.number().int().min(0).max(5_000);
+export const merchantNegotiationSchema = z.strictObject({
+  roundsPerDay: z.number().int().min(1).max(10),
+  baseConcessionBps: concessionBps,
+  honorConcessionBpsPer1000: concessionBps,
+  abandonPenaltyBps: concessionBps,
+  maxConcessionBps: concessionBps,
+});
+export type MerchantNegotiation = z.infer<typeof merchantNegotiationSchema>;
+
 export const merchantsSchema = z.strictObject({
   /**
    * Délai de planification : la clôture qui ouvre le jour J planifie les escales qui commencent au jour J + ce délai,
@@ -47,6 +65,8 @@ export const merchantsSchema = z.strictObject({
   models: z
     .record(id, modelSchema)
     .refine((models) => Object.keys(models).length <= 20, { message: 'at most 20 merchants' }),
+  /** Contre-offre (#745) ; absente dans une version publiée avant elle. */
+  negotiation: merchantNegotiationSchema.optional(),
 });
 export type Merchants = z.infer<typeof merchantsSchema>;
 
@@ -54,13 +74,20 @@ export type Merchants = z.infer<typeof merchantsSchema>;
  * Contrôles qui demandent plusieurs champs ou le reste de la configuration : chaque minimum au plus égal à son
  * maximum, des biens connus, chaque bien une fois par sens dans un modèle, un montant d'offre (prix affiché le plus
  * haut × quantité la plus haute) qui reste un entier sûr, et, pour un bien qu'un marchand achète et vend, un écart de
- * vente le plus bas strictement au-dessus de l'écart d'achat le plus haut. Rend des chemins sous `merchants`.
+ * vente le plus bas strictement au-dessus de l'écart d'achat le plus haut, et une concession de départ au plus égale à
+ * la plus haute. Rend des chemins sous `merchants`.
  */
 export function merchantsIssues(
   merchants: Merchants,
   referencePrice: (goodId: string) => number | undefined,
 ): { path: (string | number)[]; message: string }[] {
   const issues: { path: (string | number)[]; message: string }[] = [];
+  const terms = merchants.negotiation;
+  if (terms && terms.baseConcessionBps > terms.maxConcessionBps)
+    issues.push({
+      path: ['negotiation', 'maxConcessionBps'],
+      message: 'below the base concession',
+    });
   for (const [model, rules] of Object.entries(merchants.models)) {
     const at = ['models', model];
     if (rules.minDays > rules.maxDays)

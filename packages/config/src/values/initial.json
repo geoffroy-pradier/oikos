@@ -475,6 +475,13 @@
   },
   "merchants": {
     "planningLeadDays": 2,
+    "negotiation": {
+      "roundsPerDay": 3,
+      "baseConcessionBps": 300,
+      "honorConcessionBpsPer1000": 100,
+      "abandonPenaltyBps": 100,
+      "maxConcessionBps": 1000
+    },
     "models": {
       "phoenician": {
         "probabilityBps": 0,
