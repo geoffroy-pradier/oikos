@@ -768,7 +768,8 @@
       "events": "Events",
       "chronicle": "Chronicle",
       "liturgies": "Liturgies",
-      "ostracism": "Ostracism"
+      "ostracism": "Ostracism",
+      "games": "Games"
     }
   },
   "npcClasses": {
@@ -2284,5 +2285,22 @@
       },
       "retry": "Try again"
     }
+  },
+  "games": {
+    "title": "Games honor roll",
+    "none": "No Olympiad has concluded yet: the Games are held at the end of each one.",
+    "olympiad": "Olympiad {{number}}",
+    "period": "From {{from}} to {{to}}",
+    "rank": "{{rank}}.",
+    "reward": "Reward: {{amount}}",
+    "unknownHouse": "An unknown house",
+    "unknownCity": "An unknown city",
+    "events": {
+      "operating_result": "Best operating result",
+      "sea_hours": "Most hours at sea",
+      "liturgy_spending": "Greatest liturgy spending",
+      "festival_spending": "Greatest festival spending (cities)"
+    },
+    "older": "Older Olympiads are not shown."
   }
 }

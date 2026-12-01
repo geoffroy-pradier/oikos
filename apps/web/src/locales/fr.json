@@ -768,7 +768,8 @@
       "events": "Événements",
       "chronicle": "Chronique",
       "liturgies": "Liturgies",
-      "ostracism": "Ostracisme"
+      "ostracism": "Ostracisme",
+      "games": "Jeux"
     }
   },
   "npcClasses": {
@@ -2284,5 +2285,22 @@
       },
       "retry": "Réessayer"
     }
+  },
+  "games": {
+    "title": "Palmarès des Jeux",
+    "none": "Aucune Olympiade conclue pour l'instant : les Jeux se tiennent à la fin de chacune.",
+    "olympiad": "Olympiade {{number}}",
+    "period": "Du {{from}} au {{to}}",
+    "rank": "{{rank}}.",
+    "reward": "Récompense : {{amount}}",
+    "unknownHouse": "Une maison inconnue",
+    "unknownCity": "Une cité inconnue",
+    "events": {
+      "operating_result": "Meilleur résultat d'exploitation",
+      "sea_hours": "Plus d'heures de mer",
+      "liturgy_spending": "Plus grande dépense de liturgies",
+      "festival_spending": "Plus grande dépense de fêtes (cités)"
+    },
+    "older": "Les Olympiades plus anciennes ne sont pas montrées."
   }
 }
