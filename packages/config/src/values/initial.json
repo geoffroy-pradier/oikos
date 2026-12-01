@@ -427,7 +427,7 @@
     "minCapitalOboles": 10000,
     "reserveRatioBps": 2000,
     "depositRateBps": { "min": 100, "max": 1000 },
-    "loanRateBps": { "min": 500, "max": 3000 }
+    "loanRateBps": { "min": 500, "max": 12000 }
   },
   "decrees": {
     "votingDays": 2,
@@ -583,127 +583,181 @@
         "speedBps": 7500,
         "purchaseCostOboles": 6000,
         "dailyUpkeepOboles": 48
+      },
+      {
+        "id": "galley",
+        "capacityUnits": 0,
+        "speedBps": 12000,
+        "purchaseCostOboles": 3600,
+        "dailyUpkeepOboles": 36,
+        "lossRiskReductionBps": 6000
       }
     ],
     "routes": [
       {
         "cities": ["kalliste", "elaia"],
         "hours": 4,
-        "provisionsOboles": { "coaster": 4, "round_ship": 15 }
+        "provisionsOboles": { "coaster": 4, "round_ship": 15, "galley": 7 },
+        "lossRiskBps": 12,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["kalliste", "ampelos"],
         "hours": 4,
-        "provisionsOboles": { "coaster": 4, "round_ship": 15 }
+        "provisionsOboles": { "coaster": 4, "round_ship": 15, "galley": 7 },
+        "lossRiskBps": 12,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["kalliste", "halos"],
         "hours": 6,
-        "provisionsOboles": { "coaster": 6, "round_ship": 22 }
+        "provisionsOboles": { "coaster": 6, "round_ship": 22, "galley": 10 },
+        "lossRiskBps": 18,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["elaia", "ampelos"],
         "hours": 6,
-        "provisionsOboles": { "coaster": 6, "round_ship": 22 }
+        "provisionsOboles": { "coaster": 6, "round_ship": 22, "galley": 10 },
+        "lossRiskBps": 18,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["elaia", "halos"],
         "hours": 8,
-        "provisionsOboles": { "coaster": 8, "round_ship": 29 }
+        "provisionsOboles": { "coaster": 8, "round_ship": 29, "galley": 14 },
+        "lossRiskBps": 24,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["ampelos", "halos"],
         "hours": 5,
-        "provisionsOboles": { "coaster": 5, "round_ship": 18 }
+        "provisionsOboles": { "coaster": 5, "round_ship": 18, "galley": 9 },
+        "lossRiskBps": 15,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["delphis", "elaia"],
         "hours": 4,
-        "provisionsOboles": { "coaster": 4, "round_ship": 15 }
+        "provisionsOboles": { "coaster": 4, "round_ship": 15, "galley": 7 },
+        "lossRiskBps": 12,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["delphis", "dikaia"],
         "hours": 4,
-        "provisionsOboles": { "coaster": 4, "round_ship": 15 }
+        "provisionsOboles": { "coaster": 4, "round_ship": 15, "galley": 7 },
+        "lossRiskBps": 12,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["dikaia", "kalliste"],
         "hours": 3,
-        "provisionsOboles": { "coaster": 3, "round_ship": 11 }
+        "provisionsOboles": { "coaster": 3, "round_ship": 11, "galley": 5 },
+        "lossRiskBps": 9,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["dikaia", "ampelos"],
         "hours": 4,
-        "provisionsOboles": { "coaster": 4, "round_ship": 15 }
+        "provisionsOboles": { "coaster": 4, "round_ship": 15, "galley": 7 },
+        "lossRiskBps": 12,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["emporion", "kalliste"],
         "hours": 3,
-        "provisionsOboles": { "coaster": 3, "round_ship": 11 }
+        "provisionsOboles": { "coaster": 3, "round_ship": 11, "galley": 5 },
+        "lossRiskBps": 9,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["emporion", "elaia"],
         "hours": 4,
-        "provisionsOboles": { "coaster": 4, "round_ship": 15 }
+        "provisionsOboles": { "coaster": 4, "round_ship": 15, "galley": 7 },
+        "lossRiskBps": 12,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["emporion", "halos"],
         "hours": 3,
-        "provisionsOboles": { "coaster": 3, "round_ship": 11 }
+        "provisionsOboles": { "coaster": 3, "round_ship": 11, "galley": 5 },
+        "lossRiskBps": 9,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["emporion", "gamelia"],
         "hours": 4,
-        "provisionsOboles": { "coaster": 4, "round_ship": 15 }
+        "provisionsOboles": { "coaster": 4, "round_ship": 15, "galley": 7 },
+        "lossRiskBps": 12,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["gamelia", "halos"],
         "hours": 3,
-        "provisionsOboles": { "coaster": 3, "round_ship": 11 }
+        "provisionsOboles": { "coaster": 3, "round_ship": 11, "galley": 5 },
+        "lossRiskBps": 9,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["gamelia", "elaia"],
         "hours": 5,
-        "provisionsOboles": { "coaster": 5, "round_ship": 18 }
+        "provisionsOboles": { "coaster": 5, "round_ship": 18, "galley": 9 },
+        "lossRiskBps": 15,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["agrotera", "ampelos"],
         "hours": 3,
-        "provisionsOboles": { "coaster": 3, "round_ship": 11 }
+        "provisionsOboles": { "coaster": 3, "round_ship": 11, "galley": 5 },
+        "lossRiskBps": 9,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["agrotera", "phrourion"],
         "hours": 4,
-        "provisionsOboles": { "coaster": 4, "round_ship": 15 }
+        "provisionsOboles": { "coaster": 4, "round_ship": 15, "galley": 7 },
+        "lossRiskBps": 12,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["phrourion", "ampelos"],
         "hours": 4,
-        "provisionsOboles": { "coaster": 4, "round_ship": 15 }
+        "provisionsOboles": { "coaster": 4, "round_ship": 15, "galley": 7 },
+        "lossRiskBps": 12,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["phrourion", "myrrhine"],
         "hours": 4,
-        "provisionsOboles": { "coaster": 4, "round_ship": 15 }
+        "provisionsOboles": { "coaster": 4, "round_ship": 15, "galley": 7 },
+        "lossRiskBps": 12,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["myrrhine", "kalliste"],
         "hours": 4,
-        "provisionsOboles": { "coaster": 4, "round_ship": 15 }
+        "provisionsOboles": { "coaster": 4, "round_ship": 15, "galley": 7 },
+        "lossRiskBps": 12,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["myrrhine", "chalkeia"],
         "hours": 3,
-        "provisionsOboles": { "coaster": 3, "round_ship": 11 }
+        "provisionsOboles": { "coaster": 3, "round_ship": 11, "galley": 5 },
+        "lossRiskBps": 9,
+        "stormLossRiskBps": 100
       },
       {
         "cities": ["chalkeia", "halos"],
         "hours": 3,
-        "provisionsOboles": { "coaster": 3, "round_ship": 11 }
+        "provisionsOboles": { "coaster": 3, "round_ship": 11, "galley": 5 },
+        "lossRiskBps": 9,
+        "stormLossRiskBps": 100
       }
     ],
     "portDues": {
-      "byClassOboles": { "coaster": 18, "round_ship": 54 },
+      "byClassOboles": { "coaster": 18, "round_ship": 54, "galley": 0 },
       "burnShareBps": 5000,
       "cityCoefficientBps": {
         "kalliste": 10000,

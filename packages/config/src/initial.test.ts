@@ -673,12 +673,13 @@ describe('jeu de valeurs initial', () => {
   });
 
   /** Marins de l'équipage de chaque classe de navire : l'entretien d'un jour est leur salaire (#668). */
-  const CREW: Record<string, number> = { coaster: 3, round_ship: 8 };
+  const CREW: Record<string, number> = { coaster: 3, round_ship: 8, galley: 6 };
 
-  it('deux classes de navires, entretenues au salaire de leur équipage (#251, #668)', () => {
+  it('trois classes de navires, entretenues au salaire de leur équipage (#251, #668, #764)', () => {
     expect(config.ships.classes.map((shipClass) => shipClass.id)).toEqual([
       'coaster',
       'round_ship',
+      'galley',
     ]);
     for (const shipClass of config.ships.classes)
       expect(shipClass.dailyUpkeepOboles).toBe((CREW[shipClass.id] ?? NaN) * wage);
@@ -767,12 +768,25 @@ describe('jeu de valeurs initial', () => {
       );
     for (const city of config.cities)
       expect(config.ships.portDues.cityCoefficientBps[city.id]).toBe(10_000);
-    // Pertes en mer (#730), paramètres neutres : aucune route ne fait rien perdre, même pendant une tempête.
+    // Pertes en mer (#730, #764) : 0,03 % du risque par heure de route (de 0,09 % à 0,27 % la traversée), un point de plus
+    // pendant une tempête de la route.
     for (const route of config.ships.routes)
-      expect([routeLossRiskBps(route), routeStormLossRiskBps(route)]).toEqual([0, 0]);
-    // Galère d'escorte (#740), paramètres neutres : aucune classe sans cargaison ni réduction du risque.
-    for (const shipClass of config.ships.classes)
-      expect([shipClass.capacityUnits > 0, shipLossRiskReductionBps(shipClass)]).toEqual([true, 0]);
+      expect([routeLossRiskBps(route), routeStormLossRiskBps(route)]).toEqual([
+        route.hours * 3,
+        100,
+      ]);
+    // Galère d'escorte (#740, #764) : la seule classe sans cargaison, qui retire six dixièmes du risque d'un convoi.
+    expect(
+      config.ships.classes.map((shipClass) => [
+        shipClass.id,
+        shipClass.capacityUnits > 0,
+        shipLossRiskReductionBps(shipClass),
+      ]),
+    ).toEqual([
+      ['coaster', true, 0],
+      ['round_ship', true, 0],
+      ['galley', false, 6_000],
+    ]);
   });
 
   it('le blé a une demande finale : la première tranche jouable vend du blé aux PNJ (ticket 9)', () => {

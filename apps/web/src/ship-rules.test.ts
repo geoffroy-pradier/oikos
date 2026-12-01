@@ -16,7 +16,7 @@ const initial = () => {
 
 describe('règles du transport lues par le client', () => {
   it('la configuration initiale se lit ; une version sans transport ne propose rien', () => {
-    expect(initial().classes.map((row) => row.id)).toEqual(['coaster', 'round_ship']);
+    expect(initial().classes.map((row) => row.id)).toEqual(['coaster', 'round_ship', 'galley']);
     for (const row of [null, {}, { ships: null }])
       expect(parseShipRules(row)).toMatchObject({ classes: [], routes: [] });
   });
@@ -100,9 +100,9 @@ describe('règles du transport lues par le client', () => {
       portDuesOboles: 18,
       totalOboles: 22,
       durationSeconds: 4 * 3600,
-      // Pertes en mer (#730) : risques nuls dans la configuration initiale.
-      lossRiskBps: 0,
-      stormLossRiskBps: 0,
+      // Pertes en mer (#730, #764) : 0,03 % par heure de route, un point de plus pendant une tempête.
+      lossRiskBps: 12,
+      stormLossRiskBps: 100,
     });
     expect(quoteDeparture(rules, 'round_ship', 'elaia', 'kalliste')?.durationSeconds).toBe(19_200);
     const priced = {
@@ -120,7 +120,7 @@ describe('règles du transport lues par le client', () => {
       portDuesOboles: 13,
       totalOboles: 20,
     });
-    expect(quoteDeparture(priced, 'galley', 'kalliste', 'elaia')).toBeNull();
+    expect(quoteDeparture(priced, 'trireme', 'kalliste', 'elaia')).toBeNull();
     expect(quoteDeparture(priced, 'coaster', 'kalliste', 'kalliste')).toBeNull();
   });
 

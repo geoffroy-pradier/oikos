@@ -128,7 +128,7 @@ describe('départ d’un navire', () => {
     const risky = (route: ShipRules['routes'][number]) =>
       route.cities.includes('elaia') && route.cities.includes('kalliste')
         ? { ...route, lossRiskBps: 250, stormLossRiskBps: 1_000 }
-        : route;
+        : { ...route, lossRiskBps: 0, stormLossRiskBps: 0 };
     await mount({ ...RULES, routes: RULES.routes.map(risky) });
     fireEvent.click(screen.getByLabelText(/Elaia/));
     expect(screen.getByText(/^Risque de perdre la cargaison en mer\s: 2,5\s?%\./)).toBeTruthy();

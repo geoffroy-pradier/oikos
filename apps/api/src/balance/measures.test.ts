@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { config, recipeOf } from './city';
 import {
   basketDriftBps,
+  excusedByLoss,
   giniSpan,
   laborCost,
   median,
@@ -58,6 +59,25 @@ describe('templeNet', () => {
     // Le robinet est net du principal remboursé ; seul le monde compte, jamais une cité.
     expect(net).toEqual({ faucet: 6_000, interest: 200 });
     expect(templeNet([])).toEqual({ faucet: 0, interest: 0 });
+  });
+});
+
+describe('excusedByLoss', () => {
+  const losses = [{ slug: 'halos', day: 12 }];
+
+  it('excuse la cité privée d’une livraison le jour prévu et les cinq suivants, pas avant ni après', () => {
+    expect([11, 12, 13, 17, 18].map((day) => excusedByLoss(losses, 'halos', day))).toEqual([
+      false,
+      true,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('n’excuse aucune autre cité, ni aucun jour sans perte', () => {
+    expect(excusedByLoss(losses, 'elaia', 12)).toBe(false);
+    expect(excusedByLoss([], 'halos', 12)).toBe(false);
   });
 });
 

@@ -342,6 +342,20 @@ const twelveConfig = {
   })),
 };
 
+/**
+ * Cités qu'une ligne d'armateurs relie à `slug`, ses deux bouts et son escale (#764) : celles qu'une cargaison perdue au
+ * départ de `slug` laisse manquer, ses armateurs se disputant ce que `slug` leur vend.
+ */
+export const linkedCities = (carriers: readonly CarrierSpec[], slug: Slug) => [
+  ...new Set(
+    carriers.flatMap((spec) =>
+      spec.home === slug || spec.source === slug
+        ? [spec.home, spec.source, ...(spec.via ? [spec.via] : [])].filter((each) => each !== slug)
+        : [],
+    ),
+  ),
+];
+
 /** Filière de secours qu'aucune maison scriptée ne tient dans sa cité : sa maison PNJ la tient jusqu'au bout (#717). */
 export interface NpcHeld {
   slug: Slug;

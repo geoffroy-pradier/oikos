@@ -543,7 +543,8 @@ Pertes en mer, dans la phase 3 (#730) :
   Décision : un voyage peut perdre sa cargaison, jamais son navire, qui arrive à vide.
 - Chaque route porte un risque de perte (`lossRiskBps`) et sa majoration pendant une tempête de la route (`stormLossRiskBps`, 7.4), en points de base, de 0 à 10 000.
   Ce sont des règles publiques (vue `ship_rules`) ; une version publiée avant les pertes se lit avec des risques nuls.
-  Configuration initiale : risques nuls (paramètres neutres), aucun voyage ne perd rien.
+  Décision (paramètres neutres) : la configuration initiale avait des risques nuls, et aucun voyage ne perdait rien.
+  Depuis #764, elle porte 0,03 % de risque par heure de route (de 0,09 % à 0,27 % la traversée) et un point de plus pendant une tempête de la route (5.5, « Calibrage de la phase 3 »).
 - Le risque d'un voyage est celui de sa route, plus la majoration si une tempête de la route est en cours au départ, borné à 10 000 (`voyageLossRiskBps`, `packages/sim`).
   `voyage.depart` le fixe avec la tempête qui allonge le trajet, l'écrit avec le voyage (`loss_risk_bps`), où il ne change plus, et `VoyageDeparted` le porte (`lossRiskBps`, absent des départs antérieurs).
   Il n'est pas un coût : un risque changé entre la feuille de départ et l'envoi n'est pas refusé.
@@ -581,7 +582,8 @@ Galère d'escorte et escorte, dans la phase 3 (#740) :
   C'est la galère d'escorte, qui part sur lest ou escorte les navires de sa maison.
 - Une classe peut porter une réduction du risque de perte (`lossRiskReductionBps`), en points de base du risque, de 0 à 10 000 ; absente, elle est nulle.
   C'est une règle publique (vue `ship_rules`) ; une version publiée avant l'escorte se lit sans réduction.
-  Décision (paramètres neutres) : la configuration initiale n'a pas de classe de galère ; « P62 » l'y ajoutera.
+  Décision (paramètres neutres) : la configuration initiale n'avait pas de classe de galère.
+  Depuis #764, elle a la galère d'escorte : sans cargaison, 3 600 oboles à l'achat, 36 par jour d'entretien (six marins), des provisions de sa classe sur chaque route, et six dixièmes du risque retirés à son convoi (5.5, « Calibrage de la phase 3 »).
 - Le risque d'un voyage escorté est celui de 4.6 (route, tempête, borne à 10 000), réduit de la meilleure réduction du convoi : ⌈risque × (10 000 − réduction) ÷ 10 000⌉ (`voyageLossRiskBps`, `convoyLossRiskReductionBps`, `packages/sim`).
   Décision : la réduction est une part du risque, comme l'ampleur d'une tempête ou d'un vent favorable est une part de la durée, et non des points retirés au risque.
   Décision : seule la meilleure galère compte, les autres ne s'ajoutent pas ; un risque non nul le reste, arrondi au point supérieur, tant que la réduction n'est pas de 10 000.

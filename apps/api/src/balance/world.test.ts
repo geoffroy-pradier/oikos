@@ -1,7 +1,7 @@
 import { cityStartingRecipeId, shipRoute } from '@oikos/config';
 import { describe, expect, it } from 'vitest';
 import { config, recipeOf } from './city';
-import { SCENARIOS } from './world';
+import { linkedCities, SCENARIOS } from './world';
 
 /*
  * Scénarios du banc (#712) : chaque cité a ses maisons, que la configuration admet, et reçoit chaque bien du panier
@@ -131,3 +131,17 @@ describe.each(Object.values(SCENARIOS))(
     });
   },
 );
+
+describe('cités liées par une ligne d’armateurs (#764)', () => {
+  it('sont les bouts et l’escale des lignes qui touchent la cité, sans elle-même ni doublon', () => {
+    const { carriers } = SCENARIOS.twelve;
+    // Phrourion ravitaille Myrrhine, Agrotera et, par l'escale de Myrrhine, Chalkeia.
+    expect(linkedCities(carriers, 'phrourion').sort()).toEqual([
+      'agrotera',
+      'chalkeia',
+      'myrrhine',
+    ]);
+    // Une cité qu'aucune ligne ne touche n'en lie aucune.
+    expect(linkedCities(carriers, 'inconnue')).toEqual([]);
+  });
+});
