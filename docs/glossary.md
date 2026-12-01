@@ -25,7 +25,7 @@ Tous les agents utilisent ces termes, dans le code (en anglais : `house`, `city`
 | Coffre (vault) | Compte du grand livre d'une banque, ouvert par la base à sa fondation, jamais débiteur : la masse monétaire le compte, et la fortune de la maison de la banque aussi (`vault`) |
 | Dépôt (deposit) | Créance d'une maison sur une banque qui n'est pas la sienne, tenue en table et grossie chaque jour de son intérêt ; ce n'est pas de la monnaie (`deposit`) |
 | Ruée (bank run) | Retraits des déposants jusqu'au coffre vide : un retrait que le coffre ne couvre pas est refusé (`VAULT_SHORT`) |
-| Dérobade (evasion) | Liturgie non accomplie à son échéance : prélevée d'office sur la trésorerie, puis le séquestre (#1029), sans dette, avec une perte de Timè (`liturgy_evaded`) |
+| Dérobade (evasion) | Liturgie non accomplie à son échéance : prélevée d'office sur la trésorerie, puis le séquestre, les dépôts et le capital de sa banque (#1029), sans dette, avec une perte de Timè (`liturgy_evaded`) |
 | Olympiade | Cycle de 16 semaines réelles, conclu par les Jeux |
 | Âge | Un monde de jeu (un serveur) |
 | Olympe (Olympus) | Le back-office : l'outil des administrateurs, distinct du client joueur |

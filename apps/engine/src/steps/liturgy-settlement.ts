@@ -83,7 +83,7 @@ export const liturgyEvasion: CloseStep = {
  */
 export const liturgyLevy: CloseStep = {
   name: 'liturgyLevy',
-  async run({ trx, worldId, gameDay, closeAt, at }) {
+  async run({ trx, worldId, gameDay, closeAt, config, at }) {
     const summary = { levied: 0, leviedOboles: 0, partial: 0, drawnOboles: 0 };
     await sql`select pg_advisory_xact_lock(hashtextextended(${`market:${worldId}`}, 0))`.execute(
       trx,
@@ -120,10 +120,12 @@ export const liturgyLevy: CloseStep = {
       const houseId = account.house_id ?? '';
       at?.(`house ${houseId}`);
       const drawn = await drawLiquidReserves(trx, {
+        worldId,
         houseId,
         shortfall: (owed.get(houseId) ?? 0n) - BigInt(account.balance),
+        config,
       });
-      const added = drawn.escrow;
+      const added = drawn.escrow + drawn.banks;
       balances.set(houseId, BigInt(account.balance) + added);
       summary.drawnOboles += Number(added);
     }

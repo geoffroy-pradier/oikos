@@ -167,11 +167,13 @@ Décision (#720, ambiguïté de « s'y dérober », et pour que le puits tienne 
 La clôture dont l'instant atteint l'échéance, ou la suivante si elle a manqué, prend sur la trésorerie de la maison le dû entier, ou tout ce qu'elle a s'il ne le couvre pas (`levyLiturgies`) ; le reste est abandonné, sans dette, avec la même perte.
 Décision (#1029, esquive) : le prélèvement d'office prend sur la même assiette que le dû, la fortune liquide.
 Si la trésorerie ne couvre pas les dus de la maison, la clôture y ramène d'abord, jusqu'à couvrir le manque, ce que la maison pourrait y ramener elle-même (`drawLiquidReserves`) :
-le séquestre de ses ordres d'achat ouverts, les plus récents d'abord, chacun annulé en entier comme par `market.cancelOrder` (`OrderCancelled`).
-Chaque mouvement a sa propre écriture (`market.escrow_release`), qui nomme sa cause (`liturgy.levy`).
+le séquestre de ses ordres d'achat ouverts, les plus récents d'abord, chacun annulé en entier comme par `market.cancelOrder` (`OrderCancelled`) ;
+puis ses dépôts, banque par banque, chacun dans la limite de ce que le coffre contient, comme par `bank.withdraw` (`BankWithdrawn`) ;
+puis, avec une section `banks`, le capital de sa banque au-dessus de la réserve exigée, comme par `bank.moveCapital` (`BankCapitalMoved`), au plus le coffre au-delà des dépôts qu'elle doit, ce que l'assiette du dû compte : le prélèvement ne prend jamais la couverture des déposants.
+Chaque mouvement a sa propre écriture (`market.escrow_release`, `bank.withdraw`, `bank.capital_out`), qui nomme sa cause (`liturgy.levy`).
 Raison : un dû compté sur le séquestre, les dépôts et le coffre mais prélevé sur la seule trésorerie se laissait éluder sans rien payer, en laissant sa monnaie en ordres ouverts ou en banque le temps de l'échéance ; ce qui reste de l'esquive coûte désormais de la monnaie.
 La perte de Timè d'une dérobade ne change pas : elle frappe le refus, le prélèvement reprend la monnaie.
-Ce qui reste hors d'atteinte : les dépôts en banque et le capital d'une banque, que la partie suivante de #1029 traite, et la monnaie dépensée.
+Ce qui reste hors d'atteinte : la réserve exigée d'une banque (le capital minimal, et la part des dépôts si elle dépasse leur total), le capital d'une banque quand la configuration n'a pas de section `banks` (son propriétaire ne pourrait pas le retirer), un dépôt dont le coffre est vide, et la monnaie dépensée.
 Décision (#1029) : les stocks, navires et biens n'entrent ni dans le dû ni dans le prélèvement.
 Acheter du stock pour échapper au prélèvement, c'est payer un vendeur, qui reste à portée de ses propres liturgies s'il est riche, puis revendre avec l'écart de prix et la taxe de marché à chaque fois.
 Plusieurs liturgies échues d'une maison se prélèvent dans l'ordre de leurs échéances.

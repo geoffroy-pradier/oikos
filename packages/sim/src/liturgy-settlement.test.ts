@@ -1,6 +1,12 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { levyLiturgies, liturgyGain, maxSplendor, ordersToRelease } from './liturgy-settlement';
+import {
+  drawInOrder,
+  levyLiturgies,
+  liturgyGain,
+  maxSplendor,
+  ordersToRelease,
+} from './liturgy-settlement';
 
 const MAX = BigInt(Number.MAX_SAFE_INTEGER);
 const due = fc.bigInt({ min: 1n, max: MAX });
@@ -120,6 +126,8 @@ describe('prélèvement d’office (#720)', () => {
 });
 
 describe('réserves tirées par un prélèvement d’office non couvert (#1029)', () => {
+  const oboles = fc.bigInt({ min: -1_000n, max: 1_000_000n });
+
   it('exemples : les ordres les plus récents d’abord, en entier, jusqu’à couvrir le manque', () => {
     const orders = [
       { id: 'c', escrow: 300n },
@@ -148,6 +156,39 @@ describe('réserves tirées par un prélèvement d’office non couvert (#1029)'
           expect(released).toEqual(orders.slice(0, released.length));
           if (released.length < orders.length) expect(sum(released) >= shortfall).toBe(true);
           if (released.length > 0) expect(sum(released.slice(0, -1)) < shortfall).toBe(true);
+        },
+      ),
+    );
+  });
+
+  it('exemples : chaque réserve jusqu’à ce qu’elle a, dans l’ordre, la suivante seulement au besoin', () => {
+    expect(drawInOrder(500n, [300n, 400n, 100n])).toEqual([300n, 200n, 0n]);
+    expect(drawInOrder(2_000n, [300n, 400n, 100n])).toEqual([300n, 400n, 100n]);
+    expect(drawInOrder(0n, [300n])).toEqual([0n]);
+    expect(drawInOrder(-7n, [300n])).toEqual([0n]);
+    expect(drawInOrder(50n, [-20n, 0n, 70n])).toEqual([0n, 0n, 50n]);
+    expect(drawInOrder(50n, [])).toEqual([]);
+  });
+
+  it('propriété : conservation, ce qui est tiré est le manque ou tout, sans réserve négative ni dépassement', () => {
+    fc.assert(
+      fc.property(
+        fc.bigInt({ min: -10n, max: 3_000_000n }),
+        fc.array(oboles, { maxLength: 6 }),
+        (shortfall, reserves) => {
+          const drawn = drawInOrder(shortfall, reserves);
+          expect(drawn).toHaveLength(reserves.length);
+          const positive = reserves.map((reserve) => (reserve > 0n ? reserve : 0n));
+          const total = drawn.reduce((sum, taken) => sum + taken, 0n);
+          const all = positive.reduce((sum, reserve) => sum + reserve, 0n);
+          const wanted = shortfall > 0n ? shortfall : 0n;
+          expect(total).toBe(wanted < all ? wanted : all);
+          drawn.forEach((taken, index) => {
+            expect(taken >= 0n && taken <= (positive[index] ?? 0n)).toBe(true);
+            // Une réserve n'est entamée que si les précédentes sont vidées.
+            if (taken > 0n)
+              drawn.slice(0, index).forEach((before, j) => expect(before).toBe(positive[j]));
+          });
         },
       ),
     );
