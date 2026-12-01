@@ -46,6 +46,7 @@ import {
   leagueLeftSchema,
   leagueTreasurySharedSchema,
 } from './league';
+import { gamesConcludedSchema } from './games';
 import { liturgyAssignedSchema, liturgyLeviedSchema, liturgyPerformedSchema } from './liturgy';
 import { merchantCounterOfferEventSchema, merchantTradeEventSchema } from './merchant';
 import { nemesisAvertedSchema, nemesisStruckSchema, omenReceivedSchema } from './nemesis';
@@ -232,6 +233,7 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   liturgyAssignedSchema,
   liturgyPerformedSchema,
   liturgyLeviedSchema,
+  gamesConcludedSchema,
   omenReceivedSchema,
   nemesisStruckSchema,
   nemesisAvertedSchema,

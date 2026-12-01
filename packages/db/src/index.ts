@@ -688,6 +688,35 @@ export interface GameDatabase {
     game_day: ColumnType<number, number, never>;
     created_at: ColumnType<Date, never, never>;
   };
+  /**
+   * Palmarès des Jeux de l'Olympiade (6.6, #748) : un rang d'une épreuve, écrit par la clôture qui conclut l'Olympiade
+   * (jours `first_day` à `last_day`), avec sa récompense et son écriture `games.reward` ; immuable.
+   */
+  'game.games_results': {
+    id: ColumnType<string, never, never>;
+    world_id: ColumnType<string, string, never>;
+    olympiad: ColumnType<number, number, never>;
+    first_day: ColumnType<number, number, never>;
+    last_day: ColumnType<number, number, never>;
+    concluded_day: ColumnType<number, number, never>;
+    event: ColumnType<string, string, never>;
+    rank: ColumnType<number, number, never>;
+    /** La maison classée, ou la cité pour la plus grande dépense de fêtes. */
+    house_id: ColumnType<string | null, string | null, never>;
+    city_id: ColumnType<string | null, string | null, never>;
+    score: ColumnType<string, string, never>;
+    reward: ColumnType<string, string, never>;
+    ledger_entry_id: ColumnType<string | null, string | null, never>;
+    created_at: ColumnType<Date, never, never>;
+  };
+  /** Titre permanent gagné par un rang du palmarès (#748) : il ne s'achète pas, ne se perd pas et ne change pas. */
+  'game.titles': {
+    id: ColumnType<string, never, never>;
+    world_id: ColumnType<string, string, never>;
+    result_id: ColumnType<string, string, never>;
+    title: ColumnType<string, string, never>;
+    created_at: ColumnType<Date, never, never>;
+  };
   /** Chronique d'une cité à une clôture (#271) : écrite une fois par le moteur, jamais modifiée. */
   'game.chronicle_articles': {
     id: ColumnType<string, never, never>;
