@@ -24,9 +24,12 @@ const FREE_TRANSPORT = {
     ...TEST_CONFIG.config,
     ships: {
       ...ships,
+      // Sans pertes en mer non plus (#764) : le risque des routes est celui de `voyage-loss-risk.integration.test.ts`.
       routes: ships.routes.map((route) => ({
         ...route,
         provisionsOboles: free(route.provisionsOboles),
+        lossRiskBps: 0,
+        stormLossRiskBps: 0,
       })),
       portDues: { ...ships.portDues, byClassOboles: free(ships.portDues.byClassOboles) },
     },

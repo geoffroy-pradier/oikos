@@ -9,10 +9,14 @@ import {
   PUBLIC_SINKS,
   publish,
   recipeMargins,
+  excusedByLoss,
+  LOSS_GRACE_COVERAGE_BPS,
   sinkShares,
   templeNet,
 } from './balance/measures';
 import {
+  CARRIERS,
+  linkedCities,
   NPC_HELD,
   SCENARIO,
   SCENARIOS,
@@ -55,6 +59,8 @@ it(
       politics,
       liturgies,
       finance,
+      sea,
+      lostAt,
       days,
       measured,
       ledger,
@@ -268,6 +274,14 @@ it(
       where world_id = ${world.worldId} and status = 'repaid'`.execute(world.db);
     expect(Number(repaid.rows[0]?.n), 'prêts remboursés à leur échéance').toBeGreaterThan(0);
     expect(shares['sink_temple_interest'] ?? 0, 'part de sink_temple_interest').toBeGreaterThan(0);
+    // Mer (#764, 4.6) : à douze cités, les voyages chargés ont couru les risques des routes de la configuration, de quoi
+    // perdre au moins une cargaison en moyenne ; les tirages viennent des identifiants des voyages, que le banc ne fixe pas,
+    // si bien qu'il rapporte les pertes réelles sans en exiger.
+    if (SCENARIO === SCENARIOS.twelve)
+      expect(
+        sea.expectedLost,
+        'voyages que les risques font attendre perdus',
+      ).toBeGreaterThanOrEqual(1);
 
     // Armateurs (#1026, 4.6), sans dotation de banc : trésorerie de chacun à la fin de chaque jour, variation sur les
     // dix derniers jours mesurés.
@@ -314,6 +328,7 @@ it(
       finance: {
         ...finance,
         banks: finance.banks.length,
+        sea,
         temple: templeNet(days),
         policyRateBps: worldConfig.templeTreasury?.policyRateBps,
       },
@@ -369,10 +384,14 @@ it(
       expect(worldMargins[recipe.id], `marge de ${recipe.id}`).toBeLessThanOrEqual(primary * 2);
     }
 
+    // Cités qu'une cargaison perdue en mer laisse manquer : celle d'arrivée et celles que sa cité de départ approvisionne.
+    const excused = lostAt.flatMap(({ from, slug, day }) =>
+      [slug, ...linkedCities(CARRIERS, from)].map((each) => ({ slug: each, day })),
+    );
     // Bornes de #283 (5.5), écrites à la main, dans chaque cité, celles de la cité prototype (#78) : le coût du panier
     // des dix derniers jours mesurés est de 0 à 2 % au-dessus de celui des dix premiers, chaque bien du panier s'y
-    // échangeant ; les besoins vitaux de chaque classe sont couverts à 98 % au moins chaque jour mesuré ; la
-    // population ne baisse pas.
+    // échangeant ; les besoins vitaux de chaque classe sont couverts à 98 % au moins chaque jour mesuré, sauf, à 90 %
+    // au moins, les jours qu'une cargaison perdue en mer excuse (#764, `excusedByLoss`) ; la population ne baisse pas.
     for (const slug of SLUGS) {
       expect(drift[slug], `${slug} : coût du panier`).not.toBeNull();
       expect(drift[slug], `${slug} : coût du panier`).toBeGreaterThanOrEqual(0);
@@ -382,11 +401,12 @@ it(
           Object.keys(day.coverage[slug] ?? {}),
           `${slug} : couverture mesurée, jour ${day.day}`,
         ).not.toHaveLength(0);
+        const floor = excusedByLoss(excused, slug, day.day) ? LOSS_GRACE_COVERAGE_BPS : 9_800;
         for (const [classId, coverage] of Object.entries(day.coverage[slug] ?? {}))
           expect(
             coverage,
             `${slug} : couverture de ${classId}, jour ${day.day}`,
-          ).toBeGreaterThanOrEqual(9_800);
+          ).toBeGreaterThanOrEqual(floor);
       }
       expect(days.at(-1)?.population[slug], `${slug} : population`).toBeGreaterThanOrEqual(
         days[0]?.population[slug] ?? Infinity,

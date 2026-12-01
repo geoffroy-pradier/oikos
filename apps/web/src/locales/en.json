@@ -887,7 +887,8 @@
   },
   "shipClasses": {
     "coaster": "Coaster",
-    "round_ship": "Round ship"
+    "round_ship": "Round ship",
+    "galley": "Escort galley"
   },
   "ship": {
     "back": "← Map of the archipelago",

@@ -311,3 +311,54 @@ export async function templeBalance(city: City) {
     from game.loans where world_id = ${city.worldId} and lender = 'temple'`.execute(city.db);
   return { lent: Number(rows[0]?.lent ?? 0), interest: Number(rows[0]?.interest ?? 0) };
 }
+
+/** Voyages perdus en mer, prêts maritimes et escortes d'un monde, d'après les tables (#764). */
+export async function seaBalance(city: City) {
+  const { rows } = await sql<
+    Record<'lost' | 'expectedLost' | 'bottomry' | 'cancelled' | 'writtenOff' | 'escorts', string>
+  >`select
+      (select count(distinct voyage_id) from game.stock_ledger
+        where world_id = ${city.worldId} and to_system = 'lost_at_sea') as lost,
+      (select coalesce(sum(v.loss_risk_bps), 0) / 10000.0 from game.voyages v
+        where v.world_id = ${city.worldId} and exists
+          (select 1 from game.voyage_cargo c where c.voyage_id = v.id)) as "expectedLost",
+      (select count(*) from game.loans where world_id = ${city.worldId} and voyage_id is not null) as bottomry,
+      (select count(*) from game.loan_cancellations where world_id = ${city.worldId}) as cancelled,
+      (select coalesce(sum(written_off), 0) from game.loans
+        where world_id = ${city.worldId} and voyage_id is not null) as "writtenOff",
+      (select count(*) from game.voyages
+        where world_id = ${city.worldId} and escorted_voyage_id is not null) as escorts`.execute(
+    city.db,
+  );
+  const row = rows[0];
+  return {
+    lost: Number(row?.lost ?? 0),
+    /** Voyages que les risques des voyages chargés font attendre perdus : l'exposition, que le tirage réalise ou non. */
+    expectedLost: Number(row?.expectedLost ?? 0),
+    bottomry: Number(row?.bottomry ?? 0),
+    cancelled: Number(row?.cancelled ?? 0),
+    writtenOff: Number(row?.writtenOff ?? 0),
+    escorts: Number(row?.escorts ?? 0),
+  };
+}
+
+/**
+ * Voyages dont la cargaison s'est perdue en mer : cité de départ et cité d'arrivée (identifiants de la configuration), et
+ * jour du banc de l'arrivée prévue (#764). Le banc n'exige pas la couverture des cités qu'une perte prive d'une
+ * livraison ces jours-là (`excusedByLoss`).
+ */
+export async function lostArrivals(city: City) {
+  const { rows } = await sql<{
+    from_slug: string;
+    to_slug: string;
+    arrives_at: Date;
+  }>`select f.slug as from_slug, c.slug as to_slug, v.arrives_at
+    from game.voyages v join game.cities c on c.id = v.to_city_id join game.cities f on f.id = v.from_city_id
+    where v.world_id = ${city.worldId} and v.id in
+      (select voyage_id from game.stock_ledger where to_system = 'lost_at_sea')`.execute(city.db);
+  return rows.map((row) => ({
+    from: row.from_slug,
+    slug: row.to_slug,
+    day: gameDayAt(row.arrives_at, config.clock) - city.firstDay,
+  }));
+}

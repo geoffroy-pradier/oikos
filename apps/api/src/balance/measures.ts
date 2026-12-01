@@ -423,6 +423,25 @@ export function templeNet(days: readonly DayMeasure[]) {
   return { faucet: sum('faucet_temple_loans'), interest: 0 - sum('sink_temple_interest') };
 }
 
+/** Jours de grâce de la couverture d'une cité qu'une cargaison perdue en mer a privée de sa livraison (#764). */
+export const LOSS_GRACE_DAYS = 5;
+/** Plancher de couverture, en points de base, les jours de grâce : une perte en mer fait manquer une livraison, pas la cité. */
+export const LOSS_GRACE_COVERAGE_BPS = 9_000;
+/**
+ * Vrai si la couverture de la cité `slug` le jour `day` du banc est dans la grâce d'une perte en mer (#764, 5.5) : une
+ * cargaison perdue en mer, arrivée prévue ce jour-là ou l'un des `LOSS_GRACE_DAYS` précédents, n'est pas une pénurie que
+ * le calibrage des armateurs doive éviter : la livraison manque d'abord à sa cité, puis, les armateurs d'une même cité de
+ * départ se disputant ses biens, aux cités que cette cité de départ approvisionne (à Chalkeia, le relais de Myrrhine, deux
+ * à quatre jours après) ; les tirages des pertes viennent des identifiants des voyages, que le banc ne
+ * fixe pas, si bien que la borne de 98 % ne pourrait sans cela tenir à chaque exécution.
+ */
+export const excusedByLoss = (
+  losses: readonly { slug: string; day: number }[],
+  slug: string,
+  day: number,
+) =>
+  losses.some((loss) => loss.slug === slug && day >= loss.day && day <= loss.day + LOSS_GRACE_DAYS);
+
 /**
  * Gini des fortunes au premier et au dernier jour mesurés (#718), par cité et pour le monde ; null sans maison ou
  * sans jour. Le banc le rapporte sans le borner.

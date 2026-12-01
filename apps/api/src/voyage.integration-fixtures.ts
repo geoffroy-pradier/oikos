@@ -43,8 +43,24 @@ export const pricedConfig =
   });
 
 /**
+ * La configuration sans pertes en mer ni galère d'escorte, comme avant #764 : chaque test de voyage pose les siens
+ * (risques des routes, classes d'escorte), sur des routes et des classes qu'il connaît.
+ */
+export const neutralSea = (config: GameConfig): GameConfig => ({
+  ...config,
+  ships: {
+    ...config.ships,
+    classes: config.ships.classes.filter((shipClass) => shipClass.id !== 'galley'),
+    routes: config.ships.routes.map(
+      ({ lossRiskBps: _calm, stormLossRiskBps: _storm, ...route }) => route,
+    ),
+  },
+});
+
+/**
  * L'API servie par la configuration de test au transport gratuit (provisions et droit de port nuls, comme avant #668 :
- * un test règle ses tarifs par `pricedConfig`), modifiée par `change`, sur la connexion `connection` (le service).
+ * un test règle ses tarifs par `pricedConfig`) et sans pertes en mer (`neutralSea`), modifiée par `change`, sur la
+ * connexion `connection` (le service).
  */
 export const appWithConfig = (
   change: (config: GameConfig) => GameConfig = (config) => config,
@@ -57,7 +73,7 @@ export const appWithConfig = (
     rateLimiter: unlimited,
     loadConfig: async () => ({
       ...TEST_CONFIG,
-      config: change(pricedConfig(0)(TEST_CONFIG.config)),
+      config: change(neutralSea(pricedConfig(0)(TEST_CONFIG.config))),
     }),
   });
 export type App = ReturnType<typeof appWithConfig>;

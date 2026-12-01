@@ -41,7 +41,15 @@ import {
   newLiturgies,
   openHidden,
 } from './liturgy';
-import { FINANCE_FROM, financeMorning, foundBanks, newFinance, templeBalance } from './finance';
+import {
+  FINANCE_FROM,
+  financeMorning,
+  foundBanks,
+  lostArrivals,
+  newFinance,
+  seaBalance,
+  templeBalance,
+} from './finance';
 import { planEvents } from './events';
 import { newNpcBench, npcAfterClose, npcAfterTick } from './npc';
 import { measureDay, netInputs, npcDailyDemand, type DayMeasure } from './measures';
@@ -159,7 +167,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
   // Liturgies (#721) : ce que les maisons ont payé, accomplies ou prélevées d'office, et celles que la stratégie a déjà vues.
   const liturgies = newLiturgies();
   const seenLiturgies = new Set<string>();
-  // Finance (#764) : prêts du temple, banques, dépôts et prêts gagés des maisons scriptées ; leur rang parmi toutes les maisons du banc.
+  // Finance (#764) : prêts du temple, banques, dépôts et prêts gagés ; les maisons qui ont déjà déposé ; leur rang parmi toutes les maisons du banc désigne leurs rôles de finance.
   const finance = newFinance();
   const deposited = new Set<string>();
   const rankOf = new Map(residents.map(({ house }, rank) => [house.houseId, rank]));
@@ -300,6 +308,8 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
 
   // Robinets, puits et trésors des cités rapprochés des flux comptés ; puis la masse en circulation.
   const temple = await templeBalance(world);
+  const sea = await seaBalance(world);
+  const lostAt = await lostArrivals(world);
   const ledger = await reconcile(
     world,
     houses.length,
@@ -345,6 +355,8 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     politics,
     liturgies,
     finance,
+    sea,
+    lostAt,
     days,
     /** Net de chaque robinet et de chaque puits du monde, mise en route comprise. */
     measured,

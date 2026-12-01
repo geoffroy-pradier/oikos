@@ -887,7 +887,8 @@
   },
   "shipClasses": {
     "coaster": "Caboteur",
-    "round_ship": "Navire rond"
+    "round_ship": "Navire rond",
+    "galley": "Galère d'escorte"
   },
   "ship": {
     "back": "← Carte de l'archipel",

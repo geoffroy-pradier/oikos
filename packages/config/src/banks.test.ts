@@ -23,7 +23,8 @@ describe('les banques de joueurs (5.4, #726)', () => {
       minCapitalOboles: 10_000,
       reserveRatioBps: 2_000,
       depositRateBps: { min: 100, max: 1_000 },
-      loanRateBps: { min: 500, max: 3_000 },
+      // Le taux de prêt le plus haut est celui d'un prêt maritime d'un jour : 0,33 % de prime pour un risque de perte de 0,09 à 0,27 %.
+      loanRateBps: { min: 500, max: 12_000 },
     });
   });
 
