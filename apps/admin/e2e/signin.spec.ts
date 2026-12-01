@@ -26,7 +26,7 @@ test('demande de lien refusée : l’échec de connexion dit pourquoi', async ({
   expect(failure).toContain(`Connexion de ${email} en échec : l'écran affiche « ${shown} »`);
   expect(failure).toContain('Supabase Auth a répondu HTTP 429');
   expect(failure).toContain('over_request_rate_limit');
-  await expect(page.getByRole('alert')).toHaveText(shown);
+  await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveText(shown);
   await expect(page.getByRole('status').filter({ hasText: email })).toHaveCount(0);
 });
 
