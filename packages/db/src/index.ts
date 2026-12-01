@@ -671,6 +671,20 @@ export interface GameDatabase {
     ledger_entry_id: ColumnType<string | null, string | null | undefined, never>;
     created_at: ColumnType<Date, never, never>;
   };
+  /**
+   * Mémoire des marchands PNJ (#745), en ajout seul : au plus un fait par maison et par offre, un marché conclu par
+   * contre-offre ou une négociation abandonnée (escale finie sans accord), sous le marchand de l'offre.
+   */
+  'game.merchant_memories': {
+    id: ColumnType<string, never, never>;
+    world_id: ColumnType<string, string, never>;
+    house_id: ColumnType<string, string, never>;
+    model: ColumnType<string, string, never>;
+    offer_id: ColumnType<string, string, never>;
+    fact: ColumnType<'deal' | 'abandoned', 'deal' | 'abandoned', never>;
+    game_day: ColumnType<number, number, never>;
+    created_at: ColumnType<Date, never, never>;
+  };
   /** Chronique d'une cité à une clôture (#271) : écrite une fois par le moteur, jamais modifiée. */
   'game.chronicle_articles': {
     id: ColumnType<string, never, never>;
