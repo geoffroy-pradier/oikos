@@ -40,7 +40,8 @@ select is(
   (select string_agg(table_name || '.' || column_name, ' ' order by table_name collate "C", column_name collate "C")
    from information_schema.column_privileges
    where grantee = 'oikos_service' and table_schema in ('game', 'config', 'telemetry', 'admin') and privilege_type = 'UPDATE'),
-  'accounts.balance api_refusals.count bank_deposits.balance bank_loan_offers.status banks.deposit_rate_bps banks.loan_rate_bps candidacies.withdrawn_at citizenships.since citizenships.status '
+  'accounts.balance api_refusals.count bank_deposits.balance bank_loan_offers.status banks.deposit_rate_bps banks.loan_rate_bps '
+    || 'birth_declarations.birth_month birth_declarations.birth_year birth_declarations.corrected_by candidacies.withdrawn_at citizenships.since citizenships.status '
     || 'conflicts.ended_at conflicts.ended_day conflicts.outcome conflicts.peace_decree_id decrees.applied_at decrees.electorate decrees.settled_day decrees.status decrees.tallied_at '
     || 'decrees.votes_against decrees.votes_for elections.tallied_at favor.charis '
     || 'graces_used.consumed_at graces_used.saved_seconds graces_used.site_id graces_used.voyage_id '
