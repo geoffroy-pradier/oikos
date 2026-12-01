@@ -2256,6 +2256,31 @@
       "again": "Nouvelle proposition",
       "done": "{{reply}} {{quantity}} {{good}} au prix de {{price}} l'unité, pour {{amount}}."
     },
-    "gone": "Ce marchand a quitté le port : la feuille est fermée, rien n'a été échangé."
+    "gone": "Ce marchand a quitté le port : la feuille est fermée, rien n'a été échangé.",
+    "dialogue": {
+      "title": "Écrire au marchand",
+      "aiNote": "Une IA lit votre message et prête sa voix au marchand, mais elle ne décide d'aucun prix : le prix et la quantité sont ceux que vous écrivez, avec leur unité. Rien n'est conclu avant que vous envoyiez la proposition.",
+      "label": "Votre message",
+      "hint": "Écrivez la quantité et le prix par unité, avec l'unité de monnaie (obole ou drachme). Exemple : « Je vous vends 10 jarres à 3 drachmes l'unité. »",
+      "send": "Envoyer le message",
+      "pending": "Message envoyé : le marchand n'a pas encore répondu.",
+      "refresh": "Relire la réponse",
+      "unavailable": "L'IA est coupée pour l'instant, ou votre quota du jour est atteint : le marchand ne lit pas vos messages. Le formulaire de contre-offre reste ouvert, et il fait tout le jeu.",
+      "ambience": "Texte d'ambiance : cette réplique ne conclut rien et ne fixe aucun prix.",
+      "proposal": "Proposition lue dans votre message : {{quantity}} {{good}} à {{price}} l'unité, soit {{total}} en tout.",
+      "use": "Reprendre dans le formulaire",
+      "refusals": {
+        "AI_UNAVAILABLE": "L'IA est coupée pour l'instant.",
+        "INVALID_PROPOSAL": "Le marchand n'a pas pu lire de proposition dans votre message. Utilisez le formulaire.",
+        "AMBIGUOUS": "Les nombres de votre message sont ambigus : écrivez un seul prix et une seule quantité, en entiers, ou utilisez le formulaire.",
+        "NO_OFFER": "Votre message n'écrit pas un prix avec son unité et une quantité. Réécrivez-le, ou utilisez le formulaire."
+      },
+      "errors": {
+        "AI_UNAVAILABLE": "L'IA est coupée pour l'instant, ou votre quota du jour est atteint : utilisez le formulaire de contre-offre.",
+        "DIALOGUE_PENDING": "Un message attend déjà sa réponse sur cette offre.",
+        "MERCHANT_NOT_IN_PORT": "Ce marchand a quitté le port."
+      },
+      "retry": "Réessayer"
+    }
   }
 }
