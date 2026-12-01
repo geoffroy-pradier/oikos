@@ -10,6 +10,8 @@ import { decreeApplication } from './steps/decree-application';
 import { decreeSpending } from './steps/decree-spending';
 import { decreeTally } from './steps/decree-tally';
 import { favorDecay } from './steps/favor-decay';
+import { hegemonOpening } from './steps/hegemon-opening';
+import { hegemonTally } from './steps/hegemon-tally';
 import { hubrisGauge } from './steps/hubris-gauge';
 import { laborMarket } from './steps/labor-market';
 import { leagueDecrees } from './steps/league-decrees';
@@ -72,6 +74,8 @@ describe('étapes de la clôture quotidienne du moteur', () => {
       decreeTally,
       ostracismOpening,
       leagueDecrees,
+      hegemonTally,
+      hegemonOpening,
       npcPopulation,
       worldEventPlanning,
       merchantPlanning,
@@ -122,6 +126,10 @@ describe('étapes de la clôture quotidienne du moteur', () => {
     expect(CLOSE_STEPS.indexOf(ostracismOpening)).toBe(CLOSE_STEPS.indexOf(decreeTally) + 1);
     // Les décrets de ligue (#737), sans monnaie ni stock ni agora, juste après les ostracismes adoptés.
     expect(CLOSE_STEPS.indexOf(leagueDecrees)).toBe(CLOSE_STEPS.indexOf(ostracismOpening) + 1);
+    // L'hégémon (#739) : dépouillé juste après les décrets de ligue, qui font entrer et sortir les cités membres, puis le
+    // mandat suivant ouvert ; une cité sortie ce jour ne vote plus et n'est plus choisie.
+    expect(CLOSE_STEPS.indexOf(hegemonTally)).toBe(CLOSE_STEPS.indexOf(leagueDecrees) + 1);
+    expect(CLOSE_STEPS.indexOf(hegemonOpening)).toBe(CLOSE_STEPS.indexOf(hegemonTally) + 1);
     expect(CLOSE_STEPS.indexOf(liturgyAssignment)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 3);
     expect(CLOSE_STEPS.indexOf(liturgyEvasion)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 2);
     expect(CLOSE_STEPS.indexOf(loanDefaultLocks)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 1);
