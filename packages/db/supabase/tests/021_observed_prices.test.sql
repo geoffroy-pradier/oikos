@@ -34,12 +34,17 @@ select ok((select relrowsecurity from pg_class where oid = 'game.observed_prices
 select is(
   (select string_agg(policyname || ':' || cmd || ':' || roles::text, ' ' order by policyname) from pg_policies
    where schemaname = 'game' and tablename = 'observed_prices'),
-  'observed_prices_read:SELECT:{authenticated} service_all:ALL:{oikos_service}', 'règles par ligne : liste figée');
+  'observed_prices_read:SELECT:{authenticated} observed_prices_same_world:SELECT:{authenticated} service_all:ALL:{oikos_service}',
+  'règles par ligne : liste figée');
 select is(
   (select string_agg(grantee || ':' || privilege_type, ' ' order by grantee, privilege_type) from information_schema.role_table_grants
    where table_schema in ('public', 'game') and table_name = 'observed_prices' and grantee in ('anon', 'authenticated')),
   'authenticated:SELECT', 'la vue en lecture seule pour un joueur ; aucun droit de table, rien pour un visiteur');
 
+-- Un joueur lit les cités de son monde, celui de ses maisons (#875) : Bob en a une dans le monde de test.
+insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000000b', 'observed-bob@example.test');
+insert into game.houses (world_id, user_id, name, blazon)
+values ('01900000-0000-7000-8000-000000000001', '00000000-0000-4000-8000-00000000000b', 'Kérykes', '{}');
 set local role anon;
 select throws_ok('select * from public.observed_prices', '42501', null, 'un visiteur anonyme ne lit pas les prix observés');
 set local role authenticated;
@@ -48,7 +53,7 @@ select results_eq(
   $$select * from public.observed_prices order by good_id$$,
   $$values ('01900000-0000-7000-8000-000000000101'::uuid, 'olives', 9::bigint, 2::bigint, 86400, '2026-11-11 12:00+00'::timestamptz),
            ('01900000-0000-7000-8000-000000000101', 'wheat', 8, 20, 86400, '2026-11-11 12:00+00')$$,
-  'un joueur sans maison lit les prix observés, colonnes figées, sans identité');
+  'un joueur lit les prix observés des cités de son monde, colonnes figées, sans identité');
 select throws_ok($$update public.observed_prices set price = 1$$, '42501', null, 'un joueur ne modifie pas un prix observé par la vue');
 select throws_ok($$update game.observed_prices set price = 1$$, '42501', null, 'ni par la table');
 reset role;

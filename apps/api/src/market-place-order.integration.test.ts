@@ -291,10 +291,16 @@ describe('market.placeOrder', () => {
     expect(await stateOf(cheap)).toEqual([GRANT + 120, '30/0']);
     expect(await stateOf(dear)).toEqual([GRANT + 270, '20/10']);
     expect(await ledgersAreConsistent([cheap, dear, buyer])).toBe(0);
-    const book = await sql<{ side: string; price: string; quantity: string }>`
-      select side, price, quantity from game.order_book() where city_id = ${cityId} order by side`.execute(
-      owner,
-    );
+    // Le carnet tel que l'acheteur le lit : la fonction ne rend que les mondes du joueur connecté (#875).
+    const book = await owner.transaction().execute(async (trx) => {
+      await sql`set local role authenticated`.execute(trx);
+      const claims = JSON.stringify({ sub: buyer.user, role: 'authenticated' });
+      await sql`select set_config('request.jwt.claims', ${claims}, true)`.execute(trx);
+      return sql<{ side: string; price: string; quantity: string }>`
+        select side, price, quantity from public.order_book where city_id = ${cityId} order by side`.execute(
+        trx,
+      );
+    });
     expect(book.rows).toEqual([
       { side: 'buy', price: '10', quantity: '10' },
       { side: 'sell', price: '20', quantity: '10' },
