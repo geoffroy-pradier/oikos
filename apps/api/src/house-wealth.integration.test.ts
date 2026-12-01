@@ -24,8 +24,10 @@ const owner = createDb(DATABASE_URL);
 beforeAll(() => ensureInitialConfig(service, INITIAL_CONFIG));
 afterAll(() => Promise.all([service.destroy(), owner.destroy()]));
 
-// Le dernier bien n'est pas au catalogue : son stock n'a pas de prix.
-const GOODS = ['wheat', 'olives', 'fish', 'salt', 'not_in_catalogue'] as const;
+// Le dernier bien n'est pas au catalogue : son stock n'a pas de prix. Il ne prend pas la mer, et rien n'en reste détenu
+// après chaque essai : tant qu'une maison le détient, aucune version de configuration ne se programmerait plus (#191).
+const UNLISTED = 'not_in_catalogue';
+const GOODS = ['wheat', 'olives', 'fish', 'salt', UNLISTED] as const;
 const [RATE, TERM] = [1_000, 7];
 const CITIES = 2;
 type Stock = { city: number; good: string; quantity: number; consumed: boolean };
@@ -269,7 +271,7 @@ it('la base et la simulation rendent la même fortune, stocks sans prix comptés
             await sql`insert into game.stock_ledger (world_id, good_id, quantity, from_inventory_id, to_system, kind)
               select ${world}, good_id, quantity, id, 'consumption', 'npc.consume'
               from game.inventories where id = ${rows[0]?.id}`.execute(trx);
-          else if (h.sails && s.city === 0)
+          else if (h.sails && s.city === 0 && s.good !== UNLISTED)
             loads.push([rows[0]?.id ?? '', s.good, Math.ceil(s.quantity / 2)]);
         }
         if (h.sails) {
@@ -411,6 +413,9 @@ it('la base et la simulation rendent la même fortune, stocks sans prix comptés
         wealth: BigInt(row?.wealth ?? -1),
       }).toEqual(expected);
     }
+    await sql`insert into game.stock_ledger (world_id, good_id, quantity, from_inventory_id, to_system, kind)
+      select world_id, good_id, quantity, id, 'consumption', 'npc.consume' from game.inventories
+      where world_id = ${world} and good_id = ${UNLISTED} and quantity > 0`.execute(owner);
   }
   // Des stocks n'ont pas de prix de référence ; des prix observés en diffèrent, et la fortune les ignore.
   expect(unpriced).toBeGreaterThan(3);

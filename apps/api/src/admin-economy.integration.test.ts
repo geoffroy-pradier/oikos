@@ -611,6 +611,10 @@ it('inégalité des fortunes par monde et par cité, sans les maisons PNJ de sec
   });
 
   const { world: seen } = await read(world);
+  // Le stock hors du catalogue lu, il est consommé : tant qu'une maison le détient, aucune version ne se programmerait.
+  await sql`insert into game.stock_ledger (world_id, good_id, quantity, from_inventory_id, to_system, kind)
+    select world_id, good_id, quantity, id, 'consumption', 'npc.consume' from game.inventories
+    where world_id = ${world} and good_id = 'void' and quantity > 0`.execute(owner);
   const rich = BigInt(GRANT + 3000);
   expect(seen.inequality).toEqual({
     giniBps: giniBps([rich, BigInt(GRANT), BigInt(GRANT)]),
