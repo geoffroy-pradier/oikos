@@ -92,9 +92,10 @@ select is(
    from information_schema.column_privileges
    where table_schema = 'game' and table_name in ('conflicts', 'conflict_sides') and grantee = 'oikos_service' and privilege_type <> 'SELECT'),
   'conflicts.declaration_decree_id:INSERT conflicts.declaring_city_id:INSERT conflicts.declaring_league_id:INSERT '
-    || 'conflicts.effect_bps:INSERT conflicts.end_day:INSERT conflicts.kind:INSERT conflicts.start_day:INSERT '
+    || 'conflicts.effect_bps:INSERT conflicts.end_day:INSERT conflicts.ended_at:UPDATE conflicts.ended_day:UPDATE '
+    || 'conflicts.kind:INSERT conflicts.outcome:UPDATE conflicts.peace_decree_id:UPDATE conflicts.start_day:INSERT '
     || 'conflicts.target_city_id:INSERT conflicts.target_league_id:INSERT conflicts.world_id:INSERT',
-  'le service ne choisit ni identifiant, ni date, ni camp, et ne modifie aucun conflit : liste figée');
+  'le service ne choisit ni identifiant, ni date, ni camp, et ne modifie que la fin d''un conflit : liste figée');
 select is(
   (select string_agg(table_name || ':' || grantee || ':' || privilege_type, ' ' order by table_name, grantee, privilege_type)
    from information_schema.role_table_grants

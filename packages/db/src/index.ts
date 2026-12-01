@@ -1,6 +1,9 @@
 /** Accès typé à la base pour l'API de jeu et le moteur (Kysely). */
 import type {
   Blazon,
+  ConflictKind,
+  ConflictOutcome,
+  ConflictSide,
   DecreeModel,
   HonorReason,
   LiturgyGenre,
@@ -859,6 +862,35 @@ export interface GameDatabase {
     left_at: ColumnType<Date | null, never, Date>;
     exit_reason: ColumnType<'left' | 'dissolved' | null, never, 'left' | 'dissolved'>;
     exit_decree_id: ColumnType<string | null, never, string | null>;
+  };
+  /**
+   * Conflits (6.5, #741) : déclarés par le décret `conflict_declare` adopté de leur cité, datés par la base, avec l'effet
+   * et les jours fixés à la déclaration ; seule change ensuite la fin, une fois : au terme (`expired`) ou par la paix.
+   */
+  'game.conflicts': {
+    id: ColumnType<string, never, never>;
+    world_id: ColumnType<string, string, never>;
+    kind: ColumnType<ConflictKind, ConflictKind, never>;
+    declaration_decree_id: ColumnType<string, string, never>;
+    declaring_city_id: ColumnType<string, string, never>;
+    declaring_league_id: ColumnType<string | null, string | null, never>;
+    target_city_id: ColumnType<string | null, string | null, never>;
+    target_league_id: ColumnType<string | null, string | null, never>;
+    effect_bps: ColumnType<number, number, never>;
+    start_day: ColumnType<number, number, never>;
+    end_day: ColumnType<number, number, never>;
+    declared_at: ColumnType<Date, never, never>;
+    ended_at: ColumnType<Date | null, never, Date>;
+    ended_day: ColumnType<number | null, never, number>;
+    outcome: ColumnType<ConflictOutcome | null, never, ConflictOutcome>;
+    peace_decree_id: ColumnType<string | null, never, string | null>;
+  };
+  /** Camps d'un conflit (#741), écrits par la base à la déclaration ; le service n'en écrit aucun. */
+  'game.conflict_sides': {
+    conflict_id: ColumnType<string, never, never>;
+    world_id: ColumnType<string, never, never>;
+    city_id: ColumnType<string, never, never>;
+    side: ColumnType<ConflictSide, never, never>;
   };
   /**
    * Liturgies (6.4, #719) : une par maison désignée et par saison, écrite par la clôture de bascule de saison, datée
