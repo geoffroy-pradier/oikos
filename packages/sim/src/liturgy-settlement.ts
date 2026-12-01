@@ -84,3 +84,18 @@ export function ordersToRelease<T extends { escrow: bigint }>(
   }
   return released;
 }
+
+/**
+ * Ce qu'un prélèvement d'office tire de chaque réserve de la maison, dans l'ordre donné, pour couvrir le manque
+ * `shortfall` (#1029) : chacune jusqu'à ce qu'elle a (une réserve négative compte pour zéro), la suivante seulement
+ * quand les précédentes ne suffisent pas. La somme tirée est le manque, ou tout ce que les réserves ont s'il est plus
+ * grand ; rien s'il ne manque rien.
+ */
+export function drawInOrder(shortfall: bigint, available: readonly bigint[]): bigint[] {
+  let left = shortfall > 0n ? shortfall : 0n;
+  return available.map((reserve) => {
+    const taken = reserve <= 0n ? 0n : reserve < left ? reserve : left;
+    left -= taken;
+    return taken;
+  });
+}

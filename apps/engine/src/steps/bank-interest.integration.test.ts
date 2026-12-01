@@ -13,6 +13,7 @@ import { runDailyClose, type CloseStep } from '../close';
 import { CLOSE_STEPS } from '../close-steps';
 import { neutralEconomy } from '../neutral.integration-fixtures';
 import { bankInterest } from './bank-interest';
+import { liturgyEvasion, liturgyLevy } from './liturgy-settlement';
 
 // Intérêt des dépôts (#727), contre Supabase local. Chaque test a son monde et joue des clôtures passées, dans l'ordre.
 const DATABASE_URL =
@@ -204,5 +205,144 @@ describe('intérêt des dépôts (#727)', () => {
       (before[saver] ?? 0) + 220,
       (before[banker] ?? 0) - 220,
     ]);
+  });
+});
+
+describe('prélèvement d’office des liturgies sur les dépôts et le capital (#1029)', () => {
+  const BANKS = {
+    charterFeeOboles: 0,
+    minCapitalOboles: 200,
+    reserveRatioBps: 5_000,
+    depositRateBps: { min: 0, max: 10_000 },
+    loanRateBps: { min: 0, max: 10_000 },
+  };
+  /** Liturgies échues ce jour-là, de `due` oboles, une saison par jour (gardes levées : la désignation est passée). */
+  const assign = (worldId: string, day: number, dues: [string, number][]) =>
+    owner.transaction().execute(async (trx) => {
+      await sql`set local session_replication_role = replica`.execute(trx);
+      for (const [houseId, due] of dues)
+        await sql`insert into game.liturgies (world_id, city_id, house_id, season, genre, due, designated_day, due_day, due_at)
+          select ${worldId}, c.id, ${houseId}, ${day}, 'festival', ${due}, ${day - 3}, ${day}, ${dailyCloseAt(day, clock)}
+          from game.cities c where c.world_id = ${worldId}`.execute(trx);
+    });
+  const levy = (worldId: string, day: number, banks?: typeof BANKS) =>
+    runDailyClose(db, {
+      worldId,
+      gameDay: day,
+      closeAt: dailyCloseAt(day, clock),
+      config: {
+        at: async () => ({
+          ...loaded,
+          config: { ...initial, clock, ...(banks && { banks }) },
+        }),
+      },
+      steps: [liturgyEvasion, liturgyLevy],
+      now: new Date(),
+    });
+  /** Résumé du prélèvement : liturgies prélevées, oboles prises, prélèvements partiels, oboles ramenées. */
+  const levied = async (worldId: string, day: number, banks?: typeof BANKS) => {
+    const l = (await levy(worldId, day, banks)).summary['liturgyLevy'] as Record<string, number>;
+    return [l['levied'], l['leviedOboles'], l['partial'], l['drawnOboles']].join(':');
+  };
+  /** Coffre de la banque, puis ce que chaque maison donnée a payé à sa liturgie. */
+  const vaultAndPaid = async (bankId: string, houses: string[]) =>
+    (
+      await sql<{
+        s: string;
+      }>`select (select balance from game.accounts where bank_id = ${bankId}) || ' '
+        || coalesce((select string_agg(paid::text, ' ' order by array_position(${houses}::uuid[], house_id), due_day)
+          from game.liturgies where house_id = any(${houses}::uuid[])), '') as s`.execute(owner)
+    ).rows[0]?.s;
+  type Event = { type: string; payload: object };
+  const eventsOf = async (houseId: string) =>
+    (
+      await sql<Event>`select type, payload from game.domain_events where payload ->> 'houseId' = ${houseId}
+        and type in ('BankWithdrawn', 'BankCapitalMoved') order by seq`.execute(db)
+    ).rows;
+
+  it('les dépôts retirés au coffre, chacun jusqu’à ce qu’il manque, par ses propres écritures', async () => {
+    // Coffre : 1 000 de capital, 3 000 de b, 500 de c. b doit 4 000 : ses 3 000 déposés ; c doit 300 : 300 des 500.
+    const { worldId, bankId, ids } = await newWorld([3_000, 500]);
+    const [, b = '', c = ''] = ids;
+    const day = TODAY - 2;
+    await assign(worldId, day, [
+      [b, 4_000],
+      [c, 300],
+    ]);
+    expect(await levied(worldId, day)).toBe('2:3300:1:3300');
+    expect(await heldOf([b, c])).toEqual([0, 200]);
+    expect(await vaultAndPaid(bankId, [b, c])).toBe('1200 3000 300');
+    expect(await eventsOf(c)).toEqual([
+      {
+        type: 'BankWithdrawn',
+        payload: { bankId, depositId: expect.any(String), amount: 300, balance: 200, houseId: c },
+      },
+    ]);
+    // Chaque retrait par sa propre écriture `bank.withdraw`, qui nomme sa cause, et son mouvement.
+    const moves = sql<{ n: number }>`select count(*)::int as n from game.bank_deposit_movements m
+      join game.ledger_entries e on e.id = m.ledger_entry_id and e.meta ->> 'cause' = 'liturgy.levy'
+      where m.bank_id = ${bankId} and m.kind = 'withdraw'`;
+    expect((await moves.execute(owner)).rows).toEqual([{ n: 2 }]);
+  });
+
+  it('un coffre qui ne couvre pas le dépôt : ce qu’il contient, le reste abandonné sans dette', async () => {
+    // 1 000 de capital et 3 000 déposés, dont le banquier a retiré 3 500 : le coffre n'a plus que 500 pour 3 000 dus.
+    const { worldId, bankId, ids } = await newWorld([3_000]);
+    const [banker = '', b = ''] = ids;
+    await owner.transaction().execute(async (trx) => {
+      const { rows } = await sql<{
+        id: string;
+      }>`insert into game.ledger_entries (world_id, kind, meta)
+        values (${worldId}, 'bank.capital_out', ${JSON.stringify({ bankId })}) returning id`.execute(
+        trx,
+      );
+      await sql`insert into game.ledger_lines (entry_id, account_id, amount)
+        select ${rows[0]?.id}, a.id, case when a.bank_id is null then 3500 else -3500 end from game.accounts a
+        where a.bank_id = ${bankId} or (a.house_id = ${banker} and a.kind = 'house')
+        order by a.bank_id is null desc`.execute(trx);
+    });
+    const day = TODAY - 2;
+    await assign(worldId, day, [[b, 1_000]]);
+    expect(await levied(worldId, day)).toBe('1:500:1:500');
+    expect(await heldOf([b])).toEqual([2_500]);
+    expect(await vaultAndPaid(bankId, [b])).toBe('0 500');
+  });
+
+  it('le capital de sa banque au-dessus de la réserve exigée et des dépôts qu’elle doit, avec une section `banks`', async () => {
+    // Coffre de 4 000 (1 000 de capital, 3 000 déposés) : l'assiette du dû n'en compte que 1 000, le coffre au-delà des
+    // dépôts. Sans section `banks`, rien n'est pris ; une réserve de 3 800 (capital minimal) ne laisse que 200 ; avec une
+    // réserve de 1 500 (50 % des dépôts), 2 500 seraient retirables, mais seuls les 800 qui restent au-delà des dépôts
+    // sont pris : jamais la couverture des déposants.
+    const { worldId, bankId, ids } = await newWorld([3_000]);
+    const [banker = ''] = ids;
+    const liquid = async () =>
+      Number(
+        (
+          await sql<{ liquid: string }>`select liquid from game.house_liquid_wealth(${worldId})
+            where house_id = ${banker}`.execute(db)
+        ).rows[0]?.liquid,
+      );
+    expect(await liquid()).toBe(1_000);
+    await assign(worldId, TODAY - 4, [[banker, 900]]);
+    expect(await levied(worldId, TODAY - 4)).toBe('1:0:1:0');
+    await assign(worldId, TODAY - 3, [[banker, 3_000]]);
+    expect(await levied(worldId, TODAY - 3, { ...BANKS, minCapitalOboles: 3_800 })).toBe(
+      '1:200:1:200',
+    );
+    await assign(worldId, TODAY - 2, [[banker, 3_000]]);
+    expect(await levied(worldId, TODAY - 2, BANKS)).toBe('1:800:1:800');
+    expect(await vaultAndPaid(bankId, [banker])).toBe('3000 0 200 800');
+    expect(await liquid()).toBe(0);
+    expect((await eventsOf(banker)).at(-1)).toEqual({
+      type: 'BankCapitalMoved',
+      payload: {
+        bankId,
+        direction: 'out',
+        amount: 800,
+        vault: 3_000,
+        requiredReserve: 1_500,
+        houseId: banker,
+      },
+    });
   });
 });
