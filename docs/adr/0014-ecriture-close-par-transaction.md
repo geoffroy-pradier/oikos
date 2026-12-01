@@ -13,7 +13,7 @@ Rejouer un contrôle par nature d'écriture laissait toute nature future exposé
 
 - Chaque écriture porte l'identifiant de la transaction principale qui l'a créée (`ledger_entries.created_xact`, de type `xid8`), posé par la base ; ce que l'appelant y écrit est écrasé.
 - Un déclencheur ordinaire, non différable, refuse toute ligne dont l'écriture n'a pas été créée par la transaction en cours, quel que soit le rôle (#1099).
-- Une écriture validée est donc close ; les natures qui doivent aussi être tenues dans la transaction qui les crée (dépenses du trésor, liturgies, et à terme les autres) rejouent leur contrôle de forme à chaque ligne ajoutée.
+- Une écriture validée est donc close ; les natures qui doivent aussi être tenues dans la transaction qui les crée (dépenses du trésor, liturgies, prêts du temple depuis #1018, et à terme les autres) rejouent leur contrôle de forme à chaque ligne ajoutée.
 
 ## Conséquences
 
