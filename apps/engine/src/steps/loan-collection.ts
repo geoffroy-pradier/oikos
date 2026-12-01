@@ -26,9 +26,9 @@ const lossOf = ({ config }: CloseContext) =>
     : (config.templeTreasury?.defaultHonorLoss ?? DEFAULT_LOAN_DEFAULT_HONOR_LOSS);
 /**
  * Prêts d'un monde, du temple et des banques (#728), échus à l'instant de la clôture et encore dus, en cours (`active`)
- * ou en défaut.
+ * ou en défaut ; un prêt maritime en mer seulement si `atSea`.
  */
-const dueLoans = ({ trx, worldId, closeAt }: CloseContext) =>
+const dueLoans = ({ trx, worldId, closeAt }: CloseContext, atSea = false) =>
   trx
     .selectFrom('game.loans')
     .select([
@@ -41,10 +41,25 @@ const dueLoans = ({ trx, worldId, closeAt }: CloseContext) =>
       'lender',
       'bank_id',
       'offer_id',
+      'voyage_id',
     ])
     .where('world_id', '=', worldId)
     .where('status', 'in', ['active', 'defaulted'])
-    .where('due_at', '<=', closeAt);
+    .where('due_at', '<=', closeAt)
+    // Un prêt maritime (#731) attend l'arrivée de son voyage : en mer, il n'est ni prélevé ni en défaut.
+    .where((eb) =>
+      eb.or([
+        eb.val(atSea),
+        eb('voyage_id', 'is', null),
+        eb.exists(
+          eb
+            .selectFrom('game.voyages as v')
+            .select('v.id')
+            .whereRef('v.id', '=', 'game.loans.voyage_id')
+            .where('v.arrived_at', 'is not', null),
+        ),
+      ]),
+    );
 
 /** Garantie de l'offre d'un prêt de banque, telle que l'événement la nomme. */
 async function collateralOf({ trx }: CloseContext, offerId: string): Promise<LoanCollateral> {
@@ -83,7 +98,8 @@ export const loanDefaultLocks: CloseStep = {
     if (lossOf(context) === 0) return { houses: 0 };
     const houses = [
       ...new Set(
-        (await dueLoans(context).where('status', '=', 'active').execute()).map(
+        // Prêts maritimes en mer compris : un voyage peut arriver avant que la clôture ne prenne l'agora.
+        (await dueLoans(context, true).where('status', '=', 'active').execute()).map(
           (l) => l.borrower_house_id,
         ),
       ),
@@ -109,6 +125,8 @@ export const loanDefaultLocks: CloseStep = {
  * la base le fait passer en défaut et le solde, son reste dû remis, et remet le stock gagé, par le journal des stocks, ou
  * le logement, avec son bail en cours, à la maison de la banque ; la Timè se perd comme pour le temple, et les événements
  * `LoanDefaulted` puis `CollateralSeized` le disent. La saisie ne prend jamais rien de la trésorerie ni des sites.
+ * Un prêt maritime (#731) n'est lu qu'une fois son voyage arrivé : il se prélève de même, et passe en défaut comme un
+ * prêt du temple, sans garantie à saisir.
  */
 export const loanCollection: CloseStep = {
   name: 'loanCollection',
@@ -228,7 +246,7 @@ export const loanCollection: CloseStep = {
                 interest,
                 principal,
                 outstanding,
-                // Ce qui reste dû après l'échéance passe en défaut juste après, celui d'un prêt de banque par sa saisie.
+                // Ce qui reste dû après l'échéance passe en défaut juste après, celui d'un prêt gagé par sa saisie.
                 status: outstanding === 0 ? 'repaid' : 'defaulted',
                 gameDay,
               },
@@ -238,9 +256,10 @@ export const loanCollection: CloseStep = {
           summary.collectedOboles += interest + principal;
         }
         if (loan.status !== 'active' || collection.outstanding === 0n) continue;
-        // Un prêt du temple passe en défaut ; un prêt de banque, par la saisie de sa garantie, qui le solde aussitôt.
+        // Un prêt du temple ou un prêt maritime (#731, rien à saisir) passe en défaut ; un autre prêt de banque, par la
+        // saisie de sa garantie, qui le solde aussitôt.
         let bankHouseId: string | null = null;
-        if (loan.lender === 'bank')
+        if (loan.lender === 'bank' && loan.voyage_id === null)
           ({ bank_house_id: bankHouseId } = await trx
             .insertInto('game.loan_seizures')
             .values({ world_id: worldId, loan_id: loan.id, game_day: gameDay })
