@@ -676,6 +676,30 @@ export interface GameDatabase {
     created_at: ColumnType<Date, never, never>;
   };
   /**
+   * Dialogues d'une maison avec le marchand d'une offre (#746) : le texte du joueur attend le moteur, que la réponse
+   * efface avec la réplique du marchand et la contre-offre qu'elle y lit, ou un refus ; jamais d'écriture de marché.
+   */
+  'game.merchant_dialogues': {
+    id: ColumnType<string, never, never>;
+    world_id: ColumnType<string, string, never>;
+    house_id: ColumnType<string, string, never>;
+    offer_id: ColumnType<string, string, never>;
+    /** Nul une fois le dialogue répondu. */
+    text: ColumnType<string | null, string, null>;
+    status: ColumnType<'pending' | 'answered', never, 'answered'>;
+    reply: ColumnType<string | null, never, string>;
+    /** Prix par unité lu dans le texte du joueur, en oboles. */
+    price_oboles: ColumnType<string | null, never, number>;
+    quantity: ColumnType<string | null, never, number>;
+    refusal: ColumnType<
+      'AI_UNAVAILABLE' | 'INVALID_PROPOSAL' | 'AMBIGUOUS' | 'NO_OFFER' | null,
+      never,
+      'AI_UNAVAILABLE' | 'INVALID_PROPOSAL' | 'AMBIGUOUS' | 'NO_OFFER'
+    >;
+    created_at: ColumnType<Date, never, never>;
+    answered_at: ColumnType<Date | null, never, never>;
+  };
+  /**
    * Mémoire des marchands PNJ (#745), en ajout seul : au plus un fait par maison et par offre, un marché conclu par
    * contre-offre ou une négociation abandonnée (escale finie sans accord), sous le marchand de l'offre.
    */
