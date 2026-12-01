@@ -46,6 +46,8 @@ select is(
     || 'chronicle_articles(city_id,created_at,game_day,id,source,text_en,text_fr,world_id) '
     || 'cities(created_at,id,name,slug,world_id) '
     || 'citizenships(city_id,house_id,id,since,status) '
+    || 'conflict_sides(city_id,conflict_id,side,world_id) '
+    || 'conflicts(declaration_decree_id,declared_at,declaring_city_id,declaring_league_id,effect_bps,end_day,ended_at,ended_day,id,kind,outcome,peace_decree_id,start_day,target_city_id,target_league_id,world_id) '
     || 'decree_votes(cast_at,decree_id,house_id) '
     || 'decrees(applied_at,city_id,electorate,id,model,params,proposed_at,proposed_by,quorum_bps,settled_day,status,tallied_at,votes_against,votes_for,voting_closes_at,world_id) '
     || 'elections(candidacy_opens_at,city_id,id,office,tallied_at,term_ends_at,voting_closes_at,voting_opens_at,world_id) '

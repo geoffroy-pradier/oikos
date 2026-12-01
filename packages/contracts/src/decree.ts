@@ -245,6 +245,16 @@ export const CITY_PROPOSE_DECREE_ERROR_CODES = [
   'MESSAGE_REJECTED',
   /** Fondation : le compte est réduit au silence ; un nom de ligue est un texte public. */
   'SILENCED',
+  /** Déclaration d'un conflit (#741) : aucune cité de ce monde ni ligue en activité sous cet identifiant. */
+  'CONFLICT_TARGET_NOT_FOUND',
+  /** Déclaration : la cible est la cité elle-même, ou sa ligue, ou une cité de sa ligue. */
+  'SAME_CAMP',
+  /** Déclaration : une cité de chaque camp sont déjà opposées dans un conflit en cours. */
+  'ALREADY_IN_CONFLICT',
+  /** Paix : aucun conflit en cours de ce monde sous cet identifiant. */
+  'CONFLICT_NOT_FOUND',
+  /** Paix : la cité n'est dans aucun camp de ce conflit. */
+  'NOT_IN_CONFLICT',
 ] as const;
 export const CITY_VOTE_DECREE_ERROR_CODES = [
   'HOUSE_NOT_FOUND',

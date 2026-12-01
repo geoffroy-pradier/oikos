@@ -9,6 +9,7 @@ import { dailyCloseAt, decreeSpendingCapOboles, decreeVotingClosesAt, gameDayAt 
 import { sql } from 'kysely';
 import { defineCommand } from '../registry';
 import { houseOf, isOstracized, OSTRACIZED, refuse } from './city-election';
+import { conflictRefusal } from './city-conflict';
 import { leagueRefusal } from './city-league';
 
 /**
@@ -69,6 +70,9 @@ export const cityProposeDecree = defineCommand({
     // Décret de ligue (#737) : la cité, sa ligue et le nom proposé le permettent encore.
     const league = await leagueRefusal(trx, userId, house, decree, config);
     if (league) return league;
+    // Décret de conflit (#741) : la cible et les conflits du moment le permettent encore.
+    const conflict = await conflictRefusal(trx, house, decree);
+    if (conflict) return conflict;
     // Plafond d'une dépense : part du trésor de la cité à la proposition ; la dépense elle-même se
     // contrôle de nouveau à son application (#263). Le trésor est lu sans verrou : rien n'en sort ici.
     const spending = decreeSpendingOboles(input);
