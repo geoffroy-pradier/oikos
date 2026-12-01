@@ -1899,6 +1899,28 @@
     "lowers": {
       "title": "What lowers it.",
       "text": "Offerings of money to the temple, liturgies performed. It also fades by itself, slowly."
+    },
+    "omen": {
+      "title": "Omen",
+      "none": "No omen at the moment.",
+      "received": "An omen has been sent to you.",
+      "due": "Nemesis will decide by {{date}} at the latest.",
+      "avoid": "To avoid it, bring your Hubris back down before the deadline: offerings of money, liturgies performed, a smaller market share."
+    },
+    "past": {
+      "title": "Past punishments",
+      "when": "Due on {{date}}"
+    },
+    "effect": {
+      "averted": "Averted: nothing happened.",
+      "struck": "Nemesis has struck.",
+      "warehouse_fire": "Warehouse fire: {{quantity}} {{good}} went up in smoke.",
+      "lawsuit": "Lawsuit: a fine of {{amount}}.",
+      "artisan_desertion": "An artisan deserted: his workshop is halted until {{date}}.",
+      "artisan_desertion_open": "An artisan deserted: his workshop is halted.",
+      "ship_lost": "Ship lost: its whole cargo is lost.",
+      "warehouse_fire_unknown": "Warehouse fire: part of one of your stocks went up in smoke.",
+      "artisan_desertion_over": "An artisan deserted: his workshop was halted, then resumed."
     }
   }
 }

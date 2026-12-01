@@ -19,3 +19,45 @@ export function parseHubrisTier(rows: unknown, houseId: string): number | null {
 /** Mot du palier : celui du rang, ou le dernier au-delà. */
 export const tierWord = (tier: number) =>
   TIER_WORDS[Math.min(tier, TIER_WORDS.length - 1)] ?? 'calm';
+
+const omenRow = z.object({
+  id,
+  house_id: id,
+  text_fr: z.string(),
+  text_en: z.string(),
+  omen_day: z.number().int(),
+  due_day: z.number().int(),
+  outcome: z.enum(['struck', 'averted']).nullable(),
+  /** Rendu seulement une fois la sanction réglée. */
+  model: z.string().nullable(),
+  oboles: count.nullable(),
+  good_id: id.nullable(),
+  quantity: count.nullable(),
+  resumes_at: z.iso
+    .datetime({ offset: true })
+    .transform((value) => Date.parse(value))
+    .nullable(),
+});
+export type Omen = z.infer<typeof omenRow>;
+
+/** Colonnes lues de `my_omens`. */
+export const OMEN_COLUMNS =
+  'id, house_id, text_fr, text_en, omen_day, due_day, outcome, model, oboles, good_id, quantity, resumes_at';
+
+/**
+ * Présages de la maison (vue `my_omens`), du plus récent au plus ancien ; `null` si une ligne est illisible.
+ */
+export function parseOmens(rows: unknown, houseId: string): Omen[] | null {
+  const parsed = z.array(omenRow).safeParse(rows);
+  if (!parsed.success) return null;
+  return parsed.data
+    .filter((row) => row.house_id === houseId)
+    .sort((a, b) => b.omen_day - a.omen_day || a.id.localeCompare(b.id));
+}
+
+/** Présage en attente (sans issue) : au plus un par maison. */
+export const pendingOmen = (omens: readonly Omen[]) => omens.find((omen) => omen.outcome === null);
+
+/** Présages réglés, du plus récent au plus ancien. */
+export const settledOmens = (omens: readonly Omen[]) =>
+  omens.filter((omen) => omen.outcome !== null);

@@ -1899,6 +1899,28 @@
     "lowers": {
       "title": "Ce qui la fait baisser.",
       "text": "Les offrandes en monnaie au temple, les liturgies accomplies. Elle décline aussi d'elle-même, lentement."
+    },
+    "omen": {
+      "title": "Présage",
+      "none": "Aucun présage en cours.",
+      "received": "Un présage vous a été envoyé.",
+      "due": "Némésis tranchera au plus tard le {{date}}.",
+      "avoid": "Pour l'éviter, faites redescendre votre Hybris avant l'échéance : offrandes en monnaie, liturgies accomplies, moins de part de marché."
+    },
+    "past": {
+      "title": "Sanctions passées",
+      "when": "Échéance du {{date}}"
+    },
+    "effect": {
+      "averted": "Évitée : rien n'est arrivé.",
+      "struck": "Némésis a frappé.",
+      "warehouse_fire": "Incendie d'entrepôt : {{quantity}} {{good}} sont partis en fumée.",
+      "lawsuit": "Procès : une amende de {{amount}}.",
+      "artisan_desertion": "Un artisan a déserté : son atelier est arrêté jusqu'au {{date}}.",
+      "artisan_desertion_open": "Un artisan a déserté : son atelier est arrêté.",
+      "ship_lost": "Navire perdu : toute sa cargaison est perdue.",
+      "warehouse_fire_unknown": "Incendie d'entrepôt : une part d'un de vos stocks est partie en fumée.",
+      "artisan_desertion_over": "Un artisan a déserté : son atelier est arrêté, puis a repris."
     }
   }
 }
