@@ -33,8 +33,9 @@ export async function newPlayer() {
   );
   const name = `Intendance ${[...randomUUID().replace(/[^a-f]/g, '')].slice(0, 10).join('')}`;
   const blazon = { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' };
+  const birth = { year: 1990, month: 1 };
   const cityId = '01900000-0000-7000-8000-000000000101';
-  const founded = await send(user, 'house.create', { cityId, name, blazon });
+  const founded = await send(user, 'house.create', { cityId, name, blazon, birth });
   expect(founded.status).toBe(200);
   const houseId = founded.body.data.houseId as string;
   const mill = await send(user, 'site.acquire', { recipeId: 'mill_flour' });

@@ -121,6 +121,7 @@ async function siteOfRetiredRecipe(cycles: number, haltedCycles?: number) {
     cityId: '01900000-0000-7000-8000-000000000101',
     name: `Retrait ${[...user.replace(/[^a-f]/g, '')].slice(0, 10).join('')}`,
     blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+    birth: { year: 1990, month: 1 },
   });
   const houseId = (founded.body.data as { houseId: string }).houseId;
   const site = await db

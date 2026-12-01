@@ -941,6 +941,7 @@ describe('bien retiré encore détenu ou porté par un ordre ouvert (#191)', () 
           .replace(/[^a-f]/g, '')
           .slice(0, 8)}`,
         blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+        birth: { year: 1990, month: 1 },
       },
       { aal2: false, via: market },
     );
@@ -1140,6 +1141,7 @@ describe('recette ou classe retirée encore en usage (#200)', () => {
           .replace(/[^a-f]/g, '')
           .slice(0, 8)}`,
         blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+        birth: { year: 1990, month: 1 },
       },
       { aal2: false },
     );

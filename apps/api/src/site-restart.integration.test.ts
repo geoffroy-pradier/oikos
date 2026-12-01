@@ -99,6 +99,7 @@ async function newPlayer(
     cityId,
     name,
     blazon,
+    birth: { year: 1990, month: 1 },
   });
   const houseId = (founded.body['data'] as { houseId: string }).houseId;
   const site = await db

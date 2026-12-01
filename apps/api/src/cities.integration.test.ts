@@ -106,6 +106,7 @@ async function newPlayer(slug: Slug) {
     cityId: CITY[slug],
     name: `Cité ${letters()}`,
     blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+    birth: { year: 1990, month: 1 },
   });
   expect(founded.status).toBe(200);
   const houseId = founded.body.data.houseId as string;

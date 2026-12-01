@@ -85,6 +85,7 @@ export async function newWorld() {
       cityId,
       name: `Logoi ${letters()}`,
       blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+      birth: { year: 1990, month: 1 },
     });
     if (founded.status !== 200) throw new Error(`house.create failed: ${founded.status}`);
     const houseId = founded.body.data.houseId as string;

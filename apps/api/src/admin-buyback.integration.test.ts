@@ -147,6 +147,7 @@ const house = async (home: number, stock: Record<number, number> = {}) => {
         .replace(/[^a-f]/g, '')
         .slice(0, 8)}`,
       blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+      birth: { year: 1990, month: 1 },
     },
     { aal2: false },
   );

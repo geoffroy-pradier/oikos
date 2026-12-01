@@ -82,6 +82,7 @@ async function newPlayer(cityId = KALLISTE) {
     cityId,
     name: `Armateurs ${letters()}`,
     blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+    birth: { year: 1990, month: 1 },
   });
   expect(founded.status).toBe(200);
   return { user, houseId: founded.body.data.houseId as string };

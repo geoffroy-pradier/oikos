@@ -179,9 +179,11 @@ describe('house.create : âge déclaré (#750)', () => {
     expect(await declarationOf(user)).toEqual([winner?.birth]);
   });
 
-  it('fonde encore sans déclaration, tant que le client ne l’envoie pas (partie suivante)', async () => {
+  it('refuse une fondation sans déclaration de naissance', async () => {
     const user = await newAccount(owner);
-    expect((await post(user, body(`Sans âge ${suffix}`))).status).toBe(200);
-    expect(await declarationOf(user)).toEqual([]);
+    const res = await post(user, body(`Sans âge ${suffix}`));
+    expect(res).toMatchObject({ status: 400, json: { error: { code: 'VALIDATION_FAILED' } } });
+    expect(res.json.error?.fields).toEqual(['birth']);
+    expect([await housesOf(user), await declarationOf(user)]).toEqual([[], []]);
   });
 });

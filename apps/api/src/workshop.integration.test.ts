@@ -86,6 +86,7 @@ async function newPlayer(...workshops: string[]) {
     cityId: CITY,
     name: `Atelier ${letters()}`,
     blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+    birth: { year: 1990, month: 1 },
   });
   const houseId = founded.body.data.houseId as string;
   const field = await db

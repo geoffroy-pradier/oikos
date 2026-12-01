@@ -258,7 +258,8 @@ describe('bonne année et récolte (#267)', () => {
     );
     const name = `Oliviers ${[...randomUUID().replace(/[^a-f]/g, '')].slice(0, 10).join('')}`;
     const blazon = { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' };
-    const founded = await send(user, 'house.create', { cityId: kalliste, name, blazon });
+    const birth = { year: 1990, month: 1 };
+    const founded = await send(user, 'house.create', { cityId: kalliste, name, blazon, birth });
     const houseId = founded.body.data.houseId as string;
     const acquired = await send(user, 'site.acquire', { recipeId: 'grow_olives' });
     const orchard = acquired.body.data.siteId as string;

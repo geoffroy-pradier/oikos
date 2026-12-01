@@ -110,6 +110,7 @@ const candle = (
 
 let observer = '';
 const blazon = { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' };
+const birth = { year: 1990, month: 1 };
 beforeAll(async () => {
   const slug = randomUUID().slice(0, 8);
   await sql`insert into game.worlds (id, slug, name) values (${WORLD}, ${`eco-${slug}`}, 'Économie'),
@@ -119,8 +120,18 @@ beforeAll(async () => {
   root = await newUser('super_admin');
   observer = await newUser('observer');
   const [alpha, beta] = [await newUser(), await newUser()];
-  const { houseId: a } = await send(alpha, 'house.create', { cityId: CITY, name: 'Alpha', blazon });
-  const { houseId: b } = await send(beta, 'house.create', { cityId: CITY, name: 'Beta', blazon });
+  const { houseId: a } = await send(alpha, 'house.create', {
+    cityId: CITY,
+    name: 'Alpha',
+    blazon,
+    birth,
+  });
+  const { houseId: b } = await send(beta, 'house.create', {
+    cityId: CITY,
+    name: 'Beta',
+    blazon,
+    birth,
+  });
   // Commandes réelles, aujourd'hui : un verger (puits d'acquisition), un achat en attente (séquestre).
   await send(alpha, 'site.acquire', { recipeId: 'grow_olives' });
   const order = { cityId: CITY, goodId: 'wheat', side: 'buy', price: 7, quantity: 10 };
@@ -591,7 +602,7 @@ it('lue pendant qu’une maison se fonde, garde cumul et jours d’un même inst
   const racing = db.withPlugin({
     transformQuery: ({ node }) => node,
     transformResult: async ({ result }) => {
-      const founded = { cityId: CITY, name: 'Gamma', blazon };
+      const founded = { cityId: CITY, name: 'Gamma', blazon, birth };
       if (++queries === 2) await send(await newUser(), 'house.create', founded);
       return result;
     },
@@ -622,7 +633,7 @@ it('inégalité des fortunes par monde et par cité, sans les maisons PNJ de sec
     (${empty}, ${world}, 'vide', 'Vide', now())`.execute(owner);
   // Trois maisons fondées par la commande, chacune avec sa dotation : deux à Kallistè, une à Halos.
   const found = async (cityId: string, name: string) =>
-    (await send(await newUser(), 'house.create', { cityId, name, blazon })).houseId;
+    (await send(await newUser(), 'house.create', { cityId, name, blazon, birth })).houseId;
   const [a, b] = [await found(kalliste, 'Alpha'), await found(kalliste, 'Beta')];
   await found(halos, 'Gamma');
   // Alpha reçoit 3 000 oboles de plus ; Beta a un stock d'un bien hors du catalogue en vigueur, sans prix (#1093).
@@ -692,7 +703,7 @@ it('inégalité des fortunes par monde et par cité, sans les maisons PNJ de sec
 it('un monde au-delà des entiers sûrs est rendu sans perte, et ne fait pas refuser la réponse des autres (#1056)', async () => {
   const [world, city] = await newWorld();
   const found = (
-    await send(await newUser(), 'house.create', { cityId: city, name: 'Crésus', blazon })
+    await send(await newUser(), 'house.create', { cityId: city, name: 'Crésus', blazon, birth })
   ).houseId;
   // 2^53 + 1 : le premier entier que `number` ne sait plus représenter.
   const big = 2n ** 53n + 1n;

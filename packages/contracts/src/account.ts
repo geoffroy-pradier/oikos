@@ -24,3 +24,27 @@ export const birthSchema = z
   })
   .refine((birth) => !isAfter(birth, latestBirthMonth()), 'A birth is not in the future.');
 export type Birth = z.infer<typeof birthSchema>;
+
+/**
+ * Commande `account.correctBirth` (#750) : le compte corrige sa déclaration vers un âge plus jeune, c'est-à-dire une
+ * naissance strictement plus tardive. Vers un âge plus grand, seule l'équipe la corrige (`admin.correctBirth`).
+ */
+export const accountCorrectBirthInputSchema = z.strictObject({ birth: birthSchema });
+export type AccountCorrectBirthInput = z.infer<typeof accountCorrectBirthInputSchema>;
+/** Ni le mois ni l'année : la réponse entre au journal des commandes. */
+export const accountCorrectBirthOutputSchema = z.object({ correctedAt: z.iso.datetime() });
+export type AccountCorrectBirthOutput = z.infer<typeof accountCorrectBirthOutputSchema>;
+export const ACCOUNT_CORRECT_BIRTH_ERROR_CODES = [
+  /** Compte d'avant #750, sans déclaration : il n'a rien à corriger. */
+  'BIRTH_NOT_DECLARED',
+  /** La naissance n'est pas plus tardive que celle déclarée : seule l'équipe vieillit une déclaration. */
+  'BIRTH_NOT_YOUNGER',
+  /** La naissance est postérieure au mois en cours, au fuseau du jeu. */
+  'BIRTH_IN_FUTURE',
+] as const;
+
+/** Une déclaration a été corrigée, par le compte ou par l'équipe ; l'événement ne porte ni le mois ni l'année. */
+export const birthCorrectedSchema = z.strictObject({
+  type: z.literal('BirthCorrected'),
+  payload: z.strictObject({ userId: z.uuid(), by: z.enum(['account', 'team']) }),
+});

@@ -62,6 +62,7 @@ describe('compte hérité à deux maisons (#604)', () => {
       cityId: there.elaia,
       name: name(),
       blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+      birth: { year: 1990, month: 1 },
     });
     expect(codeOf(founded)).toEqual([409, 'HOUSE_ALREADY_EXISTS']);
     expect(
