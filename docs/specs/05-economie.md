@@ -349,7 +349,8 @@ Limite connue : une bourse que ces achats vident réduit le budget de chaque bie
   Fondation (#726) : une maison de joueur fonde au plus une banque, dans la cité de sa citoyenneté, sous un nom unique dans son monde (règle du nom d'une maison).
   Sa monnaie est un compte du grand livre à part, son coffre, que la base ouvre à la fondation ; la masse monétaire le compte comme une trésorerie (5.5).
   Paramètres du back-office (`banks`) : le droit de fondation (`charterFeeOboles`), le capital minimal (`minCapitalOboles`), le ratio de réserve en points de base des dépôts (`reserveRatioBps`) et les bornes des taux de dépôt et de prêt (`depositRateBps`, `loanRateBps`).
-  Décision (paramètres neutres) : la configuration initiale ne porte pas de section `banks`, et aucune banque ne se fonde (`BANKS_CLOSED`) tant que les administrateurs ne l'ouvrent pas.
+  Décision (paramètres neutres) : la configuration initiale ne portait pas de section `banks`, et aucune banque ne se fondait (`BANKS_CLOSED`) tant que les administrateurs ne l'ouvraient pas.
+  Depuis #764, la configuration initiale l'ouvre : droit, capital minimal, ratio de réserve et bornes des taux sont ceux de « Calibrage de la phase 3 » (5.5).
   La commande `bank.found` porte le nom, le capital et le droit que le joueur a vu (`bank_rules`) : un autre droit est refusé (`FEE_CHANGED`), comme un capital sous le minimum, une trésorerie qui ne couvre pas droit et capital, une seconde banque ou un nom pris.
   Le droit est détruit par le puits `sink_bank_charter` (écriture `bank.charter`), le capital passe de la trésorerie au coffre (écriture `bank.capital_in`), en une transaction.
   Les taux affichés d'une banque fondée sont les bornes basses du monde ; `bank.setRates` les change.

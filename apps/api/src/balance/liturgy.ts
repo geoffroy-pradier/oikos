@@ -117,7 +117,7 @@ export async function liturgyMorning(
 }
 
 /** `RESERVE_DAYS` jours d'entretien, de salaires et d'hébergement (au pire prix) des sites de la maison. */
-function reserveOf(city: City, house: House) {
+export function reserveOf(city: City, house: House) {
   const perWorker = wageOf(city) + worstLodging(city);
   return (
     RESERVE_DAYS *
