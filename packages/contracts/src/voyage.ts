@@ -135,6 +135,8 @@ export const VOYAGE_DEPART_ERROR_CODES = [
   'NO_ROUTE',
   /** Un blocus en cours oppose les deux cités (6.5, #741) : aucun départ entre les deux camps. */
   'ROUTE_BLOCKADED',
+  /** Un navire du convoi est une galère engagée dans un conflit en cours (6.5, #742) : elle reste à quai jusqu'à sa fin. */
+  'SHIP_ENGAGED',
   /** Un bien de la cargaison est inconnu de la configuration. */
   'GOOD_NOT_FOUND',
   /** La cargaison dépasse la capacité du navire, tous biens confondus. */

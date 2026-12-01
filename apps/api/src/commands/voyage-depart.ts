@@ -33,6 +33,10 @@ const refuse = (code: string, message: string): CommandResult<never> => ({
   error: { code, message },
 });
 const NO_STOCK = { code: 'INSUFFICIENT_STOCK', message: 'Not enough free stock to load.' };
+const ENGAGED = {
+  code: 'SHIP_ENGAGED',
+  message: 'This galley is engaged in a conflict in progress: it stays docked until it ends.',
+};
 
 /**
  * Un navire part d'une cité vers une autre (4.6) : sa cargaison sort du stock libre de la maison vers
@@ -52,6 +56,7 @@ const NO_STOCK = { code: 'INSUFFICIENT_STOCK', message: 'Not enough free stock t
  * Conflits (6.5, #741) : un blocus en cours entre les deux cités refuse le départ (`ROUTE_BLOCKADED`) ; une guerre de
  * course allonge le trajet comme une tempête de son ampleur, après elle, sans majorer le risque ; un embargo du port
  * d'arrivée contre la cité de la maison majore son droit de port (`game.city_rates`).
+ * Un navire engagé dans un conflit en cours (#742), en tête ou en escorte, ne part pas (`SHIP_ENGAGED`).
  * Escorte (#740) : des galères de la maison (classes sans cargaison), à quai et armées dans la cité de départ, partent
  * avec le navire. Chacune a son voyage, sans cargaison ni risque, qui désigne celui qu'elle escorte ; le convoi va à la
  * vitesse du plus lent, et la meilleure réduction de ses navires réduit le risque du navire escorté. L'écriture
@@ -72,6 +77,7 @@ export const voyageDepart = defineCommand({
     inventories_reserved_within_quantity: NO_STOCK,
     inventories_quantity_check: NO_STOCK,
     voyages_one_at_sea_idx: { code: 'SHIP_AT_SEA', message: 'This ship is at sea.' },
+    ships_engaged: ENGAGED,
     loans_offer_open: { code: 'LOAN_OFFER_CLOSED', message: 'This offer is no longer open.' },
     loans_offer_once: { code: 'LOAN_OFFER_CLOSED', message: 'This offer is no longer open.' },
     loans_collateral_free: {
@@ -159,6 +165,20 @@ export const voyageDepart = defineCommand({
     if (galleys.length !== escortIds.length)
       return refuse('ESCORT_NOT_GALLEY', 'Only a galley that carries no cargo escorts a ship.');
     const convoy = [{ id: owned.id, shipClass }, ...galleys];
+    // Une galère engagée dans un conflit en cours (6.5, #742) reste à quai jusqu'à sa fin, en tête comme en escorte :
+    // lu sous les verrous des navires, que prend aussi l'engagement.
+    const engaged = await trx
+      .selectFrom('game.conflict_galleys as g')
+      .innerJoin('game.conflicts as c', 'c.id', 'g.conflict_id')
+      .select('g.ship_id')
+      .where(
+        'g.ship_id',
+        'in',
+        convoy.map((member) => member.id),
+      )
+      .where('c.ended_at', 'is', null)
+      .executeTakeFirst();
+    if (engaged) return refuse(ENGAGED.code, ENGAGED.message);
     const fromSlug = slugOf(input.fromCityId) ?? '';
     const route = shipRoute(config, fromSlug, toSlug);
     if (!route) return refuse('NO_ROUTE', 'No sea route links these cities.');
