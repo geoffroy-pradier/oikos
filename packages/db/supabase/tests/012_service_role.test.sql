@@ -44,6 +44,7 @@ select is(
     || 'conflicts.ended_at conflicts.ended_day conflicts.outcome conflicts.peace_decree_id decrees.applied_at decrees.electorate decrees.settled_day decrees.status decrees.tallied_at '
     || 'decrees.votes_against decrees.votes_for elections.tallied_at favor.charis '
     || 'graces_used.consumed_at graces_used.saved_seconds graces_used.site_id graces_used.voyage_id '
+    || 'hegemon_elections.ballots hegemon_elections.hegemon_city_id hegemon_elections.outcome hegemon_elections.tallied_at '
     || 'houses.name inventories.quantity league_members.exit_decree_id league_members.exit_reason league_members.left_at '
     || 'leagues.dissolved_at leagues.hegemon_city_id leases.end_reason leases.end_requested_by leases.ended_day '
     || 'liturgies.charis_gained liturgies.god_id liturgies.ledger_entry_id liturgies.paid liturgies.settled_day liturgies.splendor '
@@ -116,7 +117,7 @@ select is(
    where (n.nspname in ('game', 'config', 'telemetry', 'admin')
           or (n.nspname = 'public' and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')))
     and has_function_privilege('oikos_service', p.oid, 'execute')),
-  'admin.iso_instant admin.moderation_queue admin.set_role config.active_version_at config.cancel_clock_changing_activations game.auth_user_exists game.bank_vaults game.city_rates game.city_rates game.conflict_camps game.conflict_obstacle game.conflict_target_league game.game_day_at game.games_scores game.house_liquid_wealth game.house_ostracized game.house_wealth game.league_vaults game.lock_bank_vault game.lock_league_treasury game.lock_npc_purses game.npc_purses game.opposing_conflict game.purge_messages game.purge_steward_instructions game.purge_steward_operations game.uuid_v7 '
+  'admin.iso_instant admin.moderation_queue admin.set_role config.active_version_at config.cancel_clock_changing_activations game.auth_user_exists game.bank_vaults game.city_rates game.city_rates game.conflict_camps game.conflict_obstacle game.conflict_target_league game.game_day_at game.games_scores game.hegemon_votes game.house_liquid_wealth game.house_ostracized game.house_wealth game.league_vaults game.lock_bank_vault game.lock_league_treasury game.lock_npc_purses game.npc_purses game.opposing_conflict game.purge_messages game.purge_steward_instructions game.purge_steward_operations game.uuid_v7 '
     || 'game.written_by_owner_trigger telemetry.prune_rate_windows telemetry.purge_ai_calls telemetry.purge_runs',
   'fonctions exécutables par le service : liste figée');
 select ok(not has_database_privilege('oikos_service', current_database(), 'create'), 'le service ne crée pas de schéma dans la base');
