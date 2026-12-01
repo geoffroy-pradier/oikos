@@ -526,6 +526,10 @@ Cette désignation ne fait bouger aucune monnaie : c'est l'accomplissement ou le
 Puits des liturgies (`sink_liturgies`, #720) : il détruit le dû et le faste d'une liturgie accomplie (écriture `liturgy.perform`) et ce que le prélèvement d'office prend à l'échéance (écriture `liturgy.levy`).
 Décision (#720) : un puits à part de celui des offrandes, pour que le tableau de bord distingue ce que les joueurs donnent de ce que la cité leur impose.
 La base vérifie que chaque règlement est payé par sa propre écriture, de la trésorerie de sa maison à ce puits, et qu'un prélèvement partiel vide la trésorerie ; elle ne lie pas, en sens inverse, une écriture vers ce puits à une liturgie, comme pour les autres puits (12).
+Décision (#1029) : le prélèvement d'office prend sur la même assiette que le dû ; une trésorerie qui ne le couvre pas voit d'abord revenir le séquestre de ses ordres d'achat (6.4).
+Le séquestre ne sert donc la liturgie qu'après l'échéance des prêts et l'entretien, qui se paient sur la seule trésorerie.
+« Aucun site arrêté » ne vaut que pour le dû : une maison dont la trésorerie ne couvre pas son entretien voit ses sites s'arrêter comme avant, même avec un séquestre que la clôture reprend ensuite pour sa liturgie.
+Ces mouvements ne créent ni ne détruisent rien : seule l'écriture `liturgy.levy` verse au puits.
 Décision (#1029) : le prélèvement d'office est la dernière étape de la clôture, après l'entretien et l'échéance des prêts.
 Tout ce que la clôture joue avant l'entretien passe donc aussi avant lui : l'intérêt des dépôts, le retrait des maisons PNJ, les présages et sanctions de Némésis, le revenu public et le surplus des maisons PNJ.
 Un dû non couvert ne prend que ce qu'ils laissent : il n'arrête aucun site, ne désarme aucun navire et ne fait tomber aucun prêt en défaut.

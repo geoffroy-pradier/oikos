@@ -401,7 +401,12 @@ describe('échéance des prêts du temple (#725)', () => {
       collectedOboles: OWED,
       defaulted: 0,
     });
-    expect(outcome.summary['liturgyLevy']).toEqual({ levied: 1, leviedOboles: 200, partial: 1 });
+    expect(outcome.summary['liturgyLevy']).toEqual({
+      levied: 1,
+      leviedOboles: 200,
+      partial: 1,
+      drawnOboles: 0,
+    });
     // Prêt soldé sans défaut, trésorerie vide, Timè de la seule dérobade ; le site, payé, tourne.
     expect(await stateOf(worldId)).toEqual([
       `repaid:0:-:0:${-(initial.liturgies?.evasionHonorLoss ?? 0)}`,

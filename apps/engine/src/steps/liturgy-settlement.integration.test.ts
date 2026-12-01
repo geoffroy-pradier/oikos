@@ -130,7 +130,12 @@ describe('prélèvement d’office des liturgies échues (#720)', () => {
     const outcome = await close(worldId, DUE_DAY);
     expect(outcome.summary).toEqual({
       liturgyEvasion: { evaded: 5, honorLost: 200 },
-      liturgyLevy: { levied: 5, leviedOboles: 600 + 300 + 0 + 500 + 200, partial: 3 },
+      liturgyLevy: {
+        levied: 5,
+        leviedOboles: 600 + 300 + 0 + 500 + 200,
+        partial: 3,
+        drawnOboles: 0,
+      },
     });
     const tag = (index: number) => ids[index]?.slice(-1);
     expect(await stateOf(worldId)).toBe(
@@ -166,13 +171,13 @@ describe('prélèvement d’office des liturgies échues (#720)', () => {
     expect((await close(worldId, DUE_DAY)).status).toBe('skipped');
     expect((await close(worldId, DUE_DAY + 1)).summary).toEqual({
       liturgyEvasion: { evaded: 1, honorLost: 40 },
-      liturgyLevy: { levied: 1, leviedOboles: 800, partial: 0 },
+      liturgyLevy: { levied: 1, leviedOboles: 800, partial: 0, drawnOboles: 0 },
     });
     expect(await holdingsOf(worldId)).toEqual(['400/-40', '0/-40', '0/-40', '0/-80', '100/-40']);
     expect(await sinkOf(worldId)).toBe(2_400);
     expect((await close(worldId, DUE_DAY + 2)).summary).toEqual({
       liturgyEvasion: { evaded: 0, honorLost: 0 },
-      liturgyLevy: { levied: 0, leviedOboles: 0, partial: 0 },
+      liturgyLevy: { levied: 0, leviedOboles: 0, partial: 0, drawnOboles: 0 },
     });
   });
 

@@ -6,14 +6,16 @@ import {
   type GameConfig,
 } from '@oikos/config';
 import { createDb, serviceRoleUrl } from '@oikos/db';
+import { cancelLockedOrders, lockAgora } from '@oikos/operations';
 import { dailyCloseAt, gameDayAt } from '@oikos/sim';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { runDailyClose } from '../close';
 import { liturgyEvasion, liturgyLevy } from './liturgy-settlement';
 
-// Prélèvement d'office et séquestre (#720, relevé par la relecture, #721), contre Supabase local : il ne prend que la
-// trésorerie de la maison, jamais la monnaie que ses ordres d'achat ouverts tiennent sous séquestre à l'agora.
+// Prélèvement d'office et séquestre, contre Supabase local. Depuis #1029, une trésorerie qui ne couvre pas le dû y voit
+// d'abord revenir le séquestre de ses ordres d'achat ouverts, les plus récents d'abord, annulés en entier jusqu'à
+// couvrir le manque ; une trésorerie qui le couvre laisse ses ordres ouverts.
 const DATABASE_URL =
   process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const db = createDb(serviceRoleUrl(DATABASE_URL));
@@ -30,10 +32,14 @@ beforeAll(async () => {
 afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
 
 /**
- * Une maison à sa liturgie échue de `due` oboles, de trésorerie `treasury` et dont un ordre d'achat ouvert tient
- * `escrow` oboles sous séquestre (un blé à `escrow` oboles : la base exige que le séquestre soit celui des ordres).
+ * Une maison à sa liturgie échue de `due` oboles, de trésorerie `treasury` et dont les ordres d'achat ouverts, du plus
+ * ancien au plus récent, tiennent chacun `escrows` oboles sous séquestre (un blé à ce prix : la base exige que le
+ * séquestre soit celui des ordres).
  */
-async function newHouse(treasury: number, escrow: number, due: number) {
+async function newHouse(treasury: number, escrows: number[], due: number) {
+  const escrow = escrows.reduce((sum, oboles) => sum + oboles, 0);
+  // Identifiants croissants : le plus récent des ordres est celui de plus grand identifiant (`uuid_v7`).
+  const orderIds = escrows.map(() => randomUUID()).sort();
   const [worldId, cityId, houseId, user] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   await owner.transaction().execute(async (trx) => {
     for (const statement of [
@@ -43,9 +49,14 @@ async function newHouse(treasury: number, escrow: number, due: number) {
       sql`insert into game.houses (id, world_id, user_id, name, blazon) values (${houseId}, ${worldId}, ${user}, 'Maison', '{}')`,
       sql`insert into game.citizenships (house_id, city_id) values (${houseId}, ${cityId})`,
       sql`insert into game.accounts (world_id, kind, house_id) values (${worldId}, 'house', ${houseId}), (${worldId}, 'escrow', ${houseId})`,
-      // Les ordres de la maison : un achat de blé dont le reste à payer est son séquestre.
-      sql`insert into game.orders (world_id, city_id, house_id, good_id, side, price, quantity, remaining)
-        values (${worldId}, ${cityId}, ${houseId}, 'wheat', 'buy', ${escrow}, 1, 1)`,
+      // Les ordres de la maison : des achats de blé dont le reste à payer est son séquestre, un à un.
+      ...escrows.map(
+        (
+          price,
+          index,
+        ) => sql`insert into game.orders (id, world_id, city_id, house_id, good_id, side, price, quantity,
+          remaining) values (${orderIds[index]}, ${worldId}, ${cityId}, ${houseId}, 'wheat', 'buy', ${price}, 1, 1)`,
+      ),
       // Dotation de la trésorerie et du séquestre, par le robinet de départ puis la retenue de l'ordre.
       sql`with e as (insert into game.ledger_entries (world_id, kind, meta)
           values (${worldId}, 'house.starting_grant', jsonb_build_object('houseId', ${houseId}::text)) returning id)
@@ -107,29 +118,104 @@ const sinkOf = async (worldId: string) => {
   return rows.map((row) => ({ balance: Number(row.balance), levies: row.levies }));
 };
 
-it('un prélèvement d’office ne touche pas le séquestre non nul : le dû entier sur la trésorerie, ou ce qu’elle couvre', async () => {
+/** Prix et état des ordres de la maison, du plus ancien au plus récent. */
+const ordersOf = async (houseId: string) =>
+  (
+    await sql<{ s: string }>`select price || ':' || status as s from game.orders
+      where house_id = ${houseId} order by id`.execute(db)
+  ).rows.map((row) => row.s);
+
+it('une trésorerie qui couvre le dû laisse le séquestre et les ordres ouverts', async () => {
   // Trésorerie de 900 et séquestre de 700 pour 500 dus : 500 pris sur la trésorerie, le séquestre reste à 700.
-  const covered = await newHouse(900, 700, 500);
+  const covered = await newHouse(900, [700], 500);
   expect(await holdingsOf(covered.houseId)).toEqual({ house: 900, escrow: 700 });
   expect((await close(covered.worldId)).summary).toMatchObject({
-    liturgyLevy: { levied: 1, leviedOboles: 500, partial: 0 },
+    liturgyLevy: { levied: 1, leviedOboles: 500, partial: 0, drawnOboles: 0 },
   });
   expect(await holdingsOf(covered.houseId)).toEqual({ house: 400, escrow: 700 });
   expect(await levyOf(covered.worldId)).toEqual([['levied', 500]]);
   expect(await sinkOf(covered.worldId)).toEqual([{ balance: 500, levies: 1 }]);
-  // Trésorerie de 300 : les 300 oboles qu'elle couvre, pas un de plus, alors que le séquestre en tient 700 de plus.
-  const short = await newHouse(300, 700, 500);
-  expect((await close(short.worldId)).summary).toMatchObject({
-    liturgyLevy: { levied: 1, leviedOboles: 300, partial: 1 },
+  expect(await ordersOf(covered.houseId)).toEqual(['700:open']);
+});
+
+it('une trésorerie courte : les ordres les plus récents annulés jusqu’à couvrir le manque, le dû entier pris (#1029)', async () => {
+  // Trésorerie de 100, ordres de 400, 150 et 300 du plus ancien au plus récent, 500 dus : il manque 400. Les ordres de
+  // 300 puis 150 sont annulés (450 rendus), celui de 400 reste ouvert ; 550 en trésorerie, 500 prélevés, 50 restent.
+  const { worldId, houseId } = await newHouse(100, [400, 150, 300], 500);
+  expect((await close(worldId)).summary).toMatchObject({
+    liturgyLevy: { levied: 1, leviedOboles: 500, partial: 0, drawnOboles: 450 },
   });
-  expect(await holdingsOf(short.houseId)).toEqual({ house: 0, escrow: 700 });
-  expect(await levyOf(short.worldId)).toEqual([['levied', 300]]);
-  expect(await sinkOf(short.worldId)).toEqual([{ balance: 300, levies: 1 }]);
-  // L'ordre d'achat est resté ouvert, entier.
-  const orders = await sql<{
-    status: string;
-    remaining: string;
-  }>`select status, remaining from game.orders
-    where house_id = ${short.houseId}`.execute(db);
-  expect(orders.rows).toEqual([{ status: 'open', remaining: '1' }]);
+  expect(await holdingsOf(houseId)).toEqual({ house: 50, escrow: 400 });
+  expect(await ordersOf(houseId)).toEqual(['400:open', '150:cancelled', '300:cancelled']);
+  expect(await levyOf(worldId)).toEqual([['levied', 500]]);
+  expect(await sinkOf(worldId)).toEqual([{ balance: 500, levies: 1 }]);
+  // Un `OrderCancelled` par ordre annulé, et le séquestre rendu par une seule écriture nommant sa cause.
+  const { rows } = await sql<{
+    type: string;
+    n: number;
+  }>`select type, count(*)::int as n from game.domain_events
+    where payload->>'houseId' = ${houseId} and type in ('OrderCancelled', 'LiturgyLevied') group by type order by type`.execute(
+    db,
+  );
+  expect(rows).toEqual([
+    { type: 'LiturgyLevied', n: 1 },
+    { type: 'OrderCancelled', n: 2 },
+  ]);
+  const release = await sql<{ meta: Record<string, unknown> }>`select meta from game.ledger_entries
+    where world_id = ${worldId} and kind = 'market.escrow_release'`.execute(db);
+  expect(release.rows).toEqual([{ meta: { houseId, cause: 'liturgy.levy' } }]);
+});
+
+it('un séquestre qui ne suffit pas : tous les ordres annulés, tout pris, sans dette ni solde négatif', async () => {
+  // Trésorerie de 100 et séquestre de 200 pour 500 dus : 300 prélevés, trésorerie et séquestre vides, 200 abandonnés.
+  const { worldId, houseId } = await newHouse(100, [200], 500);
+  expect((await close(worldId)).summary).toMatchObject({
+    liturgyLevy: { levied: 1, leviedOboles: 300, partial: 1, drawnOboles: 200 },
+  });
+  expect(await holdingsOf(houseId)).toEqual({ house: 0, escrow: 0 });
+  expect(await ordersOf(houseId)).toEqual(['200:cancelled']);
+  expect(await levyOf(worldId)).toEqual([['levied', 300]]);
+  // Rejouée, la clôture ne joue rien : rien n'est annulé ni prélevé deux fois.
+  expect((await close(worldId)).status).toBe('skipped');
+  expect(await sinkOf(worldId)).toEqual([{ balance: 300, levies: 1 }]);
+});
+
+it('une annulation entrée la première tient l’agora : la clôture l’attend, ne retrouve plus l’ordre, ne rend rien deux fois', async () => {
+  // Trésorerie de 100, ordre de 700, 500 dus. Une annulation, qui prend l'agora puis l'ordre comme `market.cancelOrder`
+  // depuis #1029, annule l'ordre et reste ouverte : la clôture attend l'agora, puis trouve 800 en trésorerie, aucun
+  // ordre ouvert, et prend 500 sans rien rendre. Le cas inverse, la clôture entrée la première, est dans `apps/api`.
+  const { worldId, houseId } = await newHouse(100, [700], 500);
+  const trx = await db.startTransaction().execute();
+  await lockAgora(trx, worldId);
+  const orders = await trx
+    .selectFrom('game.orders')
+    .select(['id', 'world_id', 'house_id', 'city_id', 'good_id', 'side', 'price', 'remaining'])
+    .where('house_id', '=', houseId)
+    .forUpdate()
+    .execute();
+  await cancelLockedOrders(
+    trx,
+    orders,
+    () => undefined,
+    () => ({ houseId }),
+  );
+  const closing = close(worldId);
+  for (let attempt = 0; ; attempt += 1) {
+    const { rows } = await sql<{
+      n: number;
+    }>`select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted
+      and objid = (hashtextextended(${`market:${worldId}`}, 0) & 4294967295)::oid`.execute(owner);
+    if ((rows[0]?.n ?? 0) > 0) break;
+    if (attempt > 200) throw new Error('the close is not waiting');
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  await trx.commit().execute();
+  expect((await closing).summary).toMatchObject({
+    liturgyLevy: { levied: 1, leviedOboles: 500, partial: 0, drawnOboles: 0 },
+  });
+  expect(await holdingsOf(houseId)).toEqual({ house: 300, escrow: 0 });
+  expect(await ordersOf(houseId)).toEqual(['700:cancelled']);
+  const { rows } = await sql<{ n: number }>`select count(*)::int as n from game.ledger_entries
+    where world_id = ${worldId} and kind = 'market.escrow_release'`.execute(db);
+  expect(rows).toEqual([{ n: 1 }]);
 });
