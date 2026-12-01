@@ -76,6 +76,7 @@ export const decreesSchema = z.strictObject({
     /**
      * Ligues (6.5, #737) : une cité fonde une ligue, une autre demande à y entrer, la cité hégémon l'admet, une cité
      * la quitte. Une admission qui porterait la ligue au-delà de `maxCities` cités (cinq au plus) est caduque.
+     * Le plafond de cinq est repris par les camps d'un conflit (`packages/contracts/src/conflict.ts`) : ils changent ensemble.
      */
     league_found: z.strictObject({}).optional(),
     league_join: z.strictObject({}).optional(),

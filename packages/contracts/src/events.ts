@@ -30,6 +30,7 @@ import {
   candidacyWithdrawnSchema,
   citizenshipGrantedSchema,
 } from './city';
+import { conflictDeclaredSchema, conflictEndedSchema } from './conflict';
 import {
   decreeAdoptedSchema,
   decreeAppliedSchema,
@@ -218,6 +219,8 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   decreeRejectedSchema,
   decreeAppliedSchema,
   decreeLapsedSchema,
+  conflictDeclaredSchema,
+  conflictEndedSchema,
   ostracismOpenedSchema,
   ostraconCastSchema,
   ostracismTalliedSchema,
