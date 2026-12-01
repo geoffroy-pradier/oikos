@@ -78,14 +78,14 @@ select throws_ok($$insert into game.properties (world_id, city_id, size_id, lot)
   '42501', null, 'ni de bien créé');
 select throws_ok($$delete from public.my_properties$$, '42501', null, 'ni supprimé');
 
--- Bob : son seul bien, impayé ; Chloé, sans maison, rien à elle mais le même parc.
+-- Bob : son seul bien, impayé, et tout le parc des cités de son monde (#875) ; Chloé, sans maison, rien à elle.
 set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-0000000092ab", "role": "authenticated"}';
 select results_eq('select id, upkeep_unpaid_since is not null from public.my_properties',
   $$values ('00000000-0000-7000-8000-0000000092f3'::uuid, true)$$, 'Bob ne voit que son immeuble, impayé');
+select is((select count(*) from public.city_properties where id::text like '00000000-0000-7000-8000-0000000092f%'), 4::bigint,
+  'mais lit le parc des cités de son monde');
 set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-0000000092ac", "role": "authenticated"}';
 select is((select count(*) from public.my_properties), 0::bigint, 'un compte sans maison ne voit aucun bien à lui');
-select is((select count(*) from public.city_properties where id::text like '00000000-0000-7000-8000-0000000092f%'), 4::bigint,
-  'mais lit le parc des cités');
 reset role;
 
 select * from finish();

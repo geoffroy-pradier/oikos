@@ -213,8 +213,12 @@ select lives_ok($$select pg_temp.as_service($s$create temporary table seen as se
 select is((select n from seen), 2::bigint, 'mais n''y voit que les deux trésors, ni bourse ni coffre');
 select is((select balance from game.lock_bank_vault(pg_temp.bank('a'))), 18000::bigint, 'il verrouille un coffre par sa banque');
 select ok(not has_function_privilege('authenticated', 'game.lock_bank_vault(uuid)', 'execute'), 'un joueur ne le verrouille pas');
+-- Lus par un joueur du monde, seul à qui la fonction rend ses cités (#875).
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-0000000726aa", "role": "authenticated"}';
 select is((select count(*) from game.city_treasuries() where city_id = '01900000-0000-7000-8000-0000000726c1'), 1::bigint,
   'les comptes publics du trésor ne comptent pas les coffres');
+reset role;
 
 -- Une banque ne se supprime pas et garde son identité, même pour le propriétaire.
 select throws_ok($$update game.banks set name = 'Trapeza Nea' where id = pg_temp.bank('a')$$, '23001', 'a bank keeps its identity',

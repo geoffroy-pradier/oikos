@@ -195,7 +195,7 @@ Trois précisions rendent cette formule applicable à un carnet d'ordres, et bor
   Repartir de la population initiale demanderait d'effacer un état du monde, ce que le service de jeu ne peut pas faire, ou de relire l'historique des versions pour savoir que la classe a été retirée ;
   une cité absente de la configuration n'a pas d'état. La population n'évolue qu'à la clôture : la base refuse une évolution hors de la transaction qui enregistre la clôture de son jour (`daily_closes`), donc sur une clôture déjà enregistrée comme sur un jour sans clôture, une seconde évolution pour le même jour de jeu et tout retour en arrière ;
   le service de jeu ne peut ni supprimer un état ni en changer la cité ou la classe.
-  La population et la dernière couverture retenue de chaque classe sont des données publiques de la cité, comme les prix du marché : tout joueur connecté les lit pour toutes les cités (vue `city_population` : habitants, couverture en points de base, jour de jeu de la clôture qui l'a retenue ;
+  La population et la dernière couverture retenue de chaque classe sont des données publiques de la cité, comme les prix du marché : tout joueur connecté les lit pour toutes les cités de son monde (vue `city_population` : habitants, couverture en points de base, jour de jeu de la clôture qui l'a retenue ;
   ces deux dernières sont vides tant qu'aucune clôture n'a fait évoluer la classe), un visiteur anonyme ne lit rien.
 - **Mesure de la couverture.** « Demandé » est le besoin de référence : pour chaque bien vital du panier de la classe, Q0 × N ÷ 1000 par tick, soit sa demande au prix de référence et à qualité neutre, que le marché offre quelque chose ou non (sans offre, la demande à un prix n'a pas de valeur ;
   le besoin, si). « Servi » est la part de la classe dans les unités de ce bien que les PNJ de la cité ont achetées pendant le tick, au prorata des besoins de référence de toutes les classes qui veulent le bien, vital pour elles ou non : il n'est jamais servi plus d'unités qu'il n'en a été acheté.
@@ -307,7 +307,7 @@ Limite connue : une bourse que ces achats vident réduit le budget de chaque bie
   Le rang d'exécution d'un échange est donné par la base, unique, et le service de jeu ne choisit ni ce rang ni la date d'un échange.
   La base refuse un chandelier incohérent (période mal alignée, prix hors de l'intervalle plus bas – plus haut, volume nul, montant hors de plus bas × volume – plus haut × volume).
   C'est un agrégat des échanges, recalculable, dont ni la monnaie ni les stocks ne dépendent : le moteur le remplit et en recalcule les valeurs, sans jamais en supprimer.
-  L'historique est une donnée publique du marché, comme le carnet agrégé : tout joueur connecté lit celui de toutes les cités (vue `price_candles`), sans identité de maison ni d'ordre ;
+  L'historique est une donnée publique du marché, comme le carnet agrégé : tout joueur connecté lit celui de toutes les cités de son monde (vue `price_candles`), sans identité de maison ni d'ordre ;
   un visiteur anonyme ne lit rien. La durée des chandeliers et la fenêtre du prix observé sont des règles publiques, lues par les joueurs connectés avec la taxe (vue `market_rules`, section `priceHistory` de la version en vigueur).
   Affichage de l'historique : l'écran montre la série en cours, c'est-à-dire les chandeliers dont la durée est celle de la configuration en vigueur.
   Après un changement de durée, l'ancienne série reste en base et recouvre la nouvelle dans le temps ;
@@ -834,7 +834,7 @@ Le trésor n'est donc jamais débiteur.
 Les décrets d'une même clôture se règlent dans l'ordre de la fin de leur vote, chacun contre le trésor que les précédents ont laissé.
 Un décret adopté depuis longtemps (par exemple avant ce ticket) est réglé à la première clôture qui le trouve, contre le trésor et la configuration de cette clôture ; une fête court à partir du jour que cette clôture ouvre, jamais sur une période passée.
 
-Comptes publics du trésor, décision du ticket #263 (6.2 : « comptes publics visibles de tous ») : tout joueur connecté lit, pour chaque cité, le solde de son trésor (vue `city_treasury`) et ses flux par jour de jeu et par nature (vue `city_treasury_flows`), un visiteur anonyme rien.
+Comptes publics du trésor, décision du ticket #263 (6.2 : « comptes publics visibles de tous ») : tout joueur connecté lit, pour chaque cité de son monde (#875), le solde de son trésor (vue `city_treasury`) et ses flux par jour de jeu et par nature (vue `city_treasury_flows`), un visiteur anonyme rien.
 Les natures sont la part de la taxe de marché que garde la cité (échanges de l'agora, achats des PNJ, revente d'un bien), celle du droit de port, les grands travaux et les fêtes ; `other` recueille toute nature d'écriture que la vue ne connaît pas encore, pour que la somme des flux reste le solde.
 Le jour de jeu se compte comme dans les comptes de la maison (4.1), avec l'horloge en vigueur à la lecture ; un jour dont le net d'une nature est nul n'a pas de ligne.
 Les joueurs ne lisent ni le compte lui-même ni ses lignes : seulement ces agrégats.
