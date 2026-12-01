@@ -15,6 +15,7 @@ export * from './hubris';
 export * from './labor';
 export * from './liturgies';
 export * from './liturgy-settlement';
+export * from './merchants';
 export * from './ledger';
 export * from './nemesis';
 export * from './npc-retreat';
