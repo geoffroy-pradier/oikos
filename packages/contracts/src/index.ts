@@ -17,6 +17,7 @@ export * from './games';
 export * from './liturgy';
 export * from './nemesis';
 export * from './loan';
+export * from './locale';
 export * from './house';
 export * from './market';
 export * from './merchant';

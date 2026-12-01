@@ -13,6 +13,7 @@ import {
   ADMIN_ROLES,
   ADMIN_SCHEDULE_CONFIG_ERROR_CODES,
   ADMIN_WITHDRAW_EXCLUSION_ERROR_CODES,
+  translationGaps,
 } from '@oikos/contracts';
 import { SYSTEM_ACCOUNT_KEYS } from '@oikos/sim';
 import { readFileSync } from 'node:fs';
@@ -29,8 +30,8 @@ function keys(node: unknown, prefix = ''): string[] {
 }
 
 describe('traductions du back-office', () => {
-  it('fr et en ont exactement les mêmes clés', () => {
-    expect(keys(en).sort()).toEqual(keys(fr).sort());
+  it('fr et en ont exactement les mêmes clés et les mêmes variables : chaque écart est nommé (#756)', () => {
+    expect(translationGaps({ fr, en })).toEqual([]);
   });
 
   it('chaque robinet et chaque puits a un libellé dans les deux langues', () => {
