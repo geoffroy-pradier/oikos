@@ -14,6 +14,7 @@ import { laborMarket } from './steps/labor-market';
 import { leagueDecrees } from './steps/league-decrees';
 import { leaseRent } from './steps/lease-rent';
 import { liturgyAssignment } from './steps/liturgy-assignment';
+import { merchantPlanning } from './steps/merchant-planning';
 import { liturgyEvasion, liturgyLevy } from './steps/liturgy-settlement';
 import { loanCollection, loanDefaultLocks } from './steps/loan-collection';
 import { nemesis } from './steps/nemesis';
@@ -45,6 +46,7 @@ describe('étapes de la clôture quotidienne du moteur', () => {
     // les maisons PNJ de secours (#715) juste avant lui, sans verrou d'agora ; leur surplus (#716) juste avant
     // l'entretien, sous ses verrous ; leur retrait (#717) juste avant le marché du travail : un site fermé ce jour
     // n'emploie ni ne doit rien.
+    // Les escales des marchands (#744) juste après les événements du monde, de même façon, sans monnaie ni stock.
     // La planification des événements (#267) puis le déclin de la Charis
     // (#265), sans monnaie ni stock ni agora, passent avant tout ce qui peut prendre l'agora.
     // L'ostracisme (#722) : son dépouillement avant celui des élections, qui écarte l'ostracisé ; l'ouverture de
@@ -67,6 +69,7 @@ describe('étapes de la clôture quotidienne du moteur', () => {
       leagueDecrees,
       npcPopulation,
       worldEventPlanning,
+      merchantPlanning,
       hubrisGauge,
       liturgyAssignment,
       liturgyEvasion,
