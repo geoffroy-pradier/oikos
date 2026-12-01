@@ -41,6 +41,7 @@ import {
   newLiturgies,
   openHidden,
 } from './liturgy';
+import { financeMorning, newFinance, templeBalance } from './finance';
 import { planEvents } from './events';
 import { newNpcBench, npcAfterClose, npcAfterTick } from './npc';
 import { measureDay, netInputs, npcDailyDemand, type DayMeasure } from './measures';
@@ -158,6 +159,9 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
   // Liturgies (#721) : ce que les maisons ont payé, accomplies ou prélevées d'office, et celles que la stratégie a déjà vues.
   const liturgies = newLiturgies();
   const seenLiturgies = new Set<string>();
+  // Finance (#764) : prêts du temple des maisons scriptées ; leur rang parmi toutes les maisons du banc.
+  const finance = newFinance();
+  const rankOf = new Map(residents.map(({ house }, rank) => [house.houseId, rank]));
   // Maisons PNJ de secours (#717), que fonde la clôture : récoltées par le banc, leurs flux comptés après chaque clôture.
   const npc = newNpcBench();
   // Métèques arrivés au jour 0 de jeu : la clôture les promeut citoyens après `politics.meticDays` jours.
@@ -210,7 +214,10 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     for (const [rank, { city, house }] of residents.entries())
       await liturgyMorning(city, house, now, liturgies, seenLiturgies, evades(rank));
     for (const { city, houses: own } of settlements)
-      for (const house of own) acquisitions += await morning(city, house, now);
+      for (const house of own)
+        acquisitions += await morning(city, house, now, () =>
+          financeMorning(city, house, rankOf.get(house.houseId) ?? 0, day, now, finance),
+        );
     for (const { city, houses: own } of settlements)
       for (const house of own) {
         const hired = await hireSteward(city, house, day, now, stewards);
@@ -290,6 +297,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
       .reduce((sum, decree) => sum + decree.amountOboles, 0);
 
   // Robinets, puits et trésors des cités rapprochés des flux comptés ; puis la masse en circulation.
+  const temple = await templeBalance(world);
   const ledger = await reconcile(
     world,
     houses.length,
@@ -308,12 +316,15 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
       sink_npc_house_surplus: npc.sunk,
       // Le prélèvement d'office est compté par `reconcile`, d'après les clôtures de `closeDay`.
       sink_liturgies: liturgies.performedOboles,
+      // Prêts du temple (#764) : leurs intérêts, lus sur la table des prêts.
+      sink_temple_interest: temple.interest,
     },
     drawn,
     // Salaires (intendants compris) et hébergement vont aux bourses des PNJ (#632), sans rien détruire.
     wages + lodging,
     voyages.treasuries,
     npc.grant,
+    temple.lent,
   );
   return {
     world,
@@ -330,6 +341,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     housing,
     politics,
     liturgies,
+    finance,
     days,
     /** Net de chaque robinet et de chaque puits du monde, mise en route comprise. */
     measured,

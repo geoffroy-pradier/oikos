@@ -303,10 +303,16 @@ export async function move(city: City, houseId: string, goodId: string, delta: n
     })
     .execute();
 }
+/** Reste dû des prêts de chaque maison (#764) : elle le garde en trésorerie pour l'échéance, sans le dépenser. */
+const owedToLoans = new Map<string, number>();
+export const setOwedToLoans = (houseId: string, oboles: number) => owedToLoans.set(houseId, oboles);
 /**
- * Trésorerie de la maison, en oboles, hors séquestre. Toute décision de dépense du banc (sites, intrants, logement,
- * cargaisons) la lit. Depuis #1029, une maison qui élude une liturgie n'en met plus le dû de côté : elle dépense comme
- * les autres, et le prélèvement d'office, joué après l'entretien, ne prend que ce qui reste.
+ * Trésorerie de la maison, en oboles, hors séquestre, moins le reste dû de ses prêts (`setOwedToLoans`, #764). Toute
+ * décision de dépense du banc (sites, intrants, logement, cargaisons) la lit. Depuis #1029, une maison qui élude une
+ * liturgie n'en met plus le dû de côté : elle dépense comme les autres, et le prélèvement d'office, joué après
+ * l'entretien, ne prend que ce qui reste. Un prêt, lui, est prélevé avant : l'emprunteur du banc ne dépense jamais ce
+ * qu'il doit, si bien que son échéance est toujours couverte et qu'aucun prêt ne passe en défaut. Ce n'est pas le solde
+ * de la base.
  */
 export const cash = async (city: City, houseId: string) =>
   Number(
@@ -318,7 +324,7 @@ export const cash = async (city: City, houseId: string) =>
         .where('kind', '=', 'house')
         .executeTakeFirstOrThrow()
     ).balance,
-  );
+  ) - (owedToLoans.get(houseId) ?? 0);
 /**
  * Un site est daté par la base à l'instant réel de son acquisition ; il est ramené à son instant de
  * jeu, sinon aucune clôture passée ne lui demanderait d'entretien (garde levée le temps de l'écriture).
@@ -512,7 +518,9 @@ const nonZero = (balances: Record<string, number>) =>
  * bourses des PNJ), taxe recalculée échange par échange par `marketTax` (règle des
  * commandes et du moteur), autres puits comptés par le banc (`counted`), dépenses de décrets tirées des trésors
  * (`drawn`, par cité), ce que les maisons ont versé aux bourses des PNJ (`purses` : salaires et hébergement, #632),
- * qui reste en circulation, et la part du droit de port versée aux trésors (`dues`, par cité). Rend les soldes non nuls des
+ * qui reste en circulation, la part du droit de port versée aux trésors (`dues`, par cité), et le principal des prêts du
+ * temple encore dû (`lent`, #764 : le robinet le crée, le remboursement le lui rend ; les intérêts sont un puits de
+ * `counted`). Rend les soldes non nuls des
  * comptes système et du trésor (`actual`), ce que les flux font attendre (`expected`), la monnaie en
  * circulation et la masse attendue : dotation et revenu public, moins tous les puits ; `npcPurchases` : le brut des
  * achats des PNJ.
@@ -526,6 +534,8 @@ export async function reconcile(
   dues: ReadonlyMap<string, number> = new Map(),
   /** Dotations des maisons PNJ de secours (#717), versées par leur robinet. */
   npcGrant = 0,
+  /** Principal des prêts du temple encore dû (#764) : ce que le robinet `faucet_temple_loans` a créé et qui n'est pas revenu. */
+  lent = 0,
 ) {
   const trades = await city.db
     .selectFrom('game.trades as t')
@@ -568,12 +578,13 @@ export async function reconcile(
       faucet_starting_grant: -grant,
       faucet_npc_public_income: -income,
       faucet_npc_house_grant: -npcGrant,
+      faucet_temple_loans: -lent,
       ...counted,
       ...flows,
       npc_purse: purses + income - npcPurchases,
     }),
     supply,
-    mass: grant + npcGrant + income - sinks,
+    mass: grant + npcGrant + income + lent - sinks,
     npcPurchases,
     /** Trésor attendu de chaque cité (par identifiant) : le banc en compare les soldes à `treasuryOf`. */
     treasuries,

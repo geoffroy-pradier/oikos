@@ -138,8 +138,8 @@ describe('loan.borrowFromTemple', () => {
       [await borrow(player.user, 100, 7, 999), 'RATE_CHANGED'],
       [await borrow(player.user, 100, 8), 'TERM_NOT_OFFERED'],
       [await borrow(player.user, 1_001, 7), 'ABOVE_CAP'],
-      // Configuration initiale : plafonds nuls, le temple ne prête rien.
-      [await borrow(player.user, 1, 7, 1_000, appWithConfig()), 'ABOVE_CAP'],
+      // Configuration initiale (#764) : au premier palier, sans Timè, le plafond est de 3 000 oboles au taux de 8 %.
+      [await borrow(player.user, 3_001, 7, 800, appWithConfig()), 'ABOVE_CAP'],
     ] as const;
     for (const [reply, code] of refusals) expect(codeOf(reply)).toBe(code);
     expect(refusals[1][0].body.error?.message).toContain('1000');

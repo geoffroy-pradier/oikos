@@ -220,9 +220,16 @@ async function producedGoods(city: City) {
  * Matinée d'une maison : récolte, ordres de la veille repris, site suivant, achats, prix ajustés, ventes.
  * Rend le coût, d'après la configuration, du site acquis ce matin (0 sans acquisition).
  */
-export async function morning(city: City, house: Seller, now: Date) {
+export async function morning(
+  city: City,
+  house: Seller,
+  now: Date,
+  /** Joué une fois la récolte faite et les ordres de la veille retirés, quand tout le stock est libre (#764). */
+  afterHarvest?: () => Promise<void>,
+) {
   await harvest(city, house, now);
   const { listed, sold } = await cancelOpen(city, house);
+  await afterHarvest?.();
   // Acquisition d'abord : un achat d'intrants mettrait sous séquestre la monnaie du site suivant. Ce qu'un
   // travailleur coûte chaque jour : son salaire et, au pire, son hébergement chez les PNJ.
   const perWorker = wageOf(city) + worstLodging(city);
