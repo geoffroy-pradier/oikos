@@ -5,6 +5,7 @@ import { graceSchema, gracesIssues } from './graces';
 import { honorSchema } from './honor';
 import { hubrisSchema } from './hubris';
 import { liturgiesSchema } from './liturgies';
+import { merchantsIssues, merchantsSchema } from './merchants';
 import { filterForm } from './moderation';
 import { npcHousesIssues, npcHousesSchema, npcRetreatSchema } from './npc-houses';
 import { oracleIssues, oracleSchema } from './oracle';
@@ -1070,6 +1071,8 @@ export const gameConfigSchema = z
     decrees: decreesSchema.optional(),
     /** Absent des versions publiées avant les événements du monde (#267) : aucun événement planifié. */
     worldEvents: worldEventsSchema.optional(),
+    /** Absent des versions publiées avant les marchands PNJ (#744) : aucune escale n'est planifiée. */
+    merchants: merchantsSchema.optional(),
     /** Absent des versions publiées avant les maisons PNJ de secours (#715) : aucune maison PNJ n'est fondée. */
     npcHouses: npcHousesSchema.default({}),
     /** Absent des versions publiées avant le retrait (#717) : aucune maison PNJ ne se retire devant les joueurs. */
@@ -1099,6 +1102,11 @@ export const gameConfigSchema = z
       );
       for (const { path, message } of worldEventsIssues(config.worldEvents, bought))
         issue(['worldEvents', ...path], message);
+    }
+    if (config.merchants) {
+      const prices = new Map(config.goods.map((good) => [good.id, good.referencePriceOboles]));
+      for (const { path, message } of merchantsIssues(config.merchants, (id) => prices.get(id)))
+        issue(['merchants', ...path], message);
     }
 
     // Une fenêtre plus courte qu'un chandelier n'en retiendrait aucun une partie du temps, sans erreur.

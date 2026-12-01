@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { INITIAL_CONFIG, validateConfig, type Merchants } from './index';
+
+const base = () =>
+  structuredClone(INITIAL_CONFIG) as Record<string, unknown> & { merchants: Merchants };
+const fieldsOf = (merchants: unknown) => {
+  const result = validateConfig({ ...base(), merchants });
+  return result.ok ? [] : result.errors.map((error) => error.split(':')[0]);
+};
+const merchants = () => base().merchants;
+const phoenician = () => {
+  const model = merchants().models['phoenician'];
+  if (!model) throw new Error('phoenician expected in the initial config');
+  return model;
+};
+const withModel = (model: unknown) => fieldsOf({ ...merchants(), models: { phoenician: model } });
+
+describe('marchands PNJ (8.1, #744)', () => {
+  it('la configuration initiale décrit des escales qui n’arrivent jamais (paramètres neutres)', () => {
+    const result = validateConfig(INITIAL_CONFIG);
+    if (!result.ok) throw new Error(result.errors.join('\n'));
+    const models = Object.values(result.config.merchants?.models ?? {});
+    expect(models.length).toBeGreaterThan(0);
+    for (const model of models) expect(model?.probabilityBps).toBe(0);
+    // Les deux sens sont décrits, pour qu'une version qui ouvre les escales n'ait qu'une probabilité à changer.
+    const sides = new Set(models.flatMap((model) => model?.offers.map((offer) => offer.side)));
+    expect([...sides].sort()).toEqual(['buy', 'sell']);
+  });
+
+  it('une version publiée avant les marchands reste lisible, sans section', () => {
+    const older: Record<string, unknown> = base();
+    delete older['merchants'];
+    const result = validateConfig(older);
+    if (!result.ok) throw new Error(result.errors.join('\n'));
+    expect(result.config.merchants).toBeUndefined();
+  });
+
+  it('délai, probabilité, durée, quantité et écart de prix bornés', () => {
+    expect(fieldsOf(merchants())).toEqual([]);
+    for (const value of [0, 31, 1.5])
+      expect(fieldsOf({ ...merchants(), planningLeadDays: value })).toEqual([
+        'merchants.planningLeadDays',
+      ]);
+    for (const [key, value] of [
+      ['probabilityBps', -1],
+      ['probabilityBps', 10_001],
+      ['minDays', 0],
+      ['maxDays', 31],
+    ] as const)
+      expect([key, withModel({ ...phoenician(), [key]: value })]).toEqual([
+        key,
+        [`merchants.models.phoenician.${key}`],
+      ]);
+    const offer = phoenician().offers[0];
+    for (const [key, value] of [
+      ['minQuantity', 0],
+      ['maxQuantity', 1_000_001],
+      ['minPriceBps', 99],
+      ['maxPriceBps', 100_001],
+      ['side', 'lend'],
+    ] as const)
+      expect([key, withModel({ ...phoenician(), offers: [{ ...offer, [key]: value }] })]).toEqual([
+        key,
+        [`merchants.models.phoenician.offers[0].${key}`],
+      ]);
+    expect(withModel({ ...phoenician(), offers: [] })).toEqual([
+      'merchants.models.phoenician.offers',
+    ]);
+    expect(fieldsOf({ ...merchants(), models: { Phoenician: phoenician() } })).toEqual([
+      'merchants.models.Phoenician',
+    ]);
+    // Vingt marchands au plus.
+    const many = (count: number) =>
+      Object.fromEntries(Array.from({ length: count }, (_, n) => [`m${n}`, phoenician()]));
+    expect(fieldsOf({ ...merchants(), models: many(20) })).toEqual([]);
+    expect(fieldsOf({ ...merchants(), models: many(21) })).toEqual(['merchants.models']);
+  });
+
+  it('minimum au plus égal au maximum, bien connu, une fois par sens, montant sûr', () => {
+    const [buy, sell] = phoenician().offers;
+    if (!buy || !sell) throw new Error('two offers expected');
+    expect(withModel({ ...phoenician(), minDays: 3, maxDays: 2 })).toEqual([
+      'merchants.models.phoenician.maxDays',
+    ]);
+    const offers = (...list: unknown[]) => withModel({ ...phoenician(), offers: list });
+    expect(offers({ ...buy, minQuantity: 10, maxQuantity: 9 })).toEqual([
+      'merchants.models.phoenician.offers[0].maxQuantity',
+    ]);
+    expect(offers({ ...buy, minPriceBps: 10_000, maxPriceBps: 9_999 })).toEqual([
+      'merchants.models.phoenician.offers[0].maxPriceBps',
+    ]);
+    expect(offers({ ...buy, goodId: 'unobtainium' })).toEqual([
+      'merchants.models.phoenician.offers[0].goodId',
+    ]);
+    // Le même bien dans les deux sens est admis, revendu strictement plus cher qu'il n'est acheté ; deux fois dans le
+    // même sens, non. Les prix affichés étant arrondis contre la monnaie, l'achat reste alors sous la vente.
+    const resold = (minPriceBps: number) => ({
+      ...sell,
+      goodId: buy.goodId,
+      minPriceBps,
+      maxPriceBps: 20_000,
+    });
+    expect(offers(buy, resold(buy.maxPriceBps + 1))).toEqual([]);
+    expect(offers(buy, resold(buy.maxPriceBps))).toEqual([
+      'merchants.models.phoenician.offers[1].minPriceBps',
+    ]);
+    expect(offers(resold(buy.minPriceBps), buy)).toEqual([
+      'merchants.models.phoenician.offers[0].minPriceBps',
+    ]);
+    expect(offers(buy, sell, { ...buy })).toEqual(['merchants.models.phoenician.offers[2].goodId']);
+    // Un prix affiché au plus haut fois la quantité au plus haut doit rester un entier sûr.
+    const goods = (base()['goods'] as { id: string; referencePriceOboles: number }[]).map((good) =>
+      good.id === buy.goodId ? { ...good, referencePriceOboles: 9_007_199_254 } : good,
+    );
+    const big = { ...buy, maxQuantity: 1_000_000, maxPriceBps: 100_000 };
+    const result = validateConfig({
+      ...base(),
+      goods,
+      merchants: { ...merchants(), models: { phoenician: { ...phoenician(), offers: [big] } } },
+    });
+    expect(result.ok ? [] : result.errors.map((error) => error.split(':')[0])).toEqual([
+      'merchants.models.phoenician.offers[0].maxQuantity',
+    ]);
+  });
+});

@@ -7,6 +7,7 @@ export * from './graces';
 export * from './honor';
 export * from './hubris';
 export * from './liturgies';
+export * from './merchants';
 export * from './moderation';
 export * from './npc-houses';
 export * from './oracle';
