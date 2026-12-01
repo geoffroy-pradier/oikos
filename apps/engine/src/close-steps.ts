@@ -5,6 +5,7 @@ import { archonOpening } from './steps/archon-opening';
 import { archonTally } from './steps/archon-tally';
 import { citizenship } from './steps/citizenship';
 import { conflictDecrees } from './steps/conflict-decrees';
+import { conflictResolution } from './steps/conflict-resolution';
 import { decreeApplication } from './steps/decree-application';
 import { decreeSpending } from './steps/decree-spending';
 import { decreeTally } from './steps/decree-tally';
@@ -50,7 +51,7 @@ import { worldEventPlanning } from './steps/world-event-planning';
  * déclin de la Charis (7.1, #265),
  * l'application des décrets de taux (5.6, #262), le règlement des
  * décrets de dépense (5.5, #263), les conflits (6.5, #741), qui prennent le même verrou d'agora et ne touchent ni
- * monnaie ni stock, les loyers des baux (4.5, #257), l'échéance des prêts du temple (#725), qui
+ * monnaie ni stock, leur résolution (#742), qui verse le tribut entre trésors de cités sous ce même verrou, les loyers des baux (4.5, #257), l'échéance des prêts du temple (#725), qui
  * prélève ce que les loyers laissent et fait passer en défaut un prêt qui reste dû, l'intérêt des dépôts (5.4, #727),
  * sous l'agora qu'elle tient déjà, sans
  * toucher la monnaie, la vétusté des biens immobiliers (4.5), le retrait des maisons PNJ devant
@@ -110,6 +111,7 @@ export const CLOSE_STEPS: readonly CloseStep[] = [
   decreeApplication,
   decreeSpending,
   conflictDecrees,
+  conflictResolution,
   leaseRent,
   loanCollection,
   bankInterest,

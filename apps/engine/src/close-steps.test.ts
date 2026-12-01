@@ -6,6 +6,7 @@ import { archonTally } from './steps/archon-tally';
 import { bankInterest } from './steps/bank-interest';
 import { citizenship } from './steps/citizenship';
 import { conflictDecrees } from './steps/conflict-decrees';
+import { conflictResolution } from './steps/conflict-resolution';
 import { decreeApplication } from './steps/decree-application';
 import { decreeSpending } from './steps/decree-spending';
 import { decreeTally } from './steps/decree-tally';
@@ -65,6 +66,7 @@ describe('étapes de la clôture quotidienne du moteur', () => {
     // La jauge d'Hybris (#734), sans monnaie ni stock ni agora, après les événements du monde et avant les liturgies.
     // Némésis (#735) après le retrait des maisons PNJ, sous les verrous de l'entretien, avant le marché du travail.
     // Les Jeux de l'Olympiade (#748) juste avant l'entretien, sous ses verrous : leurs récompenses paient l'entretien.
+    // La résolution des conflits (#742) juste après les conflits, qui les finissent, sous l'agora, avant l'entretien.
     const order = [
       citizenship,
       ostracismTally,
@@ -87,6 +89,7 @@ describe('étapes de la clôture quotidienne du moteur', () => {
       decreeApplication,
       decreeSpending,
       conflictDecrees,
+      conflictResolution,
       leaseRent,
       loanCollection,
       bankInterest,
@@ -114,13 +117,15 @@ describe('étapes de la clôture quotidienne du moteur', () => {
     expect(CLOSE_STEPS.indexOf(bankInterest)).toBe(CLOSE_STEPS.length - 11);
     expect(CLOSE_STEPS.indexOf(loanCollection)).toBe(CLOSE_STEPS.length - 12);
     expect(CLOSE_STEPS.indexOf(leaseRent)).toBe(CLOSE_STEPS.length - 13);
-    expect(CLOSE_STEPS.indexOf(decreeApplication)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 3);
-    expect(CLOSE_STEPS.indexOf(decreeSpending)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 2);
+    expect(CLOSE_STEPS.indexOf(decreeApplication)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 4);
+    expect(CLOSE_STEPS.indexOf(decreeSpending)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 3);
     // Ligues (#738) : les décrets de ligue passent avant les dépenses, si bien qu'une contribution et le départ de sa
     // cité réglés par la même clôture ne la bloquent pas : la contribution, réglée après le départ, devient caduque.
     expect(CLOSE_STEPS.indexOf(leagueDecrees)).toBeLessThan(CLOSE_STEPS.indexOf(decreeSpending));
     // Conflits (#741) : sous l'agora des décrets, après les ligues du jour, avant les loyers.
-    expect(CLOSE_STEPS.indexOf(conflictDecrees)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 1);
+    expect(CLOSE_STEPS.indexOf(conflictDecrees)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 2);
+    // Leur résolution (#742) juste après, avant les loyers : le tribut passe sous l'agora qu'ils tiennent.
+    expect(CLOSE_STEPS.indexOf(conflictResolution)).toBe(CLOSE_STEPS.indexOf(leaseRent) - 1);
     expect(CLOSE_STEPS.indexOf(favorDecay)).toBe(CLOSE_STEPS.indexOf(decreeApplication) - 1);
     expect(CLOSE_STEPS.indexOf(ostracismTally)).toBe(CLOSE_STEPS.indexOf(archonTally) - 1);
     expect(CLOSE_STEPS.indexOf(ostracismOpening)).toBe(CLOSE_STEPS.indexOf(decreeTally) + 1);
