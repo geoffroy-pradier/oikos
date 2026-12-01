@@ -399,6 +399,10 @@ Les maquettes de référence sont dans l'artefact « OIKOS — nouvelle interfac
 - Notifications push web paramétrables par type (ordre exécuté, navire arrivé, vote ouvert).
 - Français et anglais dès la structure du code, aucun texte en dur.
   Les textes français portent une espace insécable avant « : », « ; », « ! » et « ? », vérifiée par un test sur `fr.json` (#869).
+  Parité (#756) : les catalogues `fr` et `en` du jeu, d'Olympe et de chaque gabarit du moteur (tout dossier `locales` d'`apps/engine` : chronique, oracles de repli, présages) ont les mêmes clés, rang des listes compris, et les mêmes variables.
+  Un test par application le vérifie (`translationGaps` de `@oikos/contracts`) et nomme chaque écart : clé absente d'une langue, dans les deux sens, texte vide (une valeur nulle, un groupe ou une liste vide en sont un), variables différentes.
+  Décision : `@oikos/ui` n'a pas de catalogue ; ses composants reçoivent tout texte de l'appelant, déjà traduit, et un test refuse tout texte écrit en dur dans ses sources : entre balises, dans un attribut de texte, en expression (condition, repli, gabarit) ou en valeur par défaut d'un paramètre de texte.
+  Les répliques des marchands n'ont pas encore de gabarit : le moteur n'en écrit aucune hors du modèle, et un gabarit ajouté sous `apps/engine` sera couvert sans autre changement.
 - Montants : partout dans le client, un seul format, en drachmes et oboles (« 1 drachme 1 obole », 6 oboles pour 1 drachme ; une part nulle est omise, un montant nul s'écrit « 0 obole »), comme l'écran Comptes. Seules les saisies de prix restent en oboles, l'unité des commandes, et le disent dans leur libellé ; les prix des carnets et des chandeliers sont des nombres d'oboles, annoncés comme tels.
 - Une commande dont un appel lève (relecture ou annonce en échec ; un réseau coupé, lui, rend déjà une erreur) est annoncée comme une erreur et rend l'écran utilisable : les contrôles ne restent jamais en attente.
 - Accessibilité : contrastes AA, navigation clavier, tailles de police réglables, aucune information portée par la couleur seule.

@@ -30,6 +30,7 @@ import {
   TEMPLE_INVOKE_GRACE_ERROR_CODES,
   TEMPLE_MAKE_OFFERING_ERROR_CODES,
   VOYAGE_DEPART_ERROR_CODES,
+  translationGaps,
 } from '@oikos/contracts';
 import { BLAZON_EMBLEMS, BLAZON_SHAPES, BLAZON_TINCTURES } from '@oikos/contracts';
 import { INITIAL_CONFIG, SITE_TYPES, type GameConfig } from '@oikos/config';
@@ -46,8 +47,8 @@ function keys(node: unknown, prefix = ''): string[] {
 }
 
 describe('traductions', () => {
-  it('fr et en ont exactement les mêmes clés', () => {
-    expect(keys(en).sort()).toEqual(keys(fr).sort());
+  it('fr et en ont exactement les mêmes clés et les mêmes variables : chaque écart est nommé (#756)', () => {
+    expect(translationGaps({ fr, en })).toEqual([]);
   });
 
   it('chaque erreur métier et chaque élément de blason du contrat est traduit', () => {
