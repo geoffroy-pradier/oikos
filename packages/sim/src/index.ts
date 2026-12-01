@@ -17,6 +17,7 @@ export * from './league';
 export * from './liturgies';
 export * from './liturgy-settlement';
 export * from './merchants';
+export * from './merchant-negotiation';
 export * from './ledger';
 export * from './nemesis';
 export * from './npc-retreat';
