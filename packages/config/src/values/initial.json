@@ -473,6 +473,34 @@
       }
     }
   },
+  "merchants": {
+    "planningLeadDays": 2,
+    "models": {
+      "phoenician": {
+        "probabilityBps": 0,
+        "minDays": 2,
+        "maxDays": 4,
+        "offers": [
+          {
+            "goodId": "olive_oil",
+            "side": "buy",
+            "minQuantity": 40,
+            "maxQuantity": 160,
+            "minPriceBps": 9000,
+            "maxPriceBps": 11500
+          },
+          {
+            "goodId": "tin",
+            "side": "sell",
+            "minQuantity": 20,
+            "maxQuantity": 80,
+            "minPriceBps": 10000,
+            "maxPriceBps": 13000
+          }
+        ]
+      }
+    }
+  },
   "ships": {
     "classes": [
       {
