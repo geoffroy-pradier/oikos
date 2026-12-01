@@ -9,6 +9,7 @@ import {
   Info,
   Landmark,
   ScrollText,
+  Trophy,
   TriangleAlert,
 } from '@oikos/ui';
 import { useParams, useRouter } from '@tanstack/react-router';
@@ -162,6 +163,37 @@ export function HouseProfileScreen() {
                 </li>
               ))}
             </ul>
+          </Card>
+          <Card className="flex flex-col gap-3">
+            <h2 className="flex items-center gap-2 text-lg font-semibold [&_svg]:size-5 [&_svg]:text-accent">
+              <Trophy aria-hidden="true" />
+              {t('houseProfile.titles')}
+            </h2>
+            {read.titles?.length === 0 && (
+              <EmptyState compact illustration="noEvent" title={t('houseProfile.noTitle')} />
+            )}
+            {read.titles && read.titles.length > 0 && (
+              <ul className="flex flex-col gap-2">
+                {read.titles.map((won) => (
+                  <li
+                    key={`${won.olympiad}-${won.event}-${won.title}`}
+                    className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-border-subtle p-3"
+                  >
+                    <span className="min-w-0">
+                      <span className="font-semibold">
+                        {t(`houseProfile.titleNames.${won.title}`, { defaultValue: won.title })}
+                      </span>{' '}
+                      <span className="text-muted-foreground">
+                        {t('houseProfile.titleOf', {
+                          event: t(`games.events.${won.event}`, { defaultValue: won.event }),
+                          number: won.olympiad + 1,
+                        })}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
         </>
       )}

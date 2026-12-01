@@ -166,6 +166,34 @@ describe('fiche publique d’une maison (#705)', () => {
     expect(screen.queryByText(/tenue par le jeu/)).toBeNull();
   });
 
+  it('montre les titres des Jeux, le plus récent d’abord, sans score (6.6, #749)', async () => {
+    state.views['titles'] = [
+      { title: 'laureate', olympiad: 1, event: 'sea_hours', rank: 2 },
+      { title: 'victor', olympiad: 3, event: 'operating_result', rank: 1 },
+    ];
+    await show();
+    expect(state.asked).toContainEqual({ view: 'titles', filters: { house_id: OTHER } });
+    const titles = screen.getByRole('heading', { level: 2, name: 'Titres' }).parentElement;
+    expect([...(titles?.querySelectorAll('li') ?? [])].map((li) => li.textContent)).toEqual([
+      "Vainqueur Meilleur résultat d'exploitation, Olympiade 4",
+      "Lauréate Plus d'heures de mer, Olympiade 2",
+    ]);
+    cleanup();
+    await show('en');
+    expect(screen.getByText('Victor')).toBeTruthy();
+    expect(screen.getByText(/Best operating result, Olympiad 4/)).toBeTruthy();
+  });
+
+  it('sans titre, la fiche le dit ; un titre illisible est un échec, pas une fiche sans titre', async () => {
+    await show();
+    expect(screen.getByText(fr.houseProfile.noTitle)).toBeTruthy();
+    cleanup();
+    state.views['titles'] = [{ title: 'victor', olympiad: 'x' }];
+    await show();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Titres' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeTruthy();
+  });
+
   it('ne lit que des vues publiques, et rien de plus pour une maison inconnue', async () => {
     await show();
     const views = new Set(state.asked.map((read) => read.view));

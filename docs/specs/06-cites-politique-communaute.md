@@ -336,7 +336,7 @@ Dans un tel monde, les périodes de deux Olympiades pourraient se recouvrir, ou 
 La base ne l'empêche pas : elle ne vérifie que la cohérence de chaque rang avec sa propre durée.
 Un joueur lit le palmarès (`public.games_results`) et les titres (`public.titles`) des mondes où il a une maison, sans les scores : les comptes d'une maison restent à elle seule (4.1).
 Décision (ambiguïté du ticket) : le score ne sort pas de la base, seuls le rang, la récompense et le titre sont publics.
-Hors de la phase : la plus belle fête jugée par les joueurs, les concours des fêtes de saison et l'écran du palmarès ; la fiche publique d'une maison n'affiche pas encore ses titres.
+Hors de la phase : la plus belle fête jugée par les joueurs et les concours des fêtes de saison.
 Limite connue : une commande dont la transaction commence avant la clôture qui conclut et valide après la lecture des scores n'y est pas comptée.
 Dans la phase 3 (ticket 749), l'onglet Cité a une pastille Jeux : le palmarès des Olympiades conclues, lu dans `public.games_results`.
 Il montre, de la plus récente à la plus ancienne, chaque Olympiade avec ses dates, puis chaque épreuve et ses rangs.
@@ -347,9 +347,12 @@ Le classement provisoire de la maison reste à faire aussi, après le ticket 125
 
 Dans la phase 3 (ticket 705), la fiche publique d'une maison est l'écran `/maison/<identifiant>`.
 Elle montre le blason, le nom, la cité, le statut de métèque ou de citoyenne, la Timè (4.1), et les mandats en cours puis passés.
-Elle ne lit que des vues publiques : `houses`, `house_honor` et `offices`, jamais une vue `my_*`.
+Elle ne lit que des vues publiques : `houses`, `house_honor`, `offices`, `npc_houses` et `titles`, jamais une vue `my_*`.
 Décision (ambiguïté du ticket, « mandats passés et en cours ») : seules les charges pourvues sont des mandats, les candidatures n'y figurent pas.
-Décision : une maison absente, d'un autre monde ou désignée par une adresse mal formée mène à l'écran introuvable, sans qu'aucune autre vue soit lue ; la devise, les titres des Jeux, les cosmétiques et les avis des partenaires attendent.
+Depuis le ticket 749, elle montre aussi ses titres des Jeux de l'Olympiade, lus dans la vue publique `titles`.
+Chaque titre dit son nom traduit, l'épreuve et l'Olympiade, le plus récent d'abord ; une maison sans titre le dit.
+Jamais de score ni de récompense : seuls le rang et le titre sont publics.
+Décision : une maison absente, d'un autre monde ou désignée par une adresse mal formée mène à l'écran introuvable, sans qu'aucune autre vue soit lue ; la devise, les cosmétiques et les avis des partenaires attendent.
 La vue `houses` ne rend d'ailleurs à un joueur que les maisons de son monde (#857) : une maison d'un autre monde n'arrive plus dans la réponse.
 On y arrive par le nom d'un auteur de message, d'un candidat et de l'archonte en charge.
 

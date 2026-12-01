@@ -1696,7 +1696,14 @@
     "mandateOf": "à {{city}}, du {{from}} au {{to}}",
     "inOffice": "En cours",
     "past": "Terminé",
-    "view": "Voir la fiche de {{house}}"
+    "view": "Voir la fiche de {{house}}",
+    "titles": "Titres",
+    "noTitle": "Cette maison n'a remporté aucun titre.",
+    "titleOf": "{{event}}, Olympiade {{number}}",
+    "titleNames": {
+      "victor": "Vainqueur",
+      "laureate": "Lauréate"
+    }
   },
   "liturgy": {
     "genres": {

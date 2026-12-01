@@ -99,3 +99,27 @@ export function rankedHouseIds(olympiads: GamesOlympiad[]): string[] {
     for (const e of o.events) for (const r of e.ranks) if (r.houseId) ids.add(r.houseId);
   return [...ids];
 }
+const titleRow = z.object({
+  title: id,
+  olympiad: z.number().int(),
+  event: id,
+  rank: z.number().int().min(1),
+});
+export interface HouseTitle {
+  title: string;
+  olympiad: number;
+  event: string;
+  rank: number;
+}
+
+/** Titres d'une maison (vue `titles`), le plus récent d'abord ; `null` si une ligne est illisible. */
+export function parseTitles(rows: unknown): HouseTitle[] | null {
+  const parsed = z.array(titleRow).safeParse(rows);
+  if (!parsed.success) return null;
+  return parsed.data
+    .map((row) => ({ title: row.title, olympiad: row.olympiad, event: row.event, rank: row.rank }))
+    .sort(
+      (a, b) =>
+        b.olympiad - a.olympiad || eventIndex(a.event) - eventIndex(b.event) || a.rank - b.rank,
+    );
+}
