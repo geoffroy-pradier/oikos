@@ -1853,8 +1853,27 @@
         "voyage": "un voyage de {{from}} à {{to}}, avec le navire que le banquier a désigné"
       },
       "atDeparture": "Un prêt maritime s'accepte au départ du navire concerné, depuis sa fiche : il est versé à ce moment, et seulement si la route et les conditions sont celles de l'offre.",
+      "open": "Accepter l'offre de {{bank}}",
+      "title": "Accepter une offre de prêt",
+      "recap": "Vous empruntez à {{bank}}.",
+      "principal": "Principal versé",
+      "rate": "Taux",
+      "term": "Durée",
       "days_one": "{{count}} jour de jeu",
-      "days_other": "{{count}} jours de jeu"
+      "days_other": "{{count}} jours de jeu",
+      "interest": "Intérêts fixés",
+      "total": "À rembourser",
+      "collateralLabel": "Garantie",
+      "note": "Le principal vous est versé aussitôt. La garantie reste bloquée jusqu'au solde ; si la clôture qui suit l'échéance ne solde pas le prêt, la banque la saisit.",
+      "confirm": "Emprunter {{principal}}",
+      "done": "Prêt accordé : {{principal}}. {{total}} à rembourser avant le {{date}}."
+    },
+    "offerErrors": {
+      "TERMS_CHANGED": "Les conditions de cette offre ont changé depuis l'affichage : rien n'a été emprunté. Vérifiez l'offre puis réessayez.",
+      "OFFER_CLOSED": "Cette offre est retirée ou déjà acceptée : rien n'a été emprunté.",
+      "OFFER_NOT_FOUND": "Cette offre n'est pas adressée à votre maison : rien n'a été emprunté.",
+      "COLLATERAL_NOT_FREE": "Votre garantie n'est plus libre (stock insuffisant, logement offert ou déjà gagé) : rien n'a été emprunté.",
+      "ACCEPTED_AT_DEPARTURE": "Un prêt maritime s'accepte au départ du navire, pas ici."
     }
   },
   "finances": {

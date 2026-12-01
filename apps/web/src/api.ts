@@ -19,6 +19,8 @@ import {
   type HouseCreateOutput,
   type LiturgyPerformInput,
   type LiturgyPerformOutput,
+  type LoanAcceptOfferInput,
+  type LoanAcceptOfferOutput,
   type LoanBorrowFromTempleInput,
   type LoanBorrowFromTempleOutput,
   type LoanRepayInput,
@@ -293,14 +295,16 @@ export const borrowFromTemple = (
   );
 
 /**
- * Commandes des banques (5.4, #727). Chaque taux ou droit envoyé est celui que le joueur a vu : un autre est
- * refusé (`RATE_CHANGED`), rien n'est versé. `idempotencyKey` : la même clé tant que
+ * Commandes des banques (5.4, #727, #728). Chaque taux ou condition envoyé est celui que le joueur a vu : un autre est
+ * refusé (`RATE_CHANGED`, `TERMS_CHANGED`), rien n'est versé. `idempotencyKey` : la même clé tant que
  * cette intention n'a pas reçu de réponse.
  */
 export const depositToBank = (input: BankDepositInput, accessToken: string, key: string) =>
   sendCommand<BankDepositOutput>('bank.deposit', input, accessToken, key);
 export const withdrawFromBank = (input: BankWithdrawInput, accessToken: string, key: string) =>
   sendCommand<BankWithdrawOutput>('bank.withdraw', input, accessToken, key);
+export const acceptLoanOffer = (input: LoanAcceptOfferInput, accessToken: string, key: string) =>
+  sendCommand<LoanAcceptOfferOutput>('loan.acceptOffer', input, accessToken, key);
 
 /** `idempotencyKey` : la même clé tant que ce message (canal et texte) n'a pas reçu de réponse. */
 export const postMessage = (

@@ -1,19 +1,33 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HouseProvider } from '../house';
 import fr from '../locales/fr.json';
 
-// Offres de prêt reçues (#733) : lectures simulées vue par vue.
+// Offres de prêt reçues (#733) : lectures simulées vue par vue, acceptation espionnée.
 const state = vi.hoisted(() => ({ views: {} as Record<string, unknown[] | null> }));
-vi.mock('../data', () => ({
-  useRows: (view: string) => {
-    const rows = view in state.views ? (state.views[view] ?? null) : [];
-    return { rows, failed: rows === null, reload: () => Promise.resolve(rows) };
-  },
-}));
+const api = vi.hoisted(() => ({ acceptLoanOffer: vi.fn() }));
+vi.mock('../api', () => api);
+vi.mock('../data', async () => {
+  const { useReducer } = await import('react');
+  return {
+    useRows: (view: string) => {
+      const [, render] = useReducer((count: number) => count + 1, 0);
+      const rows = view in state.views ? (state.views[view] ?? null) : [];
+      // Une relecture rend ce que la vue contient alors, et redessine l'écran.
+      return {
+        rows,
+        failed: rows === null,
+        reload: () => {
+          render();
+          return Promise.resolve(view in state.views ? state.views[view] : []);
+        },
+      };
+    },
+  };
+});
 const { LoanOffers } = await import('./LoanOffers');
 
 const offer = (extra = {}) => ({
@@ -35,6 +49,7 @@ const offer = (extra = {}) => ({
   created_at: '2999-01-01T00:00:00+00:00',
   ...extra,
 });
+const onDone = vi.fn((_message: string) => Promise.resolve());
 const plain = (node: HTMLElement | null) => node?.textContent?.replace(/\p{Zs}/gu, ' ');
 
 async function show() {
@@ -60,13 +75,15 @@ async function show() {
           citizenshipStatus: 'citizen',
         }}
       >
-        <LoanOffers />
+        <LoanOffers onDone={onDone} />
       </HouseProvider>
     </I18nextProvider>,
   );
 }
 
 beforeEach(() => {
+  api.acceptLoanOffer.mockReset();
+  onDone.mockClear();
   state.views = {
     my_loan_offers: [offer()],
     my_properties: [
@@ -119,10 +136,74 @@ describe('offres de prêt reçues (#733)', () => {
     expect(home.getByText(/n° 3, Kallistè/)).toBeTruthy();
   });
 
+  it('accepte au montant vu, avec les conditions et la garantie de l’offre', async () => {
+    api.acceptLoanOffer.mockResolvedValue({
+      ok: true,
+      replayed: false,
+      data: { principal: 600, outstanding: 614, dueAt: '2999-01-11T04:00:00+00:00' },
+    });
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: "Accepter l'offre de Trapeza" }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Accepter une offre de prêt' }));
+    expect(plain(sheet.getByText('À rembourser', { selector: 'dt' }).closest('div'))).toContain(
+      '102 drachmes 2 oboles',
+    );
+    fireEvent.click(sheet.getByRole('button', { name: 'Emprunter 100 drachmes' }));
+    await waitFor(() =>
+      expect(api.acceptLoanOffer).toHaveBeenCalledWith(
+        {
+          offerId: 'o1',
+          principal: 600,
+          rateBps: 800,
+          termDays: 10,
+          collateral: { kind: 'stock', cityId: 'c1', goodId: 'wheat', quantity: 40 },
+        },
+        'jeton',
+        expect.any(String),
+      ),
+    );
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(plain({ textContent: onDone.mock.calls[0]?.[0] } as HTMLElement)).toContain(
+      'Prêt accordé : 100 drachmes',
+    );
+  });
+
+  it('garde la feuille ouverte et dit des conditions changées', async () => {
+    api.acceptLoanOffer.mockResolvedValue({
+      ok: false,
+      error: { code: 'TERMS_CHANGED', message: 'x' },
+    });
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: "Accepter l'offre de Trapeza" }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Accepter une offre de prêt' }));
+    fireEvent.click(sheet.getByRole('button', { name: /^Emprunter/ }));
+    await waitFor(() =>
+      expect(sheet.getByRole('alert').textContent).toContain(
+        'conditions de cette offre ont changé',
+      ),
+    );
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
   it('ne prend pas une lecture en échec pour une absence d’offre', async () => {
     state.views['my_loan_offers'] = null;
     await show();
     expect(screen.queryByText('Aucune offre de prêt ne vous attend.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeTruthy();
+  });
+
+  it('garde la feuille ouverte et dit le refus quand la relecture ne rend plus l’offre', async () => {
+    api.acceptLoanOffer.mockImplementation(() => {
+      state.views['my_loan_offers'] = [];
+      return Promise.resolve({ ok: false, error: { code: 'OFFER_CLOSED', message: 'x' } });
+    });
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: "Accepter l'offre de Trapeza" }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Accepter une offre de prêt' }));
+    fireEvent.click(sheet.getByRole('button', { name: /^Emprunter/ }));
+    await waitFor(() =>
+      expect(sheet.getByRole('alert').textContent).toContain('retirée ou déjà acceptée'),
+    );
+    expect(screen.getByRole('dialog', { name: 'Accepter une offre de prêt' })).toBeTruthy();
   });
 });
