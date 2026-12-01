@@ -625,6 +625,7 @@ export function registerAdminReads(
         'status',
         'error_code',
         'response',
+        'input',
         'aal',
         'admin_role',
         'config_version_id',
@@ -646,8 +647,9 @@ export function registerAdminReads(
           command: entry.command,
           status: entry.status,
           errorCode: entry.error_code,
-          // Résultat rendu à l'appelant (identifiant de version, échéance) ; jamais l'entrée complète.
-          result: (entry.response as { data?: unknown }).data ?? null,
+          // Résultat rendu à l'appelant (identifiant de version, échéance) ; jamais l'entrée complète. Un refus
+          // admis à l'exécution nomme le compte visé de son entrée, s'il en a un (#750) : chaque essai reste lisible.
+          result: (entry.response as { data?: unknown }).data ?? targetOf(entry.input),
           // Contexte de la commande ; absent des lignes écrites avant qu'il soit journalisé.
           aal: entry.aal ?? null,
           adminRole: entry.admin_role ?? null,
@@ -658,6 +660,14 @@ export function registerAdminReads(
     });
   });
 }
+
+/** Compte visé de l'entrée journalisée d'une commande refusée (`userId`), ou `null` ; l'entrée masquée n'en a pas. */
+const targetOf = (input: unknown) =>
+  typeof input === 'object' &&
+  input !== null &&
+  typeof (input as { userId?: unknown }).userId === 'string'
+    ? { userId: (input as { userId: string }).userId }
+    : null;
 
 /**
  * Réponse du calendrier des événements (#267, #446) : les `max` premières lignes lues, et si la lecture en

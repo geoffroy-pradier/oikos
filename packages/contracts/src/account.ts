@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AdminRole } from './admin';
 
 /**
  * Dernier mois de naissance admis : le mois en cours au fuseau le plus avancé (UTC+14), où que soit le joueur. La base
@@ -41,6 +42,31 @@ export const ACCOUNT_CORRECT_BIRTH_ERROR_CODES = [
   'BIRTH_NOT_YOUNGER',
   /** La naissance est postérieure au mois en cours, au fuseau du jeu. */
   'BIRTH_IN_FUTURE',
+] as const;
+
+/** Rôles qui vieillissent une déclaration (15.3 : le support tient la fiche joueur), jamais pour leur propre compte. */
+export const BIRTH_CORRECTION_ROLES = ['super_admin', 'support'] as const satisfies AdminRole[];
+
+/**
+ * Commande d'Olympe `admin.correctBirth` (#750) : l'équipe corrige la déclaration d'un compte vers un âge plus grand,
+ * c'est-à-dire une naissance strictement plus ancienne. Tracée au journal d'audit, sans le mois ni l'année.
+ */
+export const adminCorrectBirthInputSchema = z.strictObject({
+  userId: z.uuid(),
+  birth: birthSchema,
+});
+export type AdminCorrectBirthInput = z.infer<typeof adminCorrectBirthInputSchema>;
+export const adminCorrectBirthOutputSchema = z.object({
+  userId: z.uuid(),
+  correctedAt: z.iso.datetime(),
+});
+export type AdminCorrectBirthOutput = z.infer<typeof adminCorrectBirthOutputSchema>;
+export const ADMIN_CORRECT_BIRTH_ERROR_CODES = [
+  'BIRTH_NOT_DECLARED',
+  /** La naissance n'est pas plus ancienne que celle déclarée : le compte se rajeunit lui-même. */
+  'BIRTH_NOT_OLDER',
+  /** Un membre de l'équipe ne vieillit pas sa propre déclaration. */
+  'SELF_CORRECTION',
 ] as const;
 
 /** Une déclaration a été corrigée, par le compte ou par l'équipe ; l'événement ne porte ni le mois ni l'année. */

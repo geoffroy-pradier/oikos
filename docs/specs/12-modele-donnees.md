@@ -29,6 +29,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
 | IA | `npcs`, `npc_memories`, `ai_calls`, `prompts` |
 | Social | `channels`, `messages`, `reports`, `friendships`, `chronicle_articles` |
 | Commerce réel | `purchases`, `subscriptions`, `entitlements` |
+| Compte | `birth_declarations` |
 
 ## Règles de conception
 
@@ -487,6 +488,13 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   Le service prononce une sanction qui commence maintenant ; il valide une exclusion, une fois, qui commence alors ; il tranche un appel, une fois, par un autre compte que l'auteur et que le sanctionné ; accueilli, l'appel lève dans la même écriture, et seul il lève, une sanction pas encore finie, dont la fin devient l'instant de la levée (une exclusion levée prend une fin) ; il traite un signalement ouvert, une fois, par un autre compte que ceux de la maison signalée et de la maison qui l'a fait ; il masque un message.
   La base date chacun de ces changements et n'en admet qu'un par écriture, la levée allant avec l'appel accueilli.
   La file de la modération se compose par `admin.moderation_queue`, accordée au seul service (#276, migration 261).
+- Âge déclaré (18, 9, #750, migration 20261201001500) : `birth_declarations` porte, par compte, le mois et l'année de naissance déclarés, leur date, et la dernière correction (instant, et membre de l'équipe qui a vieilli la déclaration, nul sinon) ; rien de plus.
+  Donnée personnelle : le compte lit sa seule déclaration, mois et année, par `public.my_birth`, sous la règle par ligne `birth_declarations_read_own` ; ni l'auteur ni la date d'une correction ne lui sont accordés, et aucune autre vue, publication Realtime ni table lisible ne la porte (pgTAP 750_birth_declarations).
+  La base garantit qu'une déclaration naît maintenant, sans correction, qu'elle ne change ni de compte ni de date, et qu'une correction est datée par elle.
+  Elle refuse une naissance postérieure au mois en cours au fuseau le plus avancé, UTC+14 (`birth_declarations_not_future`) ; les commandes comparent exactement, au fuseau du jeu.
+  Vers une naissance plus tardive (un âge plus jeune), le compte la corrige lui-même, sans auteur d'équipe ; vers une naissance plus ancienne, seul un autre compte qui porte le rôle `super_admin` ou `support` le peut (`birth_declarations_older_by_team`).
+  Le service déclare et corrige, sans jamais supprimer ; la déclaration part avec le compte (`on delete cascade`).
+  La déclaration s'écrit par `house.create`, et se corrige par `account.correctBirth` et `admin.correctBirth`, sous verrou de sa ligne ; ni leur journal, ni leur réponse, ni l'événement `BirthCorrected` ne portent le mois ou l'année.
 - Migrations SQL versionnées dans le dépôt, jamais de modification manuelle en production. Chaque migration appliquée est enregistrée dans `supabase_migrations.schema_migrations` et n'est plus rejouée au déploiement (14.4). Une migration publiée sur `main` est donc immuable (ni modifiée, ni supprimée, ni renommée) : on corrige par une migration nouvelle, ce que vérifie `ci`.
   Une contrainte de vérification nouvelle sur une table déjà grosse, comme le grand livre, s'ajoute `not valid` puis se valide par `validate constraint` (verrou plus léger, lignes existantes relues sans bloquer les écritures) ; un déclencheur ne relit pas l'existant (#655).
 - Événements du monde (7.3, 7.4, #267) : `worlds.seed` est la graine du monde, tirée par la base à sa création (deux `gen_random_uuid`, 244 bits de son générateur sûr) sauf graine donnée à l'insertion (le banc fixe la sienne), et jamais modifiée ensuite, même par le propriétaire (déclencheur).
