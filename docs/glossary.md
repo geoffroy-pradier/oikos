@@ -52,6 +52,8 @@ Tous les agents utilisent ces termes, dans le code (en anglais : `house`, `city`
 | Embargo (embargo) | Conflit qui majore le droit de port des navires des maisons du camp visé dans les ports du camp déclarant (`embargo`) |
 | Blocus (blockade) | Conflit qui ferme les routes entre les deux camps : aucun départ de l'un vers l'autre (`blockade`) |
 | Guerre de course (privateering) | Conflit qui allonge les trajets entre les deux camps comme une tempête, sans rien faire perdre (`privateering`) |
+| Contribution (contribution) | Oboles, vivres ou galères qu'une maison citoyenne verse au camp de sa cité dans un conflit en cours ; sa valeur fait le score du camp (`conflict contribution`) |
+| Tribut (tribute) | Part du trésor de chaque cité vaincue qu'un conflit, à son terme, verse aux trésors des cités victorieuses (`tribute`) |
 | Droit de port (port dues) | Forfait par classe de navire que la cité d'arrivée perçoit d'un voyage, payé au départ ; une part est détruite, le reste va au trésor de la cité (`port dues`) |
 | Désarmé (laid up) | Se dit d'un navire dont l'entretien n'a pas été payé à la clôture : il ne part plus jusqu'à une clôture qui le paie (`laid_up_at`) |
 | Canal de la cité (city channel) | Discussion commune d'une cité, où écrit toute maison de la cité, citoyenne ou métèque (`channel`, de type `city`) |

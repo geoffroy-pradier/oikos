@@ -270,7 +270,7 @@ Le conflit court du jour que la clôture de sa déclaration ouvre jusqu'à la cl
 Il finit plus tôt par la paix : chaque camp applique un décret `conflict_peace` d'une de ses cités, qui désigne le conflit, et l'application du second le finit (`peace`).
 Une paix appliquée vaut pour toute la vie du conflit ; une paix d'une cité hors du conflit, ou dans un conflit fini, est caduque.
 Décision : la clôture fait expirer les conflits avant de régler les paix ; une paix réglée le jour du terme est caduque.
-La résolution par les contributions (« P40 ») vient avec le ticket suivant, qui donnera au terme un vainqueur.
+La résolution par les contributions (« P40 ») vient avec le ticket 742, ci-dessous.
 Effets, sous le verrou de l'agora, pendant les jours du conflit seulement (4.6, 5.6) :
 - embargo : le droit de port d'un navire d'une maison du camp visé (sa citoyenneté, métèque comprise) est majoré dans les ports du camp déclarant ;
 - blocus : aucun départ entre une cité d'un camp et une cité de l'autre (`ROUTE_BLOCKADED`) ;
@@ -280,7 +280,30 @@ Un décret de conflit devient caduc quand son modèle ou son genre est fermé (`
 À la proposition, l'API refuse déjà ce que les conflits ne permettent plus : `CONFLICT_TARGET_NOT_FOUND`, `SAME_CAMP`, `ALREADY_IN_CONFLICT`, `CONFLICT_NOT_FOUND` et `NOT_IN_CONFLICT`.
 Événements : `ConflictDeclared` et `ConflictEnded` (issue, et décret de la paix), que la chronique de chaque cité des deux camps annonce, face à son adversaire.
 Les joueurs connectés lisent les conflits de leur monde et leurs camps, en cours et finis (12).
-Limite connue : la feuille de départ ne lit pas encore la majoration de l'embargo, si bien qu'un navire d'une maison sous embargo y est refusé (« le prix a changé ») jusqu'à l'écran des conflits.
+La feuille de départ lit la majoration de l'embargo (#742) : une maison sous embargo y voit le droit de port majoré, celui que l'API prélève.
+
+Contributions et résolution (ticket 742).
+Une maison citoyenne d'une cité d'un camp d'un conflit en cours y contribue par la commande `conflict.contribute`, dans le camp de sa cité.
+Elle donne des oboles (les mercenaires, détruites au puits `sink_conflict_contributions`, 5.5), des vivres (biens de `conflicts.supplyGoodIds`, pris à son stock libre dans sa cité et détruits) ou des galères (navires sans cargaison, à quai et armés, 4.6).
+Une maison métèque ne contribue pas (`NOT_CITIZEN`), ni une maison d'une cité hors des deux camps (`NOT_IN_CONFLICT`).
+La valeur d'une contribution, et le score de chaque camp, restent des entiers sûrs ; au-delà, la contribution est refusée (`CONTRIBUTION_TOO_LARGE`).
+La valeur d'une contribution est la somme de ses oboles, de ses vivres au prix de référence du bien et de ses galères au prix d'achat de leur classe, dans la configuration en vigueur ; la valeur vue fait foi (`VALUE_CHANGED`).
+Une galère engagée reste à quai jusqu'à la fin du conflit : elle ne part ni en tête ni en escorte (`SHIP_ENGAGED`), et n'est engagée que dans un conflit en cours à la fois.
+Décision (la règle la plus simple) : une contribution ne se reprend pas ; seules les galères reviennent, libres, à la fin du conflit.
+Le score d'un camp est la somme des valeurs des contributions de ses maisons.
+La clôture qui met fin à un conflit le résout, une fois, juste après l'étape des conflits et avant l'entretien : rejouée, ou lancée deux fois en même temps, elle ne le résout pas deux fois.
+Au terme de ses jours, le camp au plus fort score gagne ; à égalité, aucun camp ne gagne.
+Décision : une paix n'a pas de vainqueur ; elle se résout sans tribut.
+Le camp vainqueur lève un tribut : chaque cité vaincue verse `conflicts.tributeShareBps` de son trésor, à l'obole inférieure, aux trésors des cités victorieuses, à parts égales, le reste à la première par identifiant.
+Le tribut est une écriture `conflict.tribute` entre trésors de cités : aucune monnaie n'est créée, et aucun trésor ne devient négatif ; un trésor vide ne verse rien.
+Les cités d'un camp sont celles que la déclaration y a écrites, ligues comprises, même sorties de leur ligue depuis.
+Chaque maison qui a contribué, au camp vainqueur ou non, paix comprise, gagne `conflicts.honorGain` de Timè à la résolution, une fois par conflit (motif `conflict_contribution`, 4.1).
+Décision (paramètres neutres) : la configuration initiale n'a pas de section `conflicts` ; aucune contribution ne s'ouvre et aucun tribut ne se lève.
+Ordre de déploiement : une version de configuration qui ajoute la section `conflicts` ne se publie qu'une fois en service le moteur qui porte l'étape `conflictResolution` : sans elle, un conflit fini ne serait jamais résolu, ni tribut levé ni Timè versée.
+Événements : `ConflictContributed` et `ConflictResolved` (scores, vainqueur, tribut versé et reçu par cité).
+Une maison lit ses contributions (`my_conflict_contributions`) ; tout joueur connecté lit les résolutions des conflits de son monde (`conflict_resolutions`), aucun autre la contribution d'une autre maison.
+Limite connue : le trésor d'une ligue ne contribue pas encore ; le décret de son hégémon qui l'y engagera vient avec le ticket #1230.
+Limite connue : la chronique n'annonce pas encore la résolution, ni le tribut ; l'écran des conflits non plus.
 
 Élection de l'hégémon (ticket 739).
 Décision : chaque `leagues.hegemonTermDays` jours de jeu, les archontes en charge des cités membres votent, chacun au nom de sa cité, pour une cité membre, la sienne comprise (`league.voteHegemon`).
