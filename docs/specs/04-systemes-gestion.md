@@ -568,6 +568,13 @@ Pertes en mer, dans la phase 3 (#730) :
   `VoyageArrived` ne porte rien de déchargé, aucun `CargoLostAtSea` n'est émis (la clôture a émis `NemesisStruck`), et le résumé de l'étape compte ces voyages et leurs unités (`nemesisVoyages`, `nemesisUnits`), seulement s'il y en a.
   Le joueur lit ce voyage perdu (`my_voyages.cargo_lost`), comme une cargaison perdue en mer.
 
+Conflits, dans la phase 3 (#741, 6.5) :
+
+- Un blocus en cours entre la cité de départ et la cité d'arrivée refuse le départ, sans rien payer ni charger (`ROUTE_BLOCKADED`), lu sous le verrou de l'agora après la route.
+- Une guerre de course en cours entre les deux cités allonge le trajet à ⌈durée × (10 000 + allongement) ÷ 10 000⌉ secondes, après la tempête et avant le vent favorable, sans majorer le risque de perte.
+  Le retard est porté par `VoyageDeparted` (`privateering`) ; une guerre de course qui commence en cours de trajet ne le change pas.
+- Un embargo majore le droit de port (5.6) ; aucun conflit ne retire de bien ni d'autre obole.
+
 Galère d'escorte et escorte, dans la phase 3 (#740) :
 
 - Une classe de navire peut avoir une capacité nulle : elle ne porte aucune cargaison.
