@@ -12,12 +12,14 @@ import { useRows } from '../data';
 import { parseGraceUses, pendingGraces } from '../graces';
 import type { ShipRow } from '../fleet';
 import { useHouse } from '../house';
+import { OFFER_COLUMNS, parseLoanOffers } from '../banks';
 import { formatList } from '../lists';
 import { useMoney } from '../money';
 import { countedIntent, countedIntentBelow, pendingKeys, sendUnderKey } from '../pending-keys';
 import { destinationsFrom, quoteDeparture, type ShipRules } from '../ship-rules';
 import { describeWorldEvent, stormOn, useWorldEvents } from '../world-events';
 import { LoadProblem } from './LoadProblem';
+import { SummaryLine } from './SummaryLine';
 import { dateTimeFormat } from '../game-time';
 
 interface Inventory {
@@ -130,6 +132,20 @@ export function Departure(props: {
   const overStock = cargo.some((line) => line.quantity > line.available);
   const blocked = loaded > capacity || overStock;
   const chosen = destinations.find((destination) => destination.cityId === to);
+  // Prêts maritimes offerts à la maison pour ce navire sur cette route (5.4, #731) : l'offre s'accepte par le départ.
+  const loanRows = useRows<unknown>('my_loan_offers', OFFER_COLUMNS, 'created_at', {
+    house_id: house.id,
+    status: 'open',
+    collateral_kind: 'voyage',
+    collateral_ship_id: ship.id,
+    collateral_city_id: ship.docked_city_id,
+    ...(chosen ? { collateral_to_city_id: chosen.cityId } : {}),
+  });
+  const loanOffers = (chosen && loanRows.rows ? (parseLoanOffers(loanRows.rows) ?? []) : []).filter(
+    (offer) => offer.collateral.kind === 'voyage' && offer.collateral.toCityId === chosen?.cityId,
+  );
+  const [loanId, setLoanId] = useState('');
+  const loan = loanOffers.find((offer) => offer.id === loanId) ?? null;
 
   // Clé d'un départ sans réponse gardée jusqu'à la relecture qui montre un voyage de plus. Portée
   // disjointe de celle des sites (`oikos.pending.<maison>.`), partagée avec le chantier naval.
@@ -164,6 +180,16 @@ export function Departure(props: {
         toCityId: chosen.cityId,
         cargo: cargo.map(({ goodId, quantity }) => ({ goodId, quantity })),
         expectedCostOboles: chosen.quote.totalOboles,
+        ...(loan
+          ? {
+              bottomryLoan: {
+                offerId: loan.id,
+                principal: loan.principal,
+                rateBps: loan.rateBps,
+                termDays: loan.termDays,
+              },
+            }
+          : {}),
       };
       // Sans réponse, la même saisie repart sous la même clé ; un refus (prix changé) : demande neuve au
       // coût relu. Une autre saisie (destination, cargaison ou coût) que l'essai resté sans réponse est
@@ -184,7 +210,10 @@ export function Departure(props: {
       else setFailure(t([`errors.${result.error.code}`, 'errors.INTERNAL']));
       // Relu après toute issue : un refus (stock insuffisant) a pu venir d'un stock changé entre-temps, un
       // départ sans réponse a pu consommer le vent favorable.
-      await Promise.all([stock.reload(), graces.reload()]);
+      const [, , offers] = await Promise.all([stock.reload(), graces.reload(), loanRows.reload()]);
+      // Une offre refusée (fermée, conditions changées) peut avoir disparu ou changé : le choix ne survit pas sans elle.
+      if (loanId && offers && !parseLoanOffers(offers)?.some((offer) => offer.id === loanId))
+        setLoanId('');
       const wind = result.ok && result.data.fairWind;
       await props.onDone(
         result.ok
@@ -198,6 +227,14 @@ export function Departure(props: {
                   cost: money(result.data.costOboles),
                 }),
                 ...(wind ? [saved(wind.savedSeconds, 'sailedWind')] : []),
+                ...(result.data.bottomryLoan
+                  ? [
+                      t('departure.loan.sailed', {
+                        principal: money(result.data.bottomryLoan.principal),
+                        total: money(result.data.bottomryLoan.outstanding),
+                      }),
+                    ]
+                  : []),
                 // Le risque réellement fixé au départ (#730) ; nul, il n'est pas dit.
                 ...(result.data.lossRiskBps
                   ? [t('departure.sailedRisk', { risk: percent(result.data.lossRiskBps) })]
@@ -361,6 +398,57 @@ export function Departure(props: {
           })}
         </p>
       )}
+      {chosen && loanOffers.length > 0 && (
+        <fieldset className="flex min-w-0 flex-col gap-1.5">
+          <legend className="mb-1 font-semibold">{t('departure.loan.legend')}</legend>
+          <p className="text-sm text-muted-foreground">{t('departure.loan.hint')}</p>
+          <label className={cn(ROW, 'flex-nowrap py-2.5')}>
+            <input
+              type="radio"
+              className="size-4 shrink-0 accent-primary"
+              name="loan"
+              checked={!loan}
+              onChange={() => setLoanId('')}
+            />
+            {t('departure.loan.none')}
+          </label>
+          {loanOffers.map((offer) => (
+            <label key={offer.id} className={cn(ROW, 'flex-nowrap items-start py-2.5')}>
+              <input
+                type="radio"
+                className="mt-1 size-4 shrink-0 accent-primary"
+                name="loan"
+                checked={loanId === offer.id}
+                onChange={() => setLoanId(offer.id)}
+              />
+              <span className="min-w-0">
+                {t('departure.loan.option', {
+                  bank: offer.bankName,
+                  principal: money(offer.principal),
+                  rate: percent(offer.rateBps),
+                  interest: money(offer.interest),
+                })}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {chosen && loan && (
+        <dl className="divide-y divide-border-subtle rounded-lg border border-border-subtle px-3 tabular-nums">
+          <SummaryLine term={t('departure.loan.principal')} text={money(loan.principal)} />
+          <SummaryLine term={t('departure.loan.premium')} text={money(loan.interest)} />
+          <SummaryLine
+            term={t('departure.loan.total')}
+            text={money(loan.principal + loan.interest)}
+            strong
+          />
+          <SummaryLine
+            term={t('departure.loan.due')}
+            text={t('banks.offers.days', { count: loan.termDays })}
+          />
+        </dl>
+      )}
+      {loan && <p className="text-sm text-muted-foreground">{t('departure.loan.note')}</p>}
       {failure && (
         <p role="alert" className={WARNING}>
           {failure}

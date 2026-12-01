@@ -888,6 +888,18 @@
     "arrival": "Arrival"
   },
   "departure": {
+    "loan": {
+      "legend": "Maritime loan",
+      "hint": "A bank offers you a loan secured by this voyage: it is paid out at departure and counts toward paying for the departure. It is only due if the ship arrives with its cargo; lost at sea, the cargo cancels the loan.",
+      "none": "Sail without a loan",
+      "option": "{{bank}}: {{principal}} at {{rate}} a year, premium of {{interest}}",
+      "principal": "Principal paid at departure",
+      "premium": "Premium (fixed interest)",
+      "total": "To repay",
+      "due": "Term",
+      "note": "The loan is taken from your treasury when the ship arrives, interest first. If the voyage runs past the due date, the closing does not collect it while the ship is at sea.",
+      "sailed": "Maritime loan accepted: {{principal}} paid out, {{total}} to repay."
+    },
     "title": "Send the ship out",
     "destination": "Destination",
     "option": "{{city}} — {{hours}} h at sea, cost {{cost}}",
