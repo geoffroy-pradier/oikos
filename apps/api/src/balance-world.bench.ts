@@ -235,6 +235,14 @@ it(
     // navire ne s'est arrêté faute de trésorerie (une maison qui s'arrête fait échouer le banc : `harvest`, `voyage.depart`).
     expect(liturgies.performed, 'liturgies accomplies').toBeGreaterThan(0);
     expect(liturgies.evaded, 'liturgies éludées').toBeGreaterThan(0);
+    // Esquive par le séquestre (#1029) : des maisons ont caché leur dû en ordres d'achat, et le prélèvement l'a repris.
+    expect(liturgies.hiddenOboles, 'dû caché en séquestre').toBeGreaterThan(0);
+    expect(liturgies.drawnOboles, 'séquestre repris').toBeGreaterThan(0);
+    expect(liturgies.drawnOboles, 'séquestre repris en entier').toBeGreaterThanOrEqual(
+      liturgies.hiddenOboles,
+    );
+    // Aucun achat caché ne survit à la clôture de son échéance : chaque maison a vu le sien annulé et repris.
+    expect(liturgies.leftHidden, 'achats cachés encore ouverts après leur échéance').toBe(0);
     expect(shares['sink_liturgies'] ?? 0, 'part de sink_liturgies').toBeGreaterThan(0);
     const halted = await sql<{ n: string }>`select
       (select count(*) from game.sites where world_id = ${world.worldId} and halted_at is not null)

@@ -96,6 +96,10 @@ describe('liturgie de la maison (#723)', () => {
     expect(plain(screen.getByText('Dû').closest('div'))).toContain('1 250 drachmes');
     expect(screen.getByText('À accomplir')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Accomplir ma liturgie' })).toBeTruthy();
+    // Dès la désignation (#1029), l'écran dit ce que le prélèvement d'office reprendrait, avant qu'il soit trop tard.
+    expect(plain(screen.getByText(/^Accomplissez votre liturgie avant l'échéance/))).toContain(
+      "vos ordres d'achat ouverts sont annulés, vos dépôts en banque retirés et le capital libre de votre banque repris",
+    );
   });
 
   it('le bouton ouvre la feuille ; accomplie, elle se ferme et l’accomplissement est annoncé, l’écran relu', async () => {
@@ -131,8 +135,11 @@ describe('liturgie de la maison (#723)', () => {
     state.views.my_liturgies = [liturgy({ due_at: '2020-01-01T04:00:00+00:00' })];
     await show();
     expect(screen.getByText('Échue')).toBeTruthy();
-    expect(plain(screen.getByText(/sera prélevée d'office à la prochaine clôture/))).toContain(
-      'perte de Timè de 90',
+    const note = plain(screen.getByText(/sera prélevée d'office à la prochaine clôture/));
+    expect(note).toContain('perte de Timè de 90');
+    // Depuis #1029, le prélèvement reprend aussi les ordres d'achat et les dépôts : l'écran le dit.
+    expect(note).toContain(
+      "vos ordres d'achat ouverts sont annulés, vos dépôts en banque retirés et le capital libre de votre banque repris",
     );
     expect(screen.queryByRole('button', { name: 'Accomplir ma liturgie' })).toBeNull();
   });
@@ -159,7 +166,9 @@ describe('liturgie de la maison (#723)', () => {
   it('sans configuration : l’état à accomplir dit pourquoi aucun bouton n’est offert', async () => {
     state.views.liturgy_rules = [];
     await show();
-    expect(screen.getByText(/la configuration des liturgies n.est pas disponible/)).toBeTruthy();
+    expect(
+      plain(screen.getByText(/la configuration des liturgies n.est pas disponible/)),
+    ).toContain("Non accomplie, elle sera prélevée d'office à l'échéance");
     expect(screen.queryByRole('button', { name: 'Accomplir ma liturgie' })).toBeNull();
   });
 
@@ -168,7 +177,7 @@ describe('liturgie de la maison (#723)', () => {
     state.views.my_liturgies = [liturgy({ due_at: '2020-01-01T04:00:00+00:00' })];
     await show();
     expect(
-      screen.getByText(/sera prélevée d'office à la prochaine clôture, sans gain\.$/),
+      screen.getByText(/sera prélevée d'office à la prochaine clôture, sans gain\. Si votre/),
     ).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/perte de Timè de/);
     cleanup();

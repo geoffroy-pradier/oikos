@@ -171,9 +171,11 @@ le séquestre de ses ordres d'achat ouverts, les plus récents d'abord, chacun a
 puis ses dépôts, banque par banque, chacun dans la limite de ce que le coffre contient, comme par `bank.withdraw` (`BankWithdrawn`) ;
 puis, avec une section `banks`, le capital de sa banque au-dessus de la réserve exigée, comme par `bank.moveCapital` (`BankCapitalMoved`), au plus le coffre au-delà des dépôts qu'elle doit, ce que l'assiette du dû compte : le prélèvement ne prend jamais la couverture des déposants.
 Chaque mouvement a sa propre écriture (`market.escrow_release`, `bank.withdraw`, `bank.capital_out`), qui nomme sa cause (`liturgy.levy`).
-Raison : un dû compté sur le séquestre, les dépôts et le coffre mais prélevé sur la seule trésorerie se laissait éluder sans rien payer, en laissant sa monnaie en ordres ouverts ou en banque le temps de l'échéance ; ce qui reste de l'esquive coûte désormais de la monnaie.
+Raison : un dû compté sur le séquestre, les dépôts et le coffre mais prélevé sur la seule trésorerie se laissait éluder sans rien payer, en laissant sa monnaie en ordres ouverts ou en banque le temps de l'échéance ; laisser sa monnaie en ordres ouverts, en dépôt ou au coffre de sa banque coûte désormais de la monnaie, sauf les deux esquives de banque dites plus bas.
 La perte de Timè d'une dérobade ne change pas : elle frappe le refus, le prélèvement reprend la monnaie.
 Ce qui reste hors d'atteinte : la réserve exigée d'une banque (le capital minimal, et la part des dépôts si elle dépasse leur total), le capital d'une banque quand la configuration n'a pas de section `banks` (son propriétaire ne pourrait pas le retirer), un dépôt dont le coffre est vide, et la monnaie dépensée.
+Limite connue (#1029), avec une section `banks` : deux esquives restent sans coût en monnaie.
+Déposer chez un complice dont le banquier vide le coffre (le dépôt reste dû, mais le coffre ne le couvre pas à l'échéance), et prêter le capital de sa propre banque à un complice (le capital prêté quitte le coffre, donc l'assiette et le prélèvement, et revient après l'échéance) ; à jouer au banc et à traiter dans #1150.
 Décision (#1029) : les stocks, navires et biens n'entrent ni dans le dû ni dans le prélèvement.
 Acheter du stock pour échapper au prélèvement, c'est payer un vendeur, qui reste à portée de ses propres liturgies s'il est riche, puis revendre avec l'écart de prix et la taxe de marché à chaque fois.
 Plusieurs liturgies échues d'une maison se prélèvent dans l'ordre de leurs échéances.

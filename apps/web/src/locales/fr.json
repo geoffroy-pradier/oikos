@@ -1695,14 +1695,14 @@
       "levied": "Prélevée d'office"
     },
     "notes": {
-      "assigned": "Accomplissez votre liturgie avant l'échéance : le dû est payé sur votre trésorerie, et le faste que vous y ajoutez accroît ce que vous gagnez.",
-      "overdue": "L'échéance est passée : la liturgie sera prélevée d'office à la prochaine clôture, sans gain et avec une perte de Timè de {{loss}}.",
-      "assignedNoRules": "Votre liturgie est à accomplir, mais la configuration des liturgies n'est pas disponible : aucun bouton n'est offert pour le moment. Revenez plus tard.",
-      "overdueNoRules": "L'échéance est passée : la liturgie sera prélevée d'office à la prochaine clôture, sans gain.",
+      "assigned": "Accomplissez votre liturgie avant l'échéance : le dû est payé sur votre trésorerie, et le faste que vous y ajoutez accroît ce que vous gagnez. Non accomplie, elle sera prélevée d'office à l'échéance : si votre trésorerie ne couvre pas le dû, vos ordres d'achat ouverts sont annulés, vos dépôts en banque retirés et le capital libre de votre banque repris pour le couvrir.",
+      "overdue": "L'échéance est passée : la liturgie sera prélevée d'office à la prochaine clôture, sans gain et avec une perte de Timè de {{loss}}. Si votre trésorerie ne couvre pas le dû, vos ordres d'achat ouverts sont annulés, vos dépôts en banque retirés et le capital libre de votre banque repris pour le couvrir.",
+      "assignedNoRules": "Votre liturgie est à accomplir, mais la configuration des liturgies n'est pas disponible : aucun bouton n'est offert pour le moment. Revenez plus tard. Non accomplie, elle sera prélevée d'office à l'échéance : si votre trésorerie ne couvre pas le dû, vos ordres d'achat ouverts sont annulés, vos dépôts en banque retirés et le capital libre de votre banque repris pour le couvrir.",
+      "overdueNoRules": "L'échéance est passée : la liturgie sera prélevée d'office à la prochaine clôture, sans gain. Si votre trésorerie ne couvre pas le dû, vos ordres d'achat ouverts sont annulés, vos dépôts en banque retirés et le capital libre de votre banque repris pour le couvrir.",
       "performedNoHonor": "Vous avez accompli cette liturgie.",
-      "leviedNoLoss": "Prélevée d'office : la liturgie n'a pas été accomplie avant l'échéance. Le dû a été pris sur votre trésorerie, sans gain.",
+      "leviedNoLoss": "Prélevée d'office : la liturgie n'a pas été accomplie avant l'échéance. Le dû a été pris sur votre trésorerie et, au besoin, sur vos ordres d'achat, vos dépôts en banque et le capital de votre banque, sans gain.",
       "performed": "Vous avez accompli cette liturgie. Timè gagnée : {{honor}}.",
-      "levied": "Prélevée d'office : la liturgie n'a pas été accomplie avant l'échéance. Le dû a été pris sur votre trésorerie, sans gain. Timè perdue : {{loss}}."
+      "levied": "Prélevée d'office : la liturgie n'a pas été accomplie avant l'échéance. Le dû a été pris sur votre trésorerie et, au besoin, sur vos ordres d'achat, vos dépôts en banque et le capital de votre banque, sans gain. Timè perdue : {{loss}}."
     },
     "perform": "Accomplir ma liturgie"
   },

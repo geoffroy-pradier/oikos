@@ -1695,14 +1695,14 @@
       "levied": "Levied automatically"
     },
     "notes": {
-      "assigned": "Perform your liturgy before the deadline: the due is paid from your treasury, and any splendor you add increases what you earn.",
-      "overdue": "The deadline has passed: the liturgy will be levied automatically at the next close, with no gain and a Timè loss of {{loss}}.",
-      "assignedNoRules": "Your liturgy is to be performed, but the liturgy configuration is unavailable: no button is offered for now. Please come back later.",
-      "overdueNoRules": "The deadline has passed: the liturgy will be levied automatically at the next close, with no gain.",
+      "assigned": "Perform your liturgy before the deadline: the due is paid from your treasury, and any splendor you add increases what you earn. If you do not perform it, it will be levied automatically at the deadline: if your treasury does not cover the due, your open buy orders are cancelled, your bank deposits withdrawn and the free capital of your bank taken to cover it.",
+      "overdue": "The deadline has passed: the liturgy will be levied automatically at the next close, with no gain and a Timè loss of {{loss}}. If your treasury does not cover the due, your open buy orders are cancelled, your bank deposits withdrawn and the free capital of your bank taken to cover it.",
+      "assignedNoRules": "Your liturgy is to be performed, but the liturgy configuration is unavailable: no button is offered for now. Please come back later. If you do not perform it, it will be levied automatically at the deadline: if your treasury does not cover the due, your open buy orders are cancelled, your bank deposits withdrawn and the free capital of your bank taken to cover it.",
+      "overdueNoRules": "The deadline has passed: the liturgy will be levied automatically at the next close, with no gain. If your treasury does not cover the due, your open buy orders are cancelled, your bank deposits withdrawn and the free capital of your bank taken to cover it.",
       "performedNoHonor": "You performed this liturgy.",
-      "leviedNoLoss": "Levied automatically: the liturgy was not performed before the deadline. The due was taken from your treasury, with no gain.",
+      "leviedNoLoss": "Levied automatically: the liturgy was not performed before the deadline. The due was taken from your treasury and, where needed, from your buy orders, bank deposits and the capital of your bank, with no gain.",
       "performed": "You performed this liturgy. Timè gained: {{honor}}.",
-      "levied": "Levied automatically: the liturgy was not performed before the deadline. The due was taken from your treasury, with no gain. Timè lost: {{loss}}."
+      "levied": "Levied automatically: the liturgy was not performed before the deadline. The due was taken from your treasury and, where needed, from your buy orders, bank deposits and the capital of your bank, with no gain. Timè lost: {{loss}}."
     },
     "perform": "Perform my liturgy"
   },
