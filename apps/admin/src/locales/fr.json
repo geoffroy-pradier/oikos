@@ -214,6 +214,7 @@
       "faucet_good_buyback": "Rachat du stock d'un bien retiré",
       "faucet_npc_public_income": "Revenu public des PNJ",
       "faucet_npc_house_grant": "Dotation des maisons PNJ de secours",
+      "faucet_merchant_purchases": "Achats des marchands étrangers en escale",
       "sink_npc_house_surplus": "Surplus des maisons PNJ de secours",
       "sink_npc_wages": "Salaires des travailleurs PNJ",
       "sink_npc_lodging": "Hébergement des travailleurs chez les PNJ",
@@ -233,7 +234,8 @@
       "sink_festivals": "Fêtes de la cité",
       "sink_liturgies": "Liturgies",
       "sink_bank_charter": "Droit de fondation des banques",
-      "sink_nemesis": "Sanctions de Némésis"
+      "sink_nemesis": "Sanctions de Némésis",
+      "sink_merchant_sales": "Ventes des marchands étrangers en escale"
     },
     "byDay_one": "Robinets et puits : net par jour de jeu (jour lu : 1)",
     "byDay_other": "Robinets et puits : net par jour de jeu (jours lus : {{count}})",

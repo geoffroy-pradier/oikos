@@ -15,6 +15,7 @@ export const SYSTEM_ACCOUNT_KEYS = [
   'faucet_good_buyback',
   'faucet_npc_public_income',
   'faucet_npc_house_grant',
+  'faucet_merchant_purchases',
   'sink_npc_house_surplus',
   'sink_npc_wages',
   'sink_npc_lodging',
@@ -35,6 +36,7 @@ export const SYSTEM_ACCOUNT_KEYS = [
   'sink_liturgies',
   'sink_bank_charter',
   'sink_nemesis',
+  'sink_merchant_sales',
 ] as const;
 export type SystemAccountKey = (typeof SYSTEM_ACCOUNT_KEYS)[number];
 
