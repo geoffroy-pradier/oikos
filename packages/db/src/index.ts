@@ -613,6 +613,34 @@ export interface GameDatabase {
     seed: ColumnType<string, string, never>;
     created_at: ColumnType<Date, never, never>;
   };
+  /** Escales des marchands PNJ (#744) : planifiées par la clôture avant leur début, immuables (garde de la base). */
+  'game.merchant_visits': {
+    id: ColumnType<string, never, never>;
+    world_id: ColumnType<string, string, never>;
+    /** Marchand : l'identifiant de son modèle dans la configuration (`merchants.models`). */
+    model: ColumnType<string, string, never>;
+    city_id: ColumnType<string, string, never>;
+    planned_day: ColumnType<number, number, never>;
+    start_day: ColumnType<number, number, never>;
+    /** Premier jour de jeu où le marchand est reparti. */
+    end_day: ColumnType<number, number, never>;
+    starts_at: ColumnType<Date, Date, never>;
+    ends_at: ColumnType<Date, Date, never>;
+    seed: ColumnType<string, string, never>;
+    created_at: ColumnType<Date, never, never>;
+  };
+  /** Offres d'une escale (#744) : écrites avec elle, au prix affiché fixé à la planification ; immuables. */
+  'game.merchant_offers': {
+    id: ColumnType<string, never, never>;
+    world_id: ColumnType<string, string, never>;
+    visit_id: ColumnType<string, string, never>;
+    good_id: ColumnType<string, string, never>;
+    /** Sens vu du marchand : il achète aux maisons (`buy`) ou leur vend (`sell`). */
+    side: ColumnType<'buy' | 'sell', 'buy' | 'sell', never>;
+    quantity: ColumnType<string, number, never>;
+    price_oboles: ColumnType<string, number, never>;
+    created_at: ColumnType<Date, never, never>;
+  };
   /** Chronique d'une cité à une clôture (#271) : écrite une fois par le moteur, jamais modifiée. */
   'game.chronicle_articles': {
     id: ColumnType<string, never, never>;
