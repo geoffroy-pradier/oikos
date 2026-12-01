@@ -2227,7 +2227,33 @@
       "MERCHANT_NOT_IN_PORT": "This merchant has left the port: nothing was traded.",
       "OFFER_NOT_FOUND": "This offer no longer exists: nothing was traded.",
       "INSUFFICIENT_FUNDS": "Your treasury does not cover this amount: nothing was traded.",
-      "INSUFFICIENT_STOCK": "Your free stock does not cover this quantity: nothing was traded."
+      "INSUFFICIENT_STOCK": "Your free stock does not cover this quantity: nothing was traded.",
+      "NEGOTIATION_CLOSED": "The merchant no longer negotiates this offer today: nothing was traded. Take it at the displayed price, or come back tomorrow."
+    },
+    "counter": {
+      "open": "Negotiate: {{good}}",
+      "title": "Negotiate with the merchant",
+      "stepPropose": "Proposal",
+      "price": "Proposed price per unit (obols)",
+      "note": "The merchant answers by their own books, in a limited number of rounds a day. A proposal they accept concludes the trade at once.",
+      "recapNote": "If the merchant accepts, the trade is made at this price, for the total above. If they refuse, nothing is traded: they answer with their next price.",
+      "sell": {
+        "recap": "You offer to sell {{quantity}} {{good}} to {{merchant}}, {{price}} each."
+      },
+      "buy": {
+        "recap": "You offer to buy {{quantity}} {{good}} from {{merchant}}, {{price}} each."
+      },
+      "confirm": "Propose {{amount}}",
+      "reply": {
+        "accepted": "Done, and may the gods look kindly on us.",
+        "refused": "No, that is too little for me. My price would be {{price}} each.",
+        "lastRound": "Enough haggling for today. Come back tomorrow, or take my displayed price."
+      },
+      "roundsLeft_one": "You have {{count}} round left today on this offer.",
+      "roundsLeft_other": "You have {{count}} rounds left today on this offer.",
+      "noRoundLeft": "No round left today on this offer: come back tomorrow, or take it at the displayed price.",
+      "again": "New proposal",
+      "done": "{{reply}} {{quantity}} {{good}} at {{price}} each, for {{amount}}."
     }
   }
 }
