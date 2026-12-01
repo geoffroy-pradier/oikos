@@ -2227,7 +2227,33 @@
       "MERCHANT_NOT_IN_PORT": "Ce marchand a quitté le port : rien n'a été échangé.",
       "OFFER_NOT_FOUND": "Cette offre n'existe plus : rien n'a été échangé.",
       "INSUFFICIENT_FUNDS": "Votre trésorerie ne couvre pas ce montant : rien n'a été échangé.",
-      "INSUFFICIENT_STOCK": "Votre stock libre ne couvre pas cette quantité : rien n'a été échangé."
+      "INSUFFICIENT_STOCK": "Votre stock libre ne couvre pas cette quantité : rien n'a été échangé.",
+      "NEGOTIATION_CLOSED": "Le marchand ne négocie plus cette offre aujourd'hui : rien n'a été échangé. Prenez-la au prix affiché, ou revenez demain."
+    },
+    "counter": {
+      "open": "Négocier : {{good}}",
+      "title": "Négocier avec le marchand",
+      "stepPropose": "Proposition",
+      "price": "Prix proposé par unité (oboles)",
+      "note": "Le marchand répond selon ses propres comptes, en un nombre limité de tours par jour. Une proposition qu'il accepte conclut le marché aussitôt.",
+      "recapNote": "Si le marchand accepte, le marché est conclu à ce prix, au total ci-dessus. S'il refuse, rien n'est échangé : il répond par son prix suivant.",
+      "sell": {
+        "recap": "Vous proposez de vendre {{quantity}} {{good}} à {{merchant}}, {{price}} l'unité."
+      },
+      "buy": {
+        "recap": "Vous proposez d'acheter {{quantity}} {{good}} à {{merchant}}, {{price}} l'unité."
+      },
+      "confirm": "Proposer {{amount}}",
+      "reply": {
+        "accepted": "Marché conclu, et que les dieux nous voient d'un bon œil.",
+        "refused": "Non, c'est trop peu pour moi. Mon prix serait de {{price}} l'unité.",
+        "lastRound": "Assez marchandé pour aujourd'hui. Revenez demain, ou prenez mon prix affiché."
+      },
+      "roundsLeft_one": "Il vous reste {{count}} tour aujourd'hui sur cette offre.",
+      "roundsLeft_other": "Il vous reste {{count}} tours aujourd'hui sur cette offre.",
+      "noRoundLeft": "Plus aucun tour aujourd'hui sur cette offre : revenez demain, ou prenez-la au prix affiché.",
+      "again": "Nouvelle proposition",
+      "done": "{{reply}} {{quantity}} {{good}} au prix de {{price}} l'unité, pour {{amount}}."
     }
   }
 }
