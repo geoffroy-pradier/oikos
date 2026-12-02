@@ -84,6 +84,22 @@ export const rentCapOf = (config: Pick<GameConfig, 'properties'>, sizeId: string
   );
 
 /**
+ * Refus d'un loyer au-dessus du plafond en vigueur (#1097), `null` s'il passe : une taille absente de la configuration,
+ * au plafond nul, ne se loue plus (`PROPERTY_SIZE_RETIRED`) ; sinon `RENT_TOO_HIGH`, avec le plafond.
+ */
+export function refuseRent(
+  config: Pick<GameConfig, 'properties'>,
+  sizeId: string,
+  rentOboles: number,
+) {
+  const cap = rentCapOf(config, sizeId);
+  if (cap === null || rentOboles <= cap) return null;
+  if (!config.properties.sizes.some((size) => size.id === sizeId))
+    return refuse('PROPERTY_SIZE_RETIRED', 'This kind of property is not leased anymore.');
+  return refuse(RENT_TOO_HIGH.code, `The daily rent of this property is at most ${cap} oboles.`);
+}
+
+/**
  * Offre d'un bien par la maison qui le possède (docs/specs/04-systemes-gestion.md, 4.5) : à la vente, à
  * prix affiché, ou à la location, au loyer quotidien demandé. Un bien loué ou gagé (#728) ne s'offre pas, et une
  * seule offre est ouverte par bien : la base le garantit aussi (gardes et index unique).
@@ -131,12 +147,8 @@ const defineOffer = <I extends { propertyId: string }>(
         .executeTakeFirst();
       if (pledged) return refuse(PLEDGED.code, PLEDGED.message);
       const priceOboles = priceOf(input);
-      const cap = kind === 'lease' ? rentCapOf(config, property.size_id) : null;
-      if (cap !== null && priceOboles > cap)
-        return refuse(
-          RENT_TOO_HIGH.code,
-          `The daily rent of this property is at most ${cap} oboles.`,
-        );
+      const overCap = kind === 'lease' ? refuseRent(config, property.size_id, priceOboles) : null;
+      if (overCap) return overCap;
       const listing = await trx
         .insertInto('game.property_listings')
         .values({

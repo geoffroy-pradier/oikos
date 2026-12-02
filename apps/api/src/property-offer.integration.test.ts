@@ -108,7 +108,7 @@ describe('property.offerLease, property.listForSale, property.withdrawOffer', ()
     expect((await offerLease(alice.user, alice.propertyId, cap)).status).toBe(200);
     expect((await withdraw(alice.user, alice.propertyId)).status).toBe(200);
     expect((await listForSale(alice.user, alice.propertyId, 1_000_000)).status).toBe(200);
-    // Une taille retirée de la configuration ne loge personne : elle ne se loue plus.
+    // Une taille retirée de la configuration ne loge personne : elle ne se loue plus, refus dit comme tel.
     expect((await withdraw(alice.user, alice.propertyId)).status).toBe(200);
     const retired = withSize('townhouse', 'retired');
     expect(
@@ -121,7 +121,7 @@ describe('property.offerLease, property.listForSale, property.withdrawOffer', ()
           retired,
         ),
       ),
-    ).toBe('RENT_TOO_HIGH');
+    ).toBe('PROPERTY_SIZE_RETIRED');
   });
 
   it('refus sans effet : bien d’une autre maison ou de la cité, bien inconnu, montant invalide', async () => {

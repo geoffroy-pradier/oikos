@@ -1,5 +1,5 @@
 import { readHousing } from '@oikos/db';
-import { holdingUnits, lodgingPrice, wornCondition } from '@oikos/sim';
+import { holdingUnits, lodgingPrice, maxDailyRentOboles, wornCondition } from '@oikos/sim';
 import {
   cash,
   closeOf,
@@ -320,8 +320,14 @@ export async function housingMorning(
   );
   for (const property of owned) {
     if (property.lease) continue;
+    const size = sizeOf(property.size_id);
+    // Au plus le plafond du loyer de la configuration jouée (#1097), que `property.offerLease` refuse de dépasser.
+    const cap = maxDailyRentOboles(
+      size.purchasePriceOboles,
+      worldConfig.properties.maxDailyRentBps,
+    );
     const rent = spare.has(property.id)
-      ? rentOf(sizeOf(property.size_id).housingUnits, lodging)
+      ? Math.min(rentOf(size.housingUnits, lodging), cap ?? Infinity)
       : 0;
     if (property.listed !== null && Number(property.listed) === rent) continue;
     if (property.listed !== null) {
