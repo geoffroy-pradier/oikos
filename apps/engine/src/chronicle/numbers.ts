@@ -139,21 +139,31 @@ const MIXED_SCRIPT = /[\p{L}\p{M}]+/gu;
 const mixesScripts = (word: string) =>
   /\p{Script=Latin}/u.test(word) && /(?!\p{Script=Latin})\p{L}/u.test(word);
 
+const NAME_PATTERNS = new Map<string, RegExp>();
+/** Les noms de maisons viennent des joueurs : le cache est vidé plutôt que de croître sans borne. */
+const NAME_PATTERNS_MAX = 512;
+/** Le motif d'un nom entier, compilé une fois : les mêmes noms reviennent à chaque contrôle. */
+function wholeName(name: string): RegExp {
+  let pattern = NAME_PATTERNS.get(name);
+  if (pattern === undefined) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'gu');
+    if (NAME_PATTERNS.size >= NAME_PATTERNS_MAX) NAME_PATTERNS.clear();
+    NAME_PATTERNS.set(name, pattern);
+  }
+  return pattern;
+}
+
 /**
  * Le texte, mis sous la forme `form`, débarrassé des noms donnés (sous la même forme) là où ils forment un mot
  * entier : « Vin » ne fait pas de « Vingt » un « gt ». Une cité ou un bien peuvent porter un mot de nombre.
  */
 function withoutNames(text: string, names: readonly string[], form = folded): string {
-  const escape = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return [...names]
     .map(form)
     .filter((name) => name.length > 0)
     .sort((a, b) => b.length - a.length)
-    .reduce(
-      (rest, name) =>
-        rest.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(name)}(?![\\p{L}\\p{N}])`, 'gu'), ' '),
-      form(text),
-    );
+    .reduce((rest, name) => rest.replace(wholeName(name), ' '), form(text));
 }
 
 /**

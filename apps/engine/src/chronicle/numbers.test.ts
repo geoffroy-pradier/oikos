@@ -147,85 +147,91 @@ describe('nombres d’un texte', () => {
     ).toEqual(['d\u0435ux']);
   });
 
-  it('la chronique de repli, quels que soient les faits, est toujours acceptée', () => {
-    const city = fc.constantFrom('kalliste', 'elaia', 'halos', 'nesos');
-    const event = fc.oneof(
-      fc.record({
-        type: fc.constant('trade' as const),
+  // 100 essais (défaut de fast-check), chacun compose et contrôle deux textes : ~110 ms au repos, ~400 ms à un
+  // quart de processeur. Le délai par défaut de Vitest (5 s) ne laissait qu'un facteur ~12 sous charge ; 30 s en laisse >70.
+  it(
+    'la chronique de repli, quels que soient les faits, est toujours acceptée',
+    { timeout: 30_000 },
+    () => {
+      const city = fc.constantFrom('kalliste', 'elaia', 'halos', 'nesos');
+      const event = fc.oneof(
+        fc.record({
+          type: fc.constant('trade' as const),
+          cityId: fc.constant('kalliste'),
+          goodId: fc.constantFrom('wheat', 'wine', 'salt', 'olive_oil', 'amber'),
+          price: fc.integer({ min: 1, max: 100_000 }),
+          quantity: fc.integer({ min: 1, max: 100_000 }),
+        }),
+        fc.record({
+          type: fc.constant('arrival' as const),
+          cityId: fc.constant('kalliste'),
+          fromCityId: city,
+        }),
+        fc.record({
+          type: fc.constant('loss' as const),
+          cityId: fc.constant('kalliste'),
+          fromCityId: city,
+        }),
+        fc.record({
+          type: fc.constant('election' as const),
+          cityId: fc.constant('kalliste'),
+          houseName: fc.constantFrom('Philaïdes', 'Alcméonides', ''),
+          votes: fc.nat(10_000),
+        }),
+        fc.record({
+          type: fc.constant('decree' as const),
+          cityId: fc.constant('kalliste'),
+          model: fc.constantFrom('market_tax_rate', 'port_dues', 'public_works', 'festival'),
+          outcome: fc.constantFrom('adopted' as const, 'rejected' as const),
+          votesFor: fc.nat(5_000),
+          votesAgainst: fc.nat(5_000),
+        }),
+        fc.record({
+          type: fc.constant('decree' as const),
+          cityId: fc.constant('kalliste'),
+          model: fc.constantFrom('market_tax_rate', 'port_dues', 'public_works', 'festival'),
+          outcome: fc.constantFrom('applied' as const, 'lapsed' as const),
+        }),
+        fc.record({ type: fc.constant('configScheduled' as const), activateAt: fc.constant(0) }),
+      );
+      const worldEvent = fc.record({
+        model: fc.constantFrom(
+          'drought' as const,
+          'good_year' as const,
+          'storm' as const,
+          'caravan' as const,
+        ),
         cityId: fc.constant('kalliste'),
-        goodId: fc.constantFrom('wheat', 'wine', 'salt', 'olive_oil', 'amber'),
-        price: fc.integer({ min: 1, max: 100_000 }),
-        quantity: fc.integer({ min: 1, max: 100_000 }),
-      }),
-      fc.record({
-        type: fc.constant('arrival' as const),
-        cityId: fc.constant('kalliste'),
-        fromCityId: city,
-      }),
-      fc.record({
-        type: fc.constant('loss' as const),
-        cityId: fc.constant('kalliste'),
-        fromCityId: city,
-      }),
-      fc.record({
-        type: fc.constant('election' as const),
-        cityId: fc.constant('kalliste'),
-        houseName: fc.constantFrom('Philaïdes', 'Alcméonides', ''),
-        votes: fc.nat(10_000),
-      }),
-      fc.record({
-        type: fc.constant('decree' as const),
-        cityId: fc.constant('kalliste'),
-        model: fc.constantFrom('market_tax_rate', 'port_dues', 'public_works', 'festival'),
-        outcome: fc.constantFrom('adopted' as const, 'rejected' as const),
-        votesFor: fc.nat(5_000),
-        votesAgainst: fc.nat(5_000),
-      }),
-      fc.record({
-        type: fc.constant('decree' as const),
-        cityId: fc.constant('kalliste'),
-        model: fc.constantFrom('market_tax_rate', 'port_dues', 'public_works', 'festival'),
-        outcome: fc.constantFrom('applied' as const, 'lapsed' as const),
-      }),
-      fc.record({ type: fc.constant('configScheduled' as const), activateAt: fc.constant(0) }),
-    );
-    const worldEvent = fc.record({
-      model: fc.constantFrom(
-        'drought' as const,
-        'good_year' as const,
-        'storm' as const,
-        'caravan' as const,
-      ),
-      cityId: fc.constant('kalliste'),
-      otherCityId: fc.option(city, { nil: null }),
-      goodId: fc.option(fc.constantFrom('wine', 'fish'), { nil: null }),
-    });
-    const population = fc.option(
-      fc.record({ before: fc.nat(5_000_000), after: fc.nat(5_000_000) }),
-      {
-        nil: null,
-      },
-    );
-    fc.assert(
-      fc.property(
-        fc.array(event, { maxLength: 30 }),
-        fc.array(worldEvent, { maxLength: 4 }),
-        population,
-        fc.nat(6),
-        (events, worldEvents, people, maxGoods) => {
-          const day = chronicleFacts({
-            cityId: 'kalliste',
-            events: events as ChronicleInputEvent[],
-            worldEvents,
-            population: people,
-            maxGoods,
-          });
-          const texts = composeChronicle(day, context);
-          const names = chronicleNames(day, context);
-          expect(numberIssues(texts.fr, day, names)).toEqual([]);
-          expect(numberIssues(texts.en, day, names)).toEqual([]);
+        otherCityId: fc.option(city, { nil: null }),
+        goodId: fc.option(fc.constantFrom('wine', 'fish'), { nil: null }),
+      });
+      const population = fc.option(
+        fc.record({ before: fc.nat(5_000_000), after: fc.nat(5_000_000) }),
+        {
+          nil: null,
         },
-      ),
-    );
-  });
+      );
+      fc.assert(
+        fc.property(
+          fc.array(event, { maxLength: 30 }),
+          fc.array(worldEvent, { maxLength: 4 }),
+          population,
+          fc.nat(6),
+          (events, worldEvents, people, maxGoods) => {
+            const day = chronicleFacts({
+              cityId: 'kalliste',
+              events: events as ChronicleInputEvent[],
+              worldEvents,
+              population: people,
+              maxGoods,
+            });
+            const texts = composeChronicle(day, context);
+            const names = chronicleNames(day, context);
+            expect(numberIssues(texts.fr, day, names)).toEqual([]);
+            expect(numberIssues(texts.en, day, names)).toEqual([]);
+          },
+        ),
+      );
+    },
+  );
 });
