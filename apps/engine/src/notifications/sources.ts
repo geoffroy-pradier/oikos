@@ -1,4 +1,11 @@
-import { voyageArrivedSchema, type NotificationType } from '@oikos/contracts';
+import {
+  liturgyAssignedSchema,
+  loanDueSoonSchema,
+  omenReceivedSchema,
+  tradeExecutedSchema,
+  voyageArrivedSchema,
+  type NotificationType,
+} from '@oikos/contracts';
 import type { Db } from '@oikos/db';
 import type { z } from 'zod';
 
@@ -57,12 +64,58 @@ export async function toOwner(
   return [{ userId: house.user_id, params: params(city?.slug ?? '') }];
 }
 
-/**
- * Événements de domaine qui font naître une notification pour la seule maison qu'ils nomment (#759). Les autres
- * sources (ordres exécutés, votes ouverts) sont dans `SOURCES`.
- */
+/** Événements de domaine qui font naître une notification pour la seule maison qu'ils nomment (#759). */
 export const HOUSE_SOURCES: Record<string, Source> = {
   VoyageArrived: source('ship_arrived', voyageArrivedSchema, (trx, payload) =>
     toOwner(trx, payload.houseId, (city) => ({ city }), payload.toCityId),
   ),
+  LiturgyAssigned: source('liturgy_assigned', liturgyAssignedSchema, (trx, payload) =>
+    toOwner(
+      trx,
+      payload.houseId,
+      (city) => ({ city, genre: payload.genre, due: payload.due }),
+      payload.cityId,
+    ),
+  ),
+  LoanDueSoon: source('loan_due', loanDueSoonSchema, (trx, payload) =>
+    toOwner(trx, payload.houseId, () => ({
+      outstanding: payload.outstanding,
+      days: payload.dueDay - payload.gameDay,
+    })),
+  ),
+  OmenReceived: source('omen', omenReceivedSchema, (trx, payload) =>
+    toOwner(trx, payload.houseId, () => ({ days: payload.dueDay - payload.omenDay })),
+  ),
 };
+
+/**
+ * Un échange de l'agora notifie le compte de chaque ordre de joueur qu'il exécute, en tout ou en partie, posé par lui
+ * ou par son intendant : vendeur et acheteur ; un ordre de maison PNJ, ou la demande finale des PNJ, personne.
+ */
+export const TRADE_SOURCE = source('order_executed', tradeExecutedSchema, async (trx, payload) => {
+  const orders = [payload.sellOrderId, ...(payload.buyOrderId ? [payload.buyOrderId] : [])];
+  const rows = await trx
+    .selectFrom('game.orders as o')
+    .innerJoin('game.houses as h', 'h.id', 'o.house_id')
+    .innerJoin('game.cities as c', 'c.id', 'o.city_id')
+    .select(['h.user_id', 'o.side', 'c.slug'])
+    .where('o.id', 'in', orders)
+    .orderBy('o.side', 'desc')
+    .execute();
+  return rows.flatMap(({ user_id: userId, side, slug }) =>
+    userId
+      ? [
+          {
+            userId,
+            params: {
+              city: slug,
+              good: payload.goodId,
+              side,
+              quantity: payload.quantity,
+              price: payload.price,
+            },
+          },
+        ]
+      : [],
+  );
+});
