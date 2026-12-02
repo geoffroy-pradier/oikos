@@ -1,0 +1,48 @@
+import { z } from 'zod';
+
+/**
+ * Droits que la boutique accorde (docs/specs/09-monetisation.md ; #751), liste fermée que la base reprend
+ * (`entitlements_entitlement`) : aucun ne touche le grand livre, le journal des stocks ni une valeur d'équilibrage.
+ * `patron` : l'abonnement Mécène, dont #752 livre le contenu. Les cosmétiques (#753) l'allongeront.
+ */
+export const SHOP_ENTITLEMENTS = ['patron'] as const;
+export type ShopEntitlement = (typeof SHOP_ENTITLEMENTS)[number];
+
+/** Droits qui ne s'accordent que pour une durée : une offre qui en accorde un a une durée d'abonnement. */
+export const SHOP_SUBSCRIPTION_ENTITLEMENTS: readonly ShopEntitlement[] = ['patron'];
+
+/**
+ * Une offre : un prix en centimes d'euro, les droits qu'elle accorde, tous et chacun une fois, et la durée de
+ * l'abonnement en jours (nulle : un droit sans fin). Objet strict : aucune clé de tirage, de chance ou de lot n'est
+ * admise, et une offre accorde toujours exactement sa liste : aucun tirage au hasard payant (9).
+ */
+export const shopOfferSchema = z
+  .strictObject({
+    id: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/),
+    priceCents: z.number().int().min(1).max(100_000),
+    grants: z
+      .array(z.enum(SHOP_ENTITLEMENTS))
+      .min(1)
+      .max(SHOP_ENTITLEMENTS.length)
+      .refine((grants) => new Set(grants).size === grants.length, 'each entitlement appears once'),
+    durationDays: z.number().int().min(1).max(366).nullable(),
+  })
+  .refine(
+    (offer) =>
+      offer.durationDays !== null ||
+      !offer.grants.some((grant) => SHOP_SUBSCRIPTION_ENTITLEMENTS.includes(grant)),
+    { path: ['durationDays'], message: 'a subscription has a duration' },
+  );
+export type ShopOffer = z.infer<typeof shopOfferSchema>;
+
+/** Boutique (9, #751) : les offres en vente, chacune une fois. */
+export const shopSchema = z.strictObject({
+  offers: z
+    .array(shopOfferSchema)
+    .max(50)
+    .refine(
+      (offers) => new Set(offers.map((offer) => offer.id)).size === offers.length,
+      'each offer appears once',
+    ),
+});
+export type ShopRules = z.infer<typeof shopSchema>;

@@ -57,6 +57,7 @@ import {
 import { gamesConcludedSchema } from './games';
 import { liturgyAssignedSchema, liturgyLeviedSchema, liturgyPerformedSchema } from './liturgy';
 import { accountLocaleSetSchema } from './locale';
+import { entitlementGrantedSchema, shopOrderOpenedSchema, shopOrderSettledSchema } from './shop';
 import {
   merchantCounterOfferEventSchema,
   merchantDialogueSubmittedEventSchema,
@@ -296,6 +297,9 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   adminRoleRevokedSchema,
   goodBoughtBackSchema,
   birthCorrectedSchema,
+  shopOrderOpenedSchema,
+  shopOrderSettledSchema,
+  entitlementGrantedSchema,
 ]);
 export type DomainEvent = z.infer<typeof domainEventSchema>;
 export type DomainEventType = DomainEvent['type'];

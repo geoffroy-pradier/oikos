@@ -28,6 +28,7 @@ export * from './ostracism';
 export * from './property';
 export * from './property-market';
 export * from './ship';
+export * from './shop';
 export * from './site';
 export * from './steward';
 export * from './temple';
