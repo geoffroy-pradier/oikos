@@ -31,6 +31,9 @@ export const adminBuyBackGood = defineCommand({
   output: adminBuyBackGoodOutputSchema,
   errors: ADMIN_BUY_BACK_GOOD_ERROR_CODES,
   async handler({ trx, userId, emit, configAt, now }, { goodId, versionId, expected }) {
+    // Chaque instruction est bornée, comme la programmation et l'annulation (#1110) : un rachat qui attend
+    // une ligne au-delà est abandonné, sans rien écrire, et rend les verrous d'agora qu'il tient.
+    await sql`set local statement_timeout = '10s'`.execute(trx);
     // Prix de la version en vigueur à l'instant de la transaction, lue dans celle-ci, comme la programmation
     // (#234, #1110) : une clôture passée depuis le chargement de `config` a pu changer le prix ou le bien.
     const good = (await configAt(now)).goods.find((candidate) => candidate.id === goodId);
@@ -84,7 +87,8 @@ export const adminBuyBackGood = defineCommand({
       trx,
     );
     await lockWorlds(concerned.rows.map((row) => row.world_id));
-    // Ordre des verrous : ordres, puis stocks, puis, maison par maison, trésorerie puis séquestre.
+    // Ordre des verrous : ordres, puis stocks, puis toutes les trésoreries en une fois, dans l'ordre des maisons, avant
+    // tout séquestre ou robinet, verrouillés à l'écriture de leurs lignes.
     // Un ordre placé, une annulation (`market.cancelOrder`, depuis #1029), la demande des PNJ et l'entretien prennent
     // d'abord le verrou d'agora de leur monde, que le rachat tient : ils l'attendent, quel que soit l'ordre dans
     // lequel ils verrouillent ensuite stocks, ordres et comptes.
@@ -174,70 +178,113 @@ export const adminBuyBackGood = defineCommand({
         .where('id', 'in', ids)
         .execute();
     }
-    const faucets = new Map(
-      (
-        await trx
-          .selectFrom('game.accounts')
-          .select(['id', 'world_id'])
-          .where('kind', '=', 'system')
-          .where('system_key', '=', FAUCET)
-          .where('world_id', 'in', [...locked])
-          .execute()
-      ).map((account) => [account.world_id, account.id]),
+    // 2. Écritures en un nombre d'instructions qui ne dépend pas du nombre de maisons (#1110) : le rachat tient le
+    // verrou d'agora de tous les mondes concernés jusqu'à sa validation. Trésoreries verrouillées en une fois,
+    // dans l'ordre des maisons, avant toute ligne ; le séquestre ensuite, par sa ligne : comme `market.cancelOrder`.
+    const houseIds = plan.houses.map((house) => house.houseId);
+    const treasuries = await trx
+      .selectFrom('game.accounts')
+      .select(['id', 'house_id'])
+      .where('house_id', '=', sql<string>`any(${houseIds}::uuid[])`)
+      .where('kind', '=', 'house')
+      .orderBy('house_id')
+      .forUpdate()
+      .execute();
+    const system = await trx
+      .selectFrom('game.accounts')
+      .select(['id', 'house_id', 'world_id'])
+      .where(({ eb, or, and }) =>
+        or([
+          and([
+            eb('house_id', '=', sql<string>`any(${houseIds}::uuid[])`),
+            eb('kind', '=', 'escrow'),
+          ]),
+          and([
+            eb('kind', '=', 'system'),
+            eb('system_key', '=', FAUCET),
+            eb('world_id', '=', sql<string>`any(${[...locked]}::uuid[])`),
+          ]),
+        ]),
+      )
+      .execute();
+    const treasuryOf = new Map(treasuries.map((account) => [account.house_id, account.id]));
+    const escrowOf = new Map(system.map((account) => [account.house_id ?? '', account.id]));
+    const faucetOf = new Map(
+      system.filter((account) => !account.house_id).map((a) => [a.world_id, a.id]),
     );
-    for (const house of plan.houses) {
-      // La trésorerie d'abord, verrouillée avant toute ligne, puis le séquestre : comme `market.cancelOrder`.
-      const accountOf = (kind: 'house' | 'escrow') =>
-        trx
-          .selectFrom('game.accounts')
-          .select('id')
-          .where('house_id', '=', house.houseId)
-          .where('kind', '=', kind);
-      const { id: treasury } = await accountOf('house').forUpdate().executeTakeFirstOrThrow();
-      const post = async (kind: string, from: string, amount: number, meta: object) => {
-        const entry = await trx
-          .insertInto('game.ledger_entries')
-          .values({ world_id: house.worldId, kind, meta: JSON.stringify(meta) })
-          .returning('id')
-          .executeTakeFirstOrThrow();
-        await trx
-          .insertInto('game.ledger_lines')
-          .values([
-            { entry_id: entry.id, account_id: from, amount: -amount },
-            { entry_id: entry.id, account_id: treasury, amount },
-          ])
-          .execute();
-        return entry.id;
+    // Séquestre de ses achats annulés, rendu en une écriture, comme `market.cancelOrder` ; puis le rachat : le
+    // robinet de son monde paie la maison, son stock quitte la circulation.
+    const postings = plan.houses.flatMap((house) => {
+      const { houseId, worldId, units } = house;
+      const faucet = faucetOf.get(worldId);
+      if (house.units > 0 && !faucet) throw new Error(`World ${worldId} has no ${FAUCET} account`);
+      return [
+        ...(house.escrowReleasedOboles > 0
+          ? [
+              {
+                house,
+                kind: 'market.escrow_release',
+                from: escrowOf.get(houseId),
+                amount: house.escrowReleasedOboles,
+                meta: { houseId },
+              },
+            ]
+          : []),
+        ...(units > 0
+          ? [
+              {
+                house,
+                kind: KIND,
+                from: faucet,
+                amount: house.oboles,
+                meta: { houseId, goodId, units, unitPriceOboles: unitPrice, boughtBackBy: userId },
+              },
+            ]
+          : []),
+      ];
+    });
+    if (postings.length > 0) {
+      const entries = await sql<{ id: string; kind: string; house_id: string }>`
+        insert into game.ledger_entries (world_id, kind, meta)
+        select * from unnest(${postings.map((p) => p.house.worldId)}::uuid[],
+                             ${postings.map((p) => p.kind)}::text[],
+                             ${postings.map((p) => JSON.stringify(p.meta))}::jsonb[])
+        returning id, kind, meta->>'houseId' as house_id`.execute(trx);
+      const entryOf = new Map(
+        entries.rows.map((entry) => [`${entry.kind}:${entry.house_id}`, entry.id]),
+      );
+      const entryId = (kind: string, houseId: string) => {
+        const id = entryOf.get(`${kind}:${houseId}`);
+        if (!id) throw new Error(`No ${kind} entry for house ${houseId}`);
+        return id;
       };
-      // Séquestre de ses achats annulés, rendu en une écriture, comme `market.cancelOrder`.
-      if (house.escrowReleasedOboles > 0) {
-        const { id: escrow } = await accountOf('escrow').executeTakeFirstOrThrow();
-        const meta = { houseId: house.houseId };
-        await post('market.escrow_release', escrow, house.escrowReleasedOboles, meta);
-      }
-      // 2. Rachat : le robinet de son monde paie la maison, son stock quitte la circulation.
-      if (house.units > 0) {
-        const faucet = faucets.get(house.worldId);
-        if (!faucet) throw new Error(`World ${house.worldId} has no ${FAUCET} account`);
-        const { houseId, units } = house;
-        const meta = { houseId, goodId, units, unitPriceOboles: unitPrice, boughtBackBy: userId };
-        const entryId = await post(KIND, faucet, house.oboles, meta);
-        await trx
-          .insertInto('game.stock_ledger')
-          .values(
-            house.stocks.map((stock) => ({
-              world_id: house.worldId,
-              good_id: goodId,
-              quantity: stock.quantity,
-              from_inventory_id: stock.inventoryId,
-              to_system: RETIRED,
-              kind: KIND,
-              ledger_entry_id: entryId,
-            })),
-          )
-          .execute();
-      }
-      // 3. Un événement par maison concernée ; chaque ordre annulé l'est aussi, comme par son joueur.
+      const lines = postings.flatMap((p) => {
+        const id = entryId(p.kind, p.house.houseId);
+        const treasury = treasuryOf.get(p.house.houseId);
+        if (!p.from || !treasury) throw new Error(`House ${p.house.houseId} has no account`);
+        return [
+          { id, account: p.from, amount: -p.amount },
+          { id, account: treasury, amount: p.amount },
+        ];
+      });
+      await sql`
+        insert into game.ledger_lines (entry_id, account_id, amount)
+        select * from unnest(${lines.map((l) => l.id)}::uuid[], ${lines.map((l) => l.account)}::uuid[],
+                             ${lines.map((l) => l.amount)}::bigint[])`.execute(trx);
+      const stocked = plan.houses.flatMap((house) =>
+        house.stocks.map((stock) => ({ stock, entry: entryId(KIND, house.houseId) })),
+      );
+      if (stocked.length > 0)
+        await sql`
+          insert into game.stock_ledger
+            (world_id, good_id, quantity, from_inventory_id, to_system, kind, ledger_entry_id)
+          select w, ${goodId}, q, i, ${RETIRED}, ${KIND}, e
+          from unnest(${stocked.map((s) => s.stock.worldId)}::uuid[], ${stocked.map((s) => s.stock.quantity)}::bigint[],
+                      ${stocked.map((s) => s.stock.inventoryId)}::uuid[], ${stocked.map((s) => s.entry)}::uuid[])
+            as u (w, q, i, e)`.execute(trx);
+    }
+    // 3. Un événement par maison concernée ; chaque ordre annulé l'est aussi, comme par son joueur.
+    for (const house of plan.houses) {
       for (const { orderId, cityId, side, remaining } of house.orders) {
         const payload = {
           orderId,

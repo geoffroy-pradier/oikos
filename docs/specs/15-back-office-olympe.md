@@ -397,6 +397,8 @@ C'est un crédit de monnaie sans double validation par un second compte, par dé
 `GET /api/admin/config/versions` rend les totaux de chaque rachat possible (`buybacks` : bien, prix de référence en vigueur, totaux), que la commande recompte avec les mêmes règles.
 Sans configuration en vigueur lisible, ou si unités × prix dépasse les entiers sûrs, la liste est vide plutôt qu'en erreur : la commande n'en ferait aucun.
 Un rachat prend d'abord le verrou d'agora de chaque monde concerné, comme un ordre : deux rachats simultanés du même bien n'en laissent passer qu'un, l'autre trouvant l'état changé.
+Il tient ces verrous jusqu'à sa validation : ses écritures se font donc en un nombre d'instructions qui ne dépend pas du nombre de maisons, et chacune est bornée à dix secondes (limite technique), au-delà de laquelle le rachat échoue sans rien écrire et rend les agoras (#1110).
+Ces dix secondes de `statement_timeout` couvrent aussi l'attente du verrou d'agora : un rachat bloqué par une clôture longue, ou par tout autre détenteur d'une agora, rend une erreur sans rien écrire.
 Rejouer la commande sous la même clé rend la même réponse, sans rien racheter de plus.
 Dans le module Paramètres, le bouton de rachat et sa confirmation suivent 15.2 ; une action renvoyée après une panne y réutilise sa clé, comme les autres.
 
