@@ -6,6 +6,23 @@ export const KALLISTE_ID = '01900000-0000-7000-8000-000000000101';
 
 const MAILPIT = process.env['MAILPIT_URL'] ?? 'http://127.0.0.1:54324';
 
+/** Texte du dernier courriel reçu par `email` dans la boîte de réception locale (#757). */
+export async function mailText(email: string): Promise<string> {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const search = await fetch(
+      `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`,
+    );
+    const { messages } = (await search.json()) as { messages: { ID: string }[] };
+    const first = messages[0];
+    if (first) {
+      const message = await fetch(`${MAILPIT}/api/v1/message/${first.ID}`);
+      return ((await message.json()) as { Text: string }).Text;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`Aucun courriel reçu pour ${email}`);
+}
+
 /** Récupère le lien magique envoyé à `email` dans la boîte de réception locale. */
 async function magicLink(email: string): Promise<string> {
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -68,18 +85,29 @@ export async function expectNoHorizontalScroll(page: Page) {
  */
 export async function fillOrder(
   page: Page,
-  side: 'Vendre' | 'Acheter',
+  side: 'Vendre' | 'Acheter' | 'Sell' | 'Buy',
   quantity: number | string,
   price: number | string,
+  language: 'fr' | 'en' = 'fr',
 ) {
   await page.getByRole('button', { name: side, exact: true }).click();
-  await page.getByLabel('Quantité', { exact: true }).fill(String(quantity));
-  await page.getByLabel('Prix limite par unité (oboles)').fill(String(price));
+  await page
+    .getByLabel(language === 'en' ? 'Quantity' : 'Quantité', { exact: true })
+    .fill(String(quantity));
+  await page
+    .getByLabel(
+      language === 'en' ? 'Limit price per unit (obols)' : 'Prix limite par unité (oboles)',
+    )
+    .fill(String(price));
 }
 
 /** Confirme l'ordre au récapitulatif de la feuille, au clavier. */
 export const placeOrder = (page: Page) =>
   page.getByRole('button', { name: "Déposer l'ordre" }).press('Enter');
+
+/** Comme `placeOrder`, dans l'interface en anglais. */
+export const placeOrderEn = (page: Page) =>
+  page.getByRole('button', { name: 'Place order' }).press('Enter');
 
 /**
  * Acquiert un site par sa feuille, au clavier : la production (`recipe`, sinon la première proposée), « Continuer »,
@@ -126,7 +154,7 @@ async function otpOutcome(request: Request | undefined) {
  */
 export async function signIn(page: Page, email: string) {
   await page.goto('/');
-  await page.getByLabel('Adresse e-mail').fill(email);
+  await page.getByLabel(/^(Adresse e-mail|Email address)$/).fill(email);
   let otp: Request | undefined;
   const watch = (request: Request) => {
     if (isOtpRequest(request)) otp ??= request;
@@ -182,17 +210,28 @@ export async function foundHouseForm(
   page: Page,
   houseName: string,
   city: Locator = page.locator(`input[value="${KALLISTE_ID}"]`),
+  language: 'fr' | 'en' = 'fr',
 ) {
-  const name = page.getByLabel('Nom de la maison');
+  const label =
+    language === 'en'
+      ? { name: 'House name', month: 'Birth month', year: 'Birth year', next: 'Continue' }
+      : {
+          name: 'Nom de la maison',
+          month: 'Mois de naissance',
+          year: 'Année de naissance',
+          next: 'Continuer',
+        };
+  const found = language === 'en' ? 'Found the house' : 'Fonder la maison';
+  const name = page.getByLabel(label.name);
   await name.fill(houseName);
   await name.press('Enter');
-  await page.getByLabel('Mois de naissance').selectOption('3');
-  await page.getByLabel('Année de naissance').selectOption('2000');
-  await page.getByRole('button', { name: 'Continuer' }).click();
-  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel(label.month).selectOption('3');
+  await page.getByLabel(label.year).selectOption('2000');
+  await page.getByRole('button', { name: label.next }).click();
+  await page.getByRole('button', { name: label.next }).click();
   await city.check();
-  await page.getByRole('button', { name: 'Continuer' }).click();
-  await page.getByRole('button', { name: 'Fonder la maison' }).click();
+  await page.getByRole('button', { name: label.next }).click();
+  await page.getByRole('button', { name: found }).click();
 }
 
 /**
