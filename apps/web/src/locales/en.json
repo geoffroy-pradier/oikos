@@ -2200,7 +2200,8 @@
         "unknownProperty": "one of your homes, held until repaid",
         "voyage": "a voyage from {{from}} to {{to}}, with the ship the banker named",
         "stockOf": "{{quantity}} {{good}} in {{city}}",
-        "borrowerProperty": "a home of the borrower"
+        "borrowerProperty": "a home of the borrower",
+        "voyageOf": "{{ship}}, voyage to {{to}}"
       },
       "atDeparture": "A maritime loan is accepted when the ship sets sail, from its page: it is paid out then, and only if the route and terms are those of the offer.",
       "open": "Accept the offer from {{bank}}",
@@ -2303,8 +2304,23 @@
         "BORROWER_NOT_FOUND": "This house does not exist or is not a player house: nothing was offered.",
         "OWN_HOUSE": "A bank does not lend to its own house.",
         "RATE_OUT_OF_BOUNDS": "This rate is outside the world's bounds: nothing was offered.",
-        "COLLATERAL_NOT_FOUND": "This guarantee does not exist in this world (unknown city or good): nothing was offered."
-      }
+        "COLLATERAL_NOT_FOUND": "This guarantee does not exist in this world (unknown city, good, ship or route): nothing was offered."
+      },
+      "kind": "Kind of guarantee",
+      "kinds": {
+        "stock": "A stock of the borrower's",
+        "voyage": "A voyage of one of its ships (bottomry loan)"
+      },
+      "voyageHint": "You finance a departure from your bank's port: the bottomry loan is paid out when the ship sails from it to the chosen city, and collected when it arrives; if the cargo is lost at sea, it ends unpaid. You only see the borrower's ships ready to sail from your port (in port, manned, cargo-carrying), not their cargo or voyages.",
+      "ship": "Ship",
+      "shipAt": "{{ship}} in port at {{city}}",
+      "noShip": "This house has no ship ready to sail from your bank's port: no voyage can guarantee this loan for now.",
+      "shipGone": "The chosen ship is no longer ready to sail from your port: choose another one.",
+      "noRoute": "No route of the current configuration leaves this port.",
+      "destination": "Destination",
+      "chooseDestination": "Choose a destination",
+      "destinationOption": "{{city}} — {{hours}} h at sea, {{risk}} risk of loss in calm weather",
+      "recapNoteVoyage": "The offer moves no money: if the borrower sails with this ship on this route, the principal moves from your vault to its treasury at departure, within your reserve. A storm at departure raises the risk of loss."
     },
     "bankOffers": {
       "title": "Open offers of your bank",

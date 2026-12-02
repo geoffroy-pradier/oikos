@@ -2200,7 +2200,8 @@
         "unknownProperty": "un de vos logements, bloqué jusqu'au solde",
         "voyage": "un voyage de {{from}} à {{to}}, avec le navire que le banquier a désigné",
         "stockOf": "{{quantity}} {{good}} à {{city}}",
-        "borrowerProperty": "un logement de l'emprunteur"
+        "borrowerProperty": "un logement de l'emprunteur",
+        "voyageOf": "{{ship}}, voyage vers {{to}}"
       },
       "atDeparture": "Un prêt maritime s'accepte au départ du navire concerné, depuis sa fiche : il est versé à ce moment, et seulement si la route et les conditions sont celles de l'offre.",
       "open": "Accepter l'offre de {{bank}}",
@@ -2303,8 +2304,23 @@
         "BORROWER_NOT_FOUND": "Cette maison n'existe pas ou n'est pas une maison de joueur : rien n'a été offert.",
         "OWN_HOUSE": "Une banque ne prête pas à sa propre maison.",
         "RATE_OUT_OF_BOUNDS": "Ce taux est hors des bornes du monde : rien n'a été offert.",
-        "COLLATERAL_NOT_FOUND": "Cette garantie n'existe pas dans ce monde (cité ou bien inconnu) : rien n'a été offert."
-      }
+        "COLLATERAL_NOT_FOUND": "Cette garantie n'existe pas dans ce monde (cité, bien, navire ou route inconnus) : rien n'a été offert."
+      },
+      "kind": "Nature de la garantie",
+      "kinds": {
+        "stock": "Un stock de l'emprunteur",
+        "voyage": "Le voyage d'un de ses navires (prêt maritime)"
+      },
+      "voyageHint": "Vous financez un départ depuis le port de votre banque : le prêt maritime est versé quand le navire en part vers la cité choisie, et prélevé à son arrivée ; si la cargaison est perdue en mer, il s'éteint sans paiement. Vous ne voyez que les navires de l'emprunteur prêts à partir de votre port (à quai, armés, de commerce), ni leur cargaison ni leurs voyages.",
+      "ship": "Navire",
+      "shipAt": "{{ship}} à quai à {{city}}",
+      "noShip": "Cette maison n'a aucun navire prêt à partir du port de votre banque : aucun voyage ne peut garantir ce prêt pour l'instant.",
+      "shipGone": "Le navire choisi n'est plus prêt à partir de votre port : choisissez-en un autre.",
+      "noRoute": "Aucune route de la configuration en vigueur ne part de ce port.",
+      "destination": "Destination",
+      "chooseDestination": "Choisir une destination",
+      "destinationOption": "{{city}} — {{hours}} h de mer, risque de perte de {{risk}} par temps calme",
+      "recapNoteVoyage": "L'offre ne bouge aucune monnaie : si l'emprunteur part avec ce navire sur cette route, le principal passe de votre coffre à sa trésorerie au départ, dans la limite de votre réserve. Une tempête au départ accroît le risque de perte."
     },
     "bankOffers": {
       "title": "Offres ouvertes de votre banque",
