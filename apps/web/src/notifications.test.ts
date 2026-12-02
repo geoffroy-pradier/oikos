@@ -1,6 +1,11 @@
+import { NOTIFICATION_TYPES } from '@oikos/contracts';
+import i18next from 'i18next';
 import { describe, expect, it } from 'vitest';
+import en from './locales/en.json';
+import fr from './locales/fr.json';
 import {
   markNotificationsRead,
+  notificationText,
   parseNotifications,
   readNotificationMark,
   unreadNotifications,
@@ -76,5 +81,67 @@ describe('marque de lecture des notifications (#760)', () => {
   it('sans stockage, la mémoire de la page garde la marque', () => {
     markNotificationsRead('sans-stockage', 700, broken);
     expect(readNotificationMark('sans-stockage', broken)).toBe(700);
+  });
+});
+
+describe('texte d’une notification (#760)', () => {
+  async function texts(lng: 'fr' | 'en') {
+    const instance = i18next.createInstance();
+    await instance.init({
+      resources: { fr: { translation: fr }, en: { translation: en } },
+      lng,
+      interpolation: { escapeValue: false },
+    });
+    return (type: (typeof NOTIFICATION_TYPES)[number], params: Record<string, unknown>) =>
+      notificationText(instance.t, lng, { type, params });
+  }
+  const samples = {
+    order_executed: { city: 'kalliste', good: 'wheat', side: 'sell', quantity: 1_200, price: 30 },
+    ship_arrived: { city: 'elaia' },
+    vote_opened: { kind: 'decree', city: 'ampelos' },
+    liturgy_assigned: { city: 'halos', genre: 'trierarchy', due: 1_500 },
+    loan_due: { outstanding: 501, days: 3 },
+    omen: { days: 2 },
+  } as const;
+
+  it('chaque type se compose dans chaque langue, sans variable restée en gabarit', async () => {
+    for (const lng of ['fr', 'en'] as const) {
+      const compose = await texts(lng);
+      for (const type of NOTIFICATION_TYPES) {
+        const { title, body } = compose(type, samples[type]);
+        expect(title, `${lng}:${type}`).not.toMatch(/notifications\./);
+        expect(body, `${lng}:${type}`).not.toMatch(/\{\{|\}\}|undefined|NaN|notifications\./);
+      }
+    }
+  });
+
+  it('les noms de cité et de bien, les nombres de la langue et l’accord des jours', async () => {
+    const french = await texts('fr');
+    expect(french('order_executed', samples.order_executed)).toEqual({
+      title: 'Ordre exécuté',
+      body: `Blé : ${(1_200).toLocaleString('fr')} vendus à Kallistè, 30 oboles l'unité.`,
+    });
+    expect(french('loan_due', { outstanding: 10, days: 1 }).body).toContain('demain');
+    expect(french('omen', { days: 4 }).body).toContain('dans 4 jours');
+    const english = await texts('en');
+    expect(english('liturgy_assigned', samples.liturgy_assigned).body).toBe(
+      'Your house is assigned the trierarchy of Halos: 1,500 obols.',
+    );
+    expect(english('omen', { days: 1 }).body).toContain('tomorrow');
+  });
+
+  it('une cité, un bien ou un genre sans nom sont dits par leur identifiant', async () => {
+    const compose = await texts('en');
+    expect(
+      compose('order_executed', {
+        ...samples.order_executed,
+        good: 'amber',
+        city: 'atlantis',
+        side: 'buy',
+      }).body,
+    ).toBe('amber: 1,200 bought in atlantis at 30 obols each.');
+    expect(
+      compose('liturgy_assigned', { ...samples.liturgy_assigned, genre: 'parade' }).body,
+    ).toContain('parade');
   });
 });

@@ -681,6 +681,29 @@
         "PUSH_SERVICE_NOT_ALLOWED": "Le service de notification de ce navigateur n'est pas admis.",
         "failed": "L'abonnement n'a pas pu être modifié. Réessayez."
       }
+    },
+    "genres": {
+      "festival": "la fête",
+      "trierarchy": "la triérarchie",
+      "choregia": "la chorégie"
+    },
+    "body": {
+      "order_executed": {
+        "sell": "{{good}} : {{quantity}} vendus à {{city}}, {{price}} oboles l'unité.",
+        "buy": "{{good}} : {{quantity}} achetés à {{city}}, {{price}} oboles l'unité."
+      },
+      "ship_arrived": "Votre navire est à quai à {{city}}.",
+      "vote_opened": {
+        "decree": "L'assemblée de {{city}} vote un décret.",
+        "ostracism": "L'assemblée de {{city}} vote un ostracisme.",
+        "election": "{{city}} élit son archonte : votre voix compte.",
+        "hegemon": "Votre ligue élit son hégémon : votez au nom de {{city}}."
+      },
+      "liturgy_assigned": "Votre maison est désignée pour {{genre}} de {{city}} : {{due}} oboles.",
+      "loan_due_one": "Votre prêt échoit demain : {{outstanding}} oboles restent dues.",
+      "loan_due_other": "Votre prêt échoit dans {{count}} jours : {{outstanding}} oboles restent dues.",
+      "omen_one": "Un présage pèse sur votre maison : il s'accomplira demain.",
+      "omen_other": "Un présage pèse sur votre maison : il s'accomplira dans {{count}} jours."
     }
   },
   "languages": {
