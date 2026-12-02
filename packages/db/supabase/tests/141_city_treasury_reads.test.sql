@@ -3,7 +3,7 @@ select plan(13);
 
 -- Jeu d'essai, monde de test (Kallistè 101, Elaia 103). Le trésor de Kallistè reçoit et paie par des écritures
 -- de chaque nature, datées autour de la clôture de 4 h (Europe/Paris) ; une maison y a aussi des lignes, que les
--- comptes publics ne montrent pas. Les contrôles différés du grand livre ne tournent pas : tout est annulé.
+-- comptes publics ne montrent pas, ni la bourse des PNJ de la cité. Les contrôles différés du grand livre ne tournent pas : tout est annulé.
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000141aa', 'treasury-a@example.test');
 insert into game.houses (id, world_id, user_id, name, blazon) values
   ('00000000-0000-7000-8000-0000000141a1', '01900000-0000-7000-8000-000000000001', '00000000-0000-4000-8000-0000000141aa', 'Alcméonides', '{}');
@@ -46,6 +46,14 @@ select pg_temp.entry('test.other', '2026-11-11 07:00Z', 3);
 select pg_temp.entry('market.trade', '2026-11-11 08:00Z', 4, 76);
 select pg_temp.entry('city.public_works', '2026-11-10 13:00Z', 1);
 select pg_temp.entry('city.public_works', '2026-11-10 14:00Z', -1);
+-- La bourse des PNJ de Kallistè (5.5), un compte de trésor de la cité, reçoit 25 oboles : ni solde ni flux du trésor.
+with e as (insert into game.ledger_entries (world_id, kind, created_at, meta)
+    values ('01900000-0000-7000-8000-000000000001', 'npc.public_income', '2026-11-10 15:00Z',
+      jsonb_build_object('cityId', '01900000-0000-7000-8000-000000000101', 'gameDay', pg_temp.day())) returning id)
+insert into game.ledger_lines (entry_id, account_id, amount)
+select e.id, a.id, case when a.npc_purse then 25 else -25 end from e, game.accounts a
+where (a.kind = 'treasury' and a.npc_purse and a.city_id = '01900000-0000-7000-8000-000000000101')
+   or (a.world_id = '01900000-0000-7000-8000-000000000001' and a.system_key = 'faucet_npc_public_income');
 
 -- Droits : seuls les joueurs connectés lisent, et seulement ces agrégats.
 select is(
@@ -79,7 +87,7 @@ select results_eq($$select game_day, nature, amount from public.city_treasury_fl
   $$values (pg_temp.day(), 'market_tax', 50::bigint), (pg_temp.day(1), 'festival', -10::bigint),
            (pg_temp.day(1), 'market_tax', 9::bigint), (pg_temp.day(1), 'other', 3::bigint),
            (pg_temp.day(1), 'port_dues', 7::bigint), (pg_temp.day(1), 'public_works', -40::bigint)$$,
-  'par jour de jeu (clôture à 4 h, bord compris) et par nature ; un net nul n''a pas de ligne');
+  'par jour de jeu (clôture à 4 h, bord compris) et par nature ; un net nul n''a pas de ligne, la bourse des PNJ non plus');
 select is((select sum(amount) from public.city_treasury_flows where city_id = '01900000-0000-7000-8000-000000000101'),
   (select balance from public.city_treasury where city_id = '01900000-0000-7000-8000-000000000101')::numeric,
   'la somme des flux est le solde : les lignes de la maison n''y sont pas');
