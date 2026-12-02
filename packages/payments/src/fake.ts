@@ -61,6 +61,8 @@ export function createFakeProvider({
     },
     // Le fournisseur factice n'envoie jamais de renouvellement de lui-même : rien à arrêter.
     async cancelSubscription() {},
+    // Le fournisseur factice accepte tout remboursement ; il n'en envoie pas encore l'avis de lui-même.
+    async refundOrder() {},
     signNotice(notice, now) {
       const body = JSON.stringify(notice);
       const seconds = String(Math.floor(now.getTime() / 1000));
