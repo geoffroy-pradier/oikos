@@ -88,6 +88,20 @@ export interface GameDatabase {
     updated_at: ColumnType<Date, never, never>;
   };
   /**
+   * Ornements des cités (#753), un par don, réservés à l'ouverture du don dans la cité de la maison du donateur, signés
+   * d'elle ou anonymes, posés par l'avis qui le paie. Sans montant : il est dans la commande.
+   */
+  'game.city_ornaments': {
+    id: ColumnType<string, never, never>;
+    order_id: ColumnType<string | null, string, never>;
+    world_id: ColumnType<string, string, never>;
+    city_id: ColumnType<string, string, never>;
+    ornament: ColumnType<string, string, never>;
+    signed_by: ColumnType<string | null, string | null, never>;
+    created_at: ColumnType<Date, never, never>;
+    placed_at: ColumnType<Date | null, never, Date>;
+  };
+  /**
    * Citoyenneté d'une maison : elle naît métèque, maintenant, et la clôture la fait citoyenne (garde de
    * la base). Le service n'écrit à la fondation que la maison et la cité.
    */
