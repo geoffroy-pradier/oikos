@@ -948,8 +948,34 @@
       "undeclared": "Aucune naissance n'est déclarée pour ce compte, qui date d'avant cette déclaration : il n'est pas majeur tant qu'elle manque, et les achats restent fermés. Les Réglages ne peuvent pas encore l'ajouter ; pour en faire enregistrer une, écrivez au support."
     },
     "owned": "Déjà possédé",
+    "buy": "Acheter",
+    "buyNamed": "Acheter : {{name}}",
     "terms": "Conditions de vente : prix en euros toutes taxes comprises ; un abonnement se renouvelle à la fin de chaque période payée, au même prix, jusqu’à sa résiliation, effective à la fin de la période payée. Aucun achat ne donne d’avantage de jeu.",
-    "withdrawal": "Droit de rétractation : en payant, vous demandez que le contenu numérique soit fourni aussitôt et reconnaissez perdre votre droit de rétractation de 14 jours dès cette fourniture. En cas d’erreur, écrivez au support : une commande remboursée perd les droits qu’elle accordait, et l’ornement d’un don est retiré."
+    "withdrawal": "Droit de rétractation : en payant, vous demandez que le contenu numérique soit fourni aussitôt et reconnaissez perdre votre droit de rétractation de 14 jours dès cette fourniture. En cas d’erreur, écrivez au support : une commande remboursée perd les droits qu’elle accordait, et l’ornement d’un don est retiré.",
+    "sheet": {
+      "title": "Acheter : {{name}}",
+      "stepRecap": "Récapitulatif",
+      "stepTerms": "Conditions de vente",
+      "offer": "Offre",
+      "gives": "Contenu",
+      "renewal": "Renouvellement",
+      "total": "Total, toutes taxes comprises",
+      "confirm": "Payer {{price}}"
+    },
+    "pending": {
+      "text": "La page de paiement du fournisseur s'ouvre dans un nouvel onglet. Une fois le paiement fait, revenez ici : l'écran relit votre commande.",
+      "open": "Ouvrir la page de paiement",
+      "check": "Vérifier mon paiement",
+      "open_status": "En attente de l'avis du fournisseur. Rien n'est encore accordé.",
+      "paid": "Paiement reçu : votre achat est en place.",
+      "failed": "Le paiement a échoué : rien n'a été débité ni accordé."
+    },
+    "errors": {
+      "ADULTS_ONLY": "Les achats sont réservés aux comptes majeurs d'après la naissance déclarée.",
+      "SHOP_CLOSED": "La boutique est fermée pour l'instant : aucun paiement n'est ouvert.",
+      "OFFER_NOT_FOUND": "Cette offre n'est plus en vente. Relisez la boutique.",
+      "PRICE_CHANGED": "Le prix a changé depuis l'affichage : rien n'a été payé. Relisez la boutique puis réessayez."
+    }
   },
   "gods": {
     "demeter": "Déméter",
