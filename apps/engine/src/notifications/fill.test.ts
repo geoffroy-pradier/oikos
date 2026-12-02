@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { advanceCursor, type CursorState } from './fill';
+import { advanceCursor, groupExecutions, type CursorState } from './fill';
 
 const NOW = new Date('2026-12-02T12:00:00Z');
 const GAP = 900_000;
@@ -96,5 +96,33 @@ describe('curseur des notifications sur les événements (#759)', () => {
         },
       ),
     );
+  });
+});
+
+describe('groupExecutions (#1325)', () => {
+  const at = new Date('2026-12-01T10:00:00Z');
+  const exec = (eventId: string, order: string, price: number, quantity: number, when = at) => ({
+    eventId,
+    at: when,
+    recipient: { userId: 'u1', order, params: { good: 'wheat', side: 'sell', price, quantity } },
+  });
+
+  it('somme les quantités, moyenne les prix à l’unité et garde le premier événement', () => {
+    const out = groupExecutions([exec('e1', 'o1', 10, 1), exec('e2', 'o1', 20, 3)]);
+    expect(out).toHaveLength(1);
+    expect(out[0]?.eventId).toBe('e1');
+    // (10 + 60) / 4 = 17,5, arrondi à 18.
+    expect(out[0]?.recipient.params).toMatchObject({ quantity: 4, price: 18 });
+  });
+
+  it('sépare les ordres et les transactions', () => {
+    const later = new Date(at.getTime() + 1);
+    expect(
+      groupExecutions([
+        exec('e1', 'o1', 5, 1),
+        exec('e2', 'o2', 5, 1),
+        exec('e3', 'o1', 5, 1, later),
+      ]),
+    ).toHaveLength(3);
   });
 });

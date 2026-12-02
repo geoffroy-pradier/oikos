@@ -284,6 +284,67 @@ describe('file des notifications (#759)', () => {
     expect(await notified(bob)).toEqual([line('buy', 6), line('buy', 1)]);
   });
 
+  it('les exécutions d’un même ordre dans une même transaction ne font qu’une notification (#1325), sans doublon rejouée', async () => {
+    const w = await newWorld();
+    const [sell, other] = [randomUUID(), randomUUID()];
+    await owner.transaction().execute(async (trx) => {
+      await sql`alter table game.orders disable trigger user`.execute(trx);
+      await sql`insert into game.orders (id, world_id, city_id, house_id, good_id, side, price, quantity, remaining)
+        values (${sell}, ${w.worldId}, ${w.kalliste}, ${w.house}, 'olive_oil', 'sell', 30, 100, 40),
+          (${other}, ${w.worldId}, ${w.kalliste}, ${w.house}, 'wheat', 'sell', 5, 10, 10)`.execute(
+        trx,
+      );
+      await sql`alter table game.orders enable trigger user`.execute(trx);
+    });
+    const trade = (sellOrderId: string, goodId: string, price: number, quantity: number) => ({
+      tradeId: randomUUID(),
+      cityId: w.kalliste,
+      goodId,
+      sellOrderId,
+      buyOrderId: null,
+      price,
+      quantity,
+    });
+    // Un tick : six échanges du même ordre (la demande des PNJ) et un d'un autre ordre, dans une transaction.
+    const first = await owner.transaction().execute(async (trx) => {
+      const ids = [];
+      for (const [price, quantity] of [
+        [30, 10],
+        [31, 10],
+        [32, 20],
+        [30, 10],
+        [30, 5],
+        [29, 5],
+      ] as const) {
+        ids.push(await emit('TradeExecuted', trade(sell, 'olive_oil', price, quantity), trx));
+      }
+      await emit('TradeExecuted', trade(other, 'wheat', 5, 3), trx);
+      return ids[0];
+    });
+    // Le tick suivant : une autre transaction, donc une autre notification pour le même ordre.
+    await emit('TradeExecuted', trade(sell, 'olive_oil', 30, 4));
+    expect(await fill()).toMatchObject({ read: 8, created: 3 });
+    const line = (good: string, price: number, quantity: number) =>
+      `order_executed {"city": "kalliste", "good": "${good}", "side": "sell", "price": ${price}, "quantity": ${quantity}}`;
+    // 10 × 30 + 10 × 31 + 20 × 32 + 10 × 30 + 5 × 30 + 5 × 29 = 1 845 oboles pour 60 : 30,75, soit 31.
+    expect(await notified(w.alice)).toEqual([
+      line('olive_oil', 31, 60),
+      line('wheat', 5, 3),
+      line('olive_oil', 30, 4),
+    ]);
+    const { rows } = await sql<{ event_id: string }>`select event_id from game.notifications
+      where user_id = ${w.alice} and params ->> 'good' = 'olive_oil' order by created_at, id limit 1`.execute(
+      owner,
+    );
+    expect(rows.map((row) => row.event_id)).toContain(first);
+    // Rejoué depuis le début : aucune notification de plus.
+    await sql`update game.event_cursors set seq = seq - 8 where consumer = 'notifications'`.execute(
+      owner,
+    );
+    expect(await fill()).toMatchObject({ read: 8, created: 0 });
+    expect(await notified(w.alice)).toHaveLength(3);
+  });
+
   it('au plus `batchSize` événements par passage, le reste au suivant', async () => {
     const w = await newWorld();
     for (let index = 0; index < 12; index += 1) await emit('VoyageArrived', arrival(w, w.house));

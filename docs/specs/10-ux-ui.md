@@ -464,6 +464,10 @@ Les maquettes de référence sont dans l'artefact « OIKOS — nouvelle interfac
   Seuls les services push des navigateurs (Chrome, Firefox, Safari, Edge) sont admis comme point d'envoi : le moteur, qui les joindra, ne joint jamais un serveur choisi par un joueur.
   Le client lit la clé publique VAPID dans sa configuration (`VITE_VAPID_PUBLIC_KEY`) ; sans elle, il ne propose aucun abonnement.
   Envoi (#759) : une tâche du moteur, hors de toute transaction de jeu, fait naître chaque notification d'un événement de domaine, une fois par événement et par compte, même rejouée.
+  Ordre exécuté (#1325) : les exécutions d'un même ordre de joueur dans une même transaction, donc un même tick ou une même commande, ne font qu'une notification par compte.
+  Elle dit la quantité totale exécutée et le prix moyen à l'unité, arrondi à l'obole, et garde pour événement source le premier du groupe : rejouée, elle retombe sur la même clé (`notifications_once`) et ne se double pas.
+  Le regroupement se fait dans un passage de la tâche ; les exécutions du même ordre lues à un autre passage, ou à un autre tick, font une autre notification.
+  Mesure sur le scénario d'intégration (`fill.integration.test.ts`) : sept exécutions d'un tick et une du suivant, soit huit notifications avant et trois après.
   Ordre exécuté : `TradeExecuted`, pour le vendeur et l'acheteur de joueur ; navire arrivé : `VoyageArrived` ; liturgie désignée : `LiturgyAssigned` ; présage : `OmenReceived`.
   Vote ouvert : `DecreeProposed` et `OstracismOpened` pour les citoyens de la cité (sauf l'archonte qui propose le décret), `ElectionVotingOpened` pour les citoyens à l'élection de l'archonte et pour l'archonte de chaque cité membre à celle de l'hégémon.
   Échéance d'un prêt : `LoanDueSoon`, que la clôture émet une fois par prêt en cours qui échoit dans `notifications.loanDueDays` jours (trois au départ) ; `ElectionVotingOpened` est émis de même, une fois par élection, à la première clôture qui atteint l'ouverture du vote.

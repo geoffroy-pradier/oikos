@@ -95,6 +95,46 @@ async function insertNotifications(
   return rows.length;
 }
 
+/** Une notification d'ordre en cours de regroupement : l'événement qui la porte (le premier), le total et les prix. */
+interface Execution {
+  eventId: string;
+  recipient: Recipient;
+  quantity: number;
+  /** Somme des quantités par leur prix, pour le prix moyen à l'unité. */
+  value: number;
+}
+
+/**
+ * Regroupe les exécutions d'un même ordre posées par une même transaction (#1325), donc un même tick ou une même
+ * commande, en une notification par compte et par ordre : la quantité totale, le prix moyen à l'unité arrondi, et pour
+ * identifiant d'événement le premier du groupe, qui garde `notifications_once` : un passage rejoué sur les mêmes
+ * événements retombe sur la même clé.
+ */
+export function groupExecutions(
+  executions: readonly { eventId: string; at: Date; recipient: Recipient }[],
+): { eventId: string; recipient: Recipient }[] {
+  const groups = new Map<string, Execution>();
+  for (const { eventId, at, recipient } of executions) {
+    const key = `${recipient.userId}|${recipient.order}|${at.getTime()}`;
+    const quantity = Number(recipient.params['quantity']);
+    const value = quantity * Number(recipient.params['price']);
+    const group = groups.get(key);
+    if (group) {
+      group.quantity += quantity;
+      group.value += value;
+    } else {
+      groups.set(key, { eventId, recipient, quantity, value });
+    }
+  }
+  return [...groups.values()].map(({ eventId, recipient, quantity, value }) => ({
+    eventId,
+    recipient: {
+      ...recipient,
+      params: { ...recipient.params, quantity, price: Math.round(value / quantity) },
+    },
+  }));
+}
+
 /**
  * File des notifications (#759) : lit au plus `notifications.batchSize` événements de domaine après le curseur, pose
  * les notifications de ceux qui en font naître, puis avance le curseur, dans une seule transaction. Le curseur est
@@ -115,12 +155,13 @@ export async function fillNotifications(
       .executeTakeFirstOrThrow(() => new Error(`No event cursor ${CONSUMER}`));
     const events = await trx
       .selectFrom('game.domain_events')
-      .select(['id', 'seq', 'type', 'payload'])
+      .select(['id', 'seq', 'type', 'payload', 'created_at'])
       .where('seq', '>', cursor.seq)
       .orderBy('seq')
       .limit(batchSize)
       .execute();
     const summary = { read: events.length, created: 0, invalid: 0 };
+    const executions: { eventId: string; at: Date; recipient: Recipient }[] = [];
     for (const event of events) {
       const source = SOURCES[event.type];
       if (!source) continue;
@@ -129,7 +170,20 @@ export async function fillNotifications(
         payload: event.payload,
       });
       if (recipients === null) summary.invalid += 1;
-      else summary.created += await insertNotifications(trx, event.id, source.type, recipients);
+      else {
+        for (const recipient of recipients.filter((one) => one.order !== undefined)) {
+          executions.push({ eventId: event.id, at: event.created_at, recipient });
+        }
+        summary.created += await insertNotifications(
+          trx,
+          event.id,
+          source.type,
+          recipients.filter((one) => one.order === undefined),
+        );
+      }
+    }
+    for (const { eventId, recipient } of groupExecutions(executions)) {
+      summary.created += await insertNotifications(trx, eventId, 'order_executed', [recipient]);
     }
     const stuck =
       cursor.stuck_since && cursor.stuck_seq
