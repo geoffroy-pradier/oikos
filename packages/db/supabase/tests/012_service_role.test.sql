@@ -43,7 +43,7 @@ select is(
   'account_locales.locale accounts.balance api_refusals.count bank_deposits.balance bank_loan_offers.status banks.deposit_rate_bps banks.loan_rate_bps '
     || 'birth_declarations.birth_month birth_declarations.birth_year birth_declarations.corrected_by candidacies.withdrawn_at citizenships.since citizenships.status city_ornaments.placed_at '
     || 'conflicts.ended_at conflicts.ended_day conflicts.outcome conflicts.peace_decree_id decrees.applied_at decrees.electorate decrees.settled_day decrees.status decrees.tallied_at '
-    || 'decrees.votes_against decrees.votes_for elections.tallied_at event_cursors.seq event_cursors.stuck_seq event_cursors.stuck_since favor.charis '
+    || 'decrees.votes_against decrees.votes_for elections.tallied_at entitlements.revoked_at event_cursors.seq event_cursors.stuck_seq event_cursors.stuck_since favor.charis '
     || 'graces_used.consumed_at graces_used.saved_seconds graces_used.site_id graces_used.voyage_id '
     || 'hegemon_elections.ballots hegemon_elections.hegemon_city_id hegemon_elections.outcome hegemon_elections.tallied_at '
     || 'house_cosmetics.blazon house_cosmetics.frame houses.name inventories.quantity league_members.exit_decree_id league_members.exit_reason league_members.left_at '
