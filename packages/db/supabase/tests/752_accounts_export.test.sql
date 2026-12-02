@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(17);
 
 -- Export des comptes (#752) : Alice (a) et Chloé (c) sont Mécènes, Bob (b) ne l'est pas. Chacun a une maison ; une
 -- écriture verse 100 oboles à chacun, une autre fait payer 30 oboles d'Alice à Chloé.
@@ -30,6 +30,15 @@ select ok(pg_temp.post('house.starting_grant',
   array[(select id from game.accounts where world_id = '01900000-0000-7000-8000-000000000001' and system_key = 'faucet_rewards'),
         pg_temp.acc('a'), pg_temp.acc('b'), pg_temp.acc('c')], array[-300, 100, 100, 100]::bigint[]) is not null, 'cent oboles à chacun');
 select ok(pg_temp.post('other', array[pg_temp.acc('a'), pg_temp.acc('c')], array[-30, 30]::bigint[]) is not null, 'Alice paie Chloé');
+-- Entretien et salaires d'Alice : deux lignes sur le même compte, dans la même écriture.
+with entry as (
+  insert into game.ledger_entries (world_id, kind, meta) values ('01900000-0000-7000-8000-000000000001', 'upkeep.daily',
+    '{"houseId": "00000000-0000-7000-8000-0000000752ea", "gameDay": 20789}') returning id)
+insert into game.ledger_lines (entry_id, account_id, amount, nature)
+select entry.id, l.account, l.amount, l.nature from entry, (values (pg_temp.acc('a'), -10::bigint, 'upkeep'),
+  (pg_temp.acc('a'), -5::bigint, 'wages'),
+  ((select id from game.accounts where world_id = '01900000-0000-7000-8000-000000000001' and system_key = 'sink_upkeep'), 15::bigint, null))
+  l (account, amount, nature);
 
 -- Mécène : un droit `patron` de 30 jours, accordé par une commande payée dans cette transaction.
 create function pg_temp.patron(who text) returns boolean language plpgsql as $$
@@ -58,8 +67,10 @@ create function pg_temp.export(who text) returns text language sql as $$
     'select kind || '':'' || account || '':'' || amount from public.my_ledger_export') x
 $$;
 
-select is(pg_temp.export('a'), 'house.starting_grant:treasury:100 other:treasury:-30',
-  'Alice exporte ses deux lignes, et rien de la contrepartie');
+select is(pg_temp.export('a'), 'house.starting_grant:treasury:100 other:treasury:-30 upkeep.daily:treasury:-10 upkeep.daily:treasury:-5',
+  'Alice exporte ses quatre lignes, et rien de la contrepartie');
+select is((select x from pg_temp.as_user('a', 'select count(distinct (created_at, entry_id, line_id)) || ''/'' || count(*)
+  from public.my_ledger_export') x), '4/4', 'date, écriture et ligne ordonnent chaque ligne une fois, même deux d''une écriture sur un compte');
 select is(pg_temp.export('c'), 'house.starting_grant:treasury:100 other:treasury:30', 'Chloé les siennes, et rien d''Alice');
 select is(pg_temp.export('b'), null, 'Bob, qui n''est pas Mécène, n''exporte rien');
 select is((select count(*) from pg_temp.as_user('b', 'select amount::text from public.my_cash_flows')), 1::bigint,

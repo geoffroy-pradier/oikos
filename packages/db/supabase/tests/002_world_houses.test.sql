@@ -65,7 +65,7 @@ select is(
     || 'league_members(city_id,entry_decree_id,exit_decree_id,exit_reason,id,joined_at,league_id,left_at,world_id) '
     || 'leagues(dissolved_at,founded_at,founding_decree_id,hegemon_city_id,id,name,world_id) '
     || 'leases(end_reason,end_requested_at,end_requested_by,ended_at,ended_day,id,landlord_house_id,property_id,rent_oboles,started_at,tenant_house_id) '
-    || 'ledger_entries(created_at,id,kind) ledger_lines(account_id,amount,entry_id,nature) '
+    || 'ledger_entries(created_at,id,kind) ledger_lines(account_id,amount,entry_id,id,nature) '
     || 'liturgies(city_id,designated_day,due_at,due_day,genre,house_id,season,status,world_id) '
     || 'loan_repayments(created_at,game_day,house_id,id,interest,ledger_entry_id,loan_id,principal) '
     || 'loans(bank_id,borrowed_day,borrower_house_id,created_at,defaulted_day,due_at,due_day,id,interest,interest_repaid,lender,offer_id,outstanding,principal,principal_repaid,rate_bps,status,term_days,voyage_id,world_id,written_off) '
