@@ -1,6 +1,7 @@
 import {
   BUYBACK_ROLES,
   CONFIG_EDITOR_ROLES,
+  SIMULATOR_ROLES,
   type AdminRole,
   type AlreadyRetiredUsage,
   type BuybackPreview,
@@ -15,6 +16,7 @@ import {
   CircleCheck,
   cn,
   Eye,
+  FlaskConical,
   HandCoins,
   PageHeader,
   Pencil,
@@ -88,7 +90,16 @@ type Notice = {
  * enregistrement d'une nouvelle version, programmation à la prochaine clôture, retour arrière.
  * Le schéma et les droits sont contrôlés par l'API ; l'écran ne fait que proposer.
  */
-export function Config({ accessToken, role }: { accessToken: string; role: AdminRole }) {
+export function Config({
+  accessToken,
+  role,
+  onOpenSimulations,
+}: {
+  accessToken: string;
+  role: AdminRole;
+  /** Ouvre le Simulateur sur les simulations d'une version : absent, ou sans le droit du Simulateur, pas de lien. */
+  onOpenSimulations?: (versionId: string) => void;
+}) {
   const { t, i18n } = useTranslation();
   const listing = useAdmin<Listing>('config/versions', accessToken);
   const [opened, setOpened] = useState<Detail | null>(null);
@@ -513,6 +524,16 @@ export function Config({ accessToken, role }: { accessToken: string; role: Admin
                 >
                   {t('config.open', { number: version.number })}
                 </Button>
+                {onOpenSimulations && SIMULATOR_ROLES.some((allowed) => allowed === role) && (
+                  <Button
+                    variant="secondary"
+                    icon={<FlaskConical aria-hidden="true" />}
+                    className="max-sm:w-full"
+                    onClick={() => onOpenSimulations(version.id)}
+                  >
+                    {t('config.simulations', { number: version.number })}
+                  </Button>
+                )}
                 {canEdit && (
                   <Button
                     variant="secondary"

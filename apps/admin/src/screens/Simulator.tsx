@@ -69,6 +69,11 @@ export function Simulator({
       document.getElementById(`simulation-open-${returnTo}`)?.focus();
   }, [returnTo, opened]);
   const [launching, setLaunching] = useState(false);
+  /** Lancement refusé : « Lancer », inactif pendant l'envoi, reprend le foyer, que le clavier ne perde pas. */
+  const [refused, setRefused] = useState(0);
+  useEffect(() => {
+    if (refused > 0) document.getElementById('simulator-run')?.focus();
+  }, [refused]);
   const [version, setVersion] = useState('');
   const [days, setDays] = useState(String(SIMULATION_MAX_DAYS));
   const [seed, setSeed] = useState('');
@@ -148,6 +153,7 @@ export function Simulator({
       const known = (ADMIN_REQUEST_SIMULATION_ERROR_CODES as readonly string[]).includes(
         reply.code,
       );
+      setRefused((count) => count + 1);
       setNotice({
         kind: 'alert',
         text: t(known ? `simulator.errors.${reply.code}` : 'simulator.errors.INTERNAL', {
@@ -155,6 +161,7 @@ export function Simulator({
         }),
       });
     } catch {
+      setRefused((count) => count + 1);
       setNotice({ kind: 'alert', text: t('simulator.errors.INTERNAL') });
     } finally {
       setBusy(false);
@@ -354,6 +361,7 @@ export function Simulator({
           />
           <Button
             icon={<Play aria-hidden="true" />}
+            id="simulator-run"
             type="submit"
             className="self-end"
             disabled={busy}

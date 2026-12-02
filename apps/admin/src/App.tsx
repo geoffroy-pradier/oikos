@@ -62,6 +62,8 @@ export function App() {
     failed: boolean;
   } | null>(null);
   const [module, setModule] = useState<AdminModule>('vigie');
+  /** Version dont le Simulateur montre les simulations (lien des Paramètres), `null` : toutes. */
+  const [simulatorVersion, setSimulatorVersion] = useState<string | null>(null);
   /** Session fermée sur un refus de l'API (#565) : la connexion dit pourquoi, jusqu'à la suivante. */
   const [sessionEnded, setSessionEnded] = useState(false);
   /** Thème posé par `index.html` (choix mémorisé, sinon celui du système), basculé par l'en-tête. */
@@ -169,9 +171,20 @@ export function App() {
       ) : current === 'economy' ? (
         <Economy accessToken={token} />
       ) : current === 'config' ? (
-        <Config accessToken={token} role={granted} />
+        <Config
+          accessToken={token}
+          role={granted}
+          onOpenSimulations={(versionId) => {
+            setSimulatorVersion(versionId);
+            setModule('simulator');
+          }}
+        />
       ) : current === 'simulator' ? (
-        <Simulator accessToken={token} />
+        <Simulator
+          accessToken={token}
+          versionId={simulatorVersion}
+          onVersionFilter={setSimulatorVersion}
+        />
       ) : current === 'audit' ? (
         <Audit accessToken={token} />
       ) : current === 'access' ? (

@@ -771,7 +771,8 @@
         }
       }
     },
-    "subtitle": "Versions de la configuration d'équilibrage : ouvrir et comparer à la version en vigueur, enregistrer, programmer à la prochaine clôture."
+    "subtitle": "Versions de la configuration d'équilibrage : ouvrir et comparer à la version en vigueur, enregistrer, programmer à la prochaine clôture.",
+    "simulations": "Simulations de la version {{number}}"
   },
   "simulator": {
     "title": "Simulateur",

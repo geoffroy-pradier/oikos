@@ -161,6 +161,10 @@ it('dit le refus de l’API en laissant la feuille ouverte (simulation déjà en
   const sheet = await screen.findByRole('dialog');
   fireEvent.click(within(sheet).getByRole('button', { name: 'Lancer' }));
   expect(await within(sheet).findByText(/une seule à la fois/)).toBeTruthy();
+  // Le bouton, inactif pendant l'envoi, reprend le foyer : le clavier ne le perd pas.
+  await waitFor(() =>
+    expect(document.activeElement).toBe(within(sheet).getByRole('button', { name: 'Lancer' })),
+  );
   fireEvent.click(within(sheet).getByRole('button', { name: 'Lancer' }));
   expect(
     await within(sheet).findByText(/refusée avant toute simulation : clock: refusée/),
