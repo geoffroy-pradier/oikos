@@ -14,6 +14,7 @@ import {
 import { nextDailyClose } from '@oikos/sim';
 import { sql } from 'kysely';
 import { configIds, readWorldUsage, splitByInForce } from '../config-usage';
+import { readMerchantCrossings } from '../merchant-crossings';
 import { defineCommand } from '../registry';
 
 const TIMEZONE_UNKNOWN_MESSAGE = 'The clock time zone is unknown to the database.';
@@ -168,9 +169,10 @@ export const adminScheduleConfig = defineCommand({
     // dernière programmée pour une clôture l'emporte sur les précédentes, qu'elle rend sans effet.
     // Lue à l'instant de la transaction, d'où se compte l'échéance, et pas à celui du chargement de
     // `config` : une clôture passée entre les deux a pu changer la version en vigueur.
+    const inForce = await configAt(now);
     const { retiredInUse: retired } = splitByInForce(
       await readWorldUsage(trx, configIds(stored.config)),
-      configIds(await configAt(now)),
+      configIds(inForce),
     );
     if (retired.goods.length > 0) {
       return {
@@ -205,6 +207,21 @@ export const adminScheduleConfig = defineCommand({
       };
     }
     const activateAt = nextDailyClose(now, config.clock);
+    // Une escale planifiée avant l'activation garde ses prix : la version ne doit pas faire acheter un bien plus cher
+    // qu'une escale encore ouverte ne le vend, ni l'inverse (05, 5.5 ; #1151). Ce qui est planifié ensuite l'est sous
+    // elle, sauf par une clôture échue pas encore enregistrée, comparée alors à la version en vigueur.
+    const crossed = await readMerchantCrossings(trx, stored.config, inForce, now, activateAt);
+    if (crossed.length > 0) {
+      return {
+        ok: false,
+        error: {
+          code: 'CONFIG_MERCHANT_PRICES_CROSSED',
+          message:
+            'The version would make merchants buy a good dearer than an open visit sells it.',
+          fields: crossed.map((goodId) => `goods.${goodId}`),
+        },
+      };
+    }
     await scheduleActivation(trx, version.id, activateAt, userId);
     const payload = { versionId: version.id, activateAt: activateAt.toISOString() };
     emit({

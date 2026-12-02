@@ -82,6 +82,11 @@ export const ADMIN_SCHEDULE_CONFIG_ERROR_CODES = [
    * Seules comptent celles que la version en vigueur connaît encore (#234).
    */
   'CONFIG_RETIRED_UNCONFIRMED',
+  /**
+   * Un marchand de la version achèterait un bien plus cher qu'une offre d'escale encore ouverte à l'activation ne le
+   * vend, ou le vendrait moins cher qu'elle ne l'achète (#1151) : `fields` nomme chaque bien (`goods.olive_oil`).
+   */
+  'CONFIG_MERCHANT_PRICES_CROSSED',
 ] as const;
 
 const count = z.number().int().nonnegative();
