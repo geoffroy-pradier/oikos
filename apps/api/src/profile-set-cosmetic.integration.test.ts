@@ -13,8 +13,8 @@ import {
 } from './cosmetics.integration-fixtures';
 import { newAccount } from './test-config';
 
-// Choix d'un cosmétique (#753), contre Supabase local : refusé sans le droit, accordé par l'avis du fournisseur, vu
-// des autres maisons du monde, sans changer aucune valeur du jeu.
+// Choix d'un cosmétique (#753), contre Supabase local : refusé sans le droit ou hors de sa période, accordé par l'avis
+// du fournisseur, vu des autres maisons du monde, sans changer aucune valeur du jeu.
 afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
 
 let cityId = '';
