@@ -1,17 +1,15 @@
--- Boutique lue par le client (docs/specs/09-monetisation.md ; 12-modele-donnees.md ; ticket 1398) : l'écran Boutique
--- (#755) montre les offres en vente et les bornes du don à la cité. La vue `public.shop_rules` n'en rend que cela, par
--- `game.shop_rules()`, règles publiques comme celles de l'horloge (`clock_rules`) : pour chaque offre de la configuration
--- en vigueur, dans son ordre, son identifiant, son prix en centimes d'euro, ses droits et sa durée en jours ; les bornes
--- du don en centimes d'euro, nulles quand le don est fermé. Ni le relèvement des quotas d'IA du Mécène, ni une clé
--- ajoutée plus tard à une offre, ni rien d'autre de la configuration ; le fournisseur de paiement et ses clés n'y sont
--- pas (ils sont dans l'environnement de l'API, jamais en base).
--- Une ligne par version en vigueur : sans section `shop`, aucune offre et le don fermé ; sans version en vigueur,
--- aucune ligne. Une offre est en vente tant que la version en vigueur la porte.
+-- Boutique lue par le client (docs/specs/09-monetisation.md ; 12-modele-donnees.md ; ticket 1398) : `public.shop_rules`,
+-- par `game.shop_rules()`, règles publiques comme `clock_rules`, rend une ligne pour la version en vigueur (aucune sans
+-- elle) : ses offres, dans son ordre (identifiant, prix en centimes d'euro, droits, durée en jours), et les bornes du don,
+-- nulles quand il est fermé. Rien d'autre de la configuration ; le fournisseur de paiement n'est pas en base.
 -- Rejouable (fonction et vue créées une fois, ADR 0006, droits redonnés) ; le client précédent ne la lit pas.
 
 -- Créée une fois, comme la vue qui la lit (ADR 0006) : une clé de plus s'ajoute aux objets de `offers` sans colonne
 -- nouvelle. Chaque valeur est reconstruite et typée ici, jamais recopiée de la configuration : une clé inconnue d'une
--- offre ne passe pas, et un prix, une durée ou une borne ne sortent qu'en entiers.
+-- offre ne passe pas ; un identifiant ou un droit qui n'est pas une chaîne est écarté (identifiant nul, droit ôté de la
+-- liste), jamais rendu en texte ; un élément de la liste qui n'est pas un objet n'est pas une offre ; un prix, une durée
+-- ou une borne ne sortent qu'en entiers, et une valeur décimale fait échouer la lecture (22P02) au lieu d'être
+-- arrondie : le schéma de la configuration la refuse avant toute publication.
 do $do$
 begin
   if to_regprocedure('game.shop_rules()') is null then
@@ -22,13 +20,14 @@ begin
     as $body$
       select coalesce(
                (select jsonb_agg(jsonb_build_object(
-                         'id', o.offer ->> 'id',
+                         'id', case when jsonb_typeof(o.offer -> 'id') = 'string' then o.offer -> 'id' end,
                          'priceCents', (o.offer ->> 'priceCents')::integer,
                          'grants', coalesce(
                            (select jsonb_agg(g.grant_id order by g.position)
-                            from jsonb_array_elements_text(
+                            from jsonb_array_elements(
                                    case when jsonb_typeof(o.offer -> 'grants') = 'array' then o.offer -> 'grants' end
-                                 ) with ordinality g (grant_id, position)),
+                                 ) with ordinality g (grant_id, position)
+                            where jsonb_typeof(g.grant_id) = 'string'),
                            '[]'::jsonb),
                          'durationDays', (o.offer ->> 'durationDays')::integer)
                        order by o.position)

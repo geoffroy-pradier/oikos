@@ -34,7 +34,10 @@ export const SHOP_CHECKOUT_ERROR_CODES = [
   'PRICE_CHANGED',
 ] as const;
 
-/** Un montant de la boutique en centimes d'euro entiers, dans les bornes de la configuration (`shop`). */
+/**
+ * Un montant de la boutique en centimes d'euro entiers. Bornes reprises de `packages/config/src/shop.ts`
+ * (`shopOfferSchema.priceCents`, `shopSchema.donation`) : à changer avec elles.
+ */
 const shopCentsSchema = z.number().int().min(1).max(100_000);
 
 /**
@@ -45,7 +48,10 @@ const shopCentsSchema = z.number().int().min(1).max(100_000);
 export const shopRulesOfferSchema = z.object({
   id: shopOfferIdSchema,
   priceCents: shopCentsSchema,
+  // La liste fermée des droits est `SHOP_ENTITLEMENTS` (packages/config/src/shop.ts) ; seule la forme d'un nom est
+  // vérifiée ici, comme dans `entitlementGrantedSchema`, pour qu'un client ancien lise encore un droit ajouté depuis.
   grants: z.array(z.string().regex(/^[a-z][a-z_]{0,31}$/)).min(1),
+  // Bornes de `shopOfferSchema.durationDays` (packages/config/src/shop.ts) : à changer avec elles.
   durationDays: z.number().int().min(1).max(366).nullable(),
 });
 export type ShopRulesOffer = z.infer<typeof shopRulesOfferSchema>;

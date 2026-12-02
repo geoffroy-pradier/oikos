@@ -587,4 +587,6 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   Une offre est en vente tant que la version en vigueur la porte ; sans section `shop`, la liste est vide, et sans bornes du don, les deux bornes sont nulles : le don est fermé (`DONATION_CLOSED`).
   Sans version en vigueur, aucune ligne.
   Chaque valeur est reconstruite et typée par la fonction : ni le relèvement des quotas d'IA du Mécène, ni une clé inconnue d'une offre ou du don, ni le fournisseur de paiement, dont les clés restent dans l'environnement de l'API, n'y passent.
+  Un élément de la liste qui n'est pas un objet n'est pas une offre, un identifiant qui n'est pas une chaîne est rendu nul et un droit qui n'en est pas une est ôté : aucune valeur imbriquée ne sort en texte.
+  Un prix, une durée ou une borne décimale fait échouer la lecture (`22P02`) au lieu d'être arrondi ; le schéma de la configuration le refuse avant toute publication.
   Un visiteur anonyme, `service_role` et le service de jeu ne la lisent pas, et aucun client n'y écrit (pgTAP 1398_shop_rules) ; le contrat de lecture est `shopRulesRowSchema` (`packages/contracts`).

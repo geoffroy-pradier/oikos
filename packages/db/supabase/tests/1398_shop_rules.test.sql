@@ -1,5 +1,5 @@
 begin;
-select plan(29);
+select plan(34);
 
 -- Exposition : la vue et la fonction qu'elle lit, droits figés.
 select is((select reloptions from pg_class where oid = 'public.shop_rules'::regclass), array['security_invoker=true'],
@@ -148,6 +148,54 @@ insert into config.activations (version_id, activate_at) values ('00000000-0000-
 set local role authenticated;
 select is((select (offers, donation_min_cents, donation_max_cents)::text from public.shop_rules), '([],,)',
   'boutique qui n''est pas un objet : rien en vente, don fermé');
+reset role;
+
+-- Éléments de la liste qui ne sont pas des objets : ce ne sont pas des offres, seul l'objet reste.
+insert into config.versions (id, payload) values ('00000000-0000-7000-8000-000000139809', $${
+  "shop": {"offers": ["str", 5, null, [1], {"id": "patron_month", "priceCents": 499, "grants": ["patron"], "durationDays": 30}]}
+}$$);
+insert into config.activations (version_id, activate_at) values ('00000000-0000-7000-8000-000000139809', now());
+set local role authenticated;
+select is((select offers from public.shop_rules),
+  '[{"id": "patron_month", "priceCents": 499, "grants": ["patron"], "durationDays": 30}]'::jsonb,
+  'une chaîne, un nombre, un nul ou une liste parmi les offres ne sont pas des offres : seul l''objet est rendu');
+reset role;
+
+-- Identifiant et droits qui ne sont pas des chaînes : écartés, jamais rendus en texte.
+insert into config.versions (id, payload) values ('00000000-0000-7000-8000-000000139810', $${
+  "shop": {"offers": [
+    {"id": {"k": "sk_x_canary"}, "priceCents": 300,
+     "grants": ["blazon_star", {"k": "sk_y_canary"}, 7, null, ["sk_z_canary"], "frame_laurel"], "durationDays": null},
+    {"id": 42, "priceCents": 200, "grants": [{"k": "sk_w_canary"}], "durationDays": null}
+  ]}
+}$$);
+insert into config.activations (version_id, activate_at) values ('00000000-0000-7000-8000-000000139810', now());
+set local role authenticated;
+select is((select offers from public.shop_rules), $$[
+    {"id": null, "priceCents": 300, "grants": ["blazon_star", "frame_laurel"], "durationDays": null},
+    {"id": null, "priceCents": 200, "grants": [], "durationDays": null}
+  ]$$::jsonb,
+  'identifiant objet ou nombre : nul ; droits objet, nombre, nul ou liste : ôtés, seules les chaînes restent');
+select is((select count(*) from public.shop_rules r where r::text ~ 'sk_|canary|42'), 0::bigint,
+  'aucune valeur imbriquée ne sort en texte');
+reset role;
+
+-- Montant décimal : la lecture échoue (22P02) au lieu d'arrondir ; le schéma de la configuration le refuse avant.
+insert into config.versions (id, payload) values
+  ('00000000-0000-7000-8000-000000139811', $${
+    "shop": {"offers": [{"id": "patron_month", "priceCents": 4.99, "grants": ["patron"], "durationDays": 30}]}
+  }$$),
+  ('00000000-0000-7000-8000-000000139812', $${
+    "shop": {"offers": [], "donation": {"minCents": 99.5, "maxCents": 10000}}
+  }$$);
+insert into config.activations (version_id, activate_at) values ('00000000-0000-7000-8000-000000139811', now());
+set local role authenticated;
+select throws_ok('select * from public.shop_rules', '22P02', null,
+  'prix décimal (4.99) : erreur, jamais un prix arrondi ni décimal');
+reset role;
+insert into config.activations (version_id, activate_at) values ('00000000-0000-7000-8000-000000139812', now());
+set local role authenticated;
+select throws_ok('select * from public.shop_rules', '22P02', null, 'borne du don décimale : erreur de même');
 reset role;
 
 -- Deux versions activées au même instant : la décision enregistrée en dernier l'emporte, comme pour l'horloge.
