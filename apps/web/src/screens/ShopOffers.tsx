@@ -20,8 +20,8 @@ function OfferArt({ offer }: { offer: ShopOffer }) {
 }
 
 /**
- * Offres de la boutique (9) : pour chacune, ce qu'elle donne, son prix en euros et le contrôle d'achat que rend `action` rend le contrôle d'achat de l'offre ; sans lui
- * (compte mineur, ou lecture des droits en échec), l'offre se lit sans bouton. Un cosmétique déjà possédé
+ * Offres de la boutique (9) : pour chacune, ce qu'elle donne, son prix en euros et, si `action` est donnée, le contrôle d'achat qu'elle rend ; sans lui
+ * (compte mineur, ou lecture en échec), l'offre se lit sans bouton. Un cosmétique déjà possédé
  * n'offre pas l'achat : « Déjà possédé » le remplace (9, #753).
  */
 export function ShopOffers(props: {

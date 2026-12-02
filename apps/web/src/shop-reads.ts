@@ -8,7 +8,7 @@ export type ReadState = 'loading' | 'ready' | 'failed';
 /**
  * Le compte peut-il acheter (9) : sa naissance déclarée (`public.my_birth`) jugée comme le fait `shop.checkout`, au
  * jour de jeu, dans le fuseau de l'horloge du monde. `buyer` est nul tant que la lecture n'est pas faite, ou si elle
- * est illisible : l'écran laisse alors l'API décider (`ADULTS_ONLY`).
+ * est illisible ou sans fuseau de jeu : l'état est alors `loading` ou `failed`, et l'écran n'offre aucun achat.
  */
 export function useBuyer(): {
   buyer: Buyer | null;
@@ -18,7 +18,7 @@ export function useBuyer(): {
   const birth = useRows<unknown>('my_birth', 'birth_year, birth_month', 'birth_year');
   const clock = useClockRules();
   const now = useGameTime();
-  // Sans fuseau de jeu connu, la majorité ne se juge pas : l'API décide (`ADULTS_ONLY`).
+  // Sans fuseau de jeu connu, la majorité ne se juge pas : lecture en échec, jamais un compte jugé majeur.
   const timezone = clock.rules?.clock?.timezone ?? null;
   const buyer =
     birth.rows === null || timezone === null ? null : buyerOf(birth.rows, timezone, now);

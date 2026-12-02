@@ -19,6 +19,7 @@ Les offres sont dans la configuration (`shop.offers`) : un prix en centimes d'eu
 Le schéma n'admet aucune clé de tirage ni de lot : une offre accorde toujours exactement sa liste de droits.
 L'écran Boutique (#755), ouvert depuis les Réglages (`/boutique`), liste les offres avec leur prix en euros, ce qu'elles donnent, et la mention qu'aucune ne donne d'avantage de jeu.
 Un compte mineur, ou sans naissance déclarée, voit les offres sans bouton d'achat, et l'écran dit pourquoi.
+Tant que la naissance ou le fuseau du jeu n'est pas lisible, l'écran propose de relire et n'offre aucun achat ; il ne laisse pas l'API décider à sa place.
 Une offre dont le contrat est refusé (identifiant nul) fait échouer la lecture entière : l'écran propose de relire, il ne montre pas une boutique vide.
 L'écran Boutique (#755) lit les offres et les bornes du don dans `public.shop_rules` (#1398), qui ne rend rien d'autre de la configuration.
 Une offre est en vente tant que la version en vigueur de la configuration la porte.
