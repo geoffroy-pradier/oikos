@@ -48,6 +48,7 @@ select is(
     || 'cities(created_at,id,name,slug,world_id) '
     || 'citizenships(city_id,house_id,id,since,status) '
     || 'conflict_contributions(city_id,conflict_id,created_at,galleys_oboles,house_id,id,oboles,side,supplies_oboles,value_oboles) '
+    || 'conflict_resolutions(conflict_id,created_at,declarer_score,outcome,resolved_day,target_score,tribute_oboles,winner_side,world_id) '
     || 'conflict_sides(city_id,conflict_id,side,world_id) '
     || 'conflicts(declaration_decree_id,declared_at,declaring_city_id,declaring_league_id,effect_bps,end_day,ended_at,ended_day,id,kind,outcome,peace_decree_id,start_day,target_city_id,target_league_id,world_id) '
     || 'decree_votes(cast_at,decree_id,house_id) '
