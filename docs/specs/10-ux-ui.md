@@ -161,6 +161,9 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    Sur un dessin petit, le calque Terroirs ne montre que le terroir de la cité choisie, et le dit sous la carte ; une cité au bas du dessin a son terroir au-dessus d'elle.
    La liste des routes est triée par cité de départ puis d'arrivée, en colonnes sur un écran large.
    La carte se déplace et se zoome (de ×1 à ×4), bornée au dessin : en glissant à la souris ou au doigt, à la molette, en pinçant, au clavier (un arrêt de tabulation : flèches, + et −, 0) et par trois boutons (zoomer, dézoomer, recentrer).
+   Conflits (#743) : un blocus en cours barre d'une croix, en couleur de danger, chaque route entre une cité de chaque camp ; un port du camp qui déclare un embargo est cerclé en pointillés, en couleur d'alerte.
+   Une carte sous le dessin double ces marques en mots : les routes fermées, et les ports sous embargo avec le droit de port majoré et les maisons visées ; la liste des routes marque aussi celles qui sont fermées.
+   Un conflit fini n'a plus d'effet sur la carte, et le trajet allongé d'une guerre de course ne se dessine pas.
    Recentrer mène à la cité de la maison, zoomée au moins à ×2 ; un bouton ou une touche y glisse en 200 ms, sans animation sous `prefers-reduced-motion`.
    Un appui ne devient un glisser qu'au-delà de 4 pixels : en deçà, c'est un clic sur sa cible ; un glisser ne choisit rien. Tant que la carte n'est pas zoomée, le doigt y fait défiler la page verticalement, et pincer zoome.
    Une légende distingue les routes de la maison des autres (couleur et épaisseur, et la liste les dit) ; elle est sur la carte, ou sous elle quand la carte est étroite.

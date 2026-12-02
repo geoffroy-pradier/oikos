@@ -34,11 +34,17 @@ const { MapScreen } = await import('./Map');
 const { formatMoney } = await import('../money');
 const { parseShipRules } = await import('../ship-rules');
 
-async function render(ships: object[] | null, voyages: object[] = [], rates?: object[]) {
+async function render(
+  ships: object[] | null,
+  voyages: object[] = [],
+  rates?: object[],
+  extra: Record<string, object[]> = {},
+) {
   views.rows = {
     my_ships: ships,
     my_voyages: voyages,
     ...(rates && { city_rates: rates }),
+    ...extra,
   };
   const instance = i18next.createInstance();
   await instance.use(initReactI18next).init({
@@ -163,5 +169,47 @@ describe('carte de l’archipel', () => {
     const html = await render([]);
     views.rules = undefined;
     expect(html).toContain('Sans route : Halos.');
+  });
+
+  it('blocus et embargo : route fermée barrée, port sous embargo cerclé, doublés d’une liste (#743)', async () => {
+    const conflict = (id: string, kind: string, declaring: string, bps: number) => ({
+      id,
+      kind,
+      declaring_city_id: declaring,
+      declaring_league_id: null,
+      target_city_id: 'k',
+      target_league_id: null,
+      effect_bps: bps,
+      start_day: 1,
+      end_day: 9,
+      ended_at: null,
+      outcome: null,
+    });
+    const side = (conflict_id: string, city_id: string, side: string) => ({
+      conflict_id,
+      city_id,
+      side,
+    });
+    const html = await render([], [], undefined, {
+      conflicts: [conflict('c1', 'blockade', 'e', 0), conflict('c2', 'embargo', 'h', 2500)],
+      conflict_sides: [
+        side('c1', 'e', 'declarer'),
+        side('c1', 'k', 'target'),
+        side('c2', 'h', 'declarer'),
+        side('c2', 'k', 'target'),
+      ],
+    });
+    expect(html).toMatch(
+      /Un blocus ferme la route entre (Elaia et Kallistè|Kallistè et Elaia)\s: aucun départ\./,
+    );
+    expect(html).toMatch(
+      /Port de Halos sous embargo\s: droit de port majoré de 25\s?% pour les maisons de Kallistè\./,
+    );
+    expect(html).toContain('Kallistè – Elaia : 4 h (fermée par un blocus)');
+    // La route fermée est tracée en danger et barrée ; le port sous embargo a son anneau.
+    expect(drawing(html).match(/stroke-danger/g)).toHaveLength(2);
+    expect(drawing(html).match(/stroke-warning/g)).toHaveLength(1);
+    // Sans conflit, ni liste ni marque.
+    expect(await render([])).not.toContain(fr.map.conflicts.title);
   });
 });

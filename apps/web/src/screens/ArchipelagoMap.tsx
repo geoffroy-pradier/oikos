@@ -23,6 +23,8 @@ export interface MapRoute {
   hours: number;
   /** Un navire de la maison y est en mer : la route est mise en avant. */
   ours: boolean;
+  /** Un blocus la ferme : aucun départ entre ses deux cités (6.5). */
+  closed?: boolean;
 }
 export interface MapCity {
   id: string;
@@ -33,6 +35,8 @@ export interface MapCity {
   docked: number;
   /** Cité du panneau, cerclée. */
   selected: boolean;
+  /** Sous embargo : le droit de port y est majoré pour les maisons du camp visé (6.5). */
+  embargoed?: boolean;
   /** Biens de son terroir (calque Terroirs). */
   goods: readonly string[];
 }
@@ -208,35 +212,47 @@ export function ArchipelagoMap(props: {
         className="block h-auto w-full select-none"
       >
         <Archipelago width={MAP_WIDTH} height={MAP_HEIGHT} />
-        {(routesShown ? legs : []).map(({ from, to, a, b, ours, hours: duration }, index) => {
-          const place = durations[index];
-          return (
-            <g key={`${from}-${to}`}>
-              <line
-                x1={a.x}
-                y1={a.y}
-                x2={b.x}
-                y2={b.y}
-                className={ours ? 'stroke-primary' : 'stroke-route'}
-                strokeWidth={px(ours ? 2.5 : 2)}
-                strokeLinecap="round"
-                strokeDasharray={`${px(2)} ${px(7)}`}
-              />
-              <text
-                visibility={dense || !place ? 'hidden' : undefined}
-                x={place ? place.x + place.width / 2 : a.x}
-                y={place ? place.y + px(11) : a.y}
-                textAnchor="middle"
-                fontSize={px(11)}
-                className="fill-muted-foreground stroke-sea font-medium"
-                strokeWidth={px(3)}
-                style={halo}
-              >
-                {hours(duration)}
-              </text>
-            </g>
-          );
-        })}
+        {(routesShown ? legs : []).map(
+          ({ from, to, a, b, ours, closed, hours: duration }, index) => {
+            const place = durations[index];
+            return (
+              <g key={`${from}-${to}`}>
+                <line
+                  x1={a.x}
+                  y1={a.y}
+                  x2={b.x}
+                  y2={b.y}
+                  className={closed ? 'stroke-danger' : ours ? 'stroke-primary' : 'stroke-route'}
+                  strokeWidth={px(ours || closed ? 2.5 : 2)}
+                  strokeLinecap="round"
+                  strokeDasharray={`${px(2)} ${px(7)}`}
+                />
+                {closed && (
+                  // Croix au milieu de la route : la couleur ne dit pas seule qu'elle est fermée.
+                  <path
+                    d={`M${(a.x + b.x) / 2 - px(5)} ${(a.y + b.y) / 2 - px(5)}l${px(10)} ${px(10)}m0 ${-px(10)}l${-px(10)} ${px(10)}`}
+                    className="stroke-danger"
+                    fill="none"
+                    strokeWidth={px(3)}
+                    strokeLinecap="round"
+                  />
+                )}
+                <text
+                  visibility={dense || !place ? 'hidden' : undefined}
+                  x={place ? place.x + place.width / 2 : a.x}
+                  y={place ? place.y + px(11) : a.y}
+                  textAnchor="middle"
+                  fontSize={px(11)}
+                  className="fill-muted-foreground stroke-sea font-medium"
+                  strokeWidth={px(3)}
+                  style={halo}
+                >
+                  {hours(duration)}
+                </text>
+              </g>
+            );
+          },
+        )}
         {props.cities.map((city, index) => (
           <g key={city.id} className="cursor-pointer" onClick={() => props.onSelect(city.id)}>
             {city.home && <path className="fill-primary" opacity={0.25} d={ring(city.at, 12)} />}
@@ -246,6 +262,16 @@ export function ArchipelagoMap(props: {
                 fill="none"
                 strokeWidth={px(1.5)}
                 d={ring(city.at, 16)}
+              />
+            )}
+            {city.embargoed && (
+              // Anneau en pointillés : le port est sous embargo (la liste sous la carte le dit en mots).
+              <path
+                className="stroke-warning"
+                fill="none"
+                strokeWidth={px(2)}
+                strokeDasharray={`${px(3)} ${px(3)}`}
+                d={ring(city.at, 9)}
               />
             )}
             <circle
