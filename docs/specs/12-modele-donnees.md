@@ -478,7 +478,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   La base ne refait pas le tirage : elle vérifie qu'une perte est possible, pas qu'elle est celle que tire le moteur.
   Ces gardes s'exécutent au nom du propriétaire de la base.
   Le service fait partir un voyage sans en choisir l'identifiant ni la date de départ, et n'en écrit ensuite que l'arrivée ; un joueur lit ses voyages et leur cargaison par `my_voyages`, sous règle par ligne.
-  Il lit aussi le risque de ses voyages (`voyages.loss_risk_bps`, même règle) ; un autre joueur ne le lit pas, et aucun joueur ne lit le journal des stocks.
+  Il ne lit pas le risque de ses voyages dans la table (droit retiré par la migration 20261201004220, #1107) : la feuille de départ l'annonce et la réponse de `voyage.depart` le porte ; aucun joueur ne lit le journal des stocks.
   `my_voyages` porte en dernière colonne l'issue d'un voyage (`cargo_lost`, migration 9961, ajoutée sous condition, ADR 0006), lue par `game.voyage_cargo_lost`, exécutée au nom du propriétaire : nulle pour un voyage en mer ou d'une autre maison, puis vraie ou fausse selon qu'une ligne `lost_at_sea` existe (pgTAP 730), ou, depuis #735, une ligne `nemesis` (migration 203).
   L'issue ne change plus après l'arrivée : le contrôle différé `check_voyage_settled` fait sortir toute la cargaison de `in_transit` dans la transaction de l'arrivée, et l'index unique du déchargement refuse ensuite toute seconde sortie d'un bien.
   Escorte (#740, migration 20261130000700) : un convoi est un voyage de tête et les voyages de ses galères, chacun avec son navire ; `voyages.escorted_voyage_id` désigne, pour un voyage d'escorte, le voyage qu'il escorte (nul sinon, clé étrangère dans le même monde), et ne change plus.
