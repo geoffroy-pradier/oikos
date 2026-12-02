@@ -47,6 +47,16 @@ enable_confirmations = false
 # En local, deux liens de connexion peuvent être demandés coup sur coup (tests de reconnexion).
 max_frequency = "1s"
 
+# Courriels de connexion en français et en anglais (#757) : un gabarit par type, qui choisit le texte d'après la langue
+# du compte (`locale` des métadonnées). L'objet est bilingue : GoTrue ne le décline pas par langue.
+[auth.email.template.magic_link]
+subject = "Connexion à OIKOS · Sign in to OIKOS"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.confirmation]
+subject = "Connexion à OIKOS · Sign in to OIKOS"
+content_path = "./supabase/templates/confirmation.html"
+
 # Boîte de réception locale pour les liens magiques.
 [local_smtp]
 enabled = true

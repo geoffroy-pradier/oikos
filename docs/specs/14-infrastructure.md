@@ -45,6 +45,11 @@ Les services Supabase inutiles au jeu (analytique Logflare, transformation d'ima
   l'en-tête `Server` n'est pas retiré. Le contrôle des clients statiques de `ci` compare la politique servie à l'attendu, vérifie ces en-têtes sur les réponses 200, 404 et 502, et que les pages servies les respectent.
 - **Protection** : Cloudflare en façade (offre gratuite) pour le cache, le pare-feu applicatif et les attaques par saturation.
 - **E-mails** : envoi transactionnel par un service spécialisé (Brevo ou équivalent), pas depuis le VPS.
+  Les courriels de connexion existent en français et en anglais (#757).
+  Supabase Auth ne choisit pas un gabarit par langue : un seul gabarit par type de courriel (`magic_link`, `confirmation`) porte les deux textes et choisit d'après `locale` dans les métadonnées de l'utilisateur.
+  Le client y recopie la langue du compte à chaque ouverture de session et à chaque changement, et la joint à la demande de lien pour un compte qui n'existe pas encore (celle de l'écran de connexion).
+  Sans `locale`, le courriel est en français ; son objet, fixe, est bilingue.
+  Les gabarits sont dans `packages/db/supabase/templates/`, déclarés dans `packages/db/supabase/config.toml` (Supabase local et `ci`) ; la production auto-hébergée reprend les mêmes fichiers, avec le serveur de courriel (#33).
 
 Pour le prototype, un projet Supabase Cloud gratuit reste une option pour avancer avant d'installer le serveur : le schéma et les migrations sont identiques.
 
