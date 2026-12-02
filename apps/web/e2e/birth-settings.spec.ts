@@ -23,11 +23,14 @@ test('Réglages : voir sa naissance déclarée et la corriger vers un âge plus 
   expect(await seriousViolations(page)).toEqual([]);
   await expectNoHorizontalScroll(page);
 
-  // Vieillir est refusé, sans rien changer.
-  await section.getByLabel('Mois de naissance').selectOption('2');
-  await section.getByLabel('Année de naissance').selectOption('1999');
-  await section.getByRole('button', { name: 'Corriger ma naissance' }).click();
-  await expect(section.getByText(/Seule l'équipe vieillit une déclaration/)).toBeVisible();
+  // Vieillir (février 2000) ou répéter la déclaration (mars 2000) est refusé, sans rien changer.
+  const refused = section.getByText(/Seule l'équipe vieillit une déclaration/);
+  for (const month of ['2', '3']) {
+    await section.getByLabel('Mois de naissance').selectOption(month);
+    await section.getByLabel('Année de naissance').selectOption('2000');
+    await section.getByRole('button', { name: 'Corriger ma naissance' }).click();
+    await expect(refused).toBeVisible();
+  }
   await expect(section.getByText('Déclarée : mars 2000.')).toBeVisible();
 });
 

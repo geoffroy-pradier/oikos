@@ -103,10 +103,39 @@ describe('Réglages : naissance déclarée (#1227)', () => {
   });
 
   it('refuse sans envoi un mois qui n’est pas encore venu', async () => {
+    // Seule la date est figée : les minuteries de l'attente asynchrone restent réelles.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
+    try {
+      state.rows = declared(2000, 3);
+      await mount();
+      choose('8', '2026');
+      submit();
+      expect(errorOf('month')).toContain("Ce mois n'est pas encore venu");
+      expect(state.sent).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('dit chaque refus sous un seul champ, une seule fois', async () => {
     state.rows = declared(2000, 3);
     await mount();
-    choose('1', String(new Date().getFullYear() + 1));
+    const count = (text: string) =>
+      screen.queryAllByText((_, node) => node?.textContent === text && node.children.length === 0)
+        .length;
+    // Année manquante : sous l'année seule.
+    fireEvent.change(screen.getByLabelText('Mois de naissance'), { target: { value: '5' } });
     submit();
+    expect(errorOf('month')).toBe('');
+    expect(errorOf('year')).toContain('Choisissez votre mois et votre année');
+    // Date égale à la déclarée : sous le mois seul.
+    choose('3', '2000');
+    submit();
+    expect(errorOf('year')).toBe('');
+    const refused = errorOf('month');
+    expect(refused).toContain("Seule l'équipe vieillit une déclaration");
+    expect(count(refused)).toBe(1);
     expect(state.sent).toEqual([]);
   });
 

@@ -67,6 +67,8 @@ export function BirthSettings({ accessToken }: { accessToken: string }) {
           `shell.birth.errors.${errorCode === 'BIRTH_REQUIRED' || KNOWN_ERRORS.includes(errorCode) ? errorCode : 'INTERNAL'}`,
         )
       : undefined;
+    // Le refus se dit sous un seul champ : l'année si elle seule manque, le mois sinon.
+    const errorOn = errorCode === 'BIRTH_REQUIRED' && choice.month !== '' ? 'year' : 'month';
     const years = Array.from(
       { length: new Date().getFullYear() - Math.max(current.birth_year, BIRTH_YEAR_MIN) + 1 },
       (_, index) => new Date().getFullYear() - index,
@@ -76,7 +78,7 @@ export function BirthSettings({ accessToken }: { accessToken: string }) {
         id={`settings-birth-${part}`}
         label={t(`shell.birth.${part}`)}
         aria-describedby="settings-birth-why"
-        error={errorText && (part === 'month' || choice.month !== '') ? errorText : undefined}
+        error={errorText && errorOn === part ? errorText : undefined}
         value={choice[part]}
         onChange={(event) => {
           setChoice({ ...choice, [part]: event.target.value });
