@@ -1,11 +1,56 @@
 import { conflictResolvedSchema } from '@oikos/contracts';
-import type { Db } from '@oikos/db';
-import { conflictScores, conflictTribute, conflictWinner } from '@oikos/sim';
+import { recordHonorChange, type Db } from '@oikos/db';
+import { conflictScores, conflictTribute, conflictWinner, honorChange } from '@oikos/sim';
 import { sql } from 'kysely';
-import type { CloseStep } from '../close';
+import type { CloseContext, CloseStep } from '../close';
 
 const lock = (trx: Db, key: string) =>
   sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`.execute(trx);
+
+/**
+ * Maisons dont la Timè changera si la clôture résout un conflit (6.5, #742) : celles qui ont contribué à un conflit en
+ * cours du monde dont le dernier jour est atteint, ou qu'un décret de paix adopté désigne. Une contribution ne naît pas
+ * pendant une clôture (`conflict.contribute` prend son verrou en partage) : la liste est complète.
+ */
+const contributors = ({ trx, worldId, gameDay }: CloseContext) =>
+  trx
+    .selectFrom('game.conflict_contributions as k')
+    .innerJoin('game.conflicts as c', 'c.id', 'k.conflict_id')
+    .select('k.house_id')
+    .distinct()
+    .where('c.world_id', '=', worldId)
+    .where('c.ended_at', 'is', null)
+    .where((eb) =>
+      eb.or([
+        eb('c.end_day', '<=', gameDay),
+        eb.exists(
+          eb
+            .selectFrom('game.decrees as d')
+            .select('d.id')
+            .where('d.world_id', '=', worldId)
+            .where('d.model', '=', 'conflict_peace')
+            .where('d.status', '=', 'adopted')
+            .where(sql<boolean>`lower(d.params ->> 'conflictId') = c.id::text`),
+        ),
+      ]),
+    )
+    .orderBy('k.house_id')
+    .execute();
+
+/**
+ * Verrous de la Timè des contributeurs des conflits que la clôture peut résoudre, pris avant l'agora, dans l'ordre des
+ * maisons, comme `loanDefaultLocks` : une commande qui tient la Timè de sa maison avant l'agora n'attend pas la clôture
+ * qui attendrait cette Timè. Sans gain de Timè, rien.
+ */
+export const conflictHonorLocks: CloseStep = {
+  name: 'conflictHonorLocks',
+  async run(context) {
+    if (!context.config.honor || !context.config.conflicts?.honorGain) return { houses: 0 };
+    const houses = await contributors(context);
+    for (const { house_id } of houses) await lock(context.trx, `honor:${house_id}`);
+    return { houses: houses.length };
+  },
+};
 
 /**
  * Résolution des conflits (6.5, 5.5, 4.1 ; #742), juste après l'étape des conflits, avant l'entretien : chaque conflit
@@ -13,14 +58,16 @@ const lock = (trx: Db, key: string) =>
  * somme des valeurs de ses contributions (`conflictScores`) ; au terme, le camp au plus fort score gagne
  * (`conflictWinner`), aucun à égalité ni après une paix. Le vainqueur lève un tribut (`conflictTribute`) : la part
  * `conflicts.tributeShareBps` du trésor de chaque cité vaincue, à l'obole inférieure, versée à parts égales aux trésors
- * des cités victorieuses par une écriture `conflict.tribute`, sans création de monnaie. Événement `ConflictResolved`. Verrous : l'agora, puis les trésors des cités des camps par
+ * des cités victorieuses par une écriture `conflict.tribute`, sans création de monnaie. Chaque maison qui a contribué
+ * gagne `conflicts.honorGain` de Timè, rogné aux bornes, sur sa première contribution, sous les verrous pris par
+ * `conflictHonorLocks`. Événement `ConflictResolved`. Verrous : l'agora, puis les trésors des cités des camps par
  * identifiant. La base n'admet qu'une résolution par conflit, dans la transaction qui y met fin : rejouée, la clôture ne
- * résout rien deux fois. Sans section `conflicts`, une résolution sans tribut.
+ * résout rien deux fois. Sans section `conflicts`, une résolution sans tribut ni Timè.
  */
 export const conflictResolution: CloseStep = {
   name: 'conflictResolution',
   async run({ trx, worldId, gameDay, config, at }) {
-    const summary = { resolved: 0, tributeOboles: 0 };
+    const summary = { resolved: 0, tributeOboles: 0, honorCredited: 0 };
     const ended = await trx
       .selectFrom('game.conflicts as c')
       .leftJoin('game.conflict_resolutions as r', 'r.conflict_id', 'c.id')
@@ -147,6 +194,25 @@ export const conflictResolution: CloseStep = {
         .execute();
       summary.resolved += 1;
       summary.tributeOboles += tribute.totalOboles;
+      const honor = config.honor;
+      const gain = rules?.honorGain ?? 0;
+      if (!honor || gain === 0) continue;
+      // Première contribution de chaque maison, dans l'ordre des maisons, comme les verrous de `conflictHonorLocks`.
+      const first = new Map<string, string>();
+      for (const row of contributions)
+        if (!first.has(row.house_id)) first.set(row.house_id, row.id);
+      for (const [houseId, reference] of [...first].sort(([a], [b]) => (a < b ? -1 : 1))) {
+        const written = await recordHonorChange(
+          trx,
+          { worldId, houseId, reason: 'conflict_contribution', reference, gameDay },
+          (balance) =>
+            honorChange(balance, 'conflict_contribution', {
+              ...honor,
+              changes: { conflict_contribution: gain },
+            }),
+        );
+        if (written) summary.honorCredited += 1;
+      }
     }
     return summary;
   },

@@ -11,7 +11,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runDailyClose } from '../close';
 import { conflictDecrees } from './conflict-decrees';
-import { conflictResolution } from './conflict-resolution';
+import { conflictHonorLocks, conflictResolution } from './conflict-resolution';
 
 // Résolution des conflits à la clôture (6.5, 5.5, 4.1, #742), contre Supabase local. Chaque test a son monde de quatre
 // cités : c0 et c1 déclarent un embargo, c2 et c3 sont visées ; la maison a0 est de c0, a1 de c2. Déclaration, conflit,
@@ -32,7 +32,7 @@ const configured = (conflicts: GameConfig['conflicts'] | null = RULES): GameConf
   return config;
 };
 let loaded: Awaited<ReturnType<ReturnType<typeof createConfigLoader>['at']>>;
-const steps = [conflictDecrees, conflictResolution];
+const steps = [conflictHonorLocks, conflictDecrees, conflictResolution];
 
 beforeAll(async () => {
   await ensureInitialConfig(db, INITIAL_CONFIG);
@@ -139,7 +139,7 @@ async function newWorld(contributions: [0 | 1, number][], treasuries = [1005, 0]
 }
 
 describe('résolution des conflits à la clôture (#742)', () => {
-  it('le camp le mieux noté lève son tribut, une fois même rejouée', async () => {
+  it('le camp le mieux noté lève son tribut, chaque contributeur gagne sa Timè, une fois même rejouée', async () => {
     const world = await newWorld([
       [0, 300],
       [0, 100],
@@ -152,7 +152,7 @@ describe('résolution des conflits à la clôture (#742)', () => {
     const won = {
       treasuries: [50, 50, 905, 0],
       resolution: 'expired:declarer:400/250:100',
-      honor: [0, 0],
+      honor: [3, 3],
       events: 1,
     };
     expect(await world.outcome()).toEqual(won);
@@ -166,8 +166,48 @@ describe('résolution des conflits à la clôture (#742)', () => {
         config: configured(),
       }),
     );
-    expect(again).toEqual({ resolved: 0, tributeOboles: 0 });
+    expect(again).toEqual({ resolved: 0, tributeOboles: 0, honorCredited: 0 });
     expect(await world.outcome()).toEqual(won);
+  });
+
+  it('égalité, trésors vaincus vides, paix avant la fin, configuration sans conflits', async () => {
+    const quiet = { treasuries: [0, 0, 1005, 0], events: 1 };
+    const tie = await newWorld([
+      [0, 250],
+      [1, 250],
+    ]);
+    await tie.close();
+    expect(await tie.outcome()).toEqual({
+      ...quiet,
+      resolution: 'expired:-:250/250:0',
+      honor: [3, 3],
+    });
+    const empty = await newWorld([[1, 10]], [0, 0]);
+    await empty.close();
+    expect(await empty.outcome()).toEqual({
+      treasuries: [0, 0, 0, 0],
+      resolution: 'expired:target:0/10:0',
+      honor: [0, 3],
+      events: 1,
+    });
+    const peace = await newWorld([
+      [0, 900],
+      [1, 10],
+    ]);
+    await peace.peace();
+    await peace.close(END - 2);
+    expect(await peace.outcome()).toEqual({
+      ...quiet,
+      resolution: 'peace:-:900/10:0',
+      honor: [3, 3],
+    });
+    const unset = await newWorld([[0, 300]]);
+    await unset.close(END, configured(null));
+    expect(await unset.outcome()).toEqual({
+      ...quiet,
+      resolution: 'expired:declarer:300/0:0',
+      honor: [0, 0],
+    });
   });
 
   it('deux clôtures concurrentes : une seule résout, une seule fois', async () => {
@@ -180,7 +220,7 @@ describe('résolution des conflits à la clôture (#742)', () => {
     expect(await world.outcome()).toEqual({
       treasuries: [50, 50, 905, 0],
       resolution: 'expired:declarer:300/250:100',
-      honor: [0, 0],
+      honor: [3, 3],
       events: 1,
     });
   });

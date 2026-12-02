@@ -108,6 +108,9 @@ async function closeOnce(db: Db, request: CloseRequest): Promise<CloseOutcome> {
       // Un verrou par monde : ses clôtures se jouent l'une après l'autre. Sous ce verrou, la dernière
       // clôture du monde est relue : la même, ou une plus récente jouée entre-temps par un autre moteur
       // dont le passage a commencé après le nôtre, et celle-ci n'est pas jouée. Jamais en arrière.
+      // Ce verrou se prend avant tout autre. `conflict.contribute` (#742) le prend en partage, avant l'agora : aucune
+      // contribution ne naît pendant une clôture. Aucune garde ni commande ne doit donc tenir l'agora, ou un verrou pris
+      // après elle, puis demander ce verrou en exclusif : elle attendrait une contribution qui attend l'agora.
       await sql`select pg_advisory_xact_lock(hashtextextended(${`close:${worldId}`}, 0))`.execute(
         trx,
       );

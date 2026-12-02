@@ -5,7 +5,7 @@ import { archonOpening } from './steps/archon-opening';
 import { archonTally } from './steps/archon-tally';
 import { citizenship } from './steps/citizenship';
 import { conflictDecrees } from './steps/conflict-decrees';
-import { conflictResolution } from './steps/conflict-resolution';
+import { conflictHonorLocks, conflictResolution } from './steps/conflict-resolution';
 import { decreeApplication } from './steps/decree-application';
 import { decreeSpending } from './steps/decree-spending';
 import { decreeTally } from './steps/decree-tally';
@@ -47,11 +47,13 @@ import { worldEventPlanning } from './steps/world-event-planning';
  * jauges, sous ce même verrou, la désignation des liturgies (6.4, #719), qui lit
  * la fortune des maisons avant que la clôture ne touche la monnaie, sans autre verrou non plus, la dérobade aux
  * liturgies échues (#720), qui prend les Timè de leurs maisons puis les verrouille avant les Charis et l'agora, dans
- * l'ordre de `liturgy.perform`, les Timè des maisons dont un prêt du temple échoit (5.4, #725), dans le même ordre, le
+ * l'ordre de `liturgy.perform`, les Timè des maisons dont un prêt du temple échoit (5.4, #725), dans le même ordre, celles
+ * des contributeurs des conflits que la clôture peut résoudre (6.5, #742), de même, le
  * déclin de la Charis (7.1, #265),
  * l'application des décrets de taux (5.6, #262), le règlement des
  * décrets de dépense (5.5, #263), les conflits (6.5, #741), qui prennent le même verrou d'agora et ne touchent ni
- * monnaie ni stock, leur résolution (#742), qui verse le tribut entre trésors de cités sous ce même verrou, les loyers des baux (4.5, #257), l'échéance des prêts du temple (#725), qui
+ * monnaie ni stock, leur résolution (#742), qui verse le tribut entre trésors de cités sous ce même verrou et crédite
+ * la Timè de leurs contributeurs, les loyers des baux (4.5, #257), l'échéance des prêts du temple (#725), qui
  * prélève ce que les loyers laissent et fait passer en défaut un prêt qui reste dû, l'intérêt des dépôts (5.4, #727),
  * sous l'agora qu'elle tient déjà, sans
  * toucher la monnaie, la vétusté des biens immobiliers (4.5), le retrait des maisons PNJ devant
@@ -107,6 +109,7 @@ export const CLOSE_STEPS: readonly CloseStep[] = [
   liturgyAssignment,
   liturgyEvasion,
   loanDefaultLocks,
+  conflictHonorLocks,
   favorDecay,
   decreeApplication,
   decreeSpending,
