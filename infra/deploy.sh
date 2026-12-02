@@ -7,6 +7,19 @@
 # est passée par l'environnement ; au moindre échec, les conteneurs sont relancés sur la version de `.env`.
 set -euo pipefail
 
+# Migrations de <previous> dont le fichier est le même dans <version>, une par ligne : celles qu'une base migrée par
+# l'ancien script a déjà passées, à enregistrer sans les rejouer (`apply-migrations.sh --adopt`). Une migration
+# modifiée, supprimée ou changée de type depuis n'y est pas. Échoue si <previous> est inconnu du clone.
+adoption_list() {
+  local repo="$1" previous="$2" version="$3" dir="$4" tree file
+  tree="$(git -C "$repo" ls-tree --name-only "$previous" -- "$dir/")" || return 1
+  sed -n 's#.*/\([^/]*\.sql\)$#\1#p' <<< "$tree" | while IFS= read -r file; do
+    if git -C "$repo" diff --quiet "$previous" "$version" -- "$dir/$file"; then echo "$file"; fi
+  done
+}
+# Lu par `source` (test `infra/test-migration-checks.sh`) : la fonction seule, sans rien déployer.
+if [ "${BASH_SOURCE[0]}" != "$0" ]; then return 0; fi
+
 version="${1:?usage: deploy.sh <version>}"
 case "$version" in
   *[!0-9a-f]* | "") echo "version invalide : $version" >&2; exit 2 ;;
@@ -69,10 +82,7 @@ git -C "$root/oikos" checkout --quiet --detach "$version"
 # enregistrées sans être rejouées ; une migration modifiée entre-temps est appliquée (infra/README.md).
 migrations=packages/db/supabase/migrations
 adopt=()
-if [ -n "$previous" ] && git -C "$root/oikos" ls-tree --name-only "$previous" -- "$migrations/" > "$work/previous"; then
-  sed -n 's#.*/\([^/]*\.sql\)$#\1#p' "$work/previous" | while IFS= read -r file; do
-    if git -C "$root/oikos" diff --quiet "$previous" "$version" -- "$migrations/$file"; then echo "$file"; fi
-  done > "$work/adopt"
+if [ -n "$previous" ] && adoption_list "$root/oikos" "$previous" "$version" "$migrations" > "$work/adopt"; then
   adopt=(--adopt "$work/adopt")
 fi
 bash "$work/apply-migrations.sh" "${adopt[@]}" "$root/oikos/$migrations" \

@@ -23,6 +23,7 @@ de `game.accounts` en `with check (true)`), et une migration en échec laissait 
   modification, suppression ou renommage d'un fichier de migration, et le script compare au fichier
   l'empreinte md5 qu'il a enregistrée dans sa propre colonne `oikos_md5` (la CLI, qui découpe
   `statements` en instructions, la laisse vide).
+- Une migration ajoutée est rangée, dans l'ordre des noms, après toutes celles de la branche de base, et `ci` le contrôle (#1111) : sans cela, une base déployée, qui suit l'ordre des fusions, et une base neuve, qui suit celui des noms, joueraient les migrations dans des ordres différents.
 - La rejouabilité (CLAUDE.md, règle 9) reste exigée comme filet : `ci` rejoue la suite entière après
   `db:reset`, puis sur la base remplie par les tests d'intégration.
 
