@@ -886,7 +886,13 @@
     "buyUpkeep": "Entretien par jour",
     "buyHome": "À quai à sa naissance",
     "terroirHint": "Sur ce petit dessin, seul le terroir de la cité choisie est montré : touchez une cité, ou zoomez.",
-    "toShipyard": "Voir le chantier naval"
+    "toShipyard": "Voir le chantier naval",
+    "closedMark": "(fermée par un blocus)",
+    "conflicts": {
+      "title": "Routes fermées et ports sous embargo",
+      "closed": "Un blocus ferme la route entre {{from}} et {{to}} : aucun départ.",
+      "embargo": "Port de {{city}} sous embargo : droit de port majoré de {{rate}} pour les maisons de {{houses}}."
+    }
   },
   "shipClasses": {
     "coaster": "Caboteur",

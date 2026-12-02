@@ -886,7 +886,13 @@
     "buyUpkeep": "Upkeep per day",
     "buyHome": "In port when built",
     "terroirHint": "On this small drawing, only the chosen city's terroir is shown: tap a city, or zoom in.",
-    "toShipyard": "Go to the shipyard"
+    "toShipyard": "Go to the shipyard",
+    "closedMark": "(closed by a blockade)",
+    "conflicts": {
+      "title": "Closed routes and ports under embargo",
+      "closed": "A blockade closes the route between {{from}} and {{to}}: no departure.",
+      "embargo": "Port of {{city}} under embargo: port dues raised by {{rate}} for houses of {{houses}}."
+    }
   },
   "shipClasses": {
     "coaster": "Coaster",

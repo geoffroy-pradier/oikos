@@ -1,6 +1,7 @@
 import { CITY_MAP_POSITIONS } from '@oikos/config/client';
 import {
   Anchor,
+  Ban,
   Button,
   Card,
   EmptyState,
@@ -24,9 +25,11 @@ import {
   type ShipRow,
 } from '../fleet';
 import { parseCityIdentities } from '../city-identity';
+import { CONFLICT_COLUMNS, parseConflicts, parseConflictSides } from '../conflicts';
 import { useCash } from '../cash';
 import { useRows, useSiteRules } from '../data';
 import { useHouse } from '../house';
+import { mapEffects, routeKey } from '../map-conflicts';
 import { archipelagoLayout, voyageProgress, type Point } from '../map-layout';
 import { formatList } from '../lists';
 import { ScreenHeader } from '../ScreenHeader';
@@ -36,6 +39,9 @@ import { CityPanel } from './CityPanel';
 import { LoadProblem, Loading } from './LoadProblem';
 import { Shipyard } from './Shipyard';
 import { dateTimeFormat } from '../game-time';
+
+/** Points de base d'un taux (10 000 pour 100 %), comme sur les écrans de la cité. */
+const BPS = 10_000;
 
 /** Onglet Carte : l'archipel, ses routes et les navires de la maison, la liste qui les dit, le chantier. */
 export function MapScreen() {
@@ -48,6 +54,10 @@ export function MapScreen() {
   const shipName = useShipName(ships ?? []);
   const arrivals = useArrivals(fleet.voyages.rows);
   const number = new Intl.NumberFormat(i18n.language);
+  const percent = new Intl.NumberFormat(i18n.language, {
+    style: 'percent',
+    maximumFractionDigits: 2,
+  });
   const time = dateTimeFormat(i18n.language);
   const cityName = (cityId: string) => house.cityNames[cityId] ?? cityId;
   const idOf = useMemo(() => new Map([...slugs].map(([id, slug]) => [slug, id])), [slugs]);
@@ -59,6 +69,15 @@ export function MapScreen() {
     const to = idOf.get(b);
     return from && to ? [{ from, to, hours }] : [];
   });
+  // Blocus et embargos en cours (6.5) : routes fermées et ports sous embargo, que la liste dit en mots.
+  const conflictRows = useRows<unknown>('conflicts', CONFLICT_COLUMNS, 'start_day');
+  const sideRows = useRows<unknown>('conflict_sides', 'conflict_id, city_id, side', 'conflict_id');
+  const conflicts = conflictRows.rows === null ? null : parseConflicts(conflictRows.rows);
+  const conflictSides = sideRows.rows === null ? null : parseConflictSides(sideRows.rows);
+  const { closed, embargoed } = mapEffects(conflicts ?? [], conflictSides ?? []);
+  const conflictsFailed = conflictRows.failed || sideRows.failed;
+  const closedRoutes = routes.filter(({ from, to }) => closed.has(routeKey(from, to)));
+  const embargoOf = (cityId: string) => embargoed.filter((port) => port.cityId === cityId);
   // Liste : par cité de départ puis d'arrivée, en colonnes sur un écran large (vingt-trois routes, #707).
   const sortedRoutes = [...routes].sort(
     (a, b) =>
@@ -159,6 +178,7 @@ export function MapScreen() {
             })}
             routes={routes.map((route) => ({
               ...route,
+              closed: closed.has(routeKey(route.from, route.to)),
               ours: atSea.some(
                 ({ voyage }) =>
                   [voyage.from_city_id, voyage.to_city_id].sort().join() ===
@@ -170,7 +190,15 @@ export function MapScreen() {
               const docked = (ships ?? []).filter((ship) => ship.docked_city_id === cityId).length;
               const home = cityId === house.cityId;
               const selected = cityId === chosen;
-              const city = { id: cityId, name: cityName(cityId), home, docked, selected };
+              const embargoedPort = embargoOf(cityId).length > 0;
+              const city = {
+                id: cityId,
+                name: cityName(cityId),
+                home,
+                docked,
+                selected,
+                embargoed: embargoedPort,
+              };
               return at ? [{ ...city, at, goods: goodsOf(cityId) }] : [];
             })}
             ships={atSea.flatMap(({ ship, voyage }) => {
@@ -220,10 +248,38 @@ export function MapScreen() {
                 to: cityName(to),
                 duration: hours(duration),
               })}
+              {closed.has(routeKey(from, to)) && ` ${t('map.closedMark')}`}
             </li>
           ))}
         </ul>
       </Card>
+
+      {(conflictsFailed || closedRoutes.length > 0 || embargoed.length > 0) && (
+        <Card className="flex flex-col gap-3">
+          <SectionTitle icon={<Ban />}>{t('map.conflicts.title')}</SectionTitle>
+          {conflictsFailed && (
+            <LoadProblem onRetry={() => Promise.all([conflictRows.reload(), sideRows.reload()])} />
+          )}
+          <ul className="grid gap-1.5">
+            {closedRoutes.map(({ from, to }) => (
+              <li key={`${from}-${to}`} className="flex items-center gap-2">
+                <Ban aria-hidden="true" className="size-4 shrink-0 text-danger" />
+                {t('map.conflicts.closed', { from: cityName(from), to: cityName(to) })}
+              </li>
+            ))}
+            {embargoed.map((port) => (
+              <li key={`${port.cityId}-${port.targets.join()}`} className="flex items-center gap-2">
+                <TriangleAlert aria-hidden="true" className="size-4 shrink-0 text-warning" />
+                {t('map.conflicts.embargo', {
+                  city: cityName(port.cityId),
+                  rate: percent.format(port.rateBps / BPS),
+                  houses: formatList(i18n.language, port.targets.map(cityName)),
+                })}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Card className="flex flex-col gap-3">
         <SectionTitle ref={fleetTitle} tabIndex={-1} icon={<Anchor />}>
