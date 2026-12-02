@@ -26,6 +26,7 @@ import { npcHouseSurplusStep } from './steps/npc-house-surplus';
 import { npcHouses } from './steps/npc-houses';
 import { npcPopulation } from './steps/npc-population';
 import { npcPublicIncome } from './steps/npc-public-income';
+import { loanDueNotices, votingOpenings } from './steps/notification-sources';
 import { olympicGames } from './steps/olympic-games';
 import { ostracismOpening } from './steps/ostracism-opening';
 import { ostracismTally } from './steps/ostracism-tally';
@@ -40,7 +41,8 @@ import { worldEventPlanning } from './steps/world-event-planning';
  * verrous de la Timè, l'ouverture des élections suivantes, le dépouillement des décrets (6.3), l'ouverture du vote
  * des ostracismes adoptés, les décrets de ligue adoptés (6.5, #737), sans monnaie ni stock, qui ne verrouillent que
  * leurs décrets et leurs ligues, le dépouillement puis l'ouverture des élections de l'hégémon (6.5, #739), qui
- * comptent les membres que ces décrets laissent, sans monnaie ni stock, la population des PNJ,
+ * comptent les membres que ces décrets laissent, sans monnaie ni stock, l'annonce des votes ouverts et des prêts qui
+ * échoient bientôt (#759), qui n'écrit que ses événements, la population des PNJ,
  * qui ne retient que ses propres lignes, la planification des événements du monde (7.3, #267), qui n'écrit que
  * les siens, sans autre verrou que celui de la clôture du monde, la planification des escales des marchands PNJ
  * (8.1, #744), de même, la jauge d'Hybris (7.2, #734), qui n'écrit que ses
@@ -102,6 +104,8 @@ export const CLOSE_STEPS: readonly CloseStep[] = [
   leagueDecrees,
   hegemonTally,
   hegemonOpening,
+  votingOpenings,
+  loanDueNotices,
   npcPopulation,
   worldEventPlanning,
   merchantPlanning,
