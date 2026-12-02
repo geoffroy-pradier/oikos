@@ -27,6 +27,7 @@ import { npcHouseSurplusStep } from './steps/npc-house-surplus';
 import { npcHouses } from './steps/npc-houses';
 import { npcPopulation } from './steps/npc-population';
 import { npcPublicIncome } from './steps/npc-public-income';
+import { loanDueNotices, votingOpenings } from './steps/notification-sources';
 import { olympicGames } from './steps/olympic-games';
 import { ostracismOpening } from './steps/ostracism-opening';
 import { ostracismTally } from './steps/ostracism-tally';
@@ -79,6 +80,8 @@ describe('étapes de la clôture quotidienne du moteur', () => {
       leagueDecrees,
       hegemonTally,
       hegemonOpening,
+      votingOpenings,
+      loanDueNotices,
       npcPopulation,
       worldEventPlanning,
       merchantPlanning,
@@ -137,6 +140,10 @@ describe('étapes de la clôture quotidienne du moteur', () => {
     // mandat suivant ouvert ; une cité sortie ce jour ne vote plus et n'est plus choisie.
     expect(CLOSE_STEPS.indexOf(hegemonTally)).toBe(CLOSE_STEPS.indexOf(leagueDecrees) + 1);
     expect(CLOSE_STEPS.indexOf(hegemonOpening)).toBe(CLOSE_STEPS.indexOf(hegemonTally) + 1);
+    // Les annonces des notifications (#759) juste après toutes les ouvertures de vote du jour, sans monnaie ni stock :
+    // un vote ouvert à cette clôture même est annoncé, et l'échéance des prêts avant leur prélèvement.
+    expect(CLOSE_STEPS.indexOf(votingOpenings)).toBe(CLOSE_STEPS.indexOf(hegemonOpening) + 1);
+    expect(CLOSE_STEPS.indexOf(loanDueNotices)).toBe(CLOSE_STEPS.indexOf(votingOpenings) + 1);
     expect(CLOSE_STEPS.indexOf(liturgyAssignment)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 4);
     expect(CLOSE_STEPS.indexOf(liturgyEvasion)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 3);
     expect(CLOSE_STEPS.indexOf(loanDefaultLocks)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 2);
