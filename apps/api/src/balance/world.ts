@@ -19,14 +19,8 @@ export type Slug = string;
  * ainsi à la durée d'un banc à une cité.
  */
 export const POPULATION_DIVISOR = 8;
-/**
- * Mise en route, non mesurée, puis jours mesurés. Depuis #1188, quatorze jours de mise en route et non dix : les 44 jours
- * du banc, du jour de jeu 20458 au 20501, franchissent la bascule d'Olympiade du jour 20500 (jour 42, dans la dernière
- * fenêtre de dix jours), sans décaler le premier jour, donc sans changer le calendrier des événements du monde. Il garde
- * ses sept événements, aux mêmes jours (3, 4, 8, 9, 15, 16 et 33 du banc) ; les trois des jours mesurés sont ceux
- * d'avant : caravane de Halos, tempête Elaia–Kallistè et sécheresse d'Ampélos.
- */
-export const WARMUP = 14;
+/** Mise en route, non mesurée, puis jours mesurés. */
+export const WARMUP = 10;
 export const MEASURED = 30;
 /** Jours d'une fenêtre de moyenne (début et fin de la période mesurée). */
 export const WINDOW = 10;

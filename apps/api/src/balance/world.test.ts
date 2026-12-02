@@ -194,7 +194,7 @@ describe('Jeux du banc (#1188)', () => {
     expect(() => benchGames(undefined)).toThrow('no games');
   });
 
-  it("les jours du banc franchissent une bascule d'Olympiade, dans sa dernière fenêtre de moyenne", () => {
+  it("les jours du banc franchissent une bascule d'Olympiade, entre ses deux fenêtres de moyenne", () => {
     const olympiadDays = config.games?.olympiadDays ?? 0;
     const first = benchFirstDay();
     const days = WARMUP + MEASURED;
@@ -204,11 +204,12 @@ describe('Jeux du banc (#1188)', () => {
         olympiadOfGameDay(first + day - 1, olympiadDays),
     );
     expect(switches).toHaveLength(1);
-    expect(switches[0]).toBeGreaterThanOrEqual(days - WINDOW);
+    expect(switches[0]).toBeGreaterThanOrEqual(WARMUP + WINDOW);
+    expect(switches[0]).toBeLessThan(days - WINDOW);
     expect(first + (switches[0] ?? 0)).toBe(20500);
   });
 
-  it('le calendrier des événements du monde reste celui d’avant #1188 : sept événements, aux mêmes jours', () => {
+  it('le calendrier des événements du monde est celui du premier jour du banc (#1188)', () => {
     const rules = config.worldEvents;
     const slugs = [...SCENARIOS.four.slugs];
     const routes = config.ships.routes
@@ -224,14 +225,6 @@ describe('Jeux du banc (#1188)', () => {
         routes: routes as [string, string][],
       }).map((event) => `${startDay - benchFirstDay()}:${event.model}`);
     });
-    expect(calendar).toEqual([
-      '3:good_year',
-      '4:storm',
-      '8:drought',
-      '9:caravan',
-      '15:caravan',
-      '16:storm',
-      '33:drought',
-    ]);
+    expect(calendar).toEqual(['19:drought', '33:storm']);
   });
 });

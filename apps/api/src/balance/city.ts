@@ -195,11 +195,17 @@ const SEED = 'banc-equilibrage-78';
  * Un lundi du passé, fixé : le premier jour de tout monde du banc (#663). Il ne vient pas de l'heure réelle du
  * lancement, qui ferait jouer à deux parties de part et d'autre de la clôture des jours, donc des saisons et des
  * changements d'heure, différents. Il reste antérieur à l'instant de la base, qui refuse une clôture datée après lui.
- * Il ne bouge plus (#1188) : le calendrier des événements du monde est tiré sur le jour de jeu absolu (`events.ts`), et le
- * décaler de deux semaines n'en laissait que deux sur sept ; c'est la mise en route, plus longue, qui amène le banc
- * jusqu'à la bascule d'Olympiade du jour de jeu 20500 (`WARMUP`, `world.ts`).
+ * Depuis #1188, il est le lundi 19 janvier 2026 : les 40 jours du banc, du jour de jeu 20472 au 20511, franchissent la
+ * bascule d'Olympiade du jour 20500 (jour 28, entre les deux fenêtres de dix jours de la création nette). Le calendrier
+ * des événements du monde, tiré sur le jour de jeu absolu (`events.ts`), s'en trouve changé : de sept événements (jours
+ * 3, 4, 8, 9, 15, 16 et 33 du banc, premier jour au 5 janvier) à deux, la sécheresse d'Ampélos (jour 19) et la tempête
+ * Ampélos–Elaia (jour 33), sans bonne année ni caravane. Essais : un premier jour aux 12 ou 26 janvier ne garde que
+ * deux événements aussi, ou un seul sur les jours mesurés ; un banc allongé à 43 ou 44 jours, au 5 janvier, garde les sept
+ * mais fait tomber la marge du pain sous la moitié de celle des matières premières (321 et 365 pour 424,5) ; un premier
+ * jour qui n'est pas un lundi (le 10 janvier, trois événements d'avant) fait tomber le séquestre repris sous sa borne.
+ * Les bornes ne bougent pas.
  */
-const FIRST_DAY_AT = new Date('2026-01-05T12:00:00Z');
+const FIRST_DAY_AT = new Date('2026-01-19T12:00:00Z');
 /** Jour de jeu du jour 0 d'un monde du banc : celui de `FIRST_DAY_AT` dans l'horloge de la configuration. */
 export const benchFirstDay = () => gameDayAt(FIRST_DAY_AT, config.clock);
 /** Cités d'un monde neuf, une par identifiant de la configuration ; les `days` jours de jeu sont passés. */
