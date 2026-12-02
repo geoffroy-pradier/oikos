@@ -45,15 +45,15 @@ describe('fournisseur factice (ADR 0015, #751)', () => {
       expect(provider.verifyNotice(body, signature, at(seconds))).toEqual({ ok: true, notice });
   });
 
-  it('vérifie aussi les avis de renouvellement d’un abonnement (#752), et aucune autre nature', () => {
-    for (const kind of ['renewal.succeeded', 'renewal.failed'] as const) {
+  it('vérifie aussi les avis de renouvellement (#752) et de remboursement (#754), et aucune autre nature', () => {
+    for (const kind of ['renewal.succeeded', 'renewal.failed', 'payment.refunded'] as const) {
       const renewal = { ...notice, kind };
       const { body, signature } = provider.signNotice(renewal, now);
       expect(provider.verifyNotice(body, signature, now)).toEqual({ ok: true, notice: renewal });
     }
-    const refund = JSON.stringify({ ...notice, kind: 'payment.refunded' });
-    const { signature } = provider.signNotice(JSON.parse(refund) as PaymentNotice, now);
-    expect(provider.verifyNotice(refund, signature, now)).toEqual({
+    const dispute = JSON.stringify({ ...notice, kind: 'payment.disputed' });
+    const { signature } = provider.signNotice(JSON.parse(dispute) as PaymentNotice, now);
+    expect(provider.verifyNotice(dispute, signature, now)).toEqual({
       ok: false,
       reason: 'malformed',
     });
