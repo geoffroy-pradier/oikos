@@ -1,5 +1,5 @@
 begin;
-select plan(32);
+select plan(37);
 
 -- Jeu d'essai : un monde à lui, sa cité, trois maisons (Alice possède trois biens, Bob et Chloé n'en ont
 -- pas), un bien encore à la cité. Achats posés par le propriétaire de la base, garde des biens levée.
@@ -133,6 +133,37 @@ select throws_ok($$select pg_temp.as_service(pg_temp.offer(3, 'a', 'lease', 30) 
   set constraints all immediate$$,
   '23001', 'a lease closes its offer as leased in its transaction', 'ni ne la ferme retirée au lieu de louée');
 set constraints all deferred;
+
+-- L'écriture entière de la vente (#1097) : son seul débit est l'acheteur, du prix. Chloé achète le bien 3 d'Alice pour
+-- 700 ; deux lignes de plus font payer 100 au vendeur (ou à Bob), ajoutées avant la fermeture de l'offre (`listing`),
+-- avant le changement de propriétaire (`owner`) ou après lui (`late`, contrôle à la validation).
+create function pg_temp.kickback(stage text, payer text default 'a') returns void language plpgsql as $$
+declare
+  sale uuid;
+  extra text;
+begin
+  perform pg_temp.as_service(pg_temp.offer(3, 'a', 'sale', 700));
+  sale := pg_temp.entry('property.sale', pg_temp.sale_meta(3), 'c', 'a', 700);
+  extra := format('insert into game.ledger_lines (entry_id, account_id, amount) select %L, a.id, case when a.house_id = %L then -100 else 100 end '
+    || 'from game.accounts a where a.house_id in (%L, %L)', sale, pg_temp.h(payer), pg_temp.h(payer), pg_temp.h('c'));
+  if stage = 'listing' then perform pg_temp.as_service(extra); end if;
+  perform pg_temp.sold(3, sale);
+  if stage = 'owner' then perform pg_temp.as_service(extra); end if;
+  execute pg_temp.owner(3, 'c');
+  if stage = 'late' then perform pg_temp.as_service(extra); end if;
+end $$;
+select throws_ok($$select pg_temp.kickback('listing')$$, '23001',
+  'a listing is sold only by a sale entry of the same transaction, at its price', 'une écriture qui débite aussi le vendeur ne vend pas l''offre');
+select throws_ok($$select pg_temp.kickback('owner')$$, '23001',
+  'a property passes between houses only by a sale entry of the same transaction', 'ni ne cède le bien');
+select throws_ok($$select pg_temp.kickback('late'); set constraints all immediate$$, '23001',
+  'a sale entry debits only its buyer, of the price', 'ni par une ligne ajoutée après la cession : refusée à la validation');
+set constraints all deferred;
+select throws_ok($$select pg_temp.kickback('late', 'b'); set constraints all immediate$$, '23001',
+  'a sale entry debits only its buyer, of the price', 'ni en débitant une autre maison que l''acheteur');
+set constraints all deferred;
+select lives_ok($$select pg_temp.kickback('none'); set constraints all immediate; set constraints all deferred$$,
+  'la vente sans ligne de plus tient à la validation');
 
 -- 3. Le loyer : une écriture par bail et par jour de jeu ; la fin du bail à la clôture de son jour.
 create function pg_temp.end_lease(property integer, day integer, reason text) returns text language sql as $$

@@ -1,5 +1,5 @@
 begin;
-select plan(51);
+select plan(56);
 
 -- Jeu d'essai : un monde à lui, sa cité, deux maisons dotées de 10 000 oboles, une version de configuration.
 -- Les biens et les écritures sont posés sous le rôle de service, comme par le moteur et l'API.
@@ -78,6 +78,11 @@ select lives_ok($$select pg_temp.as_service($s$insert into game.properties (worl
 select is((select count(*) from game.properties where world_id = '01900000-0000-7000-8000-0000000090f0'
            and owner_house_id is null and acquired_at is null and condition = 10000 and worn_day is null
            and upkeep_unpaid_since is null and created_at = now()), 3::bigint, 'neufs, à la cité, nés maintenant');
+-- Un bien naît neuf : ni usé, ni daté d'une usure, ni impayé, même posé par le propriétaire de la base.
+select throws_ok(format($$insert into game.properties (world_id, city_id, size_id, lot, %s) values
+  ('01900000-0000-7000-8000-0000000090f0', '01900000-0000-7000-8000-0000000090f1', 'townhouse', 9, %s)$$, col, val),
+  '23001', 'a property is built new', 'un bien ne naît pas ' || what)
+from (values ('condition', '9999', 'usé'), ('worn_day', '20000', 'daté d''une usure'), ('upkeep_unpaid_since', 'now()', 'impayé')) v (col, val, what);
 create temporary table lots on commit drop as
   select size_id || lot as name, id::text as id from game.properties where world_id = '01900000-0000-7000-8000-0000000090f0';
 create function pg_temp.lot(name text) returns text language sql as $$ select id from lots where lots.name = $1 $$;
@@ -115,6 +120,9 @@ select throws_ok(pg_temp.entry('property.buy', pg_temp.lot('townhouse1'), '00000
   format('update game.properties set owner_house_id = %L where id = %L', '00000000-0000-7000-8000-0000000090a1', pg_temp.lot('townhouse1')),
   $$now() - interval '1 second'$$),
   '23001', null, 'une écriture d''une autre transaction (datée d''avant) ne vaut pas');
+select throws_ok(pg_temp.entry('property.buy', pg_temp.lot('townhouse1'), '00000000-0000-7000-8000-0000000090b1', '00000000-0000-7000-8000-0000000090a1',
+  format('update game.properties set owner_house_id = %L where id = %L', '00000000-0000-7000-8000-0000000090a1', pg_temp.lot('townhouse1'))),
+  '23001', 'a property changes hands only by a purchase entry of the same transaction', 'une écriture qui crédite l''acheteur ne vaut pas');
 select lives_ok(pg_temp.entry('property.buy', pg_temp.lot('townhouse1'), '00000000-0000-7000-8000-0000000090a1', 'sink_property_purchase',
   format('update game.properties set owner_house_id = %L where id = %L', '00000000-0000-7000-8000-0000000090a1', pg_temp.lot('townhouse1'))),
   'achat : l''écriture de la transaction désigne le bien et débite l''acheteur');
@@ -159,6 +167,10 @@ select throws_ok(pg_temp.entry('property.buy', pg_temp.lot('townhouse2'), '00000
 select throws_ok(pg_temp.entry('property.renovate', pg_temp.lot('townhouse2'), '00000000-0000-7000-8000-0000000090a1', 'sink_property_works',
   format('update game.properties set condition = 10000 where id = %L', pg_temp.lot('townhouse2'))),
   '23001', null, 'un bien de la cité n''est rénové par personne');
+select throws_ok(pg_temp.entry('property.renovate', pg_temp.lot('townhouse1'), '00000000-0000-7000-8000-0000000090a1', 'sink_property_works',
+  format('update game.properties set condition = 10000 where id = %L', pg_temp.lot('townhouse1')), $$now() - interval '1 second'$$),
+  '23001', 'a property is restored only by a renovation entry of the same transaction',
+  'une rénovation d''une autre transaction (datée d''avant) ne vaut pas');
 select lives_ok(pg_temp.entry('property.renovate', pg_temp.lot('townhouse1'), '00000000-0000-7000-8000-0000000090a1', 'sink_property_works',
   format('update game.properties set condition = 10000 where id = %L', pg_temp.lot('townhouse1'))),
   'rénovation : l''écriture de la transaction désigne le bien et débite son propriétaire');

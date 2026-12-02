@@ -452,7 +452,7 @@ Ces mouvements transfèrent de la monnaie d'une maison à une autre sans en cré
   Événement `PropertySold`, avec le prix, le net et les deux parts de la taxe.
 - **Concurrence** : toutes ces commandes prennent le verrou de l'agora du monde, puis le bien (la revente, ensuite, les deux trésoreries par identifiant) ; deux locations ou deux achats du même bien se suivent, et le second trouve l'offre fermée.
   Une offre retirée pendant qu'on l'achète ou qu'on la loue n'est ni vendue ni louée : l'un ou l'autre passe, jamais les deux.
-  La base vérifie à la validation qu'une offre vendue a cédé le bien à l'acheteur et qu'un bail a fermé son offre louée (12).
+  La base vérifie à la validation qu'une offre vendue a cédé le bien à l'acheteur, que l'écriture de la vente ne débite que lui, du prix, et qu'un bail a fermé son offre louée (12).
 - **Lecture** : les offres ouvertes des cités de son monde sont publiques pour tout joueur connecté (#875) (`property_offers` : le bien, sa cité, sa taille, son numéro, son état, la nature de l'offre et son prix ou loyer, sa date), sans la maison qui offre ; offrir un bien rend son état public.
   Offrir un bien rend aussi public son entretien impayé, que l'acheteur reprend avec le bien et qui l'empêche de loger, même loué (#403).
   `property_offers_upkeep` donne les mêmes offres avec, pour chacune, l'impayé du bien et le jour de jeu de la clôture qui l'a constaté, sans l'instant exact ; l'écran Immobilier l'annonce sur l'offre.

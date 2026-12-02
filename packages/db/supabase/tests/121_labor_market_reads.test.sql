@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(18);
 
 -- Jeu d'essai : un monde, deux cités, Alice, Bob et Chloé. Configuration en vigueur : le champ emploie 4
 -- travailleurs, le moulin 2 ; une maison de ville loge 4 travailleurs dès l'état 3 000.
@@ -113,6 +113,34 @@ select is((select array_agg(column_name::text order by ordinal_position) from in
 select is((select array_agg(column_name::text order by ordinal_position) from information_schema.columns
            where table_schema = 'public' and table_name = 'my_workforce'),
   array['house_id', 'site_id', 'city_id', 'recipe_id', 'workers', 'housed', 'unhoused'], 'colonnes des travailleurs');
+
+-- Logements comptés (#1097) : un bail terminé ne loge plus son locataire mais de nouveau son propriétaire ; un bien
+-- ne loge que les sites de sa cité ; il loge tant que son état atteint le seuil de sa taille, seuil compris.
+create function pg_temp.workforce(sub text) returns text language plpgsql as $$
+declare
+  rows text;
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', sub, 'role', 'authenticated')::text, true);
+  select string_agg(right(site_id::text, 3) || ':' || workers || '/' || housed || '/' || unhoused, ' ' order by site_id)
+    into rows from public.my_workforce;
+  perform set_config('role', 'none', true);
+  return rows;
+end $$;
+update game.leases set end_requested_by = 'tenant' where property_id = '00000000-0000-7000-8000-000000121e02';
+update game.leases set ended_day = 30002, end_reason = 'requested' where property_id = '00000000-0000-7000-8000-000000121e02';
+select is(pg_temp.workforce('00000000-0000-4000-8000-0000000121ab'), 'b01:4/0/4', 'un bail terminé ne loge plus son locataire');
+select is(pg_temp.workforce('00000000-0000-4000-8000-0000000121aa'), 'a01:4/4/0 a02:2/2/0 a03:4/2/2',
+  'mais de nouveau son propriétaire, ses plus anciens sites d''abord');
+insert into game.properties (id, world_id, city_id, size_id, lot) values
+  ('00000000-0000-7000-8000-000000121e04', '01900000-0000-7000-8000-0000000121f0', '01900000-0000-7000-8000-0000000121f2', 'townhouse', 2);
+select pg_temp.buy('00000000-0000-7000-8000-000000121e04', '00000000-0000-7000-8000-0000000121a1');
+select is(pg_temp.workforce('00000000-0000-4000-8000-0000000121aa'), 'a01:4/4/0 a02:2/2/0 a03:4/2/2',
+  'un bien d''Elaia ne loge pas les sites de Kallistè');
+update game.properties set condition = 3000, worn_day = 1 where id = '00000000-0000-7000-8000-000000121e01';
+select is(pg_temp.workforce('00000000-0000-4000-8000-0000000121aa'), 'a01:4/4/0 a02:2/2/0 a03:4/2/2', 'au seuil, le bien loge encore');
+update game.properties set condition = 2999, worn_day = 2 where id = '00000000-0000-7000-8000-000000121e01';
+select is(pg_temp.workforce('00000000-0000-4000-8000-0000000121aa'), 'a01:4/4/0 a02:2/0/2 a03:4/0/4', 'sous le seuil, il ne loge plus');
 
 select * from finish();
 rollback;
