@@ -1,16 +1,17 @@
 # État du projet
 
 Point d'étape au 2 décembre 2026 (heure de Paris).
-Les phases 1 et 2 sont terminées, la refonte graphique aussi ; la phase 3 est en cours.
-La phase 3 compte 131 tickets (#703 à #769 et leurs suivis), dont environ 91 fermés.
-Les tickets `needs-human` sont au nombre de cinq :
+Les phases 1, 2 et 3 sont terminées par le code, la refonte graphique aussi ; la phase 4 s'ouvre.
+La phase 3 compte plus de 130 tickets (#703 à #769 et leurs suivis) ; il en reste 39 ouverts au 2 décembre, dont #766, qui se ferme avec ses demandes de fusion, et les trois `needs-human` de la phase.
+Les tickets `needs-human` ouverts sont au nombre de sept :
 - #33 demande un serveur de préproduction, un nom de domaine et des secrets, et reste reporté ;
 - #269 demande un fournisseur d'IA réel (clé d'API) ;
 - #767 demande un fournisseur de paiement réel (compte et clés) ;
 - #768 demande la relecture par un juriste des conditions d'utilisation et de vente avant la bêta ouverte ;
-- #769 demande les clés de production des notifications push, avec le serveur.
+- #769 demande les clés de production des notifications push, avec le serveur ;
+- #1420 demande de confirmer qu'une seule personne peut accueillir l'appel d'une exclusion validée, et #1401 de publier la version de configuration qui porte le plafond de loyer.
 Plusieurs fusions sensibles ont été faites sans le modèle le plus fort : elles portent le label `a-relire-fable`.
-Fable les relit plus tard ; les suites de ces relectures sont les tickets « Suites de la relecture Fable » encore ouverts (#1096 à #1113 et #1151, #1152).
+Fable les relit plus tard ; les suites de ces relectures sont les tickets « Suites de la relecture Fable » encore ouverts (#1111, #1113, #1151 et #1152).
 Ce fichier décrit ce qui tourne réellement sur `main` ; les spécifications (`docs/specs/`) décrivent la cible.
 
 ## Où en est la feuille de route
@@ -26,7 +27,8 @@ Ce fichier décrit ce qui tourne réellement sur `main` ; les spécifications (`
   Le propriétaire a reporté tout serveur : la phase s'est développée et testée en local, et seul #269 (fournisseur d'IA réel) est `needs-human`, avec #33.
 - **Refonte graphique** : terminée le 20 novembre 2026, avant la phase 3 (ADR 0011, décidée le 19 novembre 2026).
   Tickets #687 à #700, dans `docs/tickets/refonte.md` ; la nouvelle interface est décrite plus bas (« Interface »).
-- **Phase 3 (bêta ouverte)** : en cours ; tickets dans `docs/tickets/phase-3.md` (#703 à #769, dont #767, #768 et #769 `needs-human`).
+- **Phase 3 (bêta ouverte)** : terminée par le code le 2 décembre 2026 ; tickets dans `docs/tickets/phase-3.md` (#703 à #769, dont #767, #768 et #769 `needs-human`).
+  Son critère de sortie est vérifié dans `docs/specs/17-feuille-de-route.md` : les six points sont couverts par des tests ; il reste à l'éprouver avec des joueurs réels, une fois un serveur en place.
   Livré sur `main` :
   - Honneur et maisons : Timè (#704), fiche publique d'une maison (#705), marque de déshonneur (#1005), fortune et inégalité (#718).
   - Contenu : douze cités (#706, #707), soixante biens (#708 à #711), paniers des PNJ (#713), maisons PNJ de secours (#715 à #717).
@@ -42,19 +44,15 @@ Ce fichier décrit ce qui tourne réellement sur `main` ; les spécifications (`
   - Notifications : abonnements et préférences (#758), envoi par le moteur (#759).
   - Olympe : lancement des simulations par l'API (#761).
   - Calibrage : liturgies (#721), prêts, banques et risques en mer (#764), Timè, Hybris, marchands, Jeux et politique (#765).
-  En cours aujourd'hui :
-  - #754 : remboursements de la Boutique, en fusion.
-  - #762 : module Simulateur d'Olympe, en fusion.
-  - #760 : réglages des notifications, service worker et non lus.
-  - #1244 : suites du calibrage (couverture après perte, défaut sans Timè, durée du banc).
-  - #1369 : Supabase CLI 3.5.0, prévu ce soir.
-  Reste avant le critère de sortie (`docs/tickets/phase-3.md`) :
-  - #755 : écran Boutique.
-  - #766 : parcours de la bêta (test `beta-journey`) et vérification du critère dans `docs/specs/17-feuille-de-route.md`.
-  Reste ouvert hors de ces tickets :
-  - les suites de relecture Fable (#1096 à #1113, #1151, #1152) ;
-  - des suites de livraison : écrans d'offre et de départ du prêt maritime (#1147), prêt garanti par un logement (#1173), réglage de la naissance déclarée (#1227, #1319), notifications (#1295, #1325), Jeux (#1187, #1270), conflits (#1230, #1327), marchands (#1233), Boutique (#1317) ;
-  - d'autres suites : débit de Supabase Auth (#1135), essais du moteur (#1130), banc d'équilibrage (#1150, #1310).
+  Derniers tickets : remboursements (#754), module Simulateur d'Olympe (#762), notifications (#760), écran Boutique (#755) et parcours de la bêta (#766, `beta-journey`, demandes de fusion #1471 et suites, avec le test du tableau de bord d'Olympe).
+  Tickets de suivi encore ouverts (liste du 2 décembre 2026, label `phase-3`) :
+  - relectures Fable et suites : #1111, #1113, #1151, #1152, #1130, #1135 ;
+  - parcours et écrans : #1470 (finitions de #766), #1468 (écran Sites), #1227 (naissance déclarée, Réglages), #1319 (`account.declareBirth`), #1173 et #1147 (prêts), #1327 et #1230 (conflits), #1233 (marchands), #1187 et #1270 (Jeux) ;
+  - argent et sécurité : #1317 (droit déjà possédé), #1384 (garde des robinets), #1402 (protection des déposants), #1437 (Timè d'une liturgie), #1444 (Némésis), #1414 (quorum), #1455 et #1456 (Olympe), #1467 (version de configuration d'un prix), #1295 (notifications), #1419 et #1421 (modération) ;
+  - banc et tests : #1150, #1429, #1430, #1465, #1472 ;
+  - `needs-human` : #767, #768, #769, #1420, #1401.
+- **Phase 4 (lancement 1.0)** : s'ouvre ; tickets #1473 à #1498 dans `docs/tickets/phase-4.md`, dont #1494 à #1497 `needs-human`.
+  Elle couvre l'accueil des nouveaux joueurs, les finitions, les tests de charge, le support, les versions pour les magasins d'applications et la communication ; ce qui demande un serveur, un domaine, un secret ou un compte tiers est `needs-human`.
 
 ## Ce qui est jouable aujourd'hui
 
