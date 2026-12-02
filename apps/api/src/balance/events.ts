@@ -15,7 +15,7 @@ import type { City } from './city';
  * des jours passés, et la clôture ne planifie pas un jour dont le début est déjà atteint selon l'heure de la base :
  * il planifie donc lui-même, après chaque clôture, ce qu'elle aurait planifié, avec le tirage du jeu
  * (`planWorldEvents`, graine du monde et du jour par `eventDaySeed`), garde de la table coupée le temps de
- * l'écriture. Leurs effets sont ceux du jeu : la caravane est lue par le tick de demande au jour de jeu ; la
+ * l'écriture, dans sa transaction. Leurs effets sont ceux du jeu : la caravane est lue par le tick de demande au jour de jeu ; la
  * sécheresse et la bonne année touchent la récolte (`yieldOf`, `cycleYield` comme `site.collect`) ; la tempête allonge
  * le départ d'un voyage (`stormyDuration`, `stormDurationSeconds` comme `voyage.depart`), que le banc date de l'heure
  * de jeu. Les oracles ne sont pas écrits : rien du banc ne les lit.
@@ -50,40 +50,37 @@ export async function planEvents(world: City, cities: readonly City[], day: numb
       .filter((pair) => pair.every((slug) => idOf.has(slug))),
   });
   if (planned.length === 0) return [];
-  // Garde coupée le temps de l'écriture, hors transaction : la clé de la clôture jouée, différée, est vérifiée à la
-  // validation de chaque insertion, et la table ne se modifie pas avec un contrôle différé en attente.
-  // La coupure vaut pour toute la table : deux parties jouées en même temps sur une base (simulateur, #904) se
-  // sérialisent par un verrou consultatif, pris sur une seule connexion, sans quoi l'une rétablit la garde pendant
-  // que l'autre écrit encore.
-  await world.owner.connection().execute(async (conn) => {
-    await sql`select pg_advisory_lock(hashtext('balance.world_events_guard'))`.execute(conn);
-    try {
-      await sql`alter table game.world_events disable trigger world_events_guard`.execute(conn);
-      try {
-        for (const event of planned)
-          await conn
-            .insertInto('game.world_events')
-            .values({
-              world_id: world.worldId,
-              model: event.model,
-              city_id: id(event.cityId),
-              other_city_id: event.otherCityId === null ? null : id(event.otherCityId),
-              good_id: event.goodId,
-              planned_day: gameDay,
-              start_day: event.startDay,
-              end_day: event.endDay,
-              starts_at: dailyCloseAt(event.startDay, clock),
-              ends_at: dailyCloseAt(event.endDay, clock),
-              magnitude_bps: event.magnitudeBps,
-              seed: daySeed,
-            })
-            .execute();
-      } finally {
-        await sql`alter table game.world_events enable trigger world_events_guard`.execute(conn);
-      }
-    } finally {
-      await sql`select pg_advisory_unlock(hashtext('balance.world_events_guard'))`.execute(conn);
-    }
+  // Garde coupée le temps de l'écriture, dans une seule transaction (#1104) : le DDL de Postgres est transactionnel, si
+  // bien qu'aucune autre session ne voit la table sans sa garde, et qu'un arrêt brutal, qui annule la transaction, la
+  // laisse en place. Le verrou que prend `alter table … trigger` jusqu'à la validation (`share row exclusive`) fait
+  // attendre toute autre écriture de la table et tout autre `alter table` (deux parties jouées en même temps sur une
+  // base, simulateur, #904) ; les lectures passent, et voient la table avec sa garde. La clé de la
+  // clôture jouée, différée, est vérifiée avant de rétablir la garde : la table ne se modifie pas avec un contrôle en
+  // attente. Ce banc ne se joue que sur une base de simulation ou de développement (ADR 0016), jamais sur celle du jeu.
+  await world.owner.transaction().execute(async (trx) => {
+    await sql`alter table game.world_events disable trigger world_events_guard`.execute(trx);
+    for (const event of planned)
+      await trx
+        .insertInto('game.world_events')
+        .values({
+          world_id: world.worldId,
+          model: event.model,
+          city_id: id(event.cityId),
+          other_city_id: event.otherCityId === null ? null : id(event.otherCityId),
+          good_id: event.goodId,
+          planned_day: gameDay,
+          start_day: event.startDay,
+          end_day: event.endDay,
+          starts_at: dailyCloseAt(event.startDay, clock),
+          ends_at: dailyCloseAt(event.endDay, clock),
+          magnitude_bps: event.magnitudeBps,
+          seed: daySeed,
+        })
+        .execute();
+    // Banc, pas code du jeu : seule la clé de la clôture jouée, déjà enregistrée, est contrôlée aussitôt.
+    // eslint-disable-next-line no-restricted-syntax
+    await sql`set constraints game.world_events_played_close immediate`.execute(trx);
+    await sql`alter table game.world_events enable trigger world_events_guard`.execute(trx);
   });
   return planned;
 }

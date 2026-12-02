@@ -98,7 +98,7 @@ La maison se gère sur sept systèmes qui partagent les mêmes stocks, la même 
   Motif `archon_term` (#704) : la clôture qui atteint la fin d'un mandat d'archonte (6.2), celle qui dépouille l'élection du suivant, crédite la maison qui l'a tenu du gain `honor.changes.archon_term`, une fois même rejouée.
   Un mandat est crédité par la première clôture dont l'instant atteint sa fin : un mandat fini avant la clôture précédente du monde ne l'est jamais après coup, même quand une version plus récente rend ce gain non nul.
   Une charge restée vacante ne crédite personne.
-  Décision (ambiguïté) : les « sanctions » qui la font baisser sont celles du jeu (défaut de paiement, dérobade à une liturgie, Némésis), jamais celles de la modération (6.6).
+  Décision (ambiguïté) : les « sanctions » qui la font baisser sont celles du jeu (défaut de paiement, dérobade à une liturgie), jamais celles de la modération (6.6) ; une sanction de Némésis (7.2) ne change pas la Timè (#1104).
   Motifs `liturgy_performed` et `liturgy_evaded` (#720, 6.4) : une liturgie accomplie rapporte `liturgies.honorGain`, grandi par le faste ; une liturgie prélevée d'office coûte `liturgies.evasionHonorLoss` ; l'un ou l'autre une fois par liturgie, rognés aux bornes.
   Le crédit du Trésor du temple la lit (5.4, #724) : son plafond est celui du palier de Timè de la maison.
   Motif `loan_defaulted` (#725, 5.4) : un prêt qui passe en défaut à son échéance coûte `templeTreasury.defaultHonorLoss`, une fois par prêt, rognée aux bornes ; la marque de déshonneur se lit avec la Timè (`house_honor`).

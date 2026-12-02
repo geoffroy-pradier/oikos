@@ -139,8 +139,12 @@ describe('chronique des cités après la clôture (#271)', () => {
       .insertInto('game.chronicle_articles')
       .values({ ...text, world_id: worldId, city_id: ids.elaia, game_day: DAY })
       .execute();
+    // Kallistè a élu les Alcméonides : une réécriture conforme les cite dans chaque langue (#1104).
     const ok = {
-      text: JSON.stringify({ fr: 'Calme.', en: 'Calm.' }),
+      text: JSON.stringify({
+        fr: 'Calme ; les Alcméonides élus.',
+        en: 'Calm; the Alcméonides elected.',
+      }),
       inputTokens: 1,
       outputTokens: 1,
     };
@@ -149,7 +153,7 @@ describe('chronique des cités après la clôture (#271)', () => {
     expect(engine.provider.requests).toHaveLength(1);
     expect((await articles(worldId)).map((row) => [row.slug, row.text_fr])).toEqual([
       ['elaia', 'Déjà.'],
-      ['kalliste', 'Calme.'],
+      ['kalliste', 'Calme ; les Alcméonides élus.'],
     ]);
   });
 });
