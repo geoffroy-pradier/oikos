@@ -96,6 +96,25 @@ describe('avis de remboursement (#754)', () => {
     expect(await gameValues()).toBe(before);
   });
 
+  it('un abonnement résilié puis remboursé perd sa résiliation ; la ligne reste pour le rejeu des migrations', async () => {
+    // Laissée en base : le job « Replay migrations on data » de `ci` rejoue 20261201002400 sur elle.
+    const { user } = await newHouse(cityId, 'Aiakides');
+    const orderId = await buy(user, 'patron_month', 499);
+    expect((await send(user, 'shop.cancelSubscription', {})).status).toBe(200);
+    expect(await refund(orderId, 499)).toBe('applied');
+    const order = await owner
+      .selectFrom('game.shop_orders')
+      .select(['status', 'cancelled_at', 'refunded_at'])
+      .where('id', '=', orderId)
+      .executeTakeFirstOrThrow();
+    expect([order.status, order.cancelled_at, order.refunded_at !== null]).toEqual([
+      'refunded',
+      null,
+      true,
+    ]);
+    expect(await rightsOf(user, 'patron')).toEqual({ current: '0', revoked: '1' });
+  });
+
   it('doublé en même temps, par le même avis ou par deux avis, il ne s’applique qu’une fois', async () => {
     const { user } = await newHouse(cityId, 'Philaides');
     const [first, second] = [
