@@ -11,6 +11,9 @@ export const SIMULATOR_ROLES = CONFIG_EDITOR_ROLES;
 /** Jours mesurés d'une simulation demandée par Olympe : au moins 2, comme la commande locale, au plus 30 (15.2). */
 export const SIMULATION_MIN_DAYS = 2;
 export const SIMULATION_MAX_DAYS = 30;
+/** Longueur de la graine, en caractères (la base la tient aussi). */
+export const SIMULATION_MIN_SEED = 16;
+export const SIMULATION_MAX_SEED = 128;
 
 export const adminRequestSimulationInputSchema = z.strictObject({
   /** Une version enregistrée, ou une configuration complète ; le schéma de `packages/config` la juge ensuite. */
@@ -20,7 +23,7 @@ export const adminRequestSimulationInputSchema = z.strictObject({
   ]),
   days: z.int().min(SIMULATION_MIN_DAYS).max(SIMULATION_MAX_DAYS).default(SIMULATION_MAX_DAYS),
   /** Graine des deux mondes ; absente, celle du banc. La base en tient la longueur, de 16 à 128 caractères. */
-  seed: z.string().min(16).max(128).optional(),
+  seed: z.string().min(SIMULATION_MIN_SEED).max(SIMULATION_MAX_SEED).optional(),
 });
 export type AdminRequestSimulationInput = z.input<typeof adminRequestSimulationInputSchema>;
 export const adminRequestSimulationOutputSchema = z.object({

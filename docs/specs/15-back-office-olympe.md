@@ -144,18 +144,18 @@ Déclenchement manuel, création d'événements et propositions du maître du je
    Le moteur ne transmet au simulateur qu'une liste fermée de variables d'environnement, où `DATABASE_URL` est la base de simulation, et l'arrête avec lui.
    Le moteur lit le simulateur dans les sources de l'API : il ne tourne que là où elles sont, pas dans l'image empaquetée du serveur (ADR 0016).
    Le module Simulateur d'Olympe (#762) est ouvert au super-administrateur et au concepteur de jeu, comme la commande : les lectures des simulations tirent leurs rôles de la liste des modules, et l'observateur ne le voit pas.
-Un bouton « Lancer une simulation » ouvre une feuille : la version candidate (celle en vigueur d'abord), les jours mesurés (de 2 à 30, 30 par défaut) et une graine facultative (de 16 à 128 caractères).
-L'écran juge les bornes des jours et de la graine avant d'envoyer, puis dit chaque refus de l'API sans fermer la feuille : `CANDIDATE_INVALID` nomme les champs fautifs, `SIMULATION_BUSY` dit qu'une seule simulation tourne à la fois.
-Une même demande renvoyée après une panne garde sa clé d'idempotence, et ne part donc qu'une fois.
-La liste montre les 50 dernières demandes avec leur version, leur état (en attente, en cours, terminée, en échec), leurs jours, leur graine et leurs dates, et se filtre par version.
-Elle est relue toutes les cinq secondes tant qu'une simulation attend ou tourne.
-Sous chaque version de configuration des Paramètres, un lien « Simulations de la version N » ouvre le Simulateur filtré sur cette version ; il n'est offert qu'aux rôles du Simulateur.
-Une simulation terminée s'ouvre en rapport : un graphique par groupe d'indicateurs (inflation, masse monétaire, robinets et puits, couverture des besoins vitaux, population, marges par filière, Gini) met la référence et la candidate côte à côte sur une échelle commune qui tient le zéro.
-Chaque graphique est doublé d'un tableau triable : référence, candidate, écart et écart en pourcentage, « n/d » quand un côté n'a pas de valeur.
-Pour rester lisible, un graphique ne dessine que le monde quand son groupe en a un ; le tableau garde toutes les lignes.
-Les champs de la candidate que le banc ne simule pas sont listés en tête du rapport.
-L'écran juge le rapport avec le schéma des contrats avant de le dessiner : un rapport illisible est dit, jamais dessiné de travers.
-La copie du monde réel attend le serveur, et le temps de progression n'est pas encore mesuré.
+   Un bouton « Lancer une simulation » ouvre une feuille : la version candidate (celle en vigueur d'abord), les jours mesurés (de 2 à 30, 30 par défaut) et une graine facultative (de 16 à 128 caractères).
+   L'écran juge les bornes des jours et de la graine avant d'envoyer, puis dit chaque refus de l'API sans fermer la feuille : `CANDIDATE_INVALID` nomme les champs fautifs, `SIMULATION_BUSY` dit qu'une seule simulation tourne à la fois.
+   Une même demande renvoyée après une panne garde sa clé d'idempotence, et ne part donc qu'une fois.
+   La liste montre les 50 dernières demandes avec leur version, leur état (en attente, en cours, terminée, en échec), leurs jours, leur graine et leurs dates, et se filtre par version.
+   Elle est relue toutes les cinq secondes tant qu'une simulation attend ou tourne.
+   Sous chaque version de configuration des Paramètres, un lien « Simulations de la version N » ouvre le Simulateur filtré sur cette version ; il n'est offert qu'aux rôles du Simulateur.
+   Une simulation terminée s'ouvre en rapport : un graphique par groupe d'indicateurs (inflation, masse monétaire, robinets et puits, couverture des besoins vitaux, population, marges par filière, Gini) met la référence et la candidate côte à côte sur une échelle commune qui tient le zéro.
+   Chaque graphique est doublé d'un tableau triable : référence, candidate, écart et écart en pourcentage, « n/d » quand un côté n'a pas de valeur.
+   Pour rester lisible, un graphique ne dessine que le monde quand son groupe en a un ; le tableau garde toutes les lignes.
+   Les champs de la candidate que le banc ne simule pas sont listés en tête du rapport.
+   L'écran juge le rapport avec le schéma des contrats avant de le dessiner : un rapport illisible est dit, jamais dessiné de travers.
+   La copie du monde réel attend le serveur, et le temps de progression n'est pas encore mesuré.
 3. **Revue** : une seconde personne approuve le différentiel.
 4. **Programmation** : activation à la prochaine clôture quotidienne, annoncée aux joueurs dans la chronique.
 5. **Suivi** : alerte automatique si un indicateur sort de sa plage dans les 72 heures ; retour arrière en un clic.

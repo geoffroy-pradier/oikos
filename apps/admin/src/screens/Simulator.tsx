@@ -1,7 +1,9 @@
 import {
   ADMIN_REQUEST_SIMULATION_ERROR_CODES,
   SIMULATION_MAX_DAYS,
+  SIMULATION_MAX_SEED,
   SIMULATION_MIN_DAYS,
+  SIMULATION_MIN_SEED,
   type AdminSimulation,
 } from '@oikos/contracts';
 import {
@@ -37,8 +39,6 @@ const TONES = {
   done: 'success',
   failed: 'danger',
 } as const satisfies Record<AdminSimulation['state'], BadgeProps['tone']>;
-const MIN_SEED = 16;
-const MAX_SEED = 128;
 
 /**
  * Module Simulateur (15.1, 15.2 ; #762) : lance une simulation d'une version enregistrée de la configuration, en feuille,
@@ -115,7 +115,7 @@ export function Simulator({
     const text = seed.trim();
     const problems = {
       days: !Number.isInteger(count) || count < SIMULATION_MIN_DAYS || count > SIMULATION_MAX_DAYS,
-      seed: text !== '' && (text.length < MIN_SEED || text.length > MAX_SEED),
+      seed: text !== '' && (text.length < SIMULATION_MIN_SEED || text.length > SIMULATION_MAX_SEED),
     };
     setInvalid(problems);
     if (problems.days) return document.getElementById('simulator-days')?.focus();
@@ -347,10 +347,10 @@ export function Simulator({
           <Field
             id="simulator-seed"
             label={t('simulator.seedLabel')}
-            hint={t('simulator.seedHint', { min: MIN_SEED, max: MAX_SEED })}
+            hint={t('simulator.seedHint', { min: SIMULATION_MIN_SEED, max: SIMULATION_MAX_SEED })}
             error={
               invalid.seed
-                ? t('simulator.seedInvalid', { min: MIN_SEED, max: MAX_SEED })
+                ? t('simulator.seedInvalid', { min: SIMULATION_MIN_SEED, max: SIMULATION_MAX_SEED })
                 : undefined
             }
             className="font-mono"
