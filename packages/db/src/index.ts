@@ -1636,7 +1636,11 @@ export interface GameDatabase {
     candidate: ColumnType<unknown, string, never>;
     days: ColumnType<number, number, never>;
     seed: ColumnType<string, string, never>;
-    state: ColumnType<'queued' | 'running' | 'done' | 'failed', never, 'running' | 'done' | 'failed'>;
+    state: ColumnType<
+      'queued' | 'running' | 'done' | 'failed',
+      never,
+      'running' | 'done' | 'failed'
+    >;
     report: ColumnType<unknown, never, string>;
     error: ColumnType<string | null, never, string>;
     created_at: ColumnType<Date, never, never>;
