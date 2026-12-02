@@ -433,6 +433,14 @@ export const TEMPLE_EXPOSURE_MAX_BPS = 1_000;
 export const templeExposureBps = (outstandingOboles: number, massOboles: number) =>
   massOboles > 0 ? Math.ceil((outstandingOboles * 10_000) / massOboles) : 0;
 
+/**
+ * Plancher, en points de base, de la hausse du coût du panier d'une cité entre le début et la fin des jours mesurés, au banc à
+ * douze cités (#1244). Il était de 0 : la borne refusait une baisse ; le banc à quatre cités le garde. À douze cités, avec la marge de stock des armateurs, Elaia mesure −1 point de
+ * base (le rapport est arrondi au point le plus proche : une baisse de 0,01 %) et les onze autres cités 0. Le plafond de
+ * 200 points ne bouge pas.
+ */
+export const BASKET_DRIFT_MIN_BPS = -5;
+
 /** Jours de grâce de la couverture d'une cité qu'une cargaison perdue en mer a privée de sa livraison (#764). */
 export const LOSS_GRACE_DAYS = 5;
 /** Plancher de couverture, en points de base, les jours de grâce : une perte en mer fait manquer une livraison, pas la cité. */

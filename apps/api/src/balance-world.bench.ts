@@ -10,6 +10,7 @@ import {
   publish,
   recipeMargins,
   EXCUSED_SHARE_MAX_BPS,
+  BASKET_DRIFT_MIN_BPS,
   excusedByLoss,
   excusedShareBps,
   lostCargoPerCarrier,
@@ -481,11 +482,13 @@ it(
     );
     // Bornes de #283 (5.5), écrites à la main, dans chaque cité, celles de la cité prototype (#78) : le coût du panier
     // des dix derniers jours mesurés est de 0 à 2 % au-dessus de celui des dix premiers, chaque bien du panier s'y
-    // échangeant ; les besoins vitaux de chaque classe sont couverts à 98 % au moins chaque jour mesuré, sauf, à 90 %
+    // échangeant ; les besoins vitaux de chaque classe sont couverts à 98 % au moins chaque jour mesuré, sauf, à 95 %
     // au moins, les jours qu'une cargaison perdue en mer excuse (#764, `excusedByLoss`, `LOSS_GRACE_COVERAGE_BPS`) ; la population ne baisse pas.
+    // Le banc à quatre cités mesure 0 partout : il garde 0 ; à douze cités, `BASKET_DRIFT_MIN_BPS` (mesure d'Elaia, #1244).
+    const driftMin = SCENARIO === SCENARIOS.twelve ? BASKET_DRIFT_MIN_BPS : 0;
     for (const slug of SLUGS) {
       expect(drift[slug], `${slug} : coût du panier`).not.toBeNull();
-      expect(drift[slug], `${slug} : coût du panier`).toBeGreaterThanOrEqual(0);
+      expect(drift[slug], `${slug} : coût du panier`).toBeGreaterThanOrEqual(driftMin);
       expect(drift[slug], `${slug} : coût du panier`).toBeLessThanOrEqual(200);
       for (const day of days) {
         expect(

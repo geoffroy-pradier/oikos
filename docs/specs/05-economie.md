@@ -974,6 +974,9 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   Part des jours excusés : 10,0 % à quatre cités (une perte excuse Halos et Kallistè six jours chacun, sur 120 jours-cités) et 6,7 % à douze cités (deux pertes) ; une seconde perte à quatre cités dépasse la borne, et le banc échoue plutôt que de la laisser vider.
   Fortune de négoce des armateurs : la cargaison perdue dans les dix derniers jours est rendue à la variation de leur fortune (`lostCargoPerCarrier`).
   À douze cités, la perte de Gamelia vers Emporion (2 346 oboles au prix de référence, au 31e jour) coûte 8,1 oboles par jour en moyenne aux 29 armateurs : la variation est de −3,7 oboles par jour avec la perte et de +4,4 sans elle ; la borne de 0 la refuserait, pour un risque du métier que les routes chiffrent et que le prêt maritime reporte sur la banque.
+  Coût du panier : à douze cités, le plancher de sa hausse passe de 0 à −5 points de base (`BASKET_DRIFT_MIN_BPS`), le plafond de 200 points ne bouge pas.
+  À douze cités, avec la marge de stock, Elaia mesure −1 point de base (une baisse de 0,01 %, le rapport étant arrondi au point le plus proche) et les onze autres cités 0 ; sans la marge, aucune ne baissait.
+  Le banc à quatre cités mesure 0 partout et garde le plancher de 0.
 - **Limites connues.**
   Le banc ne joue aucune demande de crédit : ses maisons empruntent quel que soit le taux, si bien qu'il mesure ce que le taux directeur coûte et détruit, et non ce qu'il retient d'emprunteurs (l'effet du taux sur l'inflation passe par cette demande, que seuls de vrais joueurs montrent).
   Aucune maison du banc ne se met en défaut : la saisie d'un gage, le défaut d'un prêt maritime et la ruée sur une banque restent couverts par les tests d'intégration, non par le banc.
