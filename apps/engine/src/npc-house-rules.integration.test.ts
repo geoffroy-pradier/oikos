@@ -13,6 +13,7 @@ import {
   tearDown,
 } from './steps/npc-houses.integration-fixtures';
 import { runAllStewards } from './stewards';
+import { onlyWorlds } from './worlds.integration-fixtures';
 
 // Règles des maisons PNJ de secours menées par le moteur (#716), contre Supabase local. Chaque test a son monde, fondé
 // par la clôture : un champ de blé (40 blés par cycle de 240 minutes) et un moulin (10 blés pour 8 farines, 60 minutes).
@@ -288,12 +289,15 @@ describe('règles des maisons PNJ de secours (#716)', () => {
       owner,
     );
     const byId = async (id: string) => ({ id, config: configWith(secours()) });
-    const results = await runAllStewards(db, { config: { byId } as never });
-    expect(results.find((result) => result.worldId === worldId)).toEqual({
-      worldId,
-      run: { acted: 0, refused: 0, failed: 0 },
-      npc: { acted: 2, refused: 0, failed: 0 },
-    });
+    // Ce monde seul, pas ceux que d'autres essais ont laissés dans la base (#878, #1130) : le passage n'a vu que lui.
+    const results = await runAllStewards(onlyWorlds(db, [worldId]), { config: { byId } as never });
+    expect(results).toEqual([
+      {
+        worldId,
+        run: { acted: 0, refused: 0, failed: 0 },
+        npc: { acted: 2, refused: 0, failed: 0 },
+      },
+    ]);
   });
 
   it('une version nouvelle annule les ordres que les règles ne justifient plus et rend leur séquestre (#717)', async () => {

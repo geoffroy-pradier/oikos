@@ -14,8 +14,8 @@ import {
  * La base vue à travers `db`, où `game.worlds` ne contient que les mondes donnés : toute lecture de la table
  * des mondes est restreinte à eux, le reste de la base est inchangé (mêmes connexions, mêmes transactions).
  *
- * Pour les essais des passages « tous les mondes » (`advanceAllWorlds`, `closeAllWorlds`) sur une base
- * partagée (#878) : sans elle, un passage parcourt aussi les mondes laissés par les fichiers d'essai
+ * Pour les essais des passages « tous les mondes » (`advanceAllWorlds`, `closeAllWorlds`, `runAllStewards`) sur une
+ * base partagée (#878, #1130) : sans elle, un passage parcourt aussi les mondes laissés par les fichiers d'essai
  * précédents ou voisins, et rattrape leurs ticks. Sa durée dépend alors de ce que la base contient, et il
  * joue chez les autres, ou eux chez lui.
  */

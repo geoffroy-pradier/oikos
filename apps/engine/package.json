@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./worlds.integration-fixtures": "./src/worlds.integration-fixtures.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
