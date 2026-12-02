@@ -2308,6 +2308,16 @@
       "liturgy_spending": "Plus grande dépense de liturgies",
       "festival_spending": "Plus grande dépense de fêtes (cités)"
     },
-    "older": "Les Olympiades plus anciennes ne sont pas montrées."
+    "older": "Les Olympiades plus anciennes ne sont pas montrées.",
+    "current": {
+      "title": "Olympiade en cours",
+      "olympiad": "Olympiade {{number}} en cours",
+      "left_one": "Il reste {{number}} jour avant les Jeux.",
+      "left_other": "Il reste {{number}} jours avant les Jeux.",
+      "firstDay": "C'est le premier jour de l'Olympiade : rien n'est encore classé, les rangs paraîtront demain.",
+      "provisional": "Classement provisoire, calculé à la lecture sur les jours écoulés : il peut changer jusqu'aux Jeux.",
+      "rank": "Rang provisoire : {{rank}} sur {{competitors}}",
+      "unranked": "Pas encore classée"
+    }
   }
 }

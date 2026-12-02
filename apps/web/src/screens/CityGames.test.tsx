@@ -41,6 +41,8 @@ vi.mock('../data', () => ({
   },
 }));
 vi.mock('./HouseLink', () => import('./house-link-mock'));
+// L'Olympiade en cours a son test (`CityGamesCurrent.test.tsx`).
+vi.mock('./CityGamesCurrent', () => ({ CityGamesCurrent: () => null }));
 const { CityGames } = await import('./CityGames');
 
 const rank = (extra: object = {}) => ({

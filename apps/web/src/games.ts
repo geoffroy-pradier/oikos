@@ -123,3 +123,47 @@ export function parseTitles(rows: unknown): HouseTitle[] | null {
         b.olympiad - a.olympiad || eventIndex(a.event) - eventIndex(b.event) || a.rank - b.rank,
     );
 }
+
+const rulesRow = z.object({
+  olympiad_days: z.number().int().min(1),
+  events: z.array(z.object({ id })),
+});
+export interface GamesRules {
+  olympiadDays: number;
+  /** Épreuves ouvertes, dans l'ordre de la configuration. */
+  events: string[];
+}
+
+/**
+ * Règles des Jeux (vue `games_rules`, une ligne au plus) : `undefined` si la configuration n'a pas de section
+ * `games`, `null` si la ligne est illisible.
+ */
+export function parseGamesRules(rows: unknown): GamesRules | null | undefined {
+  const parsed = z.array(rulesRow).safeParse(rows);
+  if (!parsed.success) return null;
+  const row = parsed.data[0];
+  return row && { olympiadDays: row.olympiad_days, events: row.events.map((event) => event.id) };
+}
+
+const standingRow = z.object({
+  event: id,
+  rank: z.number().int().min(1).nullable(),
+  competitors: z.number().int().min(0),
+});
+export interface GamesStanding {
+  /** `null` : la maison n'est pas classée dans cette épreuve. */
+  rank: number | null;
+  competitors: number;
+}
+
+/**
+ * Classement provisoire de la maison (vue `my_games_standing`, sans score), par épreuve ; `null` si une ligne est
+ * illisible.
+ */
+export function parseStandings(rows: unknown): Map<string, GamesStanding> | null {
+  const parsed = z.array(standingRow).safeParse(rows);
+  if (!parsed.success) return null;
+  return new Map(
+    parsed.data.map((row) => [row.event, { rank: row.rank, competitors: row.competitors }]),
+  );
+}

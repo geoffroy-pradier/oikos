@@ -349,7 +349,11 @@ Dans la phase 3 (ticket 749), l'onglet Cité a une pastille Jeux : le palmarès 
 Il montre, de la plus récente à la plus ancienne, chaque Olympiade avec ses dates, puis chaque épreuve et ses rangs.
 Un rang nomme la maison (lien vers sa fiche, 6.6) ou la cité classée, avec sa récompense si elle n'est pas nulle ; jamais de score.
 La lecture est bornée à 120 rangs : si elle atteint cette borne, l'Olympiade la plus ancienne, peut-être coupée, n'est pas montrée et l'écran dit que les plus anciennes ne le sont pas.
-L'Olympiade en cours (jours restants, épreuves) et le classement provisoire de la maison restent à montrer : leurs lectures, `games_rules` et `my_games_standing`, existent depuis le ticket 1253.
+Au-dessus du palmarès, une carte montre l'Olympiade en cours : son numéro, les jours qui restent avant les Jeux (le jour présent compris) et chaque épreuve ouverte.
+Les règles viennent de la vue `public.games_rules`, l'Olympiade du jour de jeu présent de `olympiadOfGameDay` ; sans section `games` dans la configuration, la carte n'est pas montrée.
+Pour chaque épreuve, la carte dit le rang provisoire de la maison et le nombre de concurrents classables, lus dans `public.my_games_standing`, sans score.
+Ce classement est calculé à la lecture sur les jours écoulés de l'Olympiade et l'écran l'annonce comme provisoire : il peut changer jusqu'aux Jeux.
+Une maison sans rang (aucun score positif, maison PNJ ou exclue) se lit « Pas encore classée » ; le premier jour de l'Olympiade, rien n'est classé et l'écran le dit.
 
 Dans la phase 3 (ticket 705), la fiche publique d'une maison est l'écran `/maison/<identifiant>`.
 Elle montre le blason, le nom, la cité, le statut de métèque ou de citoyenne, la Timè (4.1), et les mandats en cours puis passés.
