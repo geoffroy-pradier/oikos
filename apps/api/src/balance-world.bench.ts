@@ -63,6 +63,7 @@ it(
       finance,
       sea,
       games,
+      hubris,
       lostAt,
       days,
       measured,
@@ -345,6 +346,19 @@ it(
       },
       // Jeux de l'Olympiade (#1188, 6.6) : Olympiades conclues, rangs classés, et net du robinet des récompenses sur les jours mesurés.
       games: { olympiads: games.olympiads, ranks: games.ranks, net: gamesNet },
+      // Hybris et Némésis (#765, 7.2) : maisons par palier le plus haut atteint, présages et offrandes qui les ont évités.
+      hubris: {
+        tiers: hubris.houses.reduce<Record<number, number>>(
+          (by, house) => ({ ...by, [house.peakTier]: (by[house.peakTier] ?? 0) + 1 }),
+          {},
+        ),
+        peak: Math.max(0, ...hubris.houses.map((house) => house.peak)),
+        omens: hubris.omens,
+        averted: hubris.averted,
+        struck: hubris.struck,
+        offerings: hubris.offerings,
+        offeredOboles: hubris.offeredOboles,
+      },
       stewards: stewards.length,
       stewardOperations: operations,
       events,
@@ -383,6 +397,15 @@ it(
         games.olympiads * (worldConfig.games?.events.length ?? 0) * GAMES_REWARD_OBOLES,
       );
     }
+
+    // Hybris et Némésis (#765, 7.2) : la configuration fait monter la jauge des maisons qui dominent un marché ; l'une
+    // d'elles atteint un palier et reçoit un présage. Le banc redistribue toujours (`answerOmen`) : aucune sanction ne frappe.
+    const warned = hubris.houses.filter(
+      (house) => house.market > 0 && house.peakTier >= 1 && house.omens > 0,
+    );
+    expect(warned.length, 'maisons dominantes à un palier d’Hybris, averties').toBeGreaterThan(0);
+    expect(hubris.offerings, 'offrandes faites contre un présage').toBeGreaterThan(0);
+    expect(hubris.struck, 'sanctions de Némésis').toBe(0);
 
     // Le rôle d'armateur ne perd pas d'argent en moyenne (#1026) : sur les dix derniers jours mesurés, la fortune de négoce
     // d'un armateur (trésorerie et marchandise au prix de référence, hors récolte invendable de son site, liturgies

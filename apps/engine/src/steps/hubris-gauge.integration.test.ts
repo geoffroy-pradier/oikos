@@ -27,7 +27,7 @@ describe('jauge d’Hybris à la clôture (#734)', () => {
       [a, 1_000, new Date(at(DAY - 8).getTime())],
       [b, 1_000, new Date(at(DAY).getTime() + hour)],
     ]);
-    // La veille, poids, baisses et déclin nuls (configuration initiale) : aucune ligne, même pour une maison qui domine.
+    // La veille, poids, baisses et déclin nuls : aucune ligne, même pour une maison qui domine.
     expect((await close(world.worldId, DAY - 1, NEUTRAL)).summary).toEqual({
       hubrisGauge: { houses: 0, lines: 0 },
     });

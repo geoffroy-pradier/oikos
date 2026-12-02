@@ -9,13 +9,13 @@ const fieldsOf = (honor: unknown) => {
 };
 
 describe('la Timè (4.1, #704)', () => {
-  it('la configuration initiale borne la Timè autour de zéro, sans aucun gain ni perte', () => {
+  it('la configuration initiale borne la Timè autour de zéro ; un mandat d’archonte mené à son terme rapporte 200 Timè (#765)', () => {
     const result = validateConfig(INITIAL_CONFIG);
     if (!result.ok) throw new Error(result.errors.join('\n'));
     const honor = result.config.honor;
     expect(honor?.min).toBeLessThan(0);
     expect(honor?.max).toBeGreaterThan(0);
-    expect(Object.values(honor?.changes ?? { missing: 1 })).toEqual([0]);
+    expect(honor?.changes).toEqual({ archon_term: 200 });
   });
 
   it('une version publiée avant la Timè reste lisible, sans Timè', () => {

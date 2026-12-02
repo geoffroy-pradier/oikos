@@ -52,6 +52,7 @@ import {
   templeBalance,
 } from './finance';
 import { gamesBalance } from './games';
+import { answerOmen, dateTrades, hubrisBalance, newHubris } from './hubris';
 import { planEvents } from './events';
 import { newNpcBench, npcAfterClose, npcAfterTick } from './npc';
 import { measureDay, netInputs, npcDailyDemand, type DayMeasure } from './measures';
@@ -175,6 +176,8 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
   // Liturgies (#721) : ce que les maisons ont payé, accomplies ou prélevées d'office, et celles que la stratégie a déjà vues.
   const liturgies = newLiturgies();
   const seenLiturgies = new Set<string>();
+  // Hybris (#765) : présages vus et offrandes faites pour les éviter.
+  const hubris = newHubris();
   // Dépôts (#764) : les maisons qui ont déjà déposé ; leur rang parmi toutes les maisons du banc désigne leurs rôles de finance.
   const deposited = new Set<string>();
   const rankOf = new Map(residents.map(({ house }, rank) => [house.houseId, rank]));
@@ -191,6 +194,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
   let [wages, estateUpkeep, lodging, shipUpkeep] = [0, 0, 0, 0];
   /** Événements du monde planifiés par le banc (7.4), par modèle. */
   const events: Record<string, number> = {};
+  /** Instant de jeu du premier jour mesuré : les échanges sont datés de leur jour de jeu (`dateTrades`, #765). */
   let measuredFrom = new Date(0);
   /** Trésorerie de chaque armateur à la fin de chaque jour de jeu, dans l'ordre de `carriers` (mise en route comprise). */
   const carrierCash: number[][] = [];
@@ -229,6 +233,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     const evades = (rank: number) => rank < housesCount && rank % EVADE_EVERY === 0;
     for (const [rank, { city, house }] of residents.entries())
       await liturgyMorning(city, house, now, liturgies, seenLiturgies, evades(rank));
+    for (const { city, house } of residents) await answerOmen(city, house, now, hubris);
     if (day >= FINANCE_FROM) await foundBanks(settlements, finance);
     for (const { city, houses: own } of settlements)
       for (const house of own)
@@ -268,6 +273,8 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
       for (const carrier of carriers) await carrierStep(carrier, at, demandOf);
     });
     if (ticks !== hours) throw new Error(`Day ${day}: ${ticks} ticks played, ${hours} expected`);
+    // Échanges du jour ramenés à leur jour de jeu, que la jauge d'Hybris des clôtures suivantes lit (#765).
+    await dateTrades(world, seq, now);
     // Mesures du jour ; la mise en route n'est pas publiée, mais le rang et l'instant avancent.
     const measure = await measureDay(settlements, day, { seq, at });
     [seq, at] = [
@@ -291,7 +298,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
       ),
     );
     if (day >= warmup) days.push(measure);
-    if (day === warmup - 1) [measuredFrom, supplyBefore] = [at, measure.supply];
+    if (day === warmup - 1) [measuredFrom, supplyBefore] = [closeOf(world, warmup), measure.supply];
   }
 
   // Décrets de dépense réglés par les clôtures jouées : leur montant sort du trésor de leur cité, vers son puits.
@@ -318,6 +325,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
   const sea = await seaBalance(world);
   const games = await gamesBalance(world);
   const lostAt = await lostArrivals(world);
+  const nemesis = await hubrisBalance(world);
   const ledger = await reconcile(
     world,
     houses.length,
@@ -339,6 +347,9 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
       // Prêts (#764) : les intérêts du temple, lus sur la table des prêts, et les droits de fondation des banques.
       sink_temple_interest: temple.interest,
       sink_bank_charter: finance.charterOboles,
+      // Hybris (#765) : offrandes faites pour éviter un présage, et amendes des procès de Némésis, lues sur les présages.
+      sink_offerings: hubris.offeredOboles,
+      sink_nemesis: nemesis.fines,
     },
     drawn,
     // Salaires (intendants compris) et hébergement vont aux bourses des PNJ (#632), sans rien détruire.
@@ -366,6 +377,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     finance,
     sea,
     games,
+    hubris: { ...nemesis, offerings: hubris.offerings, offeredOboles: hubris.offeredOboles },
     lostAt,
     days,
     /** Net de chaque robinet et de chaque puits du monde, mise en route comprise. */
