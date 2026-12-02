@@ -219,7 +219,9 @@ export const siteRestart = defineCommand({
 
 /**
  * Travailleurs du site que sa maison ne loge pas : ses biens de la cité, lus maintenant, logent d'abord ses
- * sites les plus anciens de cette cité (même règle que la clôture, `allocateWorkforce`).
+ * sites les plus anciens de cette cité (même règle que la clôture, `allocateWorkforce`). Comme la clôture et la
+ * lecture `my_workforce` (#1097), un site fermé ou un atelier déserté jusqu'à une reprise encore à venir n'emploie
+ * personne : il ne prend aucun logement.
  */
 async function unhousedWorkers(
   trx: Db,
@@ -231,6 +233,11 @@ async function unhousedWorkers(
     .select(['id', 'recipe_id'])
     .where('house_id', '=', site.house_id)
     .where('city_id', '=', site.city_id)
+    .where('closed_at', 'is', null)
+    .where(
+      sql<boolean>`not exists (select 1 from game.nemesis_omens o where o.site_id = game.sites.id
+        and o.outcome = 'struck' and o.resumes_at > now())`,
+    )
     .orderBy('created_at')
     .orderBy('id')
     .execute();

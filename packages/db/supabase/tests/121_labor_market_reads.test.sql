@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(20);
 
 -- Jeu d'essai : un monde, deux cités, Alice, Bob et Chloé. Configuration en vigueur : le champ emploie 4
 -- travailleurs, le moulin 2 ; une maison de ville loge 4 travailleurs dès l'état 3 000.
@@ -141,6 +141,24 @@ update game.properties set condition = 3000, worn_day = 1 where id = '00000000-0
 select is(pg_temp.workforce('00000000-0000-4000-8000-0000000121aa'), 'a01:4/4/0 a02:2/2/0 a03:4/2/2', 'au seuil, le bien loge encore');
 update game.properties set condition = 2999, worn_day = 2 where id = '00000000-0000-7000-8000-000000121e01';
 select is(pg_temp.workforce('00000000-0000-4000-8000-0000000121aa'), 'a01:4/4/0 a02:2/0/2 a03:4/0/4', 'sous le seuil, il ne loge plus');
+
+-- Seuls les sites qui emploient (#1097) : un atelier déserté jusqu'à une reprise encore à venir, ou un site fermé,
+-- n'emploie personne, et ses logements vont aux autres sites ; un présage dont la reprise est passée ne compte plus.
+set local session_replication_role = replica;
+insert into game.nemesis_omens (world_id, house_id, model, text_fr, text_en, omen_day, due_day, outcome, settled_day,
+  settled_at, relief, site_id, resumes_at)
+select '01900000-0000-7000-8000-0000000121f0', '00000000-0000-7000-8000-0000000121a1', 'artisan_desertion', 'Présage',
+  'Omen', day, day + 1, 'struck', day + 1, now() - interval '1 day', 1, site, resumes
+from (values ('00000000-0000-7000-8000-000000121a01'::uuid, now() + interval '1 day', 1),
+             ('00000000-0000-7000-8000-000000121a02'::uuid, now() - interval '1 hour', 2)) v (site, resumes, day);
+set local session_replication_role = origin;
+select is(pg_temp.workforce('00000000-0000-4000-8000-0000000121aa'), 'a01:0/0/0 a02:2/2/0 a03:4/2/2',
+  'un atelier déserté n''emploie personne jusqu''à sa reprise');
+set local session_replication_role = replica;
+update game.sites set closed_at = now() where id = '00000000-0000-7000-8000-000000121a03';
+set local session_replication_role = origin;
+select is(pg_temp.workforce('00000000-0000-4000-8000-0000000121aa'), 'a01:0/0/0 a02:2/2/0 a03:0/0/0',
+  'un site fermé non plus');
 
 select * from finish();
 rollback;

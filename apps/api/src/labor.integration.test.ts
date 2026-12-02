@@ -277,6 +277,31 @@ describe('relance d’un site : salaire et hébergement du jour (#258)', () => {
     ]);
   });
 
+  it('un atelier déserté ou un site fermé, plus anciens, ne prennent pas les logements (#1097)', async () => {
+    const { user, houseId, siteId } = await haltedField(true);
+    // Deux champs plus anciens de la maison dans la cité : l'un déserté jusqu'à demain, l'autre fermé.
+    await owner.transaction().execute(async (trx) => {
+      await sql`set local session_replication_role = replica`.execute(trx);
+      const { rows } = await sql<{ id: string; closed: boolean }>`insert into game.sites
+          (world_id, house_id, city_id, recipe_id, created_at, cycle_started_at, closed_at)
+        select s.world_id, s.house_id, s.city_id, s.recipe_id, now() - interval '3 hours', now() - interval '3 hours', c.at
+        from game.sites s, (values (null::timestamptz), (now())) c (at) where s.id = ${siteId}
+        returning id, closed_at is not null as closed`.execute(trx);
+      await sql`insert into game.nemesis_omens (world_id, house_id, model, text_fr, text_en, omen_day, due_day, outcome,
+          settled_day, settled_at, relief, site_id, resumes_at)
+        select world_id, house_id, 'artisan_desertion', 'Présage', 'Omen', 1, 2, 'struck', 2, now(), 1, id,
+          now() + interval '1 day'
+        from game.sites where id = ${rows.find((row) => !row.closed)?.id}`.execute(trx);
+    });
+    expect(
+      await send(user, 'site.restart', { siteId, expectedUpkeepOboles: UPKEEP + 28 }),
+    ).toMatchObject({ status: 200, body: { data: { lodgingOboles: 0 } } });
+    expect(await entriesOf(houseId)).toEqual([
+      ['upkeep.restart', -UPKEEP, 'sink_upkeep'],
+      ['upkeep.restart', -28, 'npc_purse'],
+    ]);
+  });
+
   it('un site fermé d’une maison PNJ (#717) rend ses travailleurs : l’acquisition passe', async () => {
     // Neuf thètes : le champ de départ (4) et le champ de la maison PNJ (4) en emploient huit.
     const cityId = await newCity(9);

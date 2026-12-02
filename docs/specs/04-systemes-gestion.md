@@ -402,6 +402,8 @@ Phase 2, première version (#256) :
   Configuration initiale (#668) : une maison de ville coûte 1 obole d'entretien par jour, un immeuble 3, moins que l'hébergement qu'ils évitent ; tous deux perdent 300 points d'état par jour et passent sous leur seuil en 24 jours, d'où une rénovation par mois environ ; une version publiée avant l'immobilier n'a aucun bien.
 - **Parc** : chaque cité a un parc fini, d'abord détenu par elle, que le moteur crée au premier tick qui la connaît (comme sa population, 5.2) et complète jusqu'au nombre de la configuration ;
   baisser ce nombre ne retire aucun bien.
+  Note d'équilibrage (#1097, relecture #1093) : le parc invendu de la cité s'use comme le reste et passe sous son seuil en 24 jours, à prix d'achat inchangé ; l'acheteur d'un bien ancien paie le prix du neuf puis une rénovation.
+  Rien ne change pour l'instant : un prix d'achat qui suive l'état, ou un parc de la cité qui ne s'use pas, se décidera à l'équilibrage.
 - **Achat** (`property.buy`, bien et prix vu) : une maison achète à la cité un bien qu'elle détient encore, dans n'importe quelle cité de son monde (investir ailleurs comme métèque, 6).
   Le prix de la taille est détruit (puits `sink_property_purchase`), comme l'acquisition d'un site, plutôt que versé au trésor de la cité ; un autre prix que celui vu est refusé (`PRICE_CHANGED`).
   Refus sans effet : bien déjà vendu (`PROPERTY_NOT_FOR_SALE`), taille retirée de la configuration, trésorerie qui ne couvre pas le prix.
@@ -423,6 +425,7 @@ Phase 2, première version (#256) :
   La clôture lit ces logements une fois, après la fin des baux impayés et la vétusté du jour, avant l'entretien : un bien que cette clôture trouve impayé loge encore ce jour-là, et plus à partir de la clôture suivante ; un impayé qu'elle règle ne loge qu'à partir de la suivante, quel que soit l'ordre dans lequel elle examine les maisons.
   La clôture lit ce parc à son instant, même jouée en retard (#1097) : un bien acquis après lui ne loge personne, comme il ne doit pas l'entretien du jour, et un bail signé après lui ne loge pas son locataire, qui ne doit pas le loyer du jour, mais encore le propriétaire ; aucune nuit n'est logée gratuitement.
   La relance d'un site les lit à l'instant de la commande.
+  Un site fermé (maison PNJ, 8.3) ou un atelier déserté jusqu'à sa reprise (7.2) n'emploie personne et ne prend aucun logement, à la clôture comme à la relance et dans `my_workforce`, qui le montre à zéro travailleur (#1097).
   Chaque travailleur sans logement coûte une nuit d'hébergement chez les PNJ (4.4).
 
 Phase 2, seconde version (#257) : les biens se louent et se revendent entre maisons.
