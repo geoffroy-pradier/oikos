@@ -14,6 +14,7 @@ import {
   TriangleAlert,
 } from '@oikos/ui';
 import { RouterProvider } from '@tanstack/react-router';
+import { forgetPendingLanguage, syncAccountLanguage } from './account-locale';
 import { GoodTiersProvider } from './GoodTiersProvider';
 import { HouseProvider } from './house';
 import { LanguageSelect } from './LanguageSelect';
@@ -53,6 +54,8 @@ export function App() {
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next);
       if (event === 'SIGNED_IN') setSessionEnded(false);
+      // Le choix de langue en attente était celui de ce compte (#756) : pas celui du suivant.
+      if (event === 'SIGNED_OUT') forgetPendingLanguage();
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -75,6 +78,12 @@ export function App() {
   }, []);
 
   const userId = session?.user.id;
+  // Langue du compte (#756), à chaque ouverture de session : appliquée ici, ou envoyée au premier choix. Une fois par
+  // compte : un jeton renouvelé ne la relit pas.
+  const accessToken = session?.access_token;
+  useEffect(() => {
+    if (userId && accessToken) void syncAccountLanguage(accessToken, i18n);
+  }, [userId]);
   const load = useCallback(async () => {
     // Un échec de lecture (erreur de l'API ou réseau coupé) n'est jamais pris pour « pas de maison ».
     const [mine, world] = await Promise.all([
@@ -175,7 +184,7 @@ export function App() {
           {t('app.title')}
         </p>
         <div className="flex items-center gap-2">
-          <LanguageSelect />
+          <LanguageSelect accessToken={session?.access_token} />
           {session && (
             <Button
               icon={<LogOut aria-hidden="true" />}

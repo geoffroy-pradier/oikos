@@ -1,5 +1,6 @@
 import { LogOut, Moon, MonitorSmartphone, SegmentedControl, Sheet, Sun, Button } from '@oikos/ui';
 import { useTranslation } from 'react-i18next';
+import { useHouse } from './house';
 import { LanguageSelect } from './LanguageSelect';
 import { THEME_CHOICES, type ThemeChoice } from './preferences';
 
@@ -23,6 +24,7 @@ interface Props {
  */
 export function SettingsSheet({ open, onClose, theme, onTheme, onSignOut }: Props) {
   const { t } = useTranslation();
+  const { accessToken } = useHouse();
   return (
     <Sheet
       open={open}
@@ -51,7 +53,7 @@ export function SettingsSheet({ open, onClose, theme, onTheme, onSignOut }: Prop
             }))}
           />
         </div>
-        <LanguageSelect field />
+        <LanguageSelect field accessToken={accessToken} />
       </div>
     </Sheet>
   );
