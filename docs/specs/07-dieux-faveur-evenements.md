@@ -123,12 +123,16 @@ Ce qu'est la maison, sa part de marché et sa fortune, compte à la clôture du 
 Décision : les ententes sur les prix attendent une détection ; aucune ne fait encore monter la jauge.
 La clôture joue l'Hybris dans son étape `hubrisGauge`, après la planification des événements du monde et avant tout ce qui touche la monnaie ; rejouée, elle n'écrit rien deux fois (12).
 Le joueur ne lit que le palier de sa jauge (`public.my_hubris_tier`) : le nombre de bornes de `hubris.tiers`, dans la configuration en vigueur, que sa jauge atteint ; il ne lit jamais sa valeur, ni rien de la jauge d'une autre maison.
-Configuration initiale : seuil de 35 %, fenêtre de 7 jours, trois fois la médiane, paliers à 1 000, 3 000, 6 000 et 10 000 ; poids, baisses et déclin nuls : la jauge ne bouge pas avant le calibrage.
+Configuration initiale : seuil de 35 %, fenêtre de 7 jours, trois fois la médiane, paliers à 1 000, 3 000, 6 000 et 10 000.
+Depuis #765 (calibrage, 5.5) : 200 points par jour et par part entière au-delà du seuil, 200 par médiane de fortune au-delà de trois, 500 par liturgie prélevée d'office, 500 de moins par liturgie accomplie, un point de moins par obole offerte (10 000 dix-millièmes), et un déclin de 130 par clôture.
+Un marché tenu seul (65 % au-delà du seuil, 130 points) ne monte donc pas la jauge, que le déclin efface ; deux marchés tenus seuls la montent de 130 points par jour, au deuxième palier en trois semaines et demie.
+Une liturgie accomplie efface une dérobade.
 Une version publiée avant l'Hybris ne change aucune jauge, et tout palier y est nul.
 Décision : une clôture jouée sous une telle version ne compte pas non plus les actes de sa période (les liturgies prélevées à la clôture précédente, les offrandes et liturgies accomplies de la période d'avant) : ils restent ignorés, la période suivante commençant à la dernière clôture enregistrée.
 La médiane compte chaque maison de joueur du monde ; une maison absente de `game.house_wealth`, qui les rend pourtant toutes, y compterait pour une fortune nulle.
 Limites connues : la fortune est lue quand la clôture se joue, et non à son instant de jeu, comme pour la désignation des liturgies ; un échange en cours à l'instant de la clôture n'entre dans la fenêtre qu'aux clôtures suivantes.
-Une maison seule à vendre un bien peu échangé dans une cité y détient toute la part, quelle que soit la quantité : le calibrage en tiendra compte.
+Une maison seule à vendre un bien peu échangé dans une cité y détient toute la part, quelle que soit la quantité.
+Décision (#765) : le déclin quotidien vaut le gain d'un marché tenu seul, si bien qu'une seule filière ne fait pas monter la jauge, et qu'il faut en dominer deux, ou y ajouter une dérobade ou une fortune hors norme.
 Dans la phase 3 (#735), Némésis suit la jauge : la section `hubris.nemesis` fixe le seuil (`threshold`), le délai du présage (`omenLeadDays`), l'excès plein (`fullExcess`) et les modèles en jeu, avec les bornes de la part que prennent l'incendie et le procès.
 La clôture joue Némésis dans son étape `nemesis`, après le retrait des maisons PNJ et avant le marché du travail et l'entretien : d'abord l'échéance, puis les présages.
 Présage : une maison de joueur dont la jauge dépasse strictement le seuil, sans présage en attente, en reçoit un (`OmenReceived`), d'un modèle tiré avec la même chance parmi ceux en jeu, échu `omenLeadDays` jours plus tard.
@@ -144,7 +148,9 @@ Modèles :
 - navire perdu (`ship_lost`) : le voyage en mer de la maison qui porte le plus de marchandises est condamné ; à son arrivée, toute sa cargaison part à l'extrémité `nemesis`, comme une perte en mer (4.6), et le navire accoste à vide.
 Décision : une maison qui n'a rien à perdre (trésorerie ou stock vides, part arrondie à zéro, aucun atelier en marche, aucun voyage chargé en mer) est frappée sans rien perdre, et sa jauge redescend quand même.
 Le joueur lit ses présages (`public.my_omens`) : textes, jours du présage et de l'échéance, puis l'issue et ce que la sanction a pris ; le modèle seulement une fois réglée, jamais l'ampleur ni la baisse de la jauge, rien d'une autre maison.
-Configuration initiale : seuil au plus grand entier sûr, que la jauge ne dépasse jamais, délai de trois jours, excès plein de 10 000, incendie de 5 à 30 %, procès de 5 à 20 % : aucun présage avant le calibrage.
+Configuration initiale : délai de trois jours, excès plein de 10 000, incendie de 5 à 30 %, procès de 5 à 20 %.
+Depuis #765, le seuil est de 3 000, la borne du deuxième palier : une maison reçoit un présage dès que sa jauge le dépasse ; il était avant au plus grand entier sûr, que la jauge ne dépasse jamais.
+Une offrande d'autant d'oboles que l'excès, plus les gains nets attendus d'ici l'échéance, faite le jour du présage ou le lendemain, évite la sanction : elle compte avec une clôture de retard, au plus tard à l'échéance.
 Limites connues : une maison qui vide sa trésorerie ou son stock avant l'échéance échappe à l'amende ou à l'incendie, pas à la baisse de sa jauge ; la cargaison d'un navire condamné compte encore dans la fortune jusqu'à son arrivée, comme celle de tout voyage en mer.
 Une sanction réglée par le code nouveau suppose le moteur nouveau : revenu au moteur précédent, l'arrivée d'un voyage condamné serait refusée par la base, et le tick de son monde échouerait jusqu'au retour du code nouveau.
 Déploiement : ne jamais revenir à un moteur antérieur à #735 tant qu'un voyage condamné est encore en mer, c'est-à-dire tant que `select count(*) from game.nemesis_omens o join game.voyages v on v.id = o.voyage_id where v.arrived_at is null` n'est pas nul.

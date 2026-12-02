@@ -80,7 +80,7 @@ const balanceOf = async (worldId: string, houseId: string | null) =>
   );
 
 describe('présages et Némésis à la clôture (#735)', () => {
-  it('seuil de la configuration initiale : jamais de présage, quelle que soit la jauge', async () => {
+  it('seuil au plus grand entier sûr (configuration initiale d’avant #765) : jamais de présage, quelle que soit la jauge', async () => {
     const world = await newWorld([90_000, 1_000, 1_000]);
     const initial = { ...RULES, threshold: Number.MAX_SAFE_INTEGER };
     expect((await close(world.worldId, DAY, hubris(initial), steps)).summary['nemesis']).toEqual(

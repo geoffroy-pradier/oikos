@@ -383,7 +383,7 @@
     "meticDays": 3,
     "archon": { "termDays": 28, "candidacyDays": 4, "votingDays": 3, "maxConsecutiveTerms": 2 }
   },
-  "honor": { "min": -10000, "max": 10000, "changes": { "archon_term": 0 } },
+  "honor": { "min": -10000, "max": 10000, "changes": { "archon_term": 200 } },
   "liturgies": {
     "housesPerCity": 10,
     "wealthFloor": 20000,
@@ -401,15 +401,15 @@
     "marketShareThresholdBps": 3500,
     "marketShareWindowDays": 7,
     "wealthMultipleBps": 30000,
-    "marketShareWeight": 0,
-    "wealthWeight": 0,
-    "leviedLiturgyWeight": 0,
-    "offeringReliefBps": 0,
-    "performedLiturgyRelief": 0,
-    "dailyDecay": 0,
+    "marketShareWeight": 200,
+    "wealthWeight": 200,
+    "leviedLiturgyWeight": 500,
+    "offeringReliefBps": 10000,
+    "performedLiturgyRelief": 500,
+    "dailyDecay": 130,
     "tiers": [1000, 3000, 6000, 10000],
     "nemesis": {
-      "threshold": 9007199254740991,
+      "threshold": 3000,
       "omenLeadDays": 3,
       "fullExcess": 10000,
       "models": {
@@ -429,7 +429,7 @@
       { "minHonor": 300, "maxPrincipal": 20000 },
       { "minHonor": 1000, "maxPrincipal": 50000 }
     ],
-    "defaultHonorLoss": 0,
+    "defaultHonorLoss": 300,
     "dishonorDays": 28
   },
   "banks": {

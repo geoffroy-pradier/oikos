@@ -31,7 +31,8 @@ describe('le Trésor du temple (5.4, #724)', () => {
     // (300 Timè perdus) ferme le temple à la maison, qui retombe sous le premier palier.
     expect(rules?.principalCaps[0]?.minHonor).toBe(0);
     expect(rules?.principalCaps[1]?.minHonor).toBe(100);
-    expect([rules?.defaultHonorLoss, rules?.dishonorDays]).toEqual([0, 28]);
+    // Un défaut coûte autant de Timè qu'une dérobade à une liturgie (#765) : la maison retombe sous le premier palier.
+    expect([rules?.defaultHonorLoss, rules?.dishonorDays]).toEqual([300, 28]);
   });
 
   it('une version publiée avant le Trésor du temple reste lisible, sans prêt', () => {
@@ -84,7 +85,7 @@ describe('le Trésor du temple (5.4, #724)', () => {
 
   it('une version publiée avant #725 ne donne ni perte de Timè ni durée de la marque : ni perte, marque levée au solde', () => {
     const { defaultHonorLoss, dishonorDays, ...older } = base().templeTreasury;
-    expect([defaultHonorLoss, dishonorDays]).toEqual([0, 28]);
+    expect([defaultHonorLoss, dishonorDays]).toEqual([300, 28]);
     const result = validateConfig({ ...base(), templeTreasury: older });
     if (!result.ok) throw new Error(result.errors.join('\n'));
     expect(result.config.templeTreasury?.dishonorDays).toBeUndefined();

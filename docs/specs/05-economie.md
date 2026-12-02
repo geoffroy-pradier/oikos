@@ -905,7 +905,7 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
 - **Configuration.**
   Temple (`templeTreasury`) : taux directeur de 8 % l'an (800 points de base), durées de 7, 14 et 28 jours, plafonds du principal de 3 000, 8 000, 20 000 et 50 000 oboles aux paliers de Timè de 0, 100, 300 et 1 000.
   Une maison sans Timè emprunte déjà au premier palier ; une liturgie accomplie (100 Timè) ouvre le suivant ; une dérobade (300 Timè perdus) la fait tomber sous le premier palier, et le temple lui est fermé.
-  La perte de Timè d'un défaut reste nulle et la marque de déshonneur de 28 jours : ces deux paramètres ne sont pas ceux de ce ticket.
+  La perte de Timè d'un défaut restait nulle et la marque de déshonneur de 28 jours : ces deux paramètres n'étaient pas ceux de ce ticket ; #765 porte la perte à 300 Timè, autant qu'une dérobade à une liturgie.
   Banques (`banks`) : droit de fondation de 1 500 oboles, capital minimal de 10 000, réserve de 20 % des dépôts, taux de dépôt de 1 % à 10 % l'an, taux de prêt de 5 % à 120 % l'an.
   Un prêt gagé du banc est au taux bas de 5 %, sous les 8 % du temple, qui prête sans gage mais plafonné par la Timè.
   Le taux de prêt le plus haut est celui d'un prêt maritime d'un jour : 0,33 % de prime, de l'ordre du risque d'une traversée (le prêt maritime est l'assurance du jeu, 5.4).

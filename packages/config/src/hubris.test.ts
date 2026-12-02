@@ -16,22 +16,36 @@ const fieldsOf = (hubris: unknown) => {
 };
 
 describe('l’Hybris (7.2, #734)', () => {
-  it('la configuration initiale fixe seuils et paliers, avec des poids, des baisses et un déclin nuls', () => {
+  it('la configuration initiale fait monter la jauge d’une maison qui domine deux marchés, et la fait baisser par la redistribution (#765)', () => {
     const result = validateConfig(INITIAL_CONFIG);
     if (!result.ok) throw new Error(result.errors.join('\n'));
     const hubris = result.config.hubris;
     expect(hubris?.marketShareThresholdBps).toBe(3_500);
-    expect(hubris?.marketShareWindowDays).toBeGreaterThan(0);
-    expect(hubris?.wealthMultipleBps).toBeGreaterThan(10_000);
-    expect([
-      hubris?.marketShareWeight,
-      hubris?.wealthWeight,
-      hubris?.leviedLiturgyWeight,
-      hubris?.offeringReliefBps,
-      hubris?.performedLiturgyRelief,
-      hubris?.dailyDecay,
-    ]).toEqual([0, 0, 0, 0, 0, 0]);
-    expect(hubris?.tiers.length).toBeGreaterThan(0);
+    expect(hubris?.marketShareWindowDays).toBe(7);
+    expect(hubris?.wealthMultipleBps).toBe(30_000);
+    expect(hubris?.tiers).toEqual([1_000, 3_000, 6_000, 10_000]);
+    const weights = {
+      market: hubris?.marketShareWeight ?? 0,
+      wealth: hubris?.wealthWeight ?? 0,
+      levied: hubris?.leviedLiturgyWeight ?? 0,
+      offering: hubris?.offeringReliefBps ?? 0,
+      performed: hubris?.performedLiturgyRelief ?? 0,
+      decay: hubris?.dailyDecay ?? 0,
+    };
+    expect(weights).toEqual({
+      market: 200,
+      wealth: 200,
+      levied: 500,
+      offering: 10_000,
+      performed: 500,
+      decay: 130,
+    });
+    // Un marché tenu seul (part de 100 %, 65 % au-delà du seuil) ne fait guère monter la jauge que le déclin efface ;
+    // deux marchés la montent de 130 par jour ; une liturgie accomplie efface une dérobade ; une obole offerte, un point.
+    const full = Math.floor(((10_000 - 3_500) * weights.market) / 10_000);
+    expect(full - weights.decay).toBe(0);
+    expect(2 * full - weights.decay).toBe(130);
+    expect(weights.performed).toBe(weights.levied);
   });
 
   it('une version publiée avant l’Hybris reste lisible, sans Hybris', () => {
@@ -78,12 +92,13 @@ describe('Némésis (7.2, #735)', () => {
     return fieldsOf({ ...hubris, nemesis: { ...hubris.nemesis, ...patch } });
   };
 
-  it('la configuration initiale fixe un seuil inaccessible : la jauge ne dépasse jamais le plus grand entier sûr', () => {
+  it('la configuration initiale avertit au deuxième palier : seuil de 3 000, trois jours de présage (#765)', () => {
     const result = validateConfig(INITIAL_CONFIG);
     if (!result.ok) throw new Error(result.errors.join('\n'));
     const nemesis = result.config.hubris?.nemesis;
-    expect(nemesis?.threshold).toBe(Number.MAX_SAFE_INTEGER);
-    expect(nemesis?.omenLeadDays).toBeGreaterThan(0);
+    expect(nemesis?.threshold).toBe(3_000);
+    expect(nemesis?.threshold).toBe(result.config.hubris?.tiers[1]);
+    expect(nemesis?.omenLeadDays).toBe(3);
     expect(Object.keys(nemesis?.models ?? {}).sort()).toEqual([...NEMESIS_MODELS].sort());
     // Les modèles de la configuration sont ceux de la contrainte de la base.
     expectTypeOf<NemesisModel>().toEqualTypeOf<NemesisModelCode>();

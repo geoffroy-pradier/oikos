@@ -23,7 +23,16 @@ const clock = { tickMinutes: 10, dailyCloseHour: 4, timezone: 'Europe/Paris', se
 export const at = (day: number) => dailyCloseAt(day, clock);
 export const hour = 3_600_000;
 export const DAY = gameDayAt(new Date(), clock) - 10;
-export const NEUTRAL = initial.hubris as HubrisRules;
+/** Poids, baisses et déclin nuls : la jauge ne bouge pas (la configuration initiale les règle depuis #765). */
+export const NEUTRAL: HubrisRules = {
+  ...(initial.hubris as HubrisRules),
+  marketShareWeight: 0,
+  wealthWeight: 0,
+  leviedLiturgyWeight: 0,
+  offeringReliefBps: 0,
+  performedLiturgyRelief: 0,
+  dailyDecay: 0,
+};
 export const WEIGHTED: HubrisRules = {
   ...NEUTRAL,
   marketShareWeight: 10_000,
