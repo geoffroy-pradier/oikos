@@ -662,7 +662,24 @@
     "noDevice": "No device is subscribed to this account: nothing is sent to you.",
     "loadFailed": "Your notification settings cannot be read right now.",
     "saved": "Setting saved.",
-    "saveFailed": "The setting could not be saved. Try again."
+    "saveFailed": "The setting could not be saved. Try again.",
+    "device": {
+      "state": {
+        "unsupported": "This browser does not support notifications.",
+        "unconfigured": "Notifications are not available on this server.",
+        "denied": "The browser blocks OIKOS notifications: allow them in its settings, then reload the page.",
+        "off": "This device is not subscribed.",
+        "on": "This device is subscribed."
+      },
+      "enable": "Turn on for this device",
+      "enabled": "This device is now subscribed.",
+      "errors": {
+        "notGranted": "Permission was not given: the device is not subscribed.",
+        "noWorker": "The app is not ready yet: reload the page and try again.",
+        "PUSH_SERVICE_NOT_ALLOWED": "This browser's notification service is not accepted.",
+        "failed": "The subscription could not be changed. Try again."
+      }
+    }
   },
   "languages": {
     "fr": "Français",

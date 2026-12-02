@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { setNotificationPreferences } from './api';
 import { useRows } from './data';
+import { DeviceSubscription } from './DeviceSubscription';
 
 /**
  * Notifications du compte (#760), dans les Réglages : un interrupteur par type (`notifications.setPreferences`, pour
@@ -53,6 +54,11 @@ export function NotificationSettings({ accessToken }: { accessToken: string }) {
         {t('notifications.title')}
       </h3>
       <p className="text-sm text-muted-foreground">{t('notifications.intro')}</p>
+      <DeviceSubscription
+        accessToken={accessToken}
+        devices={devices}
+        onChanged={() => void deviceRead.reload()}
+      />
       {devices !== undefined && (
         <p className="text-sm">
           {devices > 0
