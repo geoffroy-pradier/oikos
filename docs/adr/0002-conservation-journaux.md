@@ -81,6 +81,23 @@ fin, ni être purgé au hasard.
   Le reste de l'entrée (capital, droit) reste au journal, et après un succès l'entrée est complète, le nom étant dans la table du jeu.
   Le rejeu d'une clé refusée compare l'entrée sans le nom.
 
+## Historique de modération (#1421)
+
+Décision (#1421) : `admin.sanctions` et `game.reports` sont en ajout seul, comme les autres journaux de preuve de cet ADR.
+Le service n'y supprime ni ne vide aucune ligne, et aucune garde de suppression n'y est ajoutée (#1102) : seul le propriétaire de la base peut en retirer une, et ce geste demande un humain.
+Décision (ambiguïté du ticket) : la durée est de trois ans après la fin de la sanction (levée, échue ou retirée), ou après le traitement du signalement.
+Une exclusion non levée se garde tant qu'elle court, puis trois ans après sa levée.
+Cette durée couvre la récidive et les recours, et reste courte devant la durée de vie du monde ; elle est une décision d'exploitation, hors de `packages/config`, et le propriétaire est invité à la confirmer.
+Rien n'est purgé d'ici là : la purge sera une fonction du propriétaire, livrée avec le partitionnement avant l'alpha fermée, et son exécution en production demande un humain.
+L'effacement d'un compte ne supprime aucune ligne de cet historique : il dissocie l'identifiant dans le service d'authentification (effacement en douceur, suppression de l'adresse et des données d'identité), comme pour les autres journaux.
+La ligne reste alors à l'identique, et son identifiant de compte, sans personne derrière lui, devient un pseudonyme.
+Cela vaut pour tous les rôles nommés : compte sanctionné, auteur, validateur, personne qui propose la levée, la lève ou tranche l'appel, et traitant d'un signalement.
+Les clés `admin.sanctions.*_by`, `admin.sanctions.user_id` et `game.reports.resolved_by` vers `auth.users` restent sans action en suppression : elles refusent une suppression dure du compte, qui n'est pas le chemin d'effacement.
+Aucune migration n'est donc nécessaire pour ce chemin, et aucun ticket de changement de clé n'est ouvert.
+Le test pgTAP `1421_moderation_retention` fige ce comportement : suppression dure refusée par la clé de chaque colonne, effacement en douceur qui laisse les lignes inchangées.
+Une suppression dure resterait de toute façon refusée pour tout joueur qui a une maison (`game.houses.user_id`), ce qui est le même choix pour la même raison.
+Le texte libre d'un signalement ou d'une sanction (motif, appel) reste lié à un pseudonyme et à la même durée ; le texte du message signalé suit, lui, la conservation de la discussion (6.6).
+
 ## Conséquences
 
 - Les durées ci-dessus sont des décisions d'exploitation, pas des paramètres d'équilibrage : elles vivent
