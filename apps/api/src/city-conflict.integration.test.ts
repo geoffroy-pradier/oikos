@@ -31,6 +31,14 @@ const open = appWithConfig((config) => ({
     },
   },
 }));
+/** Les modèles des conflits retirés : fermés, comme dans une version qui ne les règle pas (ouverts au départ depuis #765). */
+const closed = appWithConfig((config) => ({
+  ...config,
+  decrees: {
+    ...DECREES,
+    models: { ...DECREES.models, conflict_declare: undefined, conflict_peace: undefined },
+  },
+}));
 const declare = (kind: string, target: object) => ({
   model: 'conflict_declare',
   params: { kind, ...target },
@@ -75,11 +83,15 @@ async function thirdCity(world: Awaited<ReturnType<typeof newWorld>>) {
 }
 
 describe('city.proposeDecree : décrets de conflit', () => {
-  it('fermés au départ ; ouverts, un genre fermé est hors des bornes, une cible une cité ou une ligue', async () => {
+  it('fermés, ils ne se proposent pas ; ouverts, un genre fermé est hors des bornes, une cible une cité ou une ligue', async () => {
     const world = await newWorld();
     const embargo = declare('embargo', { targetCityId: world.elaia });
-    expect(code(await propose(world.alice.user, embargo))).toBe('DECREE_MODEL_CLOSED');
-    expect(code(await propose(world.alice.user, peace(randomUUID())))).toBe('DECREE_MODEL_CLOSED');
+    expect(code(await propose(world.alice.user, embargo, undefined, closed))).toBe(
+      'DECREE_MODEL_CLOSED',
+    );
+    expect(code(await propose(world.alice.user, peace(randomUUID()), undefined, closed))).toBe(
+      'DECREE_MODEL_CLOSED',
+    );
     const blockade = declare('blockade', { targetCityId: world.elaia });
     expect(code(await propose(world.alice.user, blockade, undefined, open))).toBe(
       'DECREE_PARAMS_OUT_OF_BOUNDS',

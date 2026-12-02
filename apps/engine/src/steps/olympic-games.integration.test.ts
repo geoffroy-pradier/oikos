@@ -267,9 +267,18 @@ describe('Jeux de l’Olympiade (#748)', () => {
     expect(await eventsOf(worldId)).toHaveLength(1);
   });
 
-  it('récompenses nulles (configuration initiale) : palmarès et titres, sans monnaie ; un seul événement, même rejouée', async () => {
+  it('récompenses nulles (épreuves et titres de la configuration initiale) : palmarès et titres, sans monnaie ; un seul événement, même rejouée', async () => {
     const { worldId, ids } = await newWorld([{ age: 1, sales: 10 }]);
-    const games = initial.games ?? null;
+    // La configuration initiale règle des récompenses depuis #765 : ses épreuves et ses titres, sans récompense.
+    const games = initial.games
+      ? {
+          ...initial.games,
+          events: initial.games.events.map((event) => ({
+            ...event,
+            ranks: event.ranks.map((rank) => ({ ...rank, rewardOboles: 0 })),
+          })),
+        }
+      : null;
     expect(games?.events.flatMap((event) => event.ranks.map((rank) => rank.rewardOboles))).toEqual(
       Array(12).fill(0),
     );

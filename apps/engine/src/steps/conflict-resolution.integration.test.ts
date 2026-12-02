@@ -28,7 +28,9 @@ const configured = (conflicts: GameConfig['conflicts'] | null = RULES): GameConf
   const decrees = initial.decrees;
   const config: GameConfig = { ...initial };
   if (decrees) config.decrees = { ...decrees, models: { ...decrees.models, conflict_peace: {} } };
+  // `null` : une version sans section `conflicts` (la configuration initiale en a une depuis #765).
   if (conflicts) config.conflicts = conflicts;
+  else delete config.conflicts;
   return config;
 };
 let loaded: Awaited<ReturnType<ReturnType<typeof createConfigLoader>['at']>>;

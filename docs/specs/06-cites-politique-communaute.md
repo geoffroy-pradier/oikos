@@ -101,6 +101,7 @@ Le ticket 722 ajoute l'ostracisme, un modèle sans paramètre, fermé au départ
 Le ticket 737 ajoute les quatre modèles des ligues, fondation, demande d'entrée, admission et départ, fermés au départ (6.5).
 Le ticket 738 ajoute la contribution d'une cité au trésor de sa ligue (`league_contribution`), fermée au départ, une dépense de la cité (6.5).
 Le ticket 741 ajoute la déclaration d'un conflit et la paix, fermées au départ (6.5).
+Depuis #765, la configuration initiale ouvre ces modèles (6.4 et 6.5, et 5.5 « Calibrage de la phase 3 (2/2) »).
 Les bornes de chaque paramètre et les règles du vote viennent de la configuration (`decrees`) ; un modèle qu'elle ne borne pas ne se propose pas (`DECREE_MODEL_CLOSED`).
 Taux de la taxe et coefficient du droit de port sont bornés par le monde.
 Une dépense (grands travaux, fête, contribution à la ligue) a un montant borné, et ne dépasse pas à la proposition la part `spendingCapShareBps` du trésor de la cité, arrondie à l'obole inférieure ; elle sera contrôlée de nouveau à son application (ticket 263).
@@ -210,6 +211,7 @@ La clôture qui suit la fin du vote le dépouille, avant les élections et l'ent
 Si les bulletins atteignent `quorumBps` des citoyens devenus citoyens avant la fin du vote, la maison la plus nommée, seule en tête, est ostracisée jusqu'à la clôture `ostracismDays` jours de jeu plus tard (une saison) ; à égalité en tête, aucun bulletin compris, personne ne l'est.
 La fin se compte depuis le jour de jeu de la clôture qui dépouille, non depuis l'heure où elle est jouée : une clôture rattrapée longtemps après peut écrire un ostracisme déjà fini, qui n'écarte personne et ne fait quitter aucune charge.
 Avant d'ouvrir le modèle, vérifier que `ostracismDays` vaut `clock.seasonDays`, la saison du texte, que la configuration n'impose pas.
+Depuis #765, la configuration initiale l'ouvre : vote de 2 jours, quorum de 30 % des citoyens, plus haut que celui d'un décret (20 %), 7 jours d'ostracisme, la saison, et 28 jours, une année de quatre saisons, entre deux votes ; un test de la configuration vérifie la saison et l'année.
 Événements : `OstracismOpened`, `OstraconCast` (sans le nom inscrit), `OstracismTallied` (issue `ostracized`, `tie` ou `no_quorum`) et `HouseOstracized`.
 L'ostracisé garde ses biens, sa Timè et son vote ; jusqu'à la fin de son ostracisme, il ne se présente à aucune élection et ne propose aucun décret, et, archonte en charge, il la quitte à cette clôture (6.2).
 Les joueurs connectés lisent les ostracismes des cités de leur monde, leur issue, et le décompte par nom après le dépouillement (12).
@@ -236,7 +238,8 @@ Les identifiants des paramètres d'un décret de ligue sont rendus en minuscules
 Une ligue a au plus `maxCities` cités (`decrees.models.league_admit`, de deux à cinq, la base n'en admettant jamais plus de cinq) : une admission au-delà est caduque.
 Une cité quitte sa ligue par un décret `league_leave` ; une ligue réduite à une seule cité se dissout, et cette dernière en sort avec elle.
 Décision : une ligue qui n'a encore que sa fondatrice ne se dissout pas d'elle-même ; elle se dissout quand sa fondatrice la quitte.
-Décision (paramètres neutres) : les quatre modèles sont fermés au départ ; un décret adopté dont le modèle a été fermé depuis devient caduc, comme une dépense (6.3).
+Décision (paramètres neutres) : les quatre modèles étaient fermés au départ ; un décret adopté dont le modèle a été fermé depuis devient caduc, comme une dépense (6.3).
+Depuis #765, la configuration initiale les ouvre, une ligue allant jusqu'à cinq cités (`maxCities`).
 La clôture règle ces décrets avant l'entretien, sans monnaie ni stock, dans l'ordre de la fin de leur vote, contre la configuration et les ligues du moment.
 Un décret de ligue devient caduc quand son modèle est fermé (`model_closed`), sa cité déjà dans une ligue (`in_league`) ou hors de toute ligue (`not_in_league`), le nom pris (`name_taken`), la ligue inconnue de son monde ou dissoute (`league_inactive`), la demande introuvable (`no_request`) ou dépassée (`request_stale`), la cité qui admet n'est pas l'hégémon (`not_hegemon`) ou la ligue pleine (`league_full`).
 À la proposition, l'API refuse déjà ce que les ligues ne permettent plus : `IN_LEAGUE`, `NOT_IN_LEAGUE`, `LEAGUE_NOT_FOUND`, `LEAGUE_REQUEST_NOT_FOUND`, `NOT_HEGEMON` et `LEAGUE_NAME_TAKEN`.
@@ -246,14 +249,15 @@ Une demande d'entrée appliquée n'a pas d'événement propre : elle se lit dans
 Les joueurs connectés lisent les ligues de leur monde et leurs membres, présents et passés (12).
 Trésor commun et tarifs préférentiels (ticket 738).
 Décision : le trésor d'une ligue est un compte du grand livre, ouvert par la base à la fondation, jamais débiteur, crédité seulement par les contributions de ses cités membres ; il ne paiera que des contributions aux conflits de la ligue (« P40 »).
-Une cité membre y verse par un décret `league_contribution`, qui désigne sa ligue et un montant borné par la configuration (`decrees.models.league_contribution`, fermé au départ), dans la part `spendingCapShareBps` du trésor de la cité, comme une dépense (6.3, 5.6).
+Une cité membre y verse par un décret `league_contribution`, qui désigne sa ligue et un montant borné par la configuration (`decrees.models.league_contribution`, de 600 à 60 000 oboles depuis #765, comme des grands travaux), dans la part `spendingCapShareBps` du trésor de la cité, comme une dépense (6.3, 5.6).
 À la proposition, l'API refuse une contribution à une autre ligue que celle de la cité (`NOT_IN_LEAGUE`) ; la clôture la règle avec les dépenses, payée ou caduque (`uncovered`, `model_closed`, `not_in_league`).
 Une cité qui quitte la ligue ne reprend rien.
 Une ligue dissoute verse tout son trésor, à la clôture qui la dissout, à parts égales aux trésors de ses dernières cités, à l'obole inférieure, le reste à la cité hégémon (`LeagueTreasuryShared`).
 Décision (relecture) : le reste ne va jamais à une cité partie ; si l'hégémon n'est pas parmi les dernières cités, il va à la première d'entre elles par identifiant.
 Décision (ambiguïté de « dernières cités ») : ce sont les cités que la dissolution fait sortir (`dissolved`), et non la cité dont le départ la dissout, qui la quitte et ne reprend rien ; aujourd'hui une seule cité au plus.
 Une fondatrice seule qui s'en va n'en laisse aucune : le trésor revient alors tout entier à l'hégémon, elle-même.
-Décision : le tarif préférentiel est une remise sur le droit de port d'un navire d'une maison d'une cité membre arrivant dans le port d'une autre cité membre (`leagues.portDuesDiscountBps`, nulle au départ, 5.6).
+Décision : le tarif préférentiel est une remise sur le droit de port d'un navire d'une maison d'une cité membre arrivant dans le port d'une autre cité membre (`leagues.portDuesDiscountBps`, 5.6).
+Depuis #765, la remise est de moitié (5 000 points de base) : le droit de port est la seule entrée commune des ligues que la configuration règle, et la moitié se lit sans calcul ; elle était nulle avant.
 Une cité qui vote une contribution et le départ de la ligue réglés par la même clôture ne bloque pas la clôture : les décrets de ligue passent avant les dépenses, si bien que la contribution devient caduque (`not_in_league`).
 Tout joueur connecté lit le solde et les flux du trésor de chaque ligue de son monde (`league_treasury`, `league_treasury_flows`, 12).
 La défense mutuelle vient avec les conflits (ticket 741, ci-dessous), l'élection de l'hégémon (« P37 ») avec le ticket 739 (ci-dessous) ; l'écran vient ensuite.
@@ -265,7 +269,8 @@ Décision (la règle la plus simple) : une cité entrée dans une ligue après l
 Une cité ne déclare de conflit ni à elle-même, ni à sa ligue, ni à une cité de sa ligue, et une cité n'est dans un camp qu'une fois.
 Deux cités sont opposées dans un conflit en cours au plus : une déclaration qui opposerait de nouveau deux cités déjà opposées est caduque.
 La durée en jours de jeu, la majoration de l'embargo et l'allongement de la guerre de course viennent de la configuration (`decrees.models.conflict_declare`), avec les genres ouverts ; ils sont fixés au conflit à sa déclaration.
-Décision (paramètres neutres) : les deux modèles sont fermés au départ, et la configuration initiale n'en ouvre aucun.
+Décision (paramètres neutres) : les deux modèles étaient fermés au départ.
+Depuis #765, la configuration initiale les ouvre : les trois genres, une saison de conflit (7 jours), un embargo qui majore de moitié le droit de port, une guerre de course qui allonge les trajets de 25 %, comme la plus faible tempête (7.4).
 Le conflit court du jour que la clôture de sa déclaration ouvre jusqu'à la clôture de son dernier jour, qui le fait expirer (`expired`).
 Il finit plus tôt par la paix : chaque camp applique un décret `conflict_peace` d'une de ses cités, qui désigne le conflit, et l'application du second le finit (`peace`).
 Une paix appliquée vaut pour toute la vie du conflit ; une paix d'une cité hors du conflit, ou dans un conflit fini, est caduque.
@@ -299,7 +304,8 @@ Le camp vainqueur lève un tribut : chaque cité vaincue verse `conflicts.tribut
 Le tribut est une écriture `conflict.tribute` entre trésors de cités : aucune monnaie n'est créée, et aucun trésor ne devient négatif ; un trésor vide ne verse rien.
 Les cités d'un camp sont celles que la déclaration y a écrites, ligues comprises, même sorties de leur ligue depuis.
 Chaque maison qui a contribué, au camp vainqueur ou non, paix comprise, gagne `conflicts.honorGain` de Timè à la résolution, une fois par conflit (motif `conflict_contribution`, 4.1).
-Décision (paramètres neutres) : la configuration initiale n'a pas de section `conflicts` ; aucune contribution ne s'ouvre et aucun tribut ne se lève.
+Décision (paramètres neutres) : la configuration initiale n'avait pas de section `conflicts` ; aucune contribution ne s'ouvrait et aucun tribut ne se levait.
+Depuis #765, elle en a une : les vivres sont les biens de la table (blé, farine, pain, orge, galettes, poisson, poisson salé, sel, huile, vin), le tribut est le dixième du trésor de chaque cité vaincue, et chaque maison qui a contribué gagne 100 Timè, autant qu'une liturgie accomplie.
 Ordre de déploiement : une version de configuration qui ajoute la section `conflicts` ne se publie qu'une fois en service le moteur qui porte l'étape `conflictResolution` : sans elle, un conflit fini ne serait jamais résolu, ni tribut levé ni Timè versée.
 Événements : `ConflictContributed` et `ConflictResolved` (scores, vainqueur, tribut versé et reçu par cité).
 Une maison lit ses contributions (`my_conflict_contributions`) ; tout joueur connecté lit les résolutions des conflits de son monde (`conflict_resolutions`), aucun autre la contribution d'une autre maison.
@@ -317,7 +323,7 @@ Décision : chaque `leagues.hegemonTermDays` jours de jeu, les archontes en char
 La cité la plus votée, seule en tête, devient hégémon ; une égalité, sans bulletin comprise, garde l'hégémon sortant.
 Une cité sans archonte en charge (charge vacante, finie ou quittée par ostracisme, 6.4) ne vote pas ; une cité vote une fois par élection, même si son archonte change pendant le vote.
 À la commande, l'API refuse `NOT_ARCHON`, `NOT_IN_LEAGUE`, `CANDIDATE_NOT_IN_LEAGUE`, `VOTING_CLOSED`, `ALREADY_VOTED` et `HEGEMON_ELECTION_NOT_FOUND` ; la base refait chaque contrôle et fait foi sous concurrence.
-Le calendrier vient de la configuration (`leagues.hegemonTermDays` et `leagues.hegemonVotingDays`, ensemble, le vote au plus le mandat, absents au départ) : sans eux, aucune élection ne s'ouvre, et la fondatrice reste l'hégémon.
+Le calendrier vient de la configuration (`leagues.hegemonTermDays` et `leagues.hegemonVotingDays`, ensemble, le vote au plus le mandat, absents avant #765, de 28 et 3 jours depuis, comme le mandat et le vote de l'archonte) : sans eux, aucune élection ne s'ouvre, et la fondatrice reste l'hégémon.
 La clôture ouvre l'élection de chaque ligue en activité qui n'en a pas en cours : le premier mandat commence `hegemonTermDays` jours après cette clôture, chaque suivant à la fin du précédent, et le vote s'ouvre `hegemonVotingDays` jours avant.
 Comme pour l'archonte (ADR 0007), le calendrier est fixé à l'ouverture, et un vote manqué (moteur arrêté) se rouvre entier à la clôture suivante, l'hégémon sortant restant d'ici là.
 La clôture qui suit la fin du vote dépouille, juste après les décrets de ligue et avant l'entretien, une seule fois même rejouée, puis ouvre l'élection suivante.
@@ -356,7 +362,8 @@ Décision (ambiguïté du ticket, « meilleure marge ») : un résultat d'exploi
 Le rang n reçoit la récompense et le titre du n-ième rang de son épreuve (`games.events[].ranks`, dix au plus) ; il y a au plus autant de rangs que la configuration en décrit.
 La récompense est payée par le robinet `faucet_games_rewards` (5.5), à la trésorerie de la maison ou au trésor de la cité, en une écriture `games.reward` ; une récompense nulle n'a pas d'écriture.
 Un titre est un identifiant que l'interface traduira (`victor`, `laureate` au départ) ; il ne s'achète pas, ne se perd pas et ne change pas, même si la maison est exclue plus tard.
-La configuration initiale ouvre les quatre épreuves, trois rangs chacune, titre `victor` au premier et `laureate` aux deux suivants, toute récompense nulle.
+La configuration initiale ouvre les quatre épreuves, trois rangs chacune, titre `victor` au premier et `laureate` aux deux suivants.
+Depuis #765, leurs récompenses sont de 3 000, 1 500 et 750 oboles (5.5, « Calibrage de la phase 3 (2/2) ») ; elles étaient nulles avant.
 Un événement `GamesConcluded` par Olympiade conclue porte ses rangs, même s'il n'en a aucun ; la chronique de chaque cité du monde annonce le premier de chaque épreuve.
 Une Olympiade qui a son événement n'est pas conclue une seconde fois : rejouée, l'étape n'écrit rien, épreuves sans concurrent comprises.
 La base tient un seul événement par monde et par Olympiade, un rang par épreuve et par Olympiade, une maison ou une cité une fois, et des jours qui répondent à l'indice de l'Olympiade pour sa durée.

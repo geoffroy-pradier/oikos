@@ -23,6 +23,11 @@ const open = appWithConfig((config) => ({
   ...config,
   decrees: { ...DECREES, models: { ...DECREES.models, ostracism: RULES } },
 }));
+/** L'ostracisme retiré des modèles : fermé, comme dans une version qui ne le règle pas (la configuration initiale l'ouvre depuis #765). */
+const closed = appWithConfig((config) => ({
+  ...config,
+  decrees: { ...DECREES, models: { ...DECREES.models, ostracism: undefined } },
+}));
 const OSTRACISM = { model: 'ostracism', params: {} };
 const clock = TEST_CONFIG.config.clock;
 const cast = (user: string, ostracismId: string, houseId: string, key?: string) =>
@@ -130,9 +135,11 @@ describe('city.castOstracon', () => {
 });
 
 describe('proposition d’un ostracisme', () => {
-  it('fermé au départ ; au plus un par année de jeu, compté de clôture en clôture', async () => {
+  it('fermé, il ne se propose pas ; au plus un par année de jeu, compté de clôture en clôture', async () => {
     const world = await newWorld();
-    expect(code(await propose(world.alice.user, OSTRACISM))).toBe('DECREE_MODEL_CLOSED');
+    expect(code(await propose(world.alice.user, OSTRACISM, undefined, closed))).toBe(
+      'DECREE_MODEL_CLOSED',
+    );
     const { decreeId, ostracismId } = await vote(world, hours(-1), hours(48));
     // Au vote, puis adopté sans vote ouvert, puis vote ouvert : refusé.
     expect(code(await propose(world.alice.user, OSTRACISM, undefined, open))).toBe(

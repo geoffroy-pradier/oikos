@@ -9,11 +9,18 @@ const fieldsOf = (patch: Record<string, unknown>) => {
 };
 
 describe('trésor commun et tarifs des ligues (6.5, 5.6 ; #738)', () => {
-  it('neutres au départ : ni contribution ouverte, ni remise du droit de port', () => {
+  it('ouvertes depuis #765 : contribution bornée comme des grands travaux, moitié du droit de port, hégémon élu chaque année', () => {
     const result = validateConfig(base());
     if (!result.ok) throw new Error(result.errors.join('\n'));
-    expect(result.config.decrees?.models.league_contribution).toBeUndefined();
-    expect(result.config.leagues).toBeUndefined();
+    expect(result.config.decrees?.models.league_contribution).toEqual(
+      result.config.decrees?.models.public_works,
+    );
+    // Un mandat d'hégémon dure comme celui d'un archonte, son vote aussi.
+    expect(result.config.leagues).toEqual({
+      portDuesDiscountBps: 5_000,
+      hegemonTermDays: result.config.politics?.archon.termDays,
+      hegemonVotingDays: result.config.politics?.archon.votingDays,
+    });
   });
 
   it('remise entre membres en points de base, du droit nul au droit entier', () => {

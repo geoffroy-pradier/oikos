@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoHorizontalScroll, foundHouseForm, signIn } from './helpers';
 
-// Écran de l'Hybris et des présages (#736) : la base de l'essai n'a ni palier ni présage (la configuration initiale n'en
-// appelle aucun), les lectures `my_hubris_tier` et `my_omens` sont donc figées, au nom de la maison de l'essai. Rien n'est
-// écrit en base hors la fondation de la maison. À 360 px comme à 1 440 px (projets de la configuration), au clavier.
+// Écran de l'Hybris et des présages (#736) : la base de l'essai n'a ni palier ni présage (aucun moteur n'y joue de
+// clôture, bien que la configuration initiale fasse monter la jauge depuis #765), les lectures `my_hubris_tier` et
+// `my_omens` sont donc figées, au nom de la maison de l'essai. Rien n'est écrit en base hors la fondation de la maison.
+// À 360 px comme à 1 440 px (projets de la configuration), au clavier.
 const SMOKE = 'Une fumée sombre monte du port, et les prêtres se taisent.';
 
 /** Figées : le palier « Démesurée » et les présages donnés, rendus pour la maison demandée par la lecture. */

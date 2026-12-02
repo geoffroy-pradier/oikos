@@ -27,13 +27,15 @@ export const clock = {
   seasonDays: 7,
 };
 const RULES = { votingDays: 3, quorumBps: 3000, ostracismDays: 7, intervalDays: 28 };
-export const decrees = initial.decrees ?? {
+const base = initial.decrees ?? {
   votingDays: 2,
   quorumBps: 0,
   maxOpenPerCity: 3,
   spendingCapShareBps: 0,
   models: {},
 };
+/** Décrets sans ostracisme : le modèle fermé (la configuration initiale l'ouvre depuis #765). */
+export const decrees = { ...base, models: { ...base.models, ostracism: undefined } };
 export const opened = {
   ...initial,
   clock,

@@ -8,6 +8,8 @@ const fieldsOf = (decrees: unknown) => {
   return result.ok ? [] : result.errors.map((error) => error.split(':')[0]);
 };
 const decrees = () => base().decrees;
+/** Jours d'une saison du calendrier du monde (`clock.seasonDays`). */
+const seasonDays = () => (base() as unknown as { clock: { seasonDays: number } }).clock.seasonDays;
 
 describe('décrets (6.3)', () => {
   it('une version publiée avant les décrets reste lisible, sans section', () => {
@@ -88,8 +90,16 @@ describe('décrets (6.3)', () => {
     expect(with_({ festival: { ...festival, demandBoostBps: 0 } })).toEqual([]);
   });
 
-  it('ostracisme : fermé au départ ; durées en jours de jeu et quorum bornés (6.4 ; #722)', () => {
-    expect(decrees().models.ostracism).toBeUndefined();
+  it('ostracisme : ouvert depuis #765, une saison d’écart des charges une fois par année ; durées et quorum bornés (6.4 ; #722)', () => {
+    expect(decrees().models.ostracism).toEqual({
+      votingDays: 2,
+      quorumBps: 3_000,
+      ostracismDays: 7,
+      intervalDays: 28,
+    });
+    // Une saison d'ostracisme (6.4) : la saison du calendrier du monde ; une année de jeu, quatre saisons, entre deux votes.
+    expect(decrees().models.ostracism?.ostracismDays).toBe(seasonDays());
+    expect(decrees().models.ostracism?.intervalDays).toBe(4 * seasonDays());
     const ostracism = { votingDays: 3, quorumBps: 3000, ostracismDays: 7, intervalDays: 28 };
     const with_ = (patch: Partial<typeof ostracism>) =>
       fieldsOf({ ...decrees(), models: { ostracism: { ...ostracism, ...patch } } });
@@ -107,10 +117,12 @@ describe('décrets (6.3)', () => {
     ]);
   });
 
-  it('ligues : fermées au départ ; cinq cités au plus par ligue, deux au moins (6.5 ; #737)', () => {
+  it('ligues : ouvertes depuis #765, jusqu’à cinq cités ; cinq cités au plus par ligue, deux au moins (6.5 ; #737)', () => {
     const models = decrees().models;
-    for (const model of ['league_found', 'league_join', 'league_admit', 'league_leave'] as const)
-      expect(models[model]).toBeUndefined();
+    for (const model of ['league_found', 'league_join', 'league_leave'] as const)
+      expect(models[model]).toEqual({});
+    expect(models.league_admit).toEqual({ maxCities: 5 });
+    expect(models.league_contribution).toEqual({ minOboles: 600, maxOboles: 60_000 });
     const leagues = {
       league_found: {},
       league_join: {},
@@ -129,10 +141,15 @@ describe('décrets (6.3)', () => {
     expect(with_({ league_found: { name: 'Délos' } })).toEqual(['decrees.models.league_found']);
   });
 
-  it('conflits : fermés au départ ; genres connus, chacun une fois ; durée et effets bornés (6.5 ; #741)', () => {
+  it('conflits : ouverts depuis #765, trois genres pour une saison ; genres connus, chacun une fois ; durée et effets bornés (6.5 ; #741)', () => {
     const models = decrees().models;
-    expect(models.conflict_declare).toBeUndefined();
-    expect(models.conflict_peace).toBeUndefined();
+    expect(models.conflict_declare).toEqual({
+      kinds: ['embargo', 'blockade', 'privateering'],
+      days: seasonDays(),
+      embargoSurchargeBps: 5_000,
+      privateeringDelayBps: 2_500,
+    });
+    expect(models.conflict_peace).toEqual({});
     const declare = {
       kinds: ['embargo', 'blockade', 'privateering'],
       days: 7,

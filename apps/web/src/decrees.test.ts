@@ -76,8 +76,16 @@ describe('décrets de la cité (#264)', () => {
 
   it('règles : bornes de chaque modèle ouvert, règles communes ; aucune ligne, aucun modèle', () => {
     const read = parseDecreeRules(rules);
+    // Les modèles du formulaire (`boundsSchemas`) que la configuration initiale ouvre, ligues et conflits compris depuis #765.
     expect(read?.models.sort()).toEqual([
+      'conflict_declare',
+      'conflict_peace',
       'festival',
+      'league_admit',
+      'league_contribution',
+      'league_found',
+      'league_join',
+      'league_leave',
       'market_tax_rate',
       'port_dues',
       'public_works',

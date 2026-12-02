@@ -469,8 +469,38 @@
         ],
         "maxGoods": 3,
         "demandBoostBps": 2500
-      }
+      },
+      "ostracism": { "votingDays": 2, "quorumBps": 3000, "ostracismDays": 7, "intervalDays": 28 },
+      "league_found": {},
+      "league_join": {},
+      "league_admit": { "maxCities": 5 },
+      "league_leave": {},
+      "league_contribution": { "minOboles": 600, "maxOboles": 60000 },
+      "conflict_declare": {
+        "kinds": ["embargo", "blockade", "privateering"],
+        "days": 7,
+        "embargoSurchargeBps": 5000,
+        "privateeringDelayBps": 2500
+      },
+      "conflict_peace": {}
     }
+  },
+  "leagues": { "portDuesDiscountBps": 5000, "hegemonTermDays": 28, "hegemonVotingDays": 3 },
+  "conflicts": {
+    "supplyGoodIds": [
+      "wheat",
+      "flour",
+      "bread",
+      "barley",
+      "barley_cakes",
+      "fish",
+      "salted_fish",
+      "salt",
+      "olive_oil",
+      "wine"
+    ],
+    "tributeShareBps": 1000,
+    "honorGain": 100
   },
   "worldEvents": {
     "planningLeadDays": 3,
@@ -570,33 +600,33 @@
       {
         "id": "operating_result",
         "ranks": [
-          { "rewardOboles": 0, "title": "victor" },
-          { "rewardOboles": 0, "title": "laureate" },
-          { "rewardOboles": 0, "title": "laureate" }
+          { "rewardOboles": 3000, "title": "victor" },
+          { "rewardOboles": 1500, "title": "laureate" },
+          { "rewardOboles": 750, "title": "laureate" }
         ]
       },
       {
         "id": "sea_hours",
         "ranks": [
-          { "rewardOboles": 0, "title": "victor" },
-          { "rewardOboles": 0, "title": "laureate" },
-          { "rewardOboles": 0, "title": "laureate" }
+          { "rewardOboles": 3000, "title": "victor" },
+          { "rewardOboles": 1500, "title": "laureate" },
+          { "rewardOboles": 750, "title": "laureate" }
         ]
       },
       {
         "id": "liturgy_spending",
         "ranks": [
-          { "rewardOboles": 0, "title": "victor" },
-          { "rewardOboles": 0, "title": "laureate" },
-          { "rewardOboles": 0, "title": "laureate" }
+          { "rewardOboles": 3000, "title": "victor" },
+          { "rewardOboles": 1500, "title": "laureate" },
+          { "rewardOboles": 750, "title": "laureate" }
         ]
       },
       {
         "id": "festival_spending",
         "ranks": [
-          { "rewardOboles": 0, "title": "victor" },
-          { "rewardOboles": 0, "title": "laureate" },
-          { "rewardOboles": 0, "title": "laureate" }
+          { "rewardOboles": 3000, "title": "victor" },
+          { "rewardOboles": 1500, "title": "laureate" },
+          { "rewardOboles": 750, "title": "laureate" }
         ]
       }
     ]
