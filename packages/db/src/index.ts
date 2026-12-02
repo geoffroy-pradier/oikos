@@ -755,6 +755,45 @@ export interface GameDatabase {
     /** Membre de l'équipe qui a vieilli la déclaration ; nul pour une correction du compte. */
     corrected_by: ColumnType<string | null, never, string | null>;
   };
+  /**
+   * Commandes de la boutique (#751) : ouvertes par `shop.checkout`, réglées une fois par l'avis du fournisseur, datées
+   * par la base. Prix en centimes d'euro ; droits et durée tels que l'offre les vendait à l'ouverture.
+   */
+  'game.shop_orders': {
+    id: ColumnType<string, never, never>;
+    user_id: ColumnType<string, string, never>;
+    offer_id: ColumnType<string, string, never>;
+    price_cents: ColumnType<number, number, never>;
+    grants: ColumnType<string[], string[], never>;
+    duration_days: ColumnType<number | null, number | null, never>;
+    provider: ColumnType<'fake', 'fake', never>;
+    status: ColumnType<'open' | 'paid' | 'failed', never, 'paid' | 'failed'>;
+    created_at: ColumnType<Date, never, never>;
+    settled_at: ColumnType<Date | null, never, never>;
+  };
+  /** Droits accordés par une commande payée (#751), une fois par commande et par droit ; fin nulle : sans fin. */
+  'game.entitlements': {
+    id: ColumnType<string, never, never>;
+    user_id: ColumnType<string, string, never>;
+    entitlement: ColumnType<string, string, never>;
+    starts_at: ColumnType<Date, never, never>;
+    ends_at: ColumnType<Date | null, Date | null, never>;
+    order_id: ColumnType<string, string, never>;
+  };
+  /** Avis reçus du fournisseur de paiement (#751), un par identifiant d'avis. */
+  'game.payment_notices': {
+    id: ColumnType<string, never, never>;
+    provider: ColumnType<'fake', 'fake', never>;
+    notice_id: ColumnType<string, string, never>;
+    order_id: ColumnType<string | null, string | null, never>;
+    kind: ColumnType<
+      'payment.succeeded' | 'payment.failed',
+      'payment.succeeded' | 'payment.failed',
+      never
+    >;
+    outcome: ColumnType<'applied' | 'ignored', 'applied' | 'ignored', never>;
+    received_at: ColumnType<Date, never, never>;
+  };
   /** Titre permanent gagné par un rang du palmarès (#748) : il ne s'achète pas, ne se perd pas et ne change pas. */
   'game.titles': {
     id: ColumnType<string, never, never>;
@@ -1434,8 +1473,9 @@ export interface GameDatabase {
   /** Refus avant exécution, comptés par heure, sans contenu de requête. */
   'telemetry.api_refusals': {
     bucket: ColumnType<Date, string, never>;
-    kind: 'command' | 'admin_read';
-    reason: 'unauthenticated' | 'payload_too_large' | 'rate_limited' | 'forbidden';
+    kind: 'command' | 'admin_read' | 'payment_notice';
+    reason:
+      'unauthenticated' | 'payload_too_large' | 'rate_limited' | 'forbidden' | 'bad_signature';
     count: ColumnType<string, number, number>;
   };
   /** Fenêtres de limite de débit, partagées entre répliques de l'API. */
