@@ -12,6 +12,7 @@ import { rewriteAllOracles } from './oracle/task';
 import { advanceAllWorlds, closeAllWorlds, databaseNow } from './scheduler';
 import { answerAllStewardInstructions } from './steward-instruction/task';
 import { purgeStewardOperations } from './steward-retention';
+import { runNextSimulation, stopSimulations } from './simulations';
 import { runAllStewards } from './stewards';
 import { TICK_STEPS } from './tick-steps';
 
@@ -21,6 +22,7 @@ const ORACLE_QUEUE = 'pythia-oracles';
 const STEWARD_INSTRUCTION_QUEUE = 'steward-instructions';
 const MERCHANT_DIALOGUE_QUEUE = 'merchant-dialogues';
 const REPORT_TRIAGE_QUEUE = 'report-triage';
+const SIMULATION_QUEUE = 'simulations';
 
 const databaseUrl = process.env['DATABASE_URL'];
 if (!databaseUrl) throw new Error('Missing environment variable DATABASE_URL');
@@ -162,10 +164,20 @@ await boss.work(MERCHANT_DIALOGUE_QUEUE, async () => {
         `World ${worldId}: answered ${answered} merchant messages, ${proposed} with an offer`,
       );
 });
+// Simulations d'Olympe (#761), dans leur propre file : une à la fois, sur la base de `SIMULATOR_DATABASE_URL`, jamais sur
+// celle du jeu. Une simulation dure plusieurs minutes : la tâche peut durer plus que le délai par défaut de pg-boss.
+await boss.createQueue(SIMULATION_QUEUE, { expireInSeconds: 3 * 3600 });
+await boss.schedule(SIMULATION_QUEUE, '* * * * *');
+await boss.work(SIMULATION_QUEUE, async () => {
+  const run = await runNextSimulation(db, { simulatorUrl: process.env['SIMULATOR_DATABASE_URL'] });
+  if (run) console.log(`Simulation ${run.id}: ${run.state}`, run.error ?? '');
+});
 console.log('OIKOS engine started');
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
+    // Un simulateur ne survit pas au moteur : sa simulation sera notée interrompue au redémarrage.
+    stopSimulations();
     void boss
       .stop()
       .then(() => db.destroy())
