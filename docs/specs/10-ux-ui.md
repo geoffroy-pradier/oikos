@@ -425,6 +425,14 @@ Les maquettes de référence sont dans l'artefact « OIKOS — nouvelle interfac
 - Premier affichage en moins de 2,5 s sur réseau mobile 4G ; application installable, consultation hors ligne des dernières données.
 - Une nouvelle version du client est proposée par un bandeau (« Mettre à jour » ou « Plus tard ») et ne s'installe qu'à la demande du joueur : rien ne recharge la page pendant une saisie. Un onglet resté ouvert vérifie lui-même qu'une version est parue, à intervalle régulier (`updateCheckMinutes`, réglage du client dans `packages/config`, une heure au départ), tant qu'il est visible et en ligne.
 - Notifications push web paramétrables par type (ordre exécuté, navire arrivé, vote ouvert).
+  Décision (#758) : push web standard (VAPID), six types pour la phase 3, les trois ci-dessus plus liturgie désignée, échéance d'un prêt et présage (`NOTIFICATION_TYPES` de `@oikos/contracts`).
+  Aucune notification ne part vers un compte sans appareil abonné : l'abonnement, que le joueur demande depuis un appareil, est le consentement explicite.
+  Chaque type s'active ou se coupe ensuite pour le compte, tous ses appareils compris ; un type jamais réglé est actif.
+  Le client abonne l'appareil par `notifications.subscribe`, avec le point d'envoi et les clés que donne le navigateur et un nom court de l'appareil (navigateur et système, rien de plus), le désabonne par `notifications.unsubscribe` et règle les types par `notifications.setPreferences`, qui refuse un type inconnu.
+  Un appareil n'appartient qu'au dernier compte qui l'abonne, et un compte garde au plus `maxSubscriptionsPerAccount` appareils (`@oikos/config/push`, 10 au départ), le plus ancien retiré au-delà.
+  Seuls les services push des navigateurs (Chrome, Firefox, Safari, Edge) sont admis comme point d'envoi : le moteur, qui les joindra, ne joint jamais un serveur choisi par un joueur.
+  Le client lit la clé publique VAPID dans sa configuration (`VITE_VAPID_PUBLIC_KEY`) ; sans elle, il ne propose aucun abonnement.
+  L'envoi (#759) et l'écran des réglages (#760) viennent ensuite ; aucune notification ne part par courriel.
 - Français et anglais dès la structure du code, aucun texte en dur.
   Les textes français portent une espace insécable avant « : », « ; », « ! » et « ? », vérifiée par un test sur `fr.json` (#869).
   Parité (#756) : les catalogues `fr` et `en` du jeu, d'Olympe, du site public et de chaque gabarit du moteur (tout dossier `locales` d'`apps/engine` : chronique, oracles de repli, présages) ont les mêmes clés, rang des listes compris, et les mêmes variables.

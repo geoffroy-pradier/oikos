@@ -13,6 +13,7 @@
     "local:engine": "pnpm --filter @oikos/engine run local",
     "local:web": "pnpm --filter @oikos/web run local",
     "local:admin": "pnpm --filter @oikos/admin run local",
+    "vapid:keys": "pnpm --silent --filter @oikos/engine run vapid:keys",
     "build": "turbo run build",
     "lint": "eslint . --max-warnings 0 && prettier --check .",
     "format": "prettier --write .",
