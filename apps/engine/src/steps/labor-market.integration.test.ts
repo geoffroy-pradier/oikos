@@ -116,6 +116,29 @@ describe('marché du travail du jour (#258)', () => {
     ]);
   });
 
+  it('le parc à l’instant de la clôture (#1097) : un bail signé ou un bien acquis après lui ne loge pas', async () => {
+    // Clôture jouée en retard : Alice a loué sa maison de ville à Bob et acheté un immeuble après l'instant de la
+    // clôture. La maison de ville loge encore Alice ; l'immeuble ne loge personne ; Bob n'est pas logé.
+    const world = await laborWorld(owner, {
+      houses: [
+        {
+          oboles: 0,
+          sites: [{ city: 'kalliste', recipe: 'grow_wheat' }],
+          properties: [
+            { city: 'kalliste', size: 'townhouse' },
+            { city: 'kalliste', size: 'tenement', late: true },
+          ],
+        },
+        { oboles: 0, sites: [{ city: 'kalliste', recipe: 'grow_olives' }] },
+      ],
+      leases: [{ landlord: 0, property: 0, tenant: 1, late: true }],
+    });
+    await close(world.worldId);
+    expect(await laborMarketOf(db, world.cityIds['kalliste'] ?? '')).toEqual([
+      { gameDay: TODAY, supply: 6, employed: 8, unhoused: 4, wage: 15, lodging: 10 },
+    ]);
+  });
+
   it('configuration neutre : offre sans limite, salaire de base, hébergement nul', async () => {
     const world = await laborWorld(owner, {
       houses: [{ oboles: 0, sites: [{ city: 'kalliste', recipe: 'grow_wheat' }] }],

@@ -96,6 +96,8 @@ export const PROPERTY_LEASE_ERROR_CODES = [
   'RENT_TOO_HIGH',
   /** Plafond du loyer en vigueur, taille absente de la configuration : le bien ne se loue plus (#1097). */
   'PROPERTY_SIZE_RETIRED',
+  /** La trésorerie du locataire ne couvre pas un jour de loyer (#1097) : rien n'est signé. */
+  'INSUFFICIENT_FUNDS',
 ] as const;
 
 /** Commande `property.endLease` : l'une ou l'autre partie demande la fin du bail, effective à la clôture. */

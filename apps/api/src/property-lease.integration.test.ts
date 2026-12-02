@@ -97,6 +97,38 @@ describe('property.lease', () => {
     ]);
   });
 
+  it('une trésorerie qui ne couvre pas un jour de loyer ne signe rien ; au loyer près, elle signe (#1097)', async () => {
+    const alice = await offered(15);
+    const bob = await newPlayer(KALLISTE);
+    // Bob ne garde que 14 oboles : le reste part au puits de l'entretien, posé par le propriétaire de la base.
+    const keep = async (oboles: number) =>
+      sql`with entry as (insert into game.ledger_entries (world_id, kind)
+          select world_id, 'test.drain' from game.houses where id = ${bob.houseId} returning id, world_id)
+        insert into game.ledger_lines (entry_id, account_id, amount)
+        select entry.id, a.id, case when a.kind = 'house' then -(b.balance - ${oboles}) else b.balance - ${oboles} end
+        from entry, game.accounts a, game.accounts b
+        where b.house_id = ${bob.houseId} and b.kind = 'house' and a.world_id = entry.world_id
+          and (a.id = b.id or a.system_key = 'sink_upkeep')`.execute(owner);
+    await keep(14);
+    expect(await balanceOf(bob.houseId)).toBe(14);
+    expect(await lease(bob.user, alice.propertyId, 15)).toMatchObject({
+      status: 409,
+      body: { error: { code: 'INSUFFICIENT_FUNDS' } },
+    });
+    expect(await leasesOf(alice.propertyId)).toEqual([]);
+    expect((await listingsOf(alice.propertyId)).map((row) => row.outcome)).toEqual([null]);
+    // Rendu à 15 oboles, exactement un jour de loyer : le bail est signé, sans rien prélever.
+    await sql`with entry as (insert into game.ledger_entries (world_id, kind)
+        select world_id, 'test.seed' from game.houses where id = ${bob.houseId} returning id, world_id)
+      insert into game.ledger_lines (entry_id, account_id, amount)
+      select entry.id, a.id, case when a.kind = 'house' then 1 else -1 end from entry, game.accounts a
+      where a.world_id = entry.world_id and (a.house_id = ${bob.houseId} or a.system_key = 'faucet_starting_grant')`.execute(
+      owner,
+    );
+    expect((await lease(bob.user, alice.propertyId, 15)).status).toBe(200);
+    expect(await balanceOf(bob.houseId)).toBe(15);
+  });
+
   it('une offre d’avant le plafond du loyer (#1097) qui le dépasse ne se loue plus', async () => {
     const alice = await newOwner(KALLISTE);
     const bob = await newPlayer(KALLISTE);

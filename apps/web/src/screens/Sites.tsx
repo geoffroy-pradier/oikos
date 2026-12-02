@@ -568,13 +568,18 @@ export function SitesCard({
           intent,
           () => crypto.randomUUID(),
           cost,
-          (key, sent) => restartSite(site.id, sent, house.accessToken, key),
+          // Une clé en attente gardée sans prix (avant #1097) repart au prix affiché : l'API exige un prix vu.
+          (key, sent) => restartSite(site.id, sent ?? cost, house.accessToken, key),
         ),
       (data, replayed) =>
         t(replayed ? 'home.alreadyRestarted' : 'home.restarted', {
           site: siteName(site),
-          // Une réponse rejouée d'avant les salaires n'a pas `wagesOboles`.
-          cost: money(data.upkeepOboles + ((data.wagesOboles as number | undefined) ?? 0)),
+          // Une réponse rejouée d'avant les salaires n'a pas `wagesOboles`, ni d'avant l'hébergement `lodgingOboles`.
+          cost: money(
+            data.upkeepOboles +
+              ((data.wagesOboles as number | undefined) ?? 0) +
+              (data.lodgingOboles ?? 0),
+          ),
         }),
     );
   }

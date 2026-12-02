@@ -1782,16 +1782,21 @@ export interface HousingRow {
  * loués, et ceux qu'elle loue par un bail en cours ; un bien loué loge son locataire, pas son propriétaire.
  * Un bien de la cité ne loge personne. Pour tout un monde, ou pour une seule maison. Les logements utiles
  * de chaque bien se comptent ensuite avec la configuration (`holdingUnits`, packages/sim).
+ * `asOf` (la clôture, #1097) : le parc à cet instant, même lu plus tard par une clôture jouée en retard. Un bien
+ * acquis après lui ne loge personne, comme il ne doit pas l'entretien du jour ; un bail signé après lui ne loge pas
+ * son locataire, qui ne doit pas le loyer du jour, et le bien loge encore son propriétaire.
  */
 export async function readHousing(
   db: Db,
   scope: { worldId: string } | { houseId: string },
+  asOf?: Date,
 ): Promise<HousingRow[]> {
   const rows = await db
     .selectFrom('game.properties as p')
-    .leftJoin('game.leases as l', (join) =>
-      join.onRef('l.property_id', '=', 'p.id').on('l.ended_at', 'is', null),
-    )
+    .leftJoin('game.leases as l', (join) => {
+      const running = join.onRef('l.property_id', '=', 'p.id').on('l.ended_at', 'is', null);
+      return asOf ? running.on('l.started_at', '<', asOf) : running;
+    })
     .select([
       sql<string>`coalesce(l.tenant_house_id, p.owner_house_id)`.as('house_id'),
       'p.city_id',
@@ -1800,6 +1805,7 @@ export async function readHousing(
       sql<boolean>`p.upkeep_unpaid_since is not null`.as('upkeep_unpaid'),
     ])
     .where('p.owner_house_id', 'is not', null)
+    .$if(asOf !== undefined, (query) => query.where('p.acquired_at', '<', asOf ?? new Date(0)))
     .where((where) =>
       'worldId' in scope
         ? where('p.world_id', '=', scope.worldId)

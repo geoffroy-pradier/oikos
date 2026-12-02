@@ -170,9 +170,10 @@ export const siteRestartInputSchema = z.strictObject({
   siteId: z.uuid(),
   /**
    * Prix de la relance que le joueur a vu, en oboles : le dû d'un jour du site, entretien, salaires et
-   * hébergement compris (5.5, #258). Comme pour `site.acquire`, facultatif.
+   * hébergement compris (5.5, #258). Obligatoire (#1097) : salaire et hébergement changent chaque jour, et une
+   * relance ne prélève jamais un prix que le joueur n'a pas vu.
    */
-  expectedUpkeepOboles: z.number().int().nonnegative().optional(),
+  expectedUpkeepOboles: z.number().int().nonnegative(),
 });
 export type SiteRestartInput = z.infer<typeof siteRestartInputSchema>;
 

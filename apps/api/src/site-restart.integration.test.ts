@@ -80,8 +80,9 @@ const send = async (
   });
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 };
+/** Relance au prix d'un champ sans salaire ni hébergement : l'entretien d'un jour. */
 const restart = (user: string, siteId: string, key?: string) =>
-  send(user, 'site.restart', { siteId }, key);
+  send(user, 'site.restart', { siteId, expectedUpkeepOboles: UPKEEP }, key);
 
 /** Une maison fondée par la commande réelle ; son champ, âgé de `ageHours`, est à l'arrêt depuis `haltedHours`. */
 async function newPlayer(
@@ -233,6 +234,8 @@ describe('site.restart', () => {
       body: { error: { code: 'SITE_NOT_FOUND' } },
     });
     expect((await send(player.user, 'site.restart', { siteId: 'x' })).status).toBe(400);
+    // Sans prix vu (#1097) : demande mal formée, rien n'est payé.
+    expect((await send(player.user, 'site.restart', { siteId: player.siteId })).status).toBe(400);
     expect(await stateOf(player)).toEqual({ balance: GRANT, halted: true, hours: 3, paid: [] });
   });
 
@@ -279,7 +282,8 @@ describe('site.restart', () => {
       );
       await sql`alter table game.sites enable trigger sites_guard`.execute(trx);
     });
-    expect(await restart(player.user, player.siteId)).toMatchObject({
+    const free = { siteId: player.siteId, expectedUpkeepOboles: 0 };
+    expect(await send(player.user, 'site.restart', free)).toMatchObject({
       status: 200,
       body: { data: { upkeepOboles: 0 } },
     });
@@ -337,7 +341,7 @@ describe('site.restart', () => {
 
   it('avec des salaires : le prix vu est l’entretien plus les salaires, payés en entier ou pas du tout, une ligne par nature', async () => {
     const player = await newPlayer(10, 7);
-    const relaunch = (expectedUpkeepOboles?: number) =>
+    const relaunch = (expectedUpkeepOboles: number) =>
       send(
         player.user,
         'site.restart',

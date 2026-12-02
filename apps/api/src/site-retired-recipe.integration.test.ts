@@ -324,7 +324,8 @@ describe('site dont la recette a quitté la configuration', () => {
       setRecipe(player.user, player.siteId, REPLACEMENT.id),
       setRecipe(player.user, player.siteId, REPLACEMENT.id),
       collect(player.user, player.siteId),
-      send(player.user, 'site.restart', { siteId: player.siteId }),
+      // Recette retirée : pas de tarif, une relance sans frais.
+      send(player.user, 'site.restart', { siteId: player.siteId, expectedUpkeepOboles: 0 }),
     ]);
     for (const reply of replies) expect([200, 409]).toContain(reply.status);
     const [first, second] = replies;

@@ -131,7 +131,7 @@
     "haltedNow": "Arrêté pendant votre visite, faute d'entretien payé à la clôture : {{list}}.",
     "restart": "Relancer ({{cost}})",
     "restartSite": "Relancer : {{site}}, pour {{cost}}",
-    "restarted": "Site relancé : {{site}}, pour {{cost}} d'entretien et de salaires.",
+    "restarted": "Site relancé : {{site}}, pour {{cost}} d'entretien, de salaires et d'hébergement.",
     "alreadyRestarted": "Ce site était déjà relancé : {{site}}, pour {{cost}}. Rien de plus n'a été payé.",
     "held": "plus {{amount}} au séquestre pour vos achats en attente à l'agora",
     "watch": "À surveiller",

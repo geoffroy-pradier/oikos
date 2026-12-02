@@ -675,8 +675,8 @@ le site repart à cet instant, et la clôture suivante lui demande son dû (entr
 La commande (`site.restart`) est refusée si le site tourne déjà ou si la trésorerie ne couvre pas le dû du site (entretien et salaires) ;
 elle l'est aussi pour un atelier que Némésis a fait déserter (7.2, #735), jusqu'à l'instant de la clôture suivante (`SITE_DESERTED`), sans rien payer ;
 elle porte le prix que le joueur a vu (`expectedUpkeepOboles` : entretien et salaires d'un jour ; un client qui n'annonce que l'entretien voit son prix refusé dès qu'il y a des salaires), et l'API refuse (« le prix a changé », rien n'est payé) plutôt que de prélever un autre tarif, plus haut comme plus bas, par exemple après l'activation d'une version entre l'affichage et le clic.
-Ce prix attendu est facultatif : un client antérieur, qui ne l'envoie pas, est servi au tarif en vigueur comme avant ;
-le refuser casserait les clients restés en cache (application installée) jusqu'à leur mise à jour, et le champ deviendra obligatoire quand plus aucun client ne l'omettra.
+Ce prix attendu est obligatoire depuis #1097 : salaire et hébergement changent chaque jour depuis #258, et une relance sans prix vu prélèverait un tarif que le joueur n'a pas vu ; une demande qui l'omet est mal formée (400), sans rien payer.
+Le client de jeu l'envoie à chaque relance ; une clé en attente gardée sans prix (avant que le client ne retienne le prix avec la clé) repart au prix affiché.
 Le prix envoyé est retenu avec la clé d'une relance restée sans réponse, et un nouvel essai renvoie ce prix sous cette clé, même si le tarif affiché a changé entre-temps : une clé neuve au nouveau prix pourrait payer une seconde fois une commande déjà aboutie, et la même clé avec un autre prix serait refusée.
 Si le premier envoi avait abouti, l'API rejoue sa réponse ; sinon elle refuse ce prix, et le joueur confirme le nouveau d'un nouvel essai, sous une clé neuve ;
 son paiement est une écriture du grand livre d'une nature à part (`upkeep.restart`), avec une ligne marquée par nature comme à la clôture, annoncée par un événement de domaine `SiteRestarted` qui distingue entretien et salaires.
