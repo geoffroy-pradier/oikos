@@ -23,4 +23,9 @@ La relecture du domaine D13 (#1100) demande de trancher avant que ce journal soi
 - Le déploiement garde une seule façon d'appliquer une migration, et l'historique de l'ADR 0004 reste exact.
 - Une migration qui indexe une grosse table bloque ses écritures : le seuil d'un million de lignes est un repère d'exploitation, pas un paramètre de jeu, et se revoit avec les mesures de la préproduction (spécification 14).
 - Une contrainte d'unicité ajoutée à une table existante suit la même règle, puisqu'elle construit un index.
-- Le ticket #1403 ajoute un `lock_timeout` à `infra/apply-migrations.sh` : une migration qui attend un verrou échoue au lieu de bloquer les écritures qui attendent derrière elle.
+- `infra/apply-migrations.sh` pose `lock_timeout` au début de la transaction de chaque migration, après le verrou consultatif.
+  Une migration qui attend un verrou plus longtemps que ce délai (`OIKOS_MIGRATION_LOCK_TIMEOUT_MS`, 5 000 ms par défaut) est annulée par Postgres, au lieu de mettre en file derrière elle les écritures du jeu.
+  Le script retente alors sa transaction, enregistrement compris, après `OIKOS_MIGRATION_LOCK_RETRY_DELAY_S` secondes (10 par défaut), jusqu'à `OIKOS_MIGRATION_LOCK_ATTEMPTS` essais au total (5 par défaut).
+  Si le verrou reste tenu, le déploiement échoue sans que la migration ni son enregistrement soient appliqués ; un humain décide avant de le relancer.
+  Une autre erreur échoue au premier essai, sans nouvel essai.
+  Le test `pnpm test:db:deploy` couvre l'échec après le délai et la réussite quand le verrou se libère entre deux essais.

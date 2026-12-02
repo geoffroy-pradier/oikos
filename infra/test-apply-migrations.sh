@@ -175,6 +175,49 @@ expect "adoption : toutes enregistrées" "$(recorded)" 9
 apply --adopt "$work/adopt" "$mig"
 expect "adoption : un second déploiement ne rejoue rien" "$(q "select count(*) from public.migration_log")" 8
 
+echo "# Migration bloquée par une transaction ouverte (lock_timeout)"
+# Une session tient un verrou de lecture sur `migration_log` ; la migration, qui le modifie, doit attendre.
+add 20260101000012_locked.sql m12 'alter table public.migration_log add column note text;'
+hold() {
+  psql "$url" -X -q -c "begin; lock table public.migration_log in access share mode; select pg_sleep($1); commit" \
+    > /dev/null 2>&1 &
+  holder=$!
+  for _ in $(seq 100); do
+    [ "$(q "select count(*) from pg_stat_activity where wait_event = 'PgSleep' and datname = current_database() and application_name = 'oikos_migration_test' and pid <> pg_backend_pid()")" -ge 1 ] && return
+    sleep 0.1
+  done
+  fail "la session qui tient le verrou n'a pas démarré"
+}
+export PGAPPNAME=oikos_migration_test
+hold 30
+code=0
+OIKOS_MIGRATION_LOCK_TIMEOUT_MS=300 OIKOS_MIGRATION_LOCK_ATTEMPTS=2 OIKOS_MIGRATION_LOCK_RETRY_DELAY_S=1 run "$mig" || code=$?
+expect "verrou tenu : le script échoue" "$code" 1
+grep -q 'verrou toujours tenu après 2 essais' "$work/out" || fail "l'abandon après les essais n'est pas annoncé"
+expect "verrou tenu : deux essais" "$(grep -c 'canceling statement due to lock timeout' "$work/out")" 2
+expect "verrou tenu : la migration n'est pas appliquée" "$(times_applied m12)" 0
+expect "verrou tenu : colonne absente" "$(q "select count(*) from information_schema.columns where table_name = 'migration_log' and column_name = 'note'")" 0
+expect "verrou tenu : sa ligne de suivi n'existe pas" "$(q "select count(*) from supabase_migrations.schema_migrations where version = '20260101000012'")" 0
+kill "$holder"
+q "select pg_terminate_backend(pid) from pg_stat_activity where wait_event = 'PgSleep' and datname = current_database() and application_name = 'oikos_migration_test' and pid <> pg_backend_pid()" > /dev/null
+wait "$holder" || true
+hold 2
+OIKOS_MIGRATION_LOCK_TIMEOUT_MS=300 OIKOS_MIGRATION_LOCK_ATTEMPTS=20 OIKOS_MIGRATION_LOCK_RETRY_DELAY_S=1 apply "$mig"
+grep -q 'nouvel essai' "$work/out" || fail "aucun nouvel essai n'a eu lieu"
+expect "verrou libéré entre deux essais : migration appliquée une fois" "$(times_applied m12)" 1
+expect "verrou libéré entre deux essais : enregistrée" "$(q "select count(*) from supabase_migrations.schema_migrations where version = '20260101000012'")" 1
+wait "$holder" || true
+add 20260101000013_next.sql m13
+code=0
+OIKOS_MIGRATION_LOCK_ATTEMPTS=0 run "$mig" || code=$?
+expect "nombre d'essais invalide : refusé" "$code" 2
+code=0
+OIKOS_MIGRATION_LOCK_TIMEOUT_MS=vite run "$mig" || code=$?
+expect "délai non numérique : refusé" "$code" 2
+expect "réglage invalide : rien n'est appliqué" "$(times_applied m13)" 0
+rm "$mig/20260101000013_next.sql"
+unset PGAPPNAME
+
 echo "# Migrations du dépôt, sur une base neuve"
 fresh_db
 # Substitut minimal de ce que fournit Supabase Auth : `deleted_at` (effacement en douceur) est lu par

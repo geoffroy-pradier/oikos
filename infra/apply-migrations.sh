@@ -19,6 +19,12 @@
 # Deux exécutions simultanées sur la même base appliquent chaque migration une fois : chaque transaction
 # prend un verrou consultatif, puis vérifie de nouveau l'enregistrement avant d'appliquer.
 #
+# Une migration qui attend un verrou plus de OIKOS_MIGRATION_LOCK_TIMEOUT_MS millisecondes (défaut 5000) est
+# annulée par Postgres (`lock_timeout`, SQLSTATE 55P03), au lieu de mettre en file derrière elle les écritures
+# du jeu. Sa transaction, enregistrement compris, est alors retentée après OIKOS_MIGRATION_LOCK_RETRY_DELAY_S
+# secondes (défaut 10), jusqu'à OIKOS_MIGRATION_LOCK_ATTEMPTS essais au total (défaut 5), puis le script échoue
+# sans avoir rien appliqué de cette migration. Toute autre erreur échoue au premier essai (ADR 0017).
+#
 # Chaque transaction est écrite dans un fichier avant d'être envoyée, hors de toute condition : une lecture
 # en échec arrête le script (`set -e`) au lieu d'enregistrer un texte vide.
 set -euo pipefail
@@ -39,6 +45,13 @@ fi
 dir="${1:-}"
 [ -d "$dir" ] && [ "${2:-}" = -- ] && [ $# -gt 2 ] || usage
 shift 2
+lock_timeout_ms="${OIKOS_MIGRATION_LOCK_TIMEOUT_MS:-5000}"
+lock_attempts="${OIKOS_MIGRATION_LOCK_ATTEMPTS:-5}"
+lock_retry_delay_s="${OIKOS_MIGRATION_LOCK_RETRY_DELAY_S:-10}"
+for setting in lock_timeout_ms lock_attempts lock_retry_delay_s; do
+  [[ "${!setting}" =~ ^[0-9]+$ ]] || { echo "réglage invalide ($setting) : entier attendu, reçu « ${!setting} »" >&2; exit 2; }
+done
+[ "$lock_timeout_ms" -ge 1 ] && [ "$lock_attempts" -ge 1 ] || { echo "OIKOS_MIGRATION_LOCK_TIMEOUT_MS et OIKOS_MIGRATION_LOCK_ATTEMPTS doivent valoir au moins 1" >&2; exit 2; }
 psql_cmd=("$@" -X -q -v ON_ERROR_STOP=1)
 table=supabase_migrations.schema_migrations
 lock="select pg_advisory_xact_lock(hashtext('oikos.apply-migrations')) as oikos_lock \\gset"
@@ -47,6 +60,25 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 tx="$work/tx"
 send() { "${psql_cmd[@]}" --single-transaction -f - < "$tx"; }
+
+# Envoie la transaction d'une migration ; seul un délai de verrou dépassé (55P03) la fait retenter.
+send_migration() {
+  local attempt=1 code
+  while :; do
+    code=0
+    "${psql_cmd[@]}" -v VERBOSITY=verbose --single-transaction -f - < "$tx" 2> "$work/err" || code=$?
+    cat "$work/err" >&2
+    [ "$code" -ne 0 ] || return 0
+    grep -q 'ERROR:  55P03' "$work/err" || return "$code"
+    if [ "$attempt" -ge "$lock_attempts" ]; then
+      echo "!! verrou toujours tenu après $attempt essais de ${lock_timeout_ms} ms" >&2
+      return "$code"
+    fi
+    echo "   verrou tenu (essai $attempt/$lock_attempts), nouvel essai dans ${lock_retry_delay_s} s" >&2
+    sleep "$lock_retry_delay_s"
+    attempt=$((attempt + 1))
+  done
+}
 
 files=()
 declare -A md5
@@ -156,6 +188,8 @@ for file in "${files[@]}"; do
   {
     echo "set local client_min_messages = warning;"
     echo "$lock"
+    # Après le verrou consultatif : l'attente d'une exécution simultanée n'est pas un verrou de table.
+    echo "set local lock_timeout = '${lock_timeout_ms}ms';"
     echo "select exists (select 1 from $table where version = '$version') as oikos_applied \\gset"
     echo "\\if :oikos_applied"
     echo "\\echo '   $(basename "$file") (déjà appliquée par une exécution simultanée)'"
@@ -167,7 +201,7 @@ for file in "${files[@]}"; do
     echo "\\echo '   $(basename "$file")'"
     echo "\\endif"
   } > "$tx"
-  if ! send; then
+  if ! send_migration; then
     echo "!! échec de $(basename "$file") : non enregistrée, les migrations suivantes ne sont pas appliquées" >&2
     exit 1
   fi
