@@ -1,5 +1,5 @@
 begin;
-select plan(28);
+select plan(30);
 
 -- Remboursements (#754) : Alice (a) a un abonnement payé, renouvelé une fois, et un cosmétique sans fin qu'elle porte ;
 -- Bob (b) a une commande ouverte. Une seule transaction : `now()` ne bouge pas, le retrait est daté de lui.
@@ -77,8 +77,12 @@ select throws_ok($$select pg_temp.set_status(pg_temp.id('bob'), 'refunded')$$, '
 select lives_ok($$select pg_temp.as_service(format($s$update game.shop_orders set cancelled_at = now() where id = %L
   returning id::text$s$, pg_temp.id('sub')))$$, 'l''abonnement d''Alice est résilié');
 select lives_ok($$select pg_temp.set_status(pg_temp.id('sub'), 'refunded')$$, 'une commande payée se rembourse, même résiliée');
-select is((select (status, refunded_at = now(), settled_at = now(), cancelled_at is not null)::text from game.shop_orders
-  where id = pg_temp.id('sub')), '(refunded,t,t,t)', 'remboursée maintenant, sa date de paiement et sa résiliation gardées');
+select is((select (status, refunded_at = now(), settled_at = now(), cancelled_at is null)::text from game.shop_orders
+  where id = pg_temp.id('sub')), '(refunded,t,t,t)', 'remboursée maintenant, sa date de paiement gardée, sa résiliation vidée');
+select ok((select bool_and(cancelled_at is null or (status = 'paid' and duration_days is not null)) from game.shop_orders),
+  'toute commande satisfait encore shop_orders_cancelled telle que la migration 2400 la recrée au rejeu');
+select throws_ok($$select pg_temp.as_service(format($s$update game.shop_orders set cancelled_at = now() where id = %L
+  returning id::text$s$, pg_temp.id('sub')))$$, '23001', null, 'remboursée, elle ne se résilie plus');
 select throws_ok($$select pg_temp.set_status(pg_temp.id('sub'), 'paid')$$, '23001', null, 'remboursée, elle ne change plus');
 select throws_ok($$select pg_temp.set_status(pg_temp.id('sub'), 'refunded')$$, '23001', null, 'ni ne se rembourse deux fois');
 select throws_ok($$select pg_temp.as_service(format($s$update game.shop_orders set refunded_at = now() + interval '1 day'

@@ -2,7 +2,8 @@
 -- et son avis `payment.refunded` rembourse la commande payée, une fois (`refunded`, `refunded_at`). Dans la même
 -- transaction, chaque période de droit de la commande est retirée (`revoked_at`) : elle finit maintenant, ou se réduit à
 -- rien si elle n'avait pas commencé, et le cosmétique choisi d'un droit retiré est vidé. Rien ne se supprime ; rien ne
--- touche le grand livre ni les stocks.
+-- touche le grand livre ni les stocks. Une commande remboursée n'a plus de résiliation (`cancelled_at` vidé) : la
+-- contrainte `shop_orders_cancelled`, recréée sans condition par la migration 2400 à chaque rejeu, reste satisfaite.
 -- Rejouable (`if not exists`, `create or replace` à signature inchangée, contraintes remplacées seulement si elles
 -- ignorent encore le remboursement, vue étendue sous condition). Compatible avec le code précédent : il n'écrit ni ces
 -- colonnes ni cet avis, et lit les périodes par leur début et leur fin.
@@ -17,12 +18,6 @@ begin
     alter table game.shop_orders drop constraint if exists shop_orders_status;
     alter table game.shop_orders add constraint shop_orders_status
       check (status in ('open', 'paid', 'failed', 'refunded'));
-  end if;
-  if not exists (select 1 from pg_constraint where conrelid = 'game.shop_orders'::regclass
-                   and conname = 'shop_orders_cancelled' and pg_get_constraintdef(oid) like '%''refunded''%') then
-    alter table game.shop_orders drop constraint if exists shop_orders_cancelled;
-    alter table game.shop_orders add constraint shop_orders_cancelled
-      check (cancelled_at is null or (status in ('paid', 'refunded') and duration_days is not null));
   end if;
   if not exists (select 1 from pg_constraint where conrelid = 'game.payment_notices'::regclass
                    and conname = 'payment_notices_kind' and pg_get_constraintdef(oid) like '%''payment.refunded''%') then
@@ -42,8 +37,8 @@ alter table game.shop_orders drop constraint if exists shop_orders_refunded;
 alter table game.shop_orders add constraint shop_orders_refunded check ((status = 'refunded') = (refunded_at is not null));
 
 -- Une commande s'ouvre maintenant. Elle se règle ensuite une fois, ouverte vers payée ou en échec, et une commande en
--- échec peut encore être payée ; un abonnement payé se résilie une fois ; une commande payée se rembourse une fois, et
--- ne change plus. Datée par la base.
+-- échec peut encore être payée ; un abonnement payé se résilie une fois ; une commande payée, résiliée ou non, se
+-- rembourse une fois, perd sa résiliation, et ne change plus. Datée par la base.
 create or replace function game.guard_shop_order() returns trigger
 language plpgsql
 set search_path = ''
@@ -62,12 +57,15 @@ begin
     raise exception 'an order keeps its terms' using errcode = 'restrict_violation';
   end if;
   if old.status = 'refunded' or new.status = 'refunded' or new.refunded_at is distinct from old.refunded_at then
-    if old.status <> 'paid' or new.status is distinct from 'refunded' or new.cancelled_at is distinct from old.cancelled_at then
+    if old.status <> 'paid' or new.status is distinct from 'refunded' then
       raise exception 'an order is refunded once, after its payment'
         using errcode = 'restrict_violation', constraint = 'shop_orders_refunded_once';
     end if;
     new.refunded_at := now();
     new.settled_at := old.settled_at;
+    -- Remboursé, un abonnement n'a plus de résiliation : `shop_orders_cancelled` (migration 2400, recréée à chaque
+    -- rejeu) n'admet une résiliation que sur une commande payée.
+    new.cancelled_at := null;
     return new;
   end if;
   if new.cancelled_at is distinct from old.cancelled_at then
