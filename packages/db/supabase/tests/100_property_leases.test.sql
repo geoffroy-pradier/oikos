@@ -1,10 +1,12 @@
 begin;
-select plan(38);
+select plan(39);
 
 -- Jeu d'essai : un monde à lui, sa cité, trois maisons (Alice possède trois biens, Bob et Chloé n'en ont
 -- pas), un bien encore à la cité. Achats posés par le propriétaire de la base, garde des biens levée.
 -- Offres, baux et écritures sont posés sous le rôle de service, comme par l'API et le moteur.
 insert into config.versions (id, payload) values ('00000000-0000-7000-8000-0000000100c1', '{}');
+-- En vigueur, sans plafond du loyer : le test ne dépend pas de la version qu'une base porterait déjà (#1097).
+insert into config.activations (version_id, activate_at) values ('00000000-0000-7000-8000-0000000100c1', now());
 insert into game.worlds (id, slug, name) values ('01900000-0000-7000-8000-0000000100f0', 'baux', 'Baux');
 insert into game.cities (id, world_id, slug, name) values
   ('01900000-0000-7000-8000-0000000100f1', '01900000-0000-7000-8000-0000000100f0', 'kalliste', 'Kallistè');
@@ -112,6 +114,9 @@ select throws_ok(pg_temp.svc(pg_temp.lease(2, 'a', 'b', 39)), '23001', 'a lease 
 select throws_ok(pg_temp.svc(pg_temp.lease(2, 'b', 'c', 40)), '23001', null, 'pas avec un autre propriétaire');
 select throws_ok(pg_temp.svc(pg_temp.lease(1, 'a', 'b', 6000)), '23001', null, 'pas d''une offre de vente');
 select throws_ok(pg_temp.svc(pg_temp.lease(2, 'a', 'a', 40)), '23514', null, 'une maison ne loue pas son propre bien');
+select throws_ok(pg_temp.svc(format('insert into game.leases (world_id, property_id, listing_id, landlord_house_id, tenant_house_id, rent_oboles) '
+  || 'values (%L, %L, %L, %L, %L, 30)', '01900000-0000-7000-8000-0000000100f0', pg_temp.p(2), pg_temp.listing(3), pg_temp.h('a'), pg_temp.h('b'))),
+  '23001', 'a lease follows an open lease offer of the owner, at its rent', 'pas sur l''offre d''un autre bien du même propriétaire');
 select throws_ok(replace(replace(pg_temp.lease(2, 'a', 'b', 40), ') values', ', started_at) values'), ' 40)', ' 40, now() - interval ''1 hour'')'),
   '23001', 'a lease starts now', 'pas de bail antidaté');
 select lives_ok(pg_temp.svc(pg_temp.lease(2, 'a', 'b', 40) || format('; update game.property_listings set outcome = %L where id = %L',
