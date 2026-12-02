@@ -179,7 +179,7 @@ describe('pertes en mer du banc (#1244)', () => {
     expect(LOSS_TRIAL.lossRiskBps).toBeGreaterThan(riskIn(config.ships.routes, a, b) ?? Infinity);
     for (const route of played) {
       const [from, to] = route.cities as [string, string];
-      if (from === a && to === b) continue;
+      if ([from, to].includes(a ?? '') && [from, to].includes(b ?? '')) continue;
       expect(route.lossRiskBps, `${from}-${to}`).toBe(riskIn(config.ships.routes, from, to));
     }
   });

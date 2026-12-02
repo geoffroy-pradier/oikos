@@ -1,12 +1,18 @@
+import { createHmac } from 'node:crypto';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { convoyLossRiskReductionBps, voyageLoss, voyageLossRiskBps } from './voyage-loss';
 
 const bps = fc.oneof(fc.constantFrom(0, 1, 9_999, 10_000), fc.integer({ min: 0, max: 10_000 }));
-const seed = fc.string({ minLength: 16, maxLength: 64 });
-const rank = fc.oneof(fc.constantFrom(1, 2, 2 ** 31 - 1), fc.integer({ min: 1, max: 2 ** 31 - 1 }));
-const draw = fc.record({ worldSeed: seed, worldRank: rank });
+const seed = fc.oneof(
+  fc.string({ minLength: 1, maxLength: 64 }),
+  fc.stringMatching(/^[0-9a-f]{64}$/),
+);
+const draw = fc.record({ drawSeed: seed });
 const WORLD = 'graine-du-monde-de-test';
+/** Graines des voyages d'un monde, comme le moteur les dérive (`voyageLossSeed`, HMAC-SHA-256, #1107). */
+const seedOf = (worldSeed: string, worldRank: number) =>
+  createHmac('sha256', worldSeed).update(`voyage-loss:${worldRank}`).digest('hex');
 
 describe('risque de perte fixé au départ', () => {
   it('exemples : la route seule par temps calme, majorée pendant une tempête, borné à 10 000', () => {
@@ -167,38 +173,30 @@ describe('tirage de la perte à l’arrivée', () => {
 
   it('propriété : même entrée, même issue, quel que soit l’ordre des tirages (aucun état caché)', () => {
     fc.assert(
-      fc.property(
-        seed,
-        fc.array(fc.tuple(rank, bps), { minLength: 2, maxLength: 32 }),
-        (worldSeed, voyages) => {
-          // Deux parties de même graine tirent les mêmes voyages, pas forcément dans le même ordre (arrivées d'un tick).
-          const outcome = ([worldRank, riskBps]: [number, number]) =>
-            voyageLoss({ worldSeed, worldRank, riskBps });
-          expect([...voyages].reverse().map(outcome).reverse()).toEqual(voyages.map(outcome));
-        },
-      ),
+      fc.property(fc.array(fc.tuple(seed, bps), { minLength: 2, maxLength: 32 }), (voyages) => {
+        // Les arrivées d'un tick tirent les mêmes voyages, pas forcément dans le même ordre.
+        const outcome = ([drawSeed, riskBps]: [string, number]) =>
+          voyageLoss({ drawSeed, riskBps });
+        expect([...voyages].reverse().map(outcome).reverse()).toEqual(voyages.map(outcome));
+      }),
     );
   });
 
   it('valeurs de référence, figées : le tirage ne change pas d’une version à l’autre', () => {
-    // Tirages (0 à 9 999) des voyages de rang 1, 2, 3 et 7 dans ce monde : 7 112, 2 185, 7 303, 524 (#1268).
+    // Tirages (0 à 9 999) des voyages de rang 1, 2, 3 et 7 dans ce monde : 8 593, 1 815, 2 895, 7 614 (#1107).
     const lost = (worldRank: number, riskBps: number) =>
-      voyageLoss({ worldSeed: WORLD, worldRank, riskBps });
-    expect([lost(1, 7_112), lost(1, 7_113)]).toEqual([false, true]);
-    expect([lost(2, 2_185), lost(2, 2_186)]).toEqual([false, true]);
-    expect([lost(3, 7_303), lost(3, 7_304)]).toEqual([false, true]);
-    expect([lost(7, 524), lost(7, 525)]).toEqual([false, true]);
-  });
-
-  it('la graine du monde compte : le même rang dans un autre monde a un autre tirage', () => {
-    const ranks = Array.from({ length: 64 }, (_, i) => i + 1);
-    const outcomes = (worldSeed: string) =>
-      ranks.map((worldRank) => voyageLoss({ worldSeed, worldRank, riskBps: 5_000 }));
-    expect(outcomes(WORLD)).not.toEqual(outcomes(`${WORLD}-autre`));
+      voyageLoss({ drawSeed: seedOf(WORLD, worldRank), riskBps });
+    expect([lost(1, 8_593), lost(1, 8_594)]).toEqual([false, true]);
+    expect([lost(2, 1_815), lost(2, 1_816)]).toEqual([false, true]);
+    expect([lost(3, 2_895), lost(3, 2_896)]).toEqual([false, true]);
+    expect([lost(7, 7_614), lost(7, 7_615)]).toEqual([false, true]);
   });
 
   // 100 000 rangs consécutifs, ceux d'un monde : la part perdue suit le risque, rang par rang comme par paires voisines.
   const RANKS = Array.from({ length: 100_000 }, (_, i) => i + 1);
+  // Graines dérivées une fois, à la collecte : 300 000 HMAC ne comptent pas dans le temps d'un test.
+  const WORLDS = [WORLD, 'ff451407cefa4468a5d0843aa9e60112', 'graine-simulateur-a'];
+  const SEEDS = new Map(WORLDS.map((w) => [w, RANKS.map((worldRank) => seedOf(w, worldRank))]));
   /** Vrai si `count` succès sur `RANKS.length` essais sont à moins de quatre écarts types de la probabilité `p`. */
   const near = (count: number, p: number, trials = RANKS.length) =>
     Math.abs(count - p * trials) < 4 * Math.sqrt(p * (1 - p) * trials);
@@ -206,18 +204,19 @@ describe('tirage de la perte à l’arrivée', () => {
   it('fréquence : sur 100 000 voyages d’un monde, la part perdue est à moins de quatre écarts types du risque', () => {
     // Les routes de la configuration vont de 9 à 27 points par traversée, 37 et plus sous la tempête (5.5).
     for (const riskBps of [1, 9, 12, 27, 30, 100, 2_500, 5_000, 9_000, 9_999]) {
-      const lost = RANKS.filter((worldRank) =>
-        voyageLoss({ worldSeed: WORLD, worldRank, riskBps }),
+      const lost = (SEEDS.get(WORLD) ?? []).filter((drawSeed) =>
+        voyageLoss({ drawSeed, riskBps }),
       ).length;
       expect(near(lost, riskBps / 10_000), `${lost} pertes à ${riskBps} points`).toBe(true);
     }
   });
 
   it('fréquence : des rangs voisins tirent indépendamment, dans plusieurs mondes', () => {
-    for (const worldSeed of [WORLD, 'ff451407cefa4468a5d0843aa9e60112', 'graine-simulateur-a']) {
+    for (const worldSeed of WORLDS) {
+      const seeds = SEEDS.get(worldSeed) ?? [];
       for (const riskBps of [27, 5_000]) {
         const p = riskBps / 10_000;
-        const lost = RANKS.map((worldRank) => voyageLoss({ worldSeed, worldRank, riskBps }));
+        const lost = seeds.map((drawSeed) => voyageLoss({ drawSeed, riskBps }));
         const both = lost.filter((each, i) => i > 0 && each && lost[i - 1]).length;
         // Deux voisins perdus ensemble avec la probabilité p², comme deux tirages indépendants.
         expect(near(lost.filter(Boolean).length, p), `${worldSeed} à ${riskBps} points`).toBe(true);
@@ -229,11 +228,9 @@ describe('tirage de la perte à l’arrivée', () => {
     }
   });
 
-  it('refuse un risque hors bornes, un tirage sans graine et un rang qui n’est pas un entier dès 1', () => {
+  it('refuse un risque hors bornes et un tirage sans graine', () => {
     for (const riskBps of [-1, 10_001, 0.5, Number.NaN])
-      expect(() => voyageLoss({ worldSeed: WORLD, worldRank: 1, riskBps })).toThrow(RangeError);
-    expect(() => voyageLoss({ worldSeed: '', worldRank: 1, riskBps: 0 })).toThrow(RangeError);
-    for (const worldRank of [0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])
-      expect(() => voyageLoss({ worldSeed: WORLD, worldRank, riskBps: 0 })).toThrow(RangeError);
+      expect(() => voyageLoss({ drawSeed: WORLD, riskBps })).toThrow(RangeError);
+    expect(() => voyageLoss({ drawSeed: '', riskBps: 0 })).toThrow(RangeError);
   });
 });

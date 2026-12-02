@@ -4,6 +4,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runTick } from '../tick';
 import { TICK_STEPS } from '../tick-steps';
+import { voyageLossSeed } from './voyage-arrivals';
 import {
   arrive,
   conservation,
@@ -110,7 +111,10 @@ describe('pertes en mer à l’arrivée (#730)', () => {
     await arrive(world, tick);
     const lost: string[] = [];
     for (const voyageId of voyages) {
-      const expected = voyageLoss({ ...(await lossDrawOf(voyageId)), riskBps: 5_000 });
+      const expected = voyageLoss({
+        drawSeed: (await lossDrawOf(voyageId)).drawSeed,
+        riskBps: 5_000,
+      });
       if (expected) lost.push(voyageId);
       expect((await outOfTransit(voyageId)).map((line) => line.to_system)).toEqual([
         expected ? 'lost_at_sea' : null,
@@ -156,7 +160,9 @@ describe('pertes en mer à l’arrivée (#730)', () => {
     // Même issue, voyage par voyage, celle que donne le rang ; et cette graine en perd et en sauve.
     expect(second.lost).toEqual(first.lost);
     expect(first.lost).toEqual(
-      first.ranks.map((worldRank) => voyageLoss({ worldSeed: seed, worldRank, riskBps: 5_000 })),
+      first.ranks.map((worldRank) =>
+        voyageLoss({ drawSeed: voyageLossSeed(seed, worldRank), riskBps: 5_000 }),
+      ),
     );
     expect(first.lost).toContain(true);
     expect(first.lost).toContain(false);

@@ -3,7 +3,7 @@ import { INITIAL_CONFIG, type GameConfig } from '@oikos/config';
 import { createDb, serviceRoleUrl } from '@oikos/db';
 import { createRng, tickIndexAt, tickStart } from '@oikos/sim';
 import { sql } from 'kysely';
-import { voyageArrivals } from './voyage-arrivals';
+import { voyageArrivals, voyageLossSeed } from './voyage-arrivals';
 
 // Jeux d'essai de l'arrivée des voyages (#253), posés par le propriétaire de la base ; le code testé agit
 // sous le rôle de service, comme en production.
@@ -31,14 +31,17 @@ export async function newWorld(seed?: string) {
 export type World = Awaited<ReturnType<typeof newWorld>>;
 
 /** Ce que le tirage d'une perte lit d'un voyage (#1268) : la graine de son monde et son rang dans le monde. */
-export const lossDrawOf = async (voyageId: string) =>
-  (
+export const lossDrawOf = async (voyageId: string) => {
+  const draw = (
     await sql<{ worldSeed: string; worldRank: number }>`
       select w.seed as "worldSeed", v.world_rank as "worldRank"
       from game.voyages v join game.worlds w on w.id = v.world_id where v.id = ${voyageId}`.execute(
       owner,
     )
-  ).rows[0] ?? Promise.reject(new Error(`Unknown voyage ${voyageId}`));
+  ).rows[0];
+  if (!draw) throw new Error(`Unknown voyage ${voyageId}`);
+  return { ...draw, drawSeed: voyageLossSeed(draw.worldSeed, draw.worldRank) };
+};
 
 /** Pose `quantity` unités produites dans l'entrepôt de la maison dans la cité. */
 export async function give(
