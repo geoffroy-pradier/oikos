@@ -37,6 +37,7 @@ import { unlimited } from '../rate-limit';
 import { createTelemetry } from '../telemetry';
 import { testVerifier } from '../test-config';
 import { yieldOf, type YieldTally } from './events';
+import { BenchGuardError } from './diagnostic';
 
 /*
  * Banc d'équilibrage de la cité prototype (#78), au service de `balance.integration.test.ts` : un monde
@@ -367,8 +368,10 @@ export async function harvest(city: City, house: House, now: Date) {
     .where('halted_at', 'is not', null)
     .executeTakeFirst();
   if (halted)
-    throw new Error(
+    throw new BenchGuardError(
       `Site ${halted.id} of ${house.role.name} is halted on ${now.toISOString()}: its upkeep was not paid`,
+      halted.id,
+      house.role.name,
     );
   for (const site of house.sites) {
     const recipe = recipeOf(site.recipeId);
