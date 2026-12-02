@@ -1,0 +1,42 @@
+{
+  "grouped": {
+    "title": "OIKOS",
+    "body_one": "{{count}} new notification is waiting for you.",
+    "body_other": "{{count}} new notifications are waiting for you."
+  },
+  "order_executed": {
+    "title": "Order executed",
+    "sell": "{{good}}: {{quantity}} sold in {{city}} at {{price}} obols each.",
+    "buy": "{{good}}: {{quantity}} bought in {{city}} at {{price}} obols each."
+  },
+  "ship_arrived": {
+    "title": "Ship arrived",
+    "body": "Your ship has docked in {{city}}."
+  },
+  "vote_opened": {
+    "title": "Vote open",
+    "decree": "The assembly of {{city}} is voting on a decree.",
+    "ostracism": "The assembly of {{city}} is voting on an ostracism.",
+    "election": "{{city}} is electing its archon: your vote counts.",
+    "hegemon": "Your league is electing its hegemon: vote on behalf of {{city}}."
+  },
+  "liturgy_assigned": {
+    "title": "Liturgy assigned",
+    "body": "Your house is appointed to {{genre}} of {{city}}: {{due}} obols.",
+    "genres": {
+      "festival": "the festival",
+      "trierarchy": "the trierarchy",
+      "choregia": "the choregia"
+    }
+  },
+  "loan_due": {
+    "title": "Loan falling due",
+    "body_one": "Your loan falls due tomorrow: {{outstanding}} obols remain owed.",
+    "body_other": "Your loan falls due in {{count}} days: {{outstanding}} obols remain owed."
+  },
+  "omen": {
+    "title": "Omen",
+    "body_one": "An omen weighs on your house: it will come to pass tomorrow.",
+    "body_other": "An omen weighs on your house: it will come to pass in {{count}} days."
+  }
+}
