@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
-import type { AdminShopData } from '@oikos/contracts';
+import type { AdminShopData, AdminShopOrder } from '@oikos/contracts';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { initI18n } from '../i18n';
 import { Shop } from './Shop';
 
-const adminGet = vi.hoisted(() => vi.fn());
-vi.mock('../api', () => ({ adminGet }));
+const [adminGet, adminCommand] = vi.hoisted(() => [vi.fn(), vi.fn()]);
+vi.mock('../api', () => ({ adminGet, adminCommand }));
 
 let i18n: Awaited<ReturnType<typeof initI18n>>;
 beforeAll(async () => {
   i18n = await initI18n('fr');
 });
-beforeEach(() => adminGet.mockReset());
+beforeEach(() => (adminGet.mockReset(), adminCommand.mockReset()));
 afterEach(async () => {
   cleanup();
   await i18n.changeLanguage('fr');
@@ -87,6 +87,8 @@ it('commandes, droits et avis sans effet, montants en euros, en français et en 
   ]);
   // Chaque tableau défile au clavier, dans une région nommée : lisible à 360 px.
   expect(screen.getAllByRole('region').map((region) => region.tabIndex)).toEqual([0, 0, 0]);
+  // Remboursée, la commande n'offre plus de remboursement.
+  expect(screen.queryByRole('button', { name: /^Rembourser/ })).toBeNull();
   await i18n.changeLanguage('en');
   expect(await screen.findByRole('table', { name: '1 order' })).toBeTruthy();
   expect(cells(/order/)[2]).toBe('€4.99');
@@ -120,4 +122,51 @@ it('un refus de l’API se dit, sans tableau', async () => {
   render(<Shop accessToken="token" />);
   expect(await screen.findByRole('alert')).toBeTruthy();
   expect(screen.queryByRole('table')).toBeNull();
+});
+
+it('une commande payée se rembourse avec un motif, confirmée par un second geste ; un refus se dit', async () => {
+  const paid = {
+    ...(data(null).orders[0] as AdminShopOrder),
+    status: 'paid' as const,
+    refundedAt: null,
+    refund: null,
+  };
+  adminGet.mockResolvedValue({ ok: true, data: { ...data(null), orders: [paid] } });
+  adminCommand.mockResolvedValueOnce({ ok: false, code: 'REFUND_REQUESTED' });
+  adminCommand.mockResolvedValueOnce({
+    ok: true,
+    data: { orderId: ORDER, requestedAt: paid.createdAt },
+  });
+  render(<Shop accessToken="token" />);
+  fireEvent.click(
+    await screen.findByRole('button', { name: `Rembourser la commande ${ORDER.slice(0, 8)}` }),
+  );
+  const sheet = await screen.findByRole('dialog', { name: 'Demander le remboursement' });
+  expect(
+    within(sheet).getByText(new RegExp(`${ORDER} du compte ${ALICE}, soit 4,99`)),
+  ).toBeTruthy();
+  // Le foyer va au geste sans effet ; un motif vide ne part pas.
+  expect(document.activeElement?.textContent).toBe('Annuler');
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Demander le remboursement' }));
+  expect(within(sheet).getByText('Saisissez le motif du remboursement.')).toBeTruthy();
+  expect(adminCommand).not.toHaveBeenCalled();
+  fireEvent.change(within(sheet).getByRole('textbox', { name: 'Motif' }), {
+    target: { value: '  Achat en double  ' },
+  });
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Demander le remboursement' }));
+  expect(
+    await within(sheet).findByText('Un remboursement de cette commande est déjà demandé.'),
+  ).toBeTruthy();
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Demander le remboursement' }));
+  expect(
+    await screen.findByText('Remboursement demandé au fournisseur : son avis retirera les droits.'),
+  ).toBeTruthy();
+  expect(adminCommand.mock.calls.map(([name, input, token]) => [name, input, token])).toEqual([
+    ['admin.refundOrder', { orderId: ORDER, reason: 'Achat en double' }, 'token'],
+    ['admin.refundOrder', { orderId: ORDER, reason: 'Achat en double' }, 'token'],
+  ]);
+  // Un refus métier n'est pas une panne : la demande suivante prend une nouvelle clé.
+  expect(adminCommand.mock.calls[0]?.[3]).not.toBe(adminCommand.mock.calls[1]?.[3]);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(adminGet).toHaveBeenCalledTimes(2);
 });

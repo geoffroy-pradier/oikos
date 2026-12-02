@@ -917,6 +917,26 @@
         "succeeded": "Renewal"
       }
     },
-    "noOrder": "None (unknown or erased)"
+    "noOrder": "None (unknown or erased)",
+    "refund": "Refund order {{order}}",
+    "refundTitle": "Request a refund",
+    "refundConfirm": "The provider refunds order {{order}} of account {{account}} in full, that is {{amount}}. Its notice will then revoke the entitlements of the order, end the subscription at once and remove the ornament of a donation.",
+    "refundReason": "Reason",
+    "refundHint": "Required, kept in the audit log: the player's written request, the error found.",
+    "refundReasonInvalid": "Enter the reason for the refund.",
+    "refundSubmit": "Request the refund",
+    "cancel": "Cancel",
+    "close": "Close",
+    "refundDone": "Refund requested from the provider: its notice will revoke the entitlements.",
+    "refundErrors": {
+      "SHOP_CLOSED": "No payment provider is configured.",
+      "ORDER_NOT_FOUND": "This order no longer exists.",
+      "ORDER_NOT_PAID": "This order is not paid: nothing to refund.",
+      "ALREADY_REFUNDED": "This order is already refunded.",
+      "REFUND_REQUESTED": "A refund of this order is already requested.",
+      "SELF_REFUND": "You do not refund your own orders.",
+      "FORBIDDEN": "Your role cannot refund.",
+      "INTERNAL": "The request failed; try again."
+    }
   }
 }
