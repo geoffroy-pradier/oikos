@@ -515,8 +515,9 @@ Le prix convenu reste entre le prix affiché et celui de l'écart le plus haut (
 Décision : un marché avec un marchand ne paie pas de taxe de marché, et le prix payé est le prix affiché, ou celui convenu par contre-offre (8.1) ; l'écart au prix de référence, que règle la configuration (`merchants`), est le levier de ces deux lignes.
 Depuis #765, la configuration initiale ouvre les escales (7.4) ; avant, elle les tenait fermées.
 La configuration refuse qu'un marchand revende un bien à un écart au plus égal à celui où il l'achète : les prix affichés étant arrondis contre la monnaie, une maison ne gagne rien à lui acheter un bien pour le lui revendre.
-Limite connue : deux marchands différents en escale dans la même cité ne sont pas comparés ; si l'un achète un bien plus cher que l'autre ne le vend, une maison peut faire sortir l'écart du robinet sans rien produire, dans la limite des quantités offertes.
-Le tableau de bord le montrerait sur ces deux lignes ; la configuration doit donc tenir les écarts d'achat de tous les marchands sous les écarts de vente de tous les autres pour un même bien.
+Depuis #1151, elle compare aussi les marchands entre eux : pour chaque bien, l'écart de vente le plus bas de chaque marchand passe strictement l'écart d'achat le plus haut de tous les marchands.
+Sans cela, deux escales simultanées feraient sortir l'écart du robinet sans production : face à un marchand qui achète l'huile à 11 500 pb et à un autre qui la vend à 10 000 pb, une maison achète l'huile 30 oboles au second et la revend 34 au premier, soit 640 oboles pour 160 unités.
+La contre-offre (#745) n'atteint que ces deux écarts : elle n'ouvre pas de pompe que la configuration ne permette.
 Comme pour les autres robinets et puits, la base ne lie pas ces comptes à leur mécanique en sens inverse (12).
 
 Robinet des Jeux de l'Olympiade (`faucet_games_rewards`, #748, 6.6) : il ne paie que les récompenses des rangs des Jeux, une écriture `games.reward` par rang récompensé, à la trésorerie de la maison ou au trésor de la cité classée.

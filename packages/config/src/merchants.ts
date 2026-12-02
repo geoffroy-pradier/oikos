@@ -6,7 +6,7 @@ import { z } from 'zod';
  * cité, pour combien de jours, et la quantité et le prix affiché de chacune de ses offres. Une offre porte un bien et
  * un sens, vu du marchand : `buy`, il achète aux maisons (robinet, le bien quitte l'Archipel) ; `sell`, il leur vend
  * (puits, le bien y entre). Son prix affiché est un écart au prix de référence du bien, en points de base.
- * Jamais lue par les joueurs : ils voient les escales planifiées, pas leurs lois.
+ * Jamais lue par les joueurs : ils voient les escales en cours, pas leurs lois.
  */
 export const MERCHANT_OFFER_SIDES = ['buy', 'sell'] as const;
 export type MerchantOfferSide = (typeof MERCHANT_OFFER_SIDES)[number];
@@ -58,7 +58,8 @@ export type MerchantNegotiation = z.infer<typeof merchantNegotiationSchema>;
 export const merchantsSchema = z.strictObject({
   /**
    * Délai de planification : la clôture qui ouvre le jour J planifie les escales qui commencent au jour J + ce délai,
-   * comme les événements du monde (7.4). Au moins un jour : une escale est connue avant de commencer.
+   * comme les événements du monde (7.4). Au moins un jour : la garde de la base n'admet qu'une escale planifiée avant
+   * son début. Les joueurs ne la lisent qu'en escale (12), pas avant.
    */
   planningLeadDays: z.number().int().min(1).max(30),
   /** Modèles d'escale par identifiant de marchand, au plus vingt. */
@@ -73,9 +74,9 @@ export type Merchants = z.infer<typeof merchantsSchema>;
 /**
  * Contrôles qui demandent plusieurs champs ou le reste de la configuration : chaque minimum au plus égal à son
  * maximum, des biens connus, chaque bien une fois par sens dans un modèle, un montant d'offre (prix affiché le plus
- * haut × quantité la plus haute) qui reste un entier sûr, et, pour un bien qu'un marchand achète et vend, un écart de
- * vente le plus bas strictement au-dessus de l'écart d'achat le plus haut, et une concession de départ au plus égale à
- * la plus haute. Rend des chemins sous `merchants`.
+ * haut × quantité la plus haute) qui reste un entier sûr, pour chaque bien, chaque écart de vente le plus bas
+ * strictement au-dessus de l'écart d'achat le plus haut de tous les marchands, et une concession de départ au plus égale
+ * à la plus haute. Rend des chemins sous `merchants`.
  */
 export function merchantsIssues(
   merchants: Merchants,
@@ -110,15 +111,21 @@ export function merchantsIssues(
       if (((top + 9_999n) / 10_000n) * BigInt(offer.maxQuantity) > BigInt(Number.MAX_SAFE_INTEGER))
         issues.push({ path: [...here, 'maxQuantity'], message: 'the offer amount overflows' });
     });
-    // Un marchand qui achète un bien plus cher qu'il ne le revend ferait sortir l'écart du robinet sans production.
+  }
+  // Un bien qu'un marchand achète aussi cher qu'un autre, ou lui-même, le revend ferait sortir l'écart du robinet sans
+  // production, aux escales simultanées (#1151) : chaque écart de vente le plus bas passe l'écart d'achat le plus haut
+  // de ce bien, sur tous les modèles. La contre-offre (#745) n'atteint que ces deux écarts.
+  const topBuy = new Map<string, number>();
+  for (const rules of Object.values(merchants.models))
+    for (const { side, goodId, maxPriceBps } of rules.offers)
+      if (side === 'buy') topBuy.set(goodId, Math.max(topBuy.get(goodId) ?? 0, maxPriceBps));
+  for (const [model, rules] of Object.entries(merchants.models))
     rules.offers.forEach((sell, index) => {
-      const buy = rules.offers.find((o) => o.side === 'buy' && o.goodId === sell.goodId);
-      if (sell.side === 'sell' && buy && buy.maxPriceBps >= sell.minPriceBps)
+      if (sell.side === 'sell' && (topBuy.get(sell.goodId) ?? 0) >= sell.minPriceBps)
         issues.push({
-          path: [...at, 'offers', index, 'minPriceBps'],
-          message: 'not above its buying price',
+          path: ['models', model, 'offers', index, 'minPriceBps'],
+          message: 'not above the highest buying price of this good',
         });
     });
-  }
   return issues;
 }

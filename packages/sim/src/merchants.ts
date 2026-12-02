@@ -112,6 +112,62 @@ export function planMerchantVisits(input: MerchantPlanningInput): PlannedMerchan
   return visits;
 }
 
+/** Un prix par unité d'un bien dans un sens : celui d'une offre, ou une borne de la configuration. */
+export interface MerchantPrice {
+  goodId: string;
+  side: MerchantSide;
+  priceOboles: number;
+}
+
+/**
+ * Prix extrêmes que des modèles admettent pour chaque bien (#1151) : l'achat le plus cher, à l'écart d'achat le plus
+ * haut, et la vente la moins chère, à l'écart de vente le plus bas, arrondis comme `merchantPostedPrice`. Ce sont aussi
+ * les limites d'une contre-offre (#745) : aucune offre planifiée ni aucun marché convenu sous ces modèles ne les passe.
+ * Un bien inconnu, ou un achat qui tomberait sous une obole, n'en a pas.
+ */
+export function merchantPriceBounds(
+  models: Readonly<Record<string, MerchantModelRules | undefined>>,
+  referencePrice: (goodId: string) => number | undefined,
+): MerchantPrice[] {
+  const bounds = new Map<string, MerchantPrice>();
+  for (const rules of Object.values(models))
+    for (const { goodId, side, minPriceBps, maxPriceBps } of rules?.offers ?? []) {
+      const reference = referencePrice(goodId);
+      if (reference === undefined) continue;
+      const price = merchantPostedPrice(
+        reference,
+        side === 'buy' ? maxPriceBps : minPriceBps,
+        side,
+      );
+      const key = `${side} ${goodId}`;
+      const known = bounds.get(key)?.priceOboles;
+      const beyond = known === undefined || (side === 'buy' ? price > known : price < known);
+      if (price > 0 && beyond) bounds.set(key, { goodId, side, priceOboles: price });
+    }
+  return [...bounds.values()];
+}
+
+/**
+ * Biens qu'une maison achèterait à un marchand moins cher qu'elle ne les revendrait à un autre, entre les prix de `a`
+ * et ceux de `b` (#1151) : un achat de l'un au-dessus d'une vente de l'autre ferait sortir l'écart du robinet sans
+ * production. À prix égal, rien ne sort. Triés, sans doublon.
+ */
+export function merchantPriceCrossings(
+  a: readonly MerchantPrice[],
+  b: readonly MerchantPrice[],
+): string[] {
+  const crossed = new Set<string>();
+  const above = (buys: readonly MerchantPrice[], sells: readonly MerchantPrice[]) => {
+    for (const buy of buys)
+      for (const sell of sells)
+        if (buy.side === 'buy' && sell.side === 'sell' && buy.goodId === sell.goodId)
+          if (buy.priceOboles > sell.priceOboles) crossed.add(buy.goodId);
+  };
+  above(a, b);
+  above(b, a);
+  return [...crossed].sort(byCodeUnit);
+}
+
 /** Un marché conclu au prix affiché : son montant, les lignes de son écriture et son mouvement de stock. */
 export interface MerchantTrade {
   oboles: number;
