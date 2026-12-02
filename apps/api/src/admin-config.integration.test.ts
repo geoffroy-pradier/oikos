@@ -1449,3 +1449,105 @@ describe('recette ou classe retirée encore en usage (#200)', () => {
     expect((await schedule(root, versionId, true)).status).toBe(200);
   });
 });
+
+describe('escales ouvertes à l’activation (#1151)', () => {
+  // Un monde à lui, sans clôture : sa clôture échue n'est pas enregistrée. Ses escales, posées par le propriétaire hors
+  // des gardes de planification, sont retirées à la fin, de même, avec le monde : la base partagée n'en garde rien.
+  const world = randomUUID();
+  const rule = (goodId: string, side: 'buy' | 'sell', bps: number) => ({
+    goodId,
+    side,
+    minQuantity: 1,
+    maxQuantity: 1,
+    minPriceBps: bps,
+    maxPriceBps: bps,
+  });
+  const merchantVersion = (models: Record<string, unknown[]>) =>
+    send(designer, 'admin.publishConfig', {
+      config: {
+        ...SAME_CLOCK,
+        merchants: {
+          planningLeadDays: 2,
+          models: Object.fromEntries(
+            Object.entries(models).map(([id, offers]) => [
+              id,
+              { probabilityBps: 0, minDays: 1, maxDays: 1, offers },
+            ]),
+          ),
+        },
+      },
+    }).then((reply) => reply.body.data?.versionId ?? '');
+  /** Une escale de `model`, de maintenant à `minutes` minutes, qui vend des figues et achète du miel aux prix donnés. */
+  const visit = (model: string, minutes: number, figs: number, honey: number) =>
+    owner.transaction().execute(async (trx) => {
+      await sql`set local session_replication_role = replica`.execute(trx);
+      await sql`with v as (insert into game.merchant_visits (world_id, model, city_id, planned_day, start_day, end_day,
+          starts_at, ends_at, seed)
+        select ${world}, ${model}, id, 0, 1, 2, now(), now() + make_interval(mins => ${minutes}), repeat('ab', 32)
+        from game.cities where world_id = ${world} returning id, world_id)
+        insert into game.merchant_offers (world_id, visit_id, good_id, side, quantity, price_oboles)
+        select world_id, id, 'figs', 'sell', 5, ${figs}::bigint from v union all
+        select world_id, id, 'honey', 'buy', 5, ${honey}::bigint from v`.execute(trx);
+    });
+  beforeAll(async () => {
+    await sql`with w as (insert into game.worlds (id, slug, name) values (${world}, ${`e-${world.slice(0, 12)}`}, 'Escales')
+      returning id) insert into game.cities (world_id, slug, name) select id, 'kalliste', 'Kallistè' from w`.execute(
+      owner,
+    );
+  });
+  afterAll(() =>
+    owner.transaction().execute(async (trx) => {
+      await sql`set local session_replication_role = replica`.execute(trx);
+      await sql`delete from game.merchant_offers where world_id = ${world}`.execute(trx);
+      await sql`delete from game.merchant_visits where world_id = ${world}`.execute(trx);
+      // Le monde aussi, avec ce que sa création a posé : ses comptes système, ses cités et leur canal.
+      await sql`delete from game.accounts where world_id = ${world}`.execute(trx);
+      await sql`delete from game.channels where world_id = ${world}`.execute(trx);
+      await sql`delete from game.cities where world_id = ${world}`.execute(trx);
+      await sql`delete from game.worlds where id = ${world}`.execute(trx);
+    }),
+  );
+
+  it('refuse un achat au-dessus d’une vente ouverte, ou une vente sous un achat ouvert ; à prix égal, ou escale finie avant, elle passe', async () => {
+    // Figues à 10 de référence, miel à 30. L'escale finie avant la clôture visée (plus d'une heure) ne compte pas.
+    await visit('cretan', 48 * 60, 10, 30);
+    await visit('delian', 30, 1, 300);
+    const equal = await merchantVersion({
+      trader: [rule('figs', 'buy', 10_000), rule('honey', 'sell', 10_000)],
+    });
+    expect((await send(root, 'admin.scheduleConfig', { versionId: equal })).status).toBe(200);
+    const crossed = await merchantVersion({
+      trader: [rule('figs', 'buy', 11_000), rule('honey', 'sell', 9_000)],
+    });
+    expect(await send(root, 'admin.scheduleConfig', { versionId: crossed })).toMatchObject({
+      status: 409,
+      body: {
+        error: { code: 'CONFIG_MERCHANT_PRICES_CROSSED', fields: ['goods.figs', 'goods.honey'] },
+      },
+    });
+    // Un sens seulement : le miel vendu 27 sous l'achat ouvert à 30.
+    const honey = await merchantVersion({ trader: [rule('honey', 'sell', 9_000)] });
+    expect(await send(root, 'admin.scheduleConfig', { versionId: honey })).toMatchObject({
+      status: 409,
+      body: { error: { fields: ['goods.honey'] } },
+    });
+    // Refusées, elles ne sont pas programmées.
+    const scheduled = await db
+      .selectFrom('config.activations')
+      .select('version_id')
+      .where('version_id', 'in', [crossed, honey])
+      .execute();
+    expect(scheduled).toEqual([]);
+  });
+
+  it('une clôture échue pas encore enregistrée planifiera sous la version en vigueur : comparée à ses prix extrêmes', async () => {
+    // Le pontique en vigueur vend le blé dès 6 oboles ; la version l'achèterait 9. Ce monde n'a aucune clôture.
+    const buyer = await merchantVersion({ buyer: [rule('wheat', 'buy', 15_000)] });
+    expect(await send(root, 'admin.scheduleConfig', { versionId: buyer })).toMatchObject({
+      status: 409,
+      body: { error: { code: 'CONFIG_MERCHANT_PRICES_CROSSED', fields: ['goods.wheat'] } },
+    });
+    const fair = await merchantVersion({ buyer: [rule('wheat', 'buy', 10_000)] });
+    expect((await send(root, 'admin.scheduleConfig', { versionId: fair })).status).toBe(200);
+  });
+});
