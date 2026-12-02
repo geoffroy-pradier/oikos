@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { GameConfig, LoadedConfig } from '@oikos/config';
+import type { PaymentProvider } from '@oikos/payments';
 import {
   domainEventSchema,
   type AdminRole,
@@ -51,6 +52,8 @@ export interface ApiSettings {
   retry?: RetrySettings;
   /** Limite technique du calendrier des événements d'Olympe ; absente : 1 000 (réglée plus bas par les tests). */
   maxAdminEvents?: number;
+  /** Fournisseur de paiement (`PAYMENT_PROVIDER`, ADR 0015) ; absent : la boutique est fermée (`SHOP_CLOSED`). */
+  payments?: PaymentProvider;
 }
 /** Réglages par défaut : ceux de la production. */
 export const DEFAULT_SETTINGS: ApiSettings = { allowSelfReview: false };

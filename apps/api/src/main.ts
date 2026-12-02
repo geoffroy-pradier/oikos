@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { createConfigLoader, ensureInitialConfig, INITIAL_CONFIG } from '@oikos/config';
 import { createDb } from '@oikos/db';
+import { paymentProviderFromEnv } from '@oikos/payments';
 import { createApp } from './app';
 import { tokenVerifierFromEnv } from './auth';
 import { SELF_REVIEW_ENV, selfReviewFromEnv } from './commands/admin-config';
@@ -32,9 +33,13 @@ const allowSelfReview = selfReviewFromEnv(process.env);
 if (allowSelfReview) {
   console.warn(`${SELF_REVIEW_ENV}=true: configuration versions can be scheduled by their author.`);
 }
+// Fournisseur de paiement (ADR 0015) : sans lui, la boutique est fermée ; le factice est refusé en production.
+const payments = paymentProviderFromEnv(process.env);
+if (payments)
+  console.warn(`PAYMENT_PROVIDER=${payments.name}: entitlements are granted without real payment.`);
 const app = createApp({
   db,
-  settings: { allowSelfReview, retry: retryFromEnv(process.env) },
+  settings: { allowSelfReview, retry: retryFromEnv(process.env), ...(payments && { payments }) },
   telemetry,
   loadConfig: createConfigLoader(db).at,
   verifyToken: tokenVerifierFromEnv(process.env),

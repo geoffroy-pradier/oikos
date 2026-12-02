@@ -62,6 +62,7 @@ import {
 } from './commands/property-offer';
 import { propertyRenovate } from './commands/property-renovate';
 import { shipAcquire } from './commands/ship-acquire';
+import { shopCheckout } from './commands/shop-checkout';
 import { siteAcquire } from './commands/site-acquire';
 import { siteRestart } from './commands/site-restart';
 import { voyageDepart } from './commands/voyage-depart';
@@ -152,6 +153,7 @@ export const COMMANDS = [
   chatReport,
   moderationAppeal,
   accountCorrectBirth,
+  shopCheckout,
   marketPlaceOrder,
   marketCancelOrder,
   adminPublishConfig,
