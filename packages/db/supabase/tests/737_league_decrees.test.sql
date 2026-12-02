@@ -1,5 +1,5 @@
 begin;
-select plan(29);
+select plan(33);
 
 -- Règlement des décrets de ligue (6.3, 6.5, #737). La charge d'Alice, archonte de Kallistè (101), sert à tous les décrets,
 -- posés adoptés garde levée ; la ligue L, ses membres et leurs sorties sont écrits par le service, sous leurs gardes.
@@ -16,6 +16,30 @@ select id, world_id, city_id, office, '00000000-0000-7000-8000-0000007370a1', id
 from game.elections where id = '00000000-0000-7000-8000-00000073700a';
 alter table game.elections enable trigger elections_guard;
 alter table game.offices enable trigger offices_guard;
+-- Deux ligues posées garde levée : D, fondée par Gamelia (122) et dissoute ; W, d'Érétrie, dans un autre monde.
+insert into game.worlds (id, slug, name) values ('01900000-0000-7000-8000-0000007370f2', 'monde-737', 'Autre monde');
+insert into game.cities (id, world_id, slug, name)
+values ('01900000-0000-7000-8000-0000007370c9', '01900000-0000-7000-8000-0000007370f2', 'eretria-737', 'Érétrie');
+insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000007370af', 'league-decrees-f@example.test');
+insert into game.houses (id, world_id, user_id, name, blazon) values ('00000000-0000-7000-8000-0000007370f1',
+  '01900000-0000-7000-8000-0000007370f2', '00000000-0000-4000-8000-0000007370af', 'Zénonides', '{}');
+alter table game.decrees disable trigger decrees_guard;
+alter table game.leagues disable trigger leagues_guard, disable trigger leagues_hegemon_member;
+insert into game.decrees (id, world_id, city_id, model, params, office_id, proposed_by, proposed_at, voting_closes_at,
+  quorum_bps, status, tallied_at, electorate, votes_for, votes_against, applied_at)
+select md5('decree-737-' || k)::uuid, w::uuid, c::uuid, 'league_found', '{}', '00000000-0000-7000-8000-00000073700a',
+       h::uuid, now() - interval '6 days', now() - interval '4 days', 0, 'applied', now() - interval '4 days', 0, 0, 0,
+       now() - interval '1 hour'
+from (values ('fd', '01900000-0000-7000-8000-000000000001', '01900000-0000-7000-8000-000000000122', '00000000-0000-7000-8000-0000007370a1'),
+  ('fw', '01900000-0000-7000-8000-0000007370f2', '01900000-0000-7000-8000-0000007370c9', '00000000-0000-7000-8000-0000007370f1'))
+  as v (k, w, c, h);
+insert into game.leagues (id, world_id, name, hegemon_city_id, founding_decree_id, dissolved_at) values
+  (md5('league-737-D')::uuid, '01900000-0000-7000-8000-000000000001', 'Ligue morte', '01900000-0000-7000-8000-000000000122',
+   md5('decree-737-fd')::uuid, now()),
+  (md5('league-737-W')::uuid, '01900000-0000-7000-8000-0000007370f2', 'Ligue d''Eubée', '01900000-0000-7000-8000-0000007370c9',
+   md5('decree-737-fw')::uuid, null);
+alter table game.leagues enable trigger leagues_guard, enable trigger leagues_hegemon_member;
+alter table game.decrees enable trigger decrees_guard;
 
 create function pg_temp.as_service(statement text) returns void language plpgsql as $$
 begin
@@ -92,6 +116,12 @@ select pg_temp.refused(pg_temp.settle('j1', 'applied'), 'Kallistè est déjà da
 select lives_ok(pg_temp.settle('j1', 'lapsed'), 'sa demande est caduque');
 select pg_temp.refused(pg_temp.settle('jx', 'applied'), 'une demande vise une ligue qui existe');
 select lives_ok(pg_temp.settle('jx', 'lapsed'), 'sinon elle est caduque');
+select pg_temp.decree('jd', '104', 'league_join', jsonb_build_object('leagueId', md5('league-737-D')::uuid));
+select pg_temp.decree('jw', '104', 'league_join', jsonb_build_object('leagueId', md5('league-737-W')::uuid));
+select pg_temp.refused(pg_temp.settle('jd', 'applied'), 'une demande ne vise pas une ligue dissoute');
+select lives_ok(pg_temp.settle('jd', 'lapsed'), 'elle est caduque');
+select pg_temp.refused(pg_temp.settle('jw', 'applied'), 'ni une ligue d''un autre monde');
+select lives_ok(pg_temp.settle('jw', 'lapsed'), 'caduque aussi');
 select lives_ok(pg_temp.settle('j3', 'applied'), 'Elaia demande à entrer');
 
 -- Admission et départ : appliqués avec l'entrée ou la sortie de la cité qu'ils écrivent.
@@ -119,7 +149,7 @@ select pg_temp.decree('jy', '121', 'league_join', jsonb_build_object('leagueId',
 select pg_temp.decree('ay', '101', 'league_admit', jsonb_build_object('joinDecreeId', pg_temp.d('jy')));
 select throws_ok(pg_temp.enter('f1', '121', 'ay'), '23514', null, 'une admission n''admet qu''une demande vers sa ligue');
 select is((select string_agg(status, ' ' order by status) from game.decrees where model like 'league_%'),
-  'adopted applied applied applied applied applied applied applied lapsed lapsed lapsed lapsed',
+  'adopted applied applied applied applied applied applied applied applied applied lapsed lapsed lapsed lapsed lapsed lapsed',
   'les décrets réglés une fois chacun, l''admission refusée encore adoptée');
 
 select * from finish();

@@ -1,7 +1,7 @@
 begin;
-select plan(40);
+select plan(43);
 
--- Jeu d'essai, monde de test. Kallistè (101) : Alice (archonte), Bob, citoyens depuis dix jours ; Chloé, métèque ;
+-- Jeu d'essai, monde de test. Kallistè (101) : Alice (archonte), Bob, citoyens depuis dix jours ; Chloé, métèque depuis dix jours ;
 -- Eudore, citoyen à l'instant. Elaia (103) : Dion. Ampelos (104) : Phaon et Glaucos. Décrets posés garde levée :
 -- O, ostracisme adopté de Kallistè ; P, ostracisme au vote ; W, grands travaux adoptés ; X, Y, Z ostracismes
 -- adoptés de Kallistè, Elaia et Ampelos, dont les votes, ouverts il y a trois jours, sont clos depuis une heure.
@@ -20,6 +20,7 @@ update game.citizenships set status = 'citizen', since = now() where house_id = 
 alter table game.citizenships disable trigger citizenships_guard;
 update game.citizenships set status = 'citizen', since = now() - interval '10 days'
 where house_id::text like '00000000-0000-7000-8000-0000007220%' and right(house_id::text, 2) in ('a1', 'b1', 'd1', 'f1', '01');
+update game.citizenships set since = now() - interval '10 days' where house_id = '00000000-0000-7000-8000-0000007220c1';
 alter table game.citizenships enable trigger citizenships_guard;
 alter table game.elections disable trigger elections_guard;
 alter table game.offices disable trigger offices_guard;
@@ -44,7 +45,7 @@ from (values ('0', '101', 'ostracism', 'adopted'), ('1', '101', 'ostracism', 'pr
 insert into game.ostracisms (id, world_id, city_id, decree_id, opened_at, voting_closes_at, quorum_bps, ostracism_days)
 select ('00000000-0000-7000-8000-0000007220e' || d)::uuid, '01900000-0000-7000-8000-000000000001', ('01900000-0000-7000-8000-000000000' || c)::uuid,
        ('00000000-0000-7000-8000-0000007220d' || d)::uuid, now() - interval '3 days', now() - interval '1 hour', q, 7
-from (values ('7', '101', 5000), ('8', '103', 5000), ('9', '104', 0)) as v (d, c, q);
+from (values ('7', '101', 10000), ('8', '103', 5000), ('9', '104', 0)) as v (d, c, q);
 -- X : Alice et Bob nomment Bob (Eudore, devenu citoyen après la fin du vote, n'est pas compté). Z : égalité.
 insert into game.ostraca (ostracism_id, house_id, target_house_id, cast_at)
 select ('00000000-0000-7000-8000-0000007220e' || o)::uuid, ('00000000-0000-7000-8000-0000007220' || h || '1')::uuid,
@@ -118,15 +119,24 @@ select throws_ok(
     now() - interval ''1 day'', now() + interval ''1 day'', 0, 7)')$$,
   '42501', null, 'le service ne date pas l''ouverture');
 
--- Dépouillement de X, Y, Z : la base recompte bulletins et citoyens devenus citoyens avant la fin du vote.
+-- Un vote clos, même pas encore dépouillé, ne reçoit plus de bulletin.
+select throws_ok(pg_temp.cast_('d', 'd', '8'), '23514', 'outside the voting period', 'pas de bulletin dans un vote clos, non dépouillé');
+
+-- Dépouillement de X, Y, Z : la base recompte bulletins et citoyens devenus citoyens avant la fin du vote (Chloé,
+-- métèque, n'en est pas).
 select throws_ok(pg_temp.tally('7', 3, 2, 'ostracized', 'b', '7 days'), '23001', null, 'Eudore, citoyen après la fin du vote, n''est pas compté');
 select throws_ok(pg_temp.tally('7', 2, 2, 'tie'), '23001', null, 'Bob seul en tête : pas d''égalité');
 select throws_ok(pg_temp.tally('7', 2, 2, 'ostracized', 'a', '7 days'), '23001', null, 'c''est Bob le plus nommé, pas Alice');
 select throws_ok(pg_temp.tally('7', 2, 2, 'ostracized', 'b', '9 days'), '23001', null, 'pas plus de jours que le vote n''en fixe');
 select throws_ok(pg_temp.tally('7', 2, 2, 'ostracized', 'b', '-1 days'), '23514', null, 'l''ostracisme finit après la fin du vote');
 select throws_ok(pg_temp.tally('7', 2, 2, 'ostracized', 'b'), '23514', null, 'un ostracisé a une fin');
+select throws_ok(pg_temp.tally('7', 2, 2, 'no_quorum'), '23001', 'an ostracism tally follows its ostraca',
+  'deux bulletins sur deux citoyens, quorum de 100 % : atteint à l''égalité exacte');
+select throws_ok(format('select pg_temp.as_service(%L)', format('update game.ostracisms set tallied_at = now() - interval ''1 minute'', '
+    'electorate = 2, ballots = 2, outcome = ''ostracized'', ostracized_house_id = %L, ends_at = now() - interval ''30 minutes'' where id = %L',
+    pg_temp.id('b', '1'), pg_temp.ostracism('7'))), '23001', 'an ostracism is tallied once, now', 'un dépouillement n''est pas antidaté');
 select lives_ok(pg_temp.tally('7', 2, 2, 'ostracized', 'b', '-30 minutes'),
-  'deux bulletins sur deux citoyens, Bob seul en tête : ostracisé, même par une clôture rattrapée après la fin de l''ostracisme');
+  'Bob seul en tête : ostracisé, même par une clôture rattrapée après la fin de l''ostracisme');
 select throws_ok(pg_temp.tally('7', 2, 2, 'ostracized', 'b', '7 days'), '23001', null, 'un vote n''est dépouillé qu''une fois');
 select throws_ok(pg_temp.tally('8', 1, 0, 'tie'), '23001', null, 'aucun bulletin sur un citoyen, quorum de 50 % : pas d''égalité');
 select lives_ok(pg_temp.tally('8', 1, 0, 'no_quorum'), 'mais quorum manqué');
@@ -145,7 +155,8 @@ select lives_ok(pg_temp.open('0'), 'un décret d''ostracisme adopté ouvre son v
 select is((select (opened_at = now()) || ':' || (tallied_at is null) from game.ostracisms where id = pg_temp.ostracism('0')),
   'true:true', 'ouvert maintenant, non dépouillé');
 select throws_ok(pg_temp.open('0'), '23505', null, 'un vote par décret');
-select throws_ok(pg_temp.tally('0', 2, 0, 'no_quorum'), '23001', null, 'pas de dépouillement avant la fin du vote');
+select throws_ok(pg_temp.tally('0', 2, 0, 'no_quorum'), '23001', 'an ostracism is tallied after its vote',
+  'pas de dépouillement avant la fin du vote');
 
 -- Bulletins.
 select lives_ok(pg_temp.cast_('a', 'b'), 'un citoyen nomme un citoyen de sa cité, Bob, même ostracisé');
@@ -156,7 +167,13 @@ select throws_ok(pg_temp.cast_('c', 'a'), '23514', null, 'un métèque ne vote p
 select throws_ok(pg_temp.cast_('d', 'a'), '23514', null, 'ni le citoyen d''une autre cité');
 select throws_ok(pg_temp.cast_('e', 'c'), '23514', null, 'on ne nomme pas un métèque');
 select throws_ok(pg_temp.cast_('e', 'd'), '23514', null, 'ni un citoyen d''une autre cité');
-select throws_ok(pg_temp.cast_('d', 'd', '8'), '23514', null, 'pas de bulletin dans un vote dépouillé');
+-- Course : un bulletin dont la transaction a commencé avant la fin du vote attend le dépouillement, puis le lit.
+-- Sa transaction voit alors un vote dépouillé dont la fin est encore à venir (posé garde levée).
+alter table game.ostracisms disable trigger ostracisms_guard;
+update game.ostracisms set voting_closes_at = now() + interval '1 hour' where id = pg_temp.ostracism('8');
+alter table game.ostracisms enable trigger ostracisms_guard;
+select throws_ok(pg_temp.cast_('d', 'd', '8'), '23514', 'outside the voting period',
+  'pas de bulletin dans un vote dépouillé pendant qu''il attendait');
 select throws_ok($$select pg_temp.as_service('update game.ostraca set target_house_id = house_id')$$, '42501', null,
   'le service ne change pas un bulletin');
 select throws_ok('update game.ostraca set target_house_id = house_id', '23001', null, 'et la base le refuse à tous');

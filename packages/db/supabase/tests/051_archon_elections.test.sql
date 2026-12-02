@@ -1,26 +1,32 @@
 begin;
-select plan(35);
+select plan(40);
 
 -- Jeu d'essai, monde de test. Kallistè vote (élection K) ; Elaia reçoit les candidatures (élection E) ;
 -- Halos a fini de voter (élection H), Ampelos n'a pas d'élection. Alice et Bob sont citoyens de Kallistè,
--- Chloé y est métèque, Dion est citoyen d'Elaia, Hélène et Ion citoyens de Halos.
+-- Chloé y est métèque, Dion est citoyen d'Elaia, Glaucos y est métèque, Hélène et Ion citoyens de Halos, Lycos
+-- citoyen d'Ampelos.
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-0000000051aa', 'arch-alice@example.test'),
   ('00000000-0000-4000-8000-0000000051ab', 'arch-bob@example.test'),
   ('00000000-0000-4000-8000-0000000051ac', 'arch-chloe@example.test'),
   ('00000000-0000-4000-8000-0000000051ad', 'arch-dion@example.test'),
   ('00000000-0000-4000-8000-0000000051ae', 'arch-helene@example.test'),
-  ('00000000-0000-4000-8000-0000000051af', 'arch-ion@example.test');
+  ('00000000-0000-4000-8000-0000000051af', 'arch-ion@example.test'),
+  ('00000000-0000-4000-8000-0000000051a0', 'arch-glaucos@example.test'),
+  ('00000000-0000-4000-8000-0000000051a9', 'arch-lycos@example.test');
 insert into game.houses (id, world_id, user_id, name, blazon)
 select ('00000000-0000-7000-8000-0000000051' || h)::uuid, '01900000-0000-7000-8000-000000000001',
        ('00000000-0000-4000-8000-0000000051a' || u)::uuid, n, '{}'
 from (values ('a1', 'a', 'Alcméonides'), ('b1', 'b', 'Philaïdes'), ('c1', 'c', 'Bouzyges'),
-             ('d1', 'd', 'Étéoboutades'), ('e1', 'e', 'Kérykes'), ('f1', 'f', 'Eumolpides')) as v (h, u, n);
+             ('d1', 'd', 'Étéoboutades'), ('e1', 'e', 'Kérykes'), ('f1', 'f', 'Eumolpides'), ('01', '0', 'Glaucides'),
+             ('91', '9', 'Lycomides')) as v (h, u, n);
 insert into game.citizenships (house_id, city_id)
 select ('00000000-0000-7000-8000-0000000051' || h)::uuid, ('01900000-0000-7000-8000-000000000' || c)::uuid
-from (values ('a1', '101'), ('b1', '101'), ('c1', '101'), ('d1', '103'), ('e1', '105'), ('f1', '105')) as v (h, c);
+from (values ('a1', '101'), ('b1', '101'), ('c1', '101'), ('d1', '103'), ('e1', '105'), ('f1', '105'), ('01', '103'),
+  ('91', '104')) as v (h, c);
 update game.citizenships set status = 'citizen', since = now()
-where house_id <> '00000000-0000-7000-8000-0000000051c1' and house_id::text like '00000000-0000-7000-8000-0000000051%';
+where house_id not in ('00000000-0000-7000-8000-0000000051c1', '00000000-0000-7000-8000-000000005101')
+  and house_id::text like '00000000-0000-7000-8000-0000000051%';
 insert into game.elections (id, world_id, city_id, office, candidacy_opens_at, voting_opens_at, voting_closes_at, term_ends_at) values
   ('00000000-0000-7000-8000-00000000510a', '01900000-0000-7000-8000-000000000001', '01900000-0000-7000-8000-000000000101', 'archon',
    now() - interval '3 days', now() - interval '1 hour', now() + interval '1 day', now() + interval '29 days'),
@@ -91,15 +97,21 @@ select throws_ok(
 select throws_ok(
   $$update game.ballots set candidacy_id = candidacy_id where house_id = '00000000-0000-7000-8000-0000000051a1'$$,
   '23001', 'a ballot is final', 'un bulletin ne change plus');
+select throws_ok($$select pg_temp.as_service('delete from game.ballots')$$, '42501', null, 'le service ne supprime aucun bulletin');
 
 -- Candidatures.
 select lives_ok(pg_temp.stand('d1', 'e'), 'un citoyen se présente pendant le dépôt des candidatures');
 select throws_ok(pg_temp.stand('d1', 'e'), '23505', null, 'une candidature par maison et par élection');
 select throws_ok(pg_temp.stand('b1', 'e'), '23514', 'only citizens of the city stand', 'seul un citoyen de la cité se présente');
+select throws_ok(pg_temp.stand('01', 'e'), '23514', 'only citizens of the city stand', 'ni un métèque de la cité');
 select throws_ok(pg_temp.stand('a1', 'a'), '23514', 'outside the filing period', 'pas de candidature pendant le vote');
 select throws_ok(
   $$select pg_temp.as_service('update game.candidacies set withdrawn_at = now() where id = ''00000000-0000-7000-8000-0000000051b2''')$$,
   '23514', 'outside the filing period', 'pas de retrait pendant le vote');
+select throws_ok(
+  $$select pg_temp.as_service('update game.candidacies set withdrawn_at = now() - interval ''1 minute''
+    where house_id = ''00000000-0000-7000-8000-0000000051d1''')$$,
+  '23001', 'a candidacy only changes by its withdrawal, now', 'un retrait n''est pas antidaté');
 select lives_ok(
   $$select pg_temp.as_service('update game.candidacies set withdrawn_at = now() where house_id = ''00000000-0000-7000-8000-0000000051d1''')$$,
   'retrait pendant le dépôt');
@@ -111,8 +123,12 @@ select throws_ok(pg_temp.stand('d1', 'e'), '23505', null, 'une candidature retir
 -- Élections.
 select lives_ok(
   $$select pg_temp.as_service($s$insert into game.elections (world_id, city_id, office, candidacy_opens_at, voting_opens_at, voting_closes_at, term_ends_at)
-    values ('01900000-0000-7000-8000-000000000001', '01900000-0000-7000-8000-000000000104', 'archon', now(), now() + interval '4 days', now() + interval '7 days', now() + interval '35 days')$s$)$$,
-  'le service ouvre une élection');
+    values ('01900000-0000-7000-8000-000000000001', '01900000-0000-7000-8000-000000000104', 'archon', now() + interval '1 hour', now() + interval '4 days', now() + interval '7 days', now() + interval '35 days')$s$)$$,
+  'le service ouvre une élection, au dépôt ouvert dans une heure');
+select throws_ok(
+  $$select pg_temp.as_service('insert into game.candidacies (election_id, house_id) select id, ''00000000-0000-7000-8000-000000005191''
+    from game.elections where city_id = ''01900000-0000-7000-8000-000000000104'' and tallied_at is null')$$,
+  '23514', 'outside the filing period', 'pas de candidature avant l''ouverture du dépôt');
 select throws_ok(
   $$select pg_temp.as_service($s$insert into game.elections (world_id, city_id, office, candidacy_opens_at, voting_opens_at, voting_closes_at, term_ends_at)
     values ('01900000-0000-7000-8000-000000000001', '01900000-0000-7000-8000-000000000104', 'archon', now(), now() + interval '5 days', now() + interval '8 days', now() + interval '36 days')$s$)$$,
@@ -137,6 +153,9 @@ create function pg_temp.fill(house text, starts text) returns text language sql 
 $$;
 select throws_ok(pg_temp.fill('e1', 'voting_closes_at'), '23001', 'an office is filled by the tally of its election',
   'pas de charge avant le dépouillement');
+select throws_ok(
+  $$select pg_temp.as_service('update game.elections set tallied_at = now() - interval ''1 minute'' where id = ''00000000-0000-7000-8000-00000000510f''')$$,
+  '23001', 'an election is tallied once, now', 'un dépouillement n''est pas antidaté');
 select lives_ok(
   $$select pg_temp.as_service('update game.elections set tallied_at = now() where id = ''00000000-0000-7000-8000-00000000510f''')$$,
   'le service dépouille une élection après la fin du vote');

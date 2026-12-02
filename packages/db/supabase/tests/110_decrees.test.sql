@@ -1,9 +1,9 @@
 begin;
-select plan(31);
+select plan(34);
 
 -- Jeu d'essai, monde de test. Alice est archonte de Kallistè ; Bob l'a été (mandat passé) ; Chloé y est
 -- métèque ; Dion est citoyen d'Elaia ; Eudore est devenu citoyen de Kallistè à l'instant. Alice, Bob et Dion
--- sont citoyens depuis dix jours (garde levée le temps de l'antidater).
+-- sont citoyens depuis dix jours, Chloé métèque depuis dix jours (garde levée le temps de l'antidater).
 insert into auth.users (id, email)
 select ('00000000-0000-4000-8000-0000000110a' || u)::uuid, 'decree-' || u || '@example.test'
 from unnest(array['a', 'b', 'c', 'd', 'e']) u;
@@ -18,6 +18,7 @@ update game.citizenships set status = 'citizen', since = now() where house_id = 
 alter table game.citizenships disable trigger citizenships_guard;
 update game.citizenships set status = 'citizen', since = now() - interval '10 days'
 where house_id in ('00000000-0000-7000-8000-0000000110a1', '00000000-0000-7000-8000-0000000110b1', '00000000-0000-7000-8000-0000000110d1');
+update game.citizenships set since = now() - interval '10 days' where house_id = '00000000-0000-7000-8000-0000000110c1';
 alter table game.citizenships enable trigger citizenships_guard;
 -- Charges : Alice en charge, Bob au mandat passé ; élections et charges posées garde levée.
 alter table game.elections disable trigger elections_guard;
@@ -34,18 +35,18 @@ select ('00000000-0000-7000-8000-00000001100' || o)::uuid, world_id, city_id, of
 from game.elections e join (values ('a'), ('b')) as v (o) on e.id = ('00000000-0000-7000-8000-00000001100' || o)::uuid;
 alter table game.elections enable trigger elections_guard;
 alter table game.offices enable trigger offices_guard;
--- Deux décrets de Kallistè dont le vote est clos depuis une heure, proposés et votés il y a trois jours
--- (garde levée) : C, quorum 50 %, Alice et Bob pour ; Q, quorum 100 %, Alice seule pour.
+-- Trois décrets de Kallistè dont le vote est clos depuis une heure, proposés et votés il y a trois jours
+-- (garde levée) : C, quorum 50 %, Alice et Bob pour ; Q, quorum 100 %, Alice seule pour ; G, quorum 50 %, Alice seule pour.
 alter table game.decrees disable trigger decrees_guard;
 alter table game.decree_votes disable trigger decree_votes_guard;
 insert into game.decrees (id, world_id, city_id, model, params, office_id, proposed_by, proposed_at, voting_closes_at, quorum_bps)
 select ('00000000-0000-7000-8000-0000000110d' || d)::uuid, '01900000-0000-7000-8000-000000000001', '01900000-0000-7000-8000-000000000101',
        'public_works', '{"amountOboles": 600}', '00000000-0000-7000-8000-00000001100a', '00000000-0000-7000-8000-0000000110a1',
        now() - interval '3 days', now() - interval '1 hour', q
-from (values ('c', 5000), ('f', 10000)) as v (d, q);
+from (values ('c', 5000), ('f', 10000), ('9', 5000)) as v (d, q);
 insert into game.decree_votes (decree_id, house_id, approve, cast_at)
 select ('00000000-0000-7000-8000-0000000110d' || d)::uuid, ('00000000-0000-7000-8000-0000000110' || h || '1')::uuid, true, now() - interval '2 days'
-from (values ('c', 'a'), ('c', 'b'), ('f', 'a')) as v (d, h);
+from (values ('c', 'a'), ('c', 'b'), ('f', 'a'), ('9', 'a')) as v (d, h);
 alter table game.decrees enable trigger decrees_guard;
 alter table game.decree_votes enable trigger decree_votes_guard;
 
@@ -75,10 +76,11 @@ create function pg_temp.vote(house text, decree text) returns text language sql 
     'insert into game.decree_votes (decree_id, house_id, approve) values (%L, %L, true)',
     pg_temp.decree(decree), '00000000-0000-7000-8000-0000000110' || house || '1'))
 $$;
-create function pg_temp.tally(decree text, status text, electorate int, votes_for int, votes_against int) returns text language sql as $$
+create function pg_temp.tally(decree text, status text, electorate int, votes_for int, votes_against int, at text default 'now()')
+returns text language sql as $$
   select format('select pg_temp.as_service(%L)', format(
-    'update game.decrees set status = %L, tallied_at = now(), electorate = %s, votes_for = %s, votes_against = %s where id = %L',
-    status, electorate, votes_for, votes_against, pg_temp.decree(decree)))
+    'update game.decrees set status = %L, tallied_at = %s, electorate = %s, votes_for = %s, votes_against = %s where id = %L',
+    status, at, electorate, votes_for, votes_against, pg_temp.decree(decree)))
 $$;
 
 select ok(relrowsecurity, format('règles par ligne actives sur game.%s', relname))
@@ -131,8 +133,11 @@ select throws_ok($$select pg_temp.as_service('update game.decree_votes set appro
 select throws_ok('update game.decree_votes set approve = false', '23001', null, 'et la base le refuse à tous');
 
 -- Dépouillement : la base recompte les votes et les citoyens devenus citoyens avant la fin du vote (Alice et
--- Bob, pas Eudore).
-select throws_ok(pg_temp.tally('1', 'rejected', 3, 2, 0), '23001', null, 'pas de dépouillement avant la fin du vote');
+-- Bob, pas Eudore, ni Chloé, métèque).
+select throws_ok(pg_temp.tally('1', 'rejected', 2, 2, 0), '23001', 'a decree is tallied after its vote',
+  'pas de dépouillement avant la fin du vote');
+select throws_ok(pg_temp.tally('c', 'adopted', 2, 2, 0, 'now() - interval ''1 minute'''), '23001', 'a decree is tallied once, now',
+  'un dépouillement n''est pas antidaté');
 select throws_ok(pg_temp.tally('c', 'adopted', 3, 2, 0), '23001', null, 'un citoyen promu après la fin du vote n''est pas compté');
 select throws_ok(pg_temp.tally('c', 'rejected', 2, 2, 0), '23001', null, 'quorum et majorité : adopté, pas rejeté');
 select throws_ok(pg_temp.tally('c', 'adopted', 2, 1, 1), '23001', null, 'les votes sont recomptés');
@@ -140,6 +145,9 @@ select lives_ok(pg_temp.tally('c', 'adopted', 2, 2, 0), 'deux pour sur deux cito
 select throws_ok(pg_temp.tally('c', 'adopted', 2, 2, 0), '23001', null, 'un décret n''est dépouillé qu''une fois');
 select throws_ok(pg_temp.tally('f', 'adopted', 2, 1, 0), '23001', null, 'un pour sur deux, quorum de 100 % : pas adopté');
 select lives_ok(pg_temp.tally('f', 'rejected', 2, 1, 0), 'quorum manqué : rejeté malgré la majorité');
+select throws_ok(pg_temp.tally('9', 'rejected', 2, 1, 0), '23001', 'a decree tally follows its votes',
+  'un pour sur deux, quorum de 50 % : le quorum est atteint à l''égalité exacte');
+select lives_ok(pg_temp.tally('9', 'adopted', 2, 1, 0), 'adopté');
 
 select * from finish();
 rollback;

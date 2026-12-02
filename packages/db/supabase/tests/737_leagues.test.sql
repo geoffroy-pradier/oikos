@@ -1,5 +1,5 @@
 begin;
-select plan(43);
+select plan(45);
 
 -- Ligues (6.5, #737). La charge d'Alice, archonte de Kallistè (101), sert à tous les décrets, posés garde levée. Kallistè
 -- fonde L ; quatre cités y entrent, Gamelia (122) en est refusée ; Delphis (123) et Agrotera (124) fondent puis dissolvent M.
@@ -81,6 +81,9 @@ select pg_temp.decree('w0', '101', 'public_works', '{"amountOboles": 600}');
 select throws_ok(pg_temp.found('f1', '101', 'Ligue de Paros'), '23514', null, 'le nom est celui du décret');
 select throws_ok(pg_temp.found('f1', '103', 'Ligue de Délos'), '23514', null, 'l''hégémon est la cité du décret');
 select throws_ok(pg_temp.found('w0', '101', 'Ligue de Délos'), '23514', null, 'un décret d''un autre modèle ne fonde rien');
+select pg_temp.decree('fr', '104', 'league_found', '{"name": "Ligue de Thasos"}', 'rejected');
+select throws_ok(pg_temp.found('fr', '104', 'Ligue de Thasos'), '23514', 'a league is founded by an adopted decree of its city',
+  'ni un décret de fondation rejeté');
 select throws_ok(pg_temp.svc(format('insert into game.leagues (world_id, name, hegemon_city_id, founding_decree_id, founded_at) '
     'values (%L, %L, %L, %L, now() - interval ''1 day'')', '01900000-0000-7000-8000-000000000001', 'Ligue de Délos',
     pg_temp.c('101'), pg_temp.d('f1'))), '42501', null, 'le service ne date pas la fondation');
@@ -117,6 +120,9 @@ select pg_temp.decree('l1', '101', 'league_leave', '{}');
 select throws_ok(pg_temp.leave('103', 'left', 'l1'), '23514', null, 'Elaia part par son propre décret');
 select throws_ok(pg_temp.svc(format('update game.league_members set left_at = now() - interval ''1 day'', exit_reason = ''left'', '
     'exit_decree_id = %L where city_id = %L', pg_temp.d('l3'), pg_temp.c('103'))), '23001', null, 'un départ est daté maintenant');
+select pg_temp.decree('lr', '103', 'league_leave', '{}', 'rejected');
+select throws_ok(pg_temp.leave('103', 'left', 'lr'), '23514', 'a city leaves by its decree, or with the dissolution of its league',
+  'ni par un décret de départ rejeté');
 select lives_ok(pg_temp.leave('103', 'left', 'l3'), 'Elaia quitte la ligue');
 select throws_ok(pg_temp.svc(format('update game.leagues set hegemon_city_id = %L where id = %L', pg_temp.c('104'), pg_temp.league('f1'))),
   '23001', null, 'l''hégémonie ne change pas tant que l''hégémon reste');
