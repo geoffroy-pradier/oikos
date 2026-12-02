@@ -177,6 +177,7 @@ c'est la commande de récolte qui fait foi. Au retour sur un onglet resté en ar
 les sites et les règles le sont aussi chaque minute tant que l'onglet est visible, hors commande en cours.
 Un arrêt prononcé par la clôture pendant que la fiche est ouverte est ainsi affiché, et annoncé (région d'alerte) à la relecture qui le découvre ;
 la première lecture ne l'annonce pas, la fiche le dit déjà.
+L'annonce dit la cause de l'arrêt : un atelier déserté (7.2) n'est pas un impayé ; rédigée à l'affichage, elle se corrige quand les présages, relus avec les sites, arrivent après eux (#1113).
 
 ## 4.3 Les ateliers
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { parseHubrisTier, parseOmens, pendingOmen, settledOmens, tierWord } from './hubris';
+import {
+  parseDesertions,
+  parseHubrisTier,
+  parseOmens,
+  pendingOmen,
+  settledOmens,
+  tierWord,
+} from './hubris';
 
 const omen = (over: Record<string, unknown>) => ({
   id: 'o1',
@@ -59,5 +66,27 @@ describe('présages (#736)', () => {
 
   it('refuse une ligne illisible', () => {
     expect(parseOmens([omen({ outcome: 'maybe' })], 'h1')).toBeNull();
+  });
+
+  it('ateliers désertés (#1113) : sanction tombée qui nomme un site et un instant, de la maison, le plus tardif', () => {
+    const row = (site_id: string | null, outcome: string | null, resumes_at: string | null) => ({
+      id: 'o',
+      house_id: 'h1',
+      site_id,
+      outcome,
+      resumes_at,
+    });
+    const rows = [
+      row('s1', 'struck', '2026-11-17T03:00:00Z'),
+      row('s1', 'struck', '2026-11-18T03:00:00Z'),
+      row('s2', 'averted', '2026-11-18T03:00:00Z'),
+      row('s3', 'struck', null),
+      row(null, 'struck', '2026-11-18T03:00:00Z'),
+      { ...row('s4', 'struck', '2026-11-18T03:00:00Z'), house_id: 'h2' },
+    ];
+    expect([...(parseDesertions(rows, 'h1') ?? [])]).toEqual([
+      ['s1', Date.parse('2026-11-18T03:00:00Z')],
+    ]);
+    expect(parseDesertions([row('s1', 'maybe', null)], 'h1')).toBeNull();
   });
 });

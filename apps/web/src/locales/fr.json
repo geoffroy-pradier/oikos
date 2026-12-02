@@ -125,10 +125,12 @@
     "wageOfDay": "Salaire du jour : {{cost}} par travailleur",
     "dailyCost": "Coût d'un jour : {{cost}} (entretien, salaires et hébergement), comme une relance",
     "halted": "À l'arrêt depuis le {{date}} : entretien impayé. Ce site ne produit plus.",
+    "deserted": "À l'arrêt : son artisan a déserté (Némésis). Cet atelier repart à la clôture du {{date}}, si son entretien est payé ; d'ici là, il ne peut pas être relancé.",
     "retired": "À l'arrêt : sa production n'existe plus. Ce site ne produit plus rien ; choisissez-lui une autre production.",
     "retiredOption": "{{site}} (production retirée)",
     "productionTyped": "{{site}} ({{type}})",
     "haltedNow": "Arrêté pendant votre visite, faute d'entretien payé à la clôture : {{list}}.",
+    "desertedNow": "Artisan parti pendant votre visite (Némésis), atelier à l'arrêt jusqu'à la clôture suivante : {{list}}.",
     "restart": "Relancer ({{cost}})",
     "restartSite": "Relancer : {{site}}, pour {{cost}}",
     "restarted": "Site relancé : {{site}}, pour {{cost}} d'entretien, de salaires et d'hébergement.",
@@ -139,6 +141,7 @@
     "alert": {
       "retired": "à l'arrêt, production retirée",
       "halted": "arrêté, entretien non payé",
+      "deserted": "arrêté, artisan parti jusqu'à la clôture",
       "short": "à court d'intrants",
       "full": "plafond de production atteint"
     },
