@@ -1,7 +1,6 @@
 import { ConfigError, DEFAULT_MODERATION, databaseKnowsTimezone } from '@oikos/config';
 import {
   ADMIN_MODULE_ROLES,
-  SHOP_ROLES,
   adminEventsDataSchema,
   type AdminEventsData,
   type AdminRole,
@@ -97,6 +96,7 @@ export function registerAdminReads(
     ['/api/admin/roles', 'access'],
     ['/api/admin/events', 'animation'],
     ['/api/admin/reports', 'moderation'],
+    ['/api/admin/shop/*', 'shop'],
   ] as const) {
     const roles: readonly AdminRole[] = ADMIN_MODULE_ROLES[module];
     app.use(path, async (c, next) => {
@@ -104,11 +104,6 @@ export function registerAdminReads(
       return next();
     });
   }
-  // Boutique (#754) : les rôles de ses lectures et du remboursement, avant que le module n'entre dans la navigation.
-  app.use('/api/admin/shop/*', async (c, next) => {
-    if (!SHOP_ROLES.some((role) => role === c.get('adminRole'))) return forbidden();
-    return next();
-  });
   // Tout autre chemin que ceux déclarés ici et `/me` est refusé, quel que soit le rôle.
   const OPEN_PATHS = ['me', 'vigie', 'economy', 'audit', 'roles', 'events', 'reports'].map(
     (name) => `/api/admin/${name}`,

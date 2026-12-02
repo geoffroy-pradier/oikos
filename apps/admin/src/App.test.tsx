@@ -129,6 +129,7 @@ describe('accès au back-office', () => {
         'Simulateur',
         'Animation',
         'Modération',
+        'Boutique',
         "Journal d'audit",
         'Accès',
       ],
@@ -222,13 +223,13 @@ describe('accès au back-office', () => {
     expect(adminGet.mock.calls.map(([path]) => path)).toEqual(['me', 'reports']);
   });
 
-  it("un rôle sans module (support) n'a ni onglet ni lecture", async () => {
+  it("le support n'a que la Boutique (#754), et n'y lit rien d'autre", async () => {
     api({ ok: true, data: { role: 'support' } });
     signedIn();
     render(<App />);
-    expect(await screen.findByText('Votre rôle ne donne pas accès à ce module.')).toBeTruthy();
-    expect(nav()).toBeNull();
-    expect(adminGet).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('heading', { name: 'Boutique', level: 1 })).toBeTruthy();
+    expect(tabs()).toEqual(['Boutique']);
+    expect(adminGet.mock.calls.map(([path]) => path)).toEqual(['me', 'shop']);
   });
 
   it("l'onglet choisi ouvre son module et se signale comme page courante", async () => {
