@@ -2,12 +2,14 @@ import type { ConfigLoader } from '@oikos/config';
 import type { NotificationType } from '@oikos/contracts';
 import type { Db } from '@oikos/db';
 import { HOUSE_SOURCES, TRADE_SOURCE, type Recipient, type Source } from './sources';
+import { VOTE_SOURCES } from './votes';
 
 /** Curseur de la tâche dans `game.event_cursors`, posé par la migration 20261201002700. */
 const CONSUMER = 'notifications';
 /** Événements de domaine qui font naître une notification (#759), par type d'événement. */
 export const SOURCES: Readonly<Record<string, Source>> = {
   ...HOUSE_SOURCES,
+  ...VOTE_SOURCES,
   TradeExecuted: TRADE_SOURCE,
 };
 
