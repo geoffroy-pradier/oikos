@@ -25,7 +25,7 @@ describe('marchands PNJ (8.1, #744)', () => {
     for (const model of Object.values(models)) expect(model?.probabilityBps).toBe(2_500);
     const offers = Object.values(models).flatMap((model) => model?.offers ?? []);
     expect([...new Set(offers.map((offer) => offer.side))].sort()).toEqual(['buy', 'sell']);
-    // Aucun bien n'est acheté par un marchand et vendu par un autre (5.5, limite connue des deux marchands).
+    // Aucun bien n'est acheté par un marchand et vendu par un autre (5.5, #1151).
     const bought = new Set(offers.filter((o) => o.side === 'buy').map((o) => o.goodId));
     expect(offers.filter((o) => o.side === 'sell' && bought.has(o.goodId))).toEqual([]);
   });
@@ -124,6 +124,47 @@ describe('marchands PNJ (8.1, #744)', () => {
     expect(result.ok ? [] : result.errors.map((error) => error.split(':')[0])).toEqual([
       'merchants.models.phoenician.offers[0].maxQuantity',
     ]);
+  });
+
+  it('sur tous les marchands, un bien n’est jamais acheté aussi cher qu’il est revendu (#1151), dans les deux ordres', () => {
+    const [buy, sell] = phoenician().offers;
+    if (!buy || !sell) throw new Error('two offers expected');
+    // L'exemple de la relecture : l'un achète l'huile jusqu'à 11 500 pb, l'autre la vend dès 10 000 pb.
+    expect(buy).toMatchObject({ goodId: 'olive_oil', side: 'buy', maxPriceBps: 11_500 });
+    const seller = (minPriceBps: number) => ({
+      ...phoenician(),
+      offers: [sell, { ...sell, goodId: buy.goodId, minPriceBps, maxPriceBps: 20_000 }],
+    });
+    // Le vendeur nommé avant puis après l'acheteur, dans l'ordre des clés comme dans l'ordre alphabétique.
+    for (const [first, second] of [
+      ['aegean', 'zakynthian'],
+      ['zakynthian', 'aegean'],
+    ] as const) {
+      const pair = (minPriceBps: number) =>
+        fieldsOf({
+          ...merchants(),
+          models: { [first]: seller(minPriceBps), [second]: phoenician() },
+        });
+      expect(pair(10_000)).toEqual([`merchants.models.${first}.offers[1].minPriceBps`]);
+      expect(pair(buy.maxPriceBps)).toEqual([`merchants.models.${first}.offers[1].minPriceBps`]);
+      expect(pair(buy.maxPriceBps + 1)).toEqual([]);
+      const swapped = fieldsOf({
+        ...merchants(),
+        models: { [first]: phoenician(), [second]: seller(10_000) },
+      });
+      expect(swapped).toEqual([`merchants.models.${second}.offers[1].minPriceBps`]);
+    }
+    // L'écart d'achat le plus haut compte, pas celui du premier acheteur rencontré.
+    const cheapBuyer = { ...phoenician(), offers: [{ ...buy, maxPriceBps: 9_500 }] };
+    expect(
+      fieldsOf({
+        ...merchants(),
+        models: { cheap: cheapBuyer, seller: seller(10_000), phoenician: phoenician() },
+      }),
+    ).toEqual(['merchants.models.seller.offers[1].minPriceBps']);
+    expect(
+      fieldsOf({ ...merchants(), models: { cheap: cheapBuyer, seller: seller(10_000) } }),
+    ).toEqual([]);
   });
 
   it('négociation (#745) : bornée, concession de départ au plus égale à la plus haute, absente avant elle', () => {

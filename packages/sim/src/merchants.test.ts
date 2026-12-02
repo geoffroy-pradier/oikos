@@ -2,12 +2,15 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   merchantPostedPrice,
+  merchantPriceBounds,
+  merchantPriceCrossings,
   merchantTrade,
   planMerchantVisits,
   type MerchantModelRules,
   type MerchantPlanningInput,
   type MerchantSide,
 } from './merchants';
+import { merchantPriceLimit } from './merchant-negotiation';
 import { planWorldEvents } from './world-events';
 
 const PRICES: Record<string, number> = { olive_oil: 30, tin: 40, wheat: 1 };
@@ -222,5 +225,134 @@ describe('merchantTrade', () => {
       [1, 1, -1],
     ] as const)
       expect(() => merchantTrade('buy', price, quantity, remaining)).toThrow(RangeError);
+  });
+});
+
+describe('merchantPriceBounds et merchantPriceCrossings (#1151)', () => {
+  const price = (goodId: string, side: MerchantSide, priceOboles: number) => ({
+    goodId,
+    side,
+    priceOboles,
+  });
+  it('l’achat le plus cher et la vente la moins chère de chaque bien, sur tous les modèles, dans les deux ordres', () => {
+    expect(merchantPriceBounds({ phoenician }, referencePrice)).toEqual([
+      price('olive_oil', 'buy', 34),
+      price('tin', 'sell', 40),
+    ]);
+    const other: MerchantModelRules = {
+      ...phoenician,
+      offers: [
+        offer('olive_oil', 'buy', [1, 1], [9000, 12_000]),
+        offer('tin', 'sell', [1, 1], [9000, 9000]),
+        offer('wheat', 'buy', [1, 1], [100, 9000]),
+        offer('unobtainium', 'sell', [1, 1], [100, 100]),
+      ],
+    };
+    const both = [price('olive_oil', 'buy', 36), price('tin', 'sell', 36)];
+    expect(merchantPriceBounds({ phoenician, other }, referencePrice)).toEqual(both);
+    expect(merchantPriceBounds({ other, phoenician }, referencePrice)).toEqual(both);
+    expect(merchantPriceBounds({ phoenician, none: undefined }, () => undefined)).toEqual([]);
+  });
+
+  it('un achat au-dessus d’une vente de l’autre côté croise, dans les deux sens ; à prix égal, rien', () => {
+    const open = [price('olive_oil', 'sell', 30), price('tin', 'buy', 50), price('wine', 'buy', 9)];
+    expect(merchantPriceCrossings([price('olive_oil', 'buy', 34)], open)).toEqual(['olive_oil']);
+    expect(merchantPriceCrossings(open, [price('olive_oil', 'buy', 34)])).toEqual(['olive_oil']);
+    expect(merchantPriceCrossings([price('olive_oil', 'buy', 30)], open)).toEqual([]);
+    expect(merchantPriceCrossings([price('tin', 'sell', 49)], open)).toEqual(['tin']);
+    expect(
+      merchantPriceCrossings([price('tin', 'sell', 50), price('tin', 'buy', 99)], open),
+    ).toEqual([]);
+    const all = [price('wine', 'sell', 1), price('tin', 'sell', 1), price('olive_oil', 'buy', 99)];
+    expect(merchantPriceCrossings(all, open)).toEqual(['olive_oil', 'tin', 'wine']);
+  });
+
+  // Modèles dont, pour chaque bien, chaque écart d'achat reste sous chaque écart de vente (le contrôle de la
+  // configuration, `merchantsIssues`), et des prix de référence tirés au hasard. Écarts serrés autour de la référence
+  // et petites références : des prix voisins, souvent égaux ou à une obole, où l'arrondi décide.
+  const goods = ['olive_oil', 'tin', 'wheat'];
+  const [LOW, HIGH] = [8_000, 12_000];
+  const consistent = fc
+    .record({
+      cuts: fc.tuple(...goods.map(() => fc.integer({ min: LOW + 1, max: HIGH }))),
+      references: fc.tuple(...goods.map(() => fc.integer({ min: 1, max: 60 }))),
+      models: fc.array(
+        fc.array(
+          fc.record({
+            good: fc.integer({ min: 0, max: goods.length - 1 }),
+            side: fc.constantFrom<MerchantSide>('buy', 'sell'),
+            gaps: fc.tuple(fc.nat(HIGH), fc.nat(HIGH)),
+          }),
+          { minLength: 1, maxLength: 4 },
+        ),
+        { minLength: 1, maxLength: 3 },
+      ),
+    })
+    .map(({ cuts, references, models }) => {
+      const reference = (goodId: string) => references[goods.indexOf(goodId)];
+      const rules = models.map((offers) => ({
+        probabilityBps: 10_000,
+        minDays: 1,
+        maxDays: 1,
+        offers: offers.map(({ good, side, gaps }) => {
+          const cut = cuts[good] ?? HIGH;
+          // Achat dans [LOW, cut - 1], vente dans [cut, HIGH].
+          const [low, high] = side === 'buy' ? [LOW, cut - 1] : [cut, HIGH];
+          const [a, b] = gaps.map((gap) => low + (gap % (high - low + 1))) as [number, number];
+          return offer(goods[good] ?? '', side, [1, 1], [Math.min(a, b), Math.max(a, b)]);
+        }),
+      }));
+      return { reference, models: Object.fromEntries(rules.map((r, i) => [`m${i}`, r])) };
+    });
+
+  it('propriété : sous des écarts qui ne se croisent pas, les prix ne se croisent pas non plus, arrondis compris', () => {
+    fc.assert(
+      fc.property(consistent, ({ models, reference }) => {
+        const bounds = merchantPriceBounds(models, reference);
+        expect(merchantPriceCrossings(bounds, bounds)).toEqual([]);
+      }),
+    );
+  });
+
+  it('propriété de conservation : sans croisement, aucun aller-retour entre deux escales ne fait sortir de monnaie', () => {
+    fc.assert(
+      fc.property(consistent, consistent, seeds, seeds, (before, after, seedA, seedB) => {
+        // Escales planifiées sous l'ancienne version, encore ouvertes, et sous la nouvelle.
+        const plan = (version: typeof before, daySeed: string) =>
+          planMerchantVisits({
+            daySeed,
+            startDay: 1,
+            models: version.models,
+            cities: ['kalliste'],
+            referencePrice: version.reference,
+          }).flatMap((visit) => visit.offers);
+        const open = plan(before, seedA);
+        const crossed = merchantPriceCrossings(
+          merchantPriceBounds(after.models, after.reference),
+          open,
+        );
+        // Prix que la nouvelle version permet : ses offres planifiées, et la limite de contre-offre de chaque règle.
+        const limits = Object.values(after.models).flatMap((model) =>
+          model.offers.flatMap((rule) => {
+            const limit = merchantPriceLimit(rule, after.reference(rule.goodId), rule.side);
+            return limit === undefined ? [] : [{ ...rule, priceOboles: limit }];
+          }),
+        );
+        const offers = [...open, ...plan(after, seedB), ...limits];
+        const pumped = new Set<string>();
+        for (const sold of offers)
+          for (const bought of offers) {
+            if (sold.side !== 'sell' || bought.side !== 'buy' || sold.goodId !== bought.goodId)
+              continue;
+            // La maison achète une unité à l'un et la revend à l'autre : ce qu'elle y gagne sort du robinet.
+            const pay = merchantTrade('sell', sold.priceOboles, 1, 1);
+            const earn = merchantTrade('buy', bought.priceOboles, 1, 1);
+            if (!pay.ok || !earn.ok) throw new Error('one unit always trades');
+            if (pay.trade.lines[0].amount + earn.trade.lines[0].amount > 0) pumped.add(sold.goodId);
+          }
+        // Un bien est signalé si et seulement si un aller-retour y crée de la monnaie.
+        expect(crossed).toEqual([...pumped].sort());
+      }),
+    );
   });
 });
