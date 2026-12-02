@@ -1,0 +1,42 @@
+{
+  "grouped": {
+    "title": "OIKOS",
+    "body_one": "{{count}} nouvelle notification vous attend.",
+    "body_other": "{{count}} nouvelles notifications vous attendent."
+  },
+  "order_executed": {
+    "title": "Ordre exécuté",
+    "sell": "{{good}} : {{quantity}} vendus à {{city}}, {{price}} oboles l'unité.",
+    "buy": "{{good}} : {{quantity}} achetés à {{city}}, {{price}} oboles l'unité."
+  },
+  "ship_arrived": {
+    "title": "Navire arrivé",
+    "body": "Votre navire est à quai à {{city}}."
+  },
+  "vote_opened": {
+    "title": "Vote ouvert",
+    "decree": "L'assemblée de {{city}} vote un décret.",
+    "ostracism": "L'assemblée de {{city}} vote un ostracisme.",
+    "election": "{{city}} élit son archonte : votre voix compte.",
+    "hegemon": "Votre ligue élit son hégémon : votez au nom de {{city}}."
+  },
+  "liturgy_assigned": {
+    "title": "Liturgie désignée",
+    "body": "Votre maison est désignée pour {{genre}} de {{city}} : {{due}} oboles.",
+    "genres": {
+      "festival": "la fête",
+      "trierarchy": "la triérarchie",
+      "choregia": "la chorégie"
+    }
+  },
+  "loan_due": {
+    "title": "Échéance d'un prêt",
+    "body_one": "Votre prêt échoit demain : {{outstanding}} oboles restent dues.",
+    "body_other": "Votre prêt échoit dans {{count}} jours : {{outstanding}} oboles restent dues."
+  },
+  "omen": {
+    "title": "Présage",
+    "body_one": "Un présage pèse sur votre maison : il s'accomplira demain.",
+    "body_other": "Un présage pèse sur votre maison : il s'accomplira dans {{count}} jours."
+  }
+}
