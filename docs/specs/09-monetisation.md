@@ -61,7 +61,7 @@ Décision : rien n'empêche d'acheter deux fois le même cosmétique ; l'écran 
 ## Don à la cité (#753)
 
 Décision : le don n'a aucun effet de jeu, ni Timè, ni Charis, ni Hybris, ni écriture au grand livre ; il finance un ornement de plus dans la cité, dessin de l'onglet Cité.
-`shop.donate` (montant, ornement, signé ou non) ouvre un don à la cité de la maison du compte : une commande de l'offre `city_donation`, au montant libre en centimes d'euro entre `shop.donation.minCents` et `shop.donation.maxCents` (1 € à 100 € dans la configuration initiale), sans droit.
+`shop.donate` (montant, ornement, signé ou non) ouvre un don à la cité de la maison du compte : une commande de l'offre `city_donation`, au montant libre en centimes d'euro entre `shop.donation.minCents` et `shop.donation.maxCents` (1 € à 100 € dans la configuration initiale), sans droit ni durée ; aucune offre de la configuration ne prend cet identifiant.
 Elle refuse un montant hors des bornes (`AMOUNT_OUT_OF_BOUNDS`), une configuration sans bornes (`DONATION_CLOSED`), un compte sans maison (`HOUSE_NOT_FOUND`), et, comme `shop.checkout`, un compte qui n'est pas majeur (`ADULTS_ONLY`) et une boutique sans fournisseur (`SHOP_CLOSED`).
 Le don réserve dans la même transaction un ornement (`stele`, `statue` ou `fountain`), signé du nom de la maison ou anonyme au choix du donateur.
 L'avis du fournisseur qui paie le don pose l'ornement, une seule fois, même rejoué ou doublé en même temps ; un don refusé, ou un avis d'un autre montant, ne pose rien.

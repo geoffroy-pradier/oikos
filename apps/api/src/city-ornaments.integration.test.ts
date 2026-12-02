@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   app,
   db,
-  houseValues,
+  gameValues,
   newCity,
   newHouse,
   notify,
@@ -59,7 +59,8 @@ const seenBy = async (user: string, orderId: string) => {
 describe('pose de l’ornement d’un don (#753)', () => {
   it('payé, le don pose son ornement signé, vu du monde, sans montant ni droit ; aucune valeur ne change', async () => {
     const alice = await newHouse(cityId, 'Alcmeonides');
-    const before = await houseValues(alice.houseId);
+    const elsewhere = await newHouse((await newCity()).cityId, 'Cypselides');
+    const before = await gameValues();
     const orderId = await donate(alice.user, {
       amountCents: 4_200,
       ornament: 'statue',
@@ -74,7 +75,6 @@ describe('pose de l’ornement d’un don (#753)', () => {
     expect(await seenBy(bob.user, orderId)).toEqual([
       { city_id: cityId, ornament: 'statue', donor_house_id: alice.houseId },
     ]);
-    const elsewhere = await newHouse((await newCity()).cityId, 'Cypselides');
     expect(await seenBy(elsewhere.user, orderId)).toEqual([]);
     // Par nature : les événements d'une même transaction n'ont pas d'ordre garanti par leur identifiant.
     expect(await eventsOf(orderId)).toEqual([
@@ -91,7 +91,7 @@ describe('pose de l’ornement d’un don (#753)', () => {
       .where('order_id', '=', orderId)
       .execute();
     expect(granted).toEqual([]);
-    expect(await houseValues(alice.houseId)).toBe(before);
+    expect(await gameValues()).toBe(before);
   });
 
   it('un don anonyme ne nomme pas son donateur', async () => {
