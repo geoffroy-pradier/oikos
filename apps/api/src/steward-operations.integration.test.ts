@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { INITIAL_CONFIG, publishVersion, type GameConfig } from '@oikos/config';
 import { runAllStewards, runStewards } from '@oikos/engine';
+import { onlyWorlds } from '@oikos/engine/worlds.integration-fixtures';
 import { createDb, type Db } from '@oikos/db';
 import { sql } from 'kysely';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
@@ -776,43 +777,57 @@ describe('opérations des intendants', () => {
   });
 
   it('à chaque passage, chaque monde agit sous la version de son dernier tick ; un monde en échec ne retient pas les autres', async () => {
-    const world =
-      (await sql<{ id: string }>`select game.uuid_v7() as id`.execute(owner)).rows[0]?.id ?? '';
-    await sql`insert into game.worlds (id, slug, name) values (${world}, ${`w-${world.slice(-12)}`}, 'Intendance')`.execute(
-      owner,
-    );
-    // Deux versions publiées, sans activation : le tick désigne celle qu'il a lue.
+    // Le monde qui agit sous la version de son dernier tick, et un autre, parcouru après lui, que sa panne ne doit
+    // pas retenir.
+    const [world = '', steady = ''] = (
+      await sql<{ id: string }>`select game.uuid_v7() as id from generate_series(1, 2)`.execute(
+        owner,
+      )
+    ).rows
+      .map((row) => row.id)
+      .sort();
+    for (const id of [world, steady])
+      await sql`insert into game.worlds (id, slug, name) values (${id}, ${`w-${id.slice(-12)}`}, 'Intendance')`.execute(
+        owner,
+      );
+    // Trois versions publiées, sans activation : le tick désigne celle qu'il a lue.
     const publish = async () => {
       const published = await publishVersion(owner, INITIAL_CONFIG, { note: 'stewards test' });
       if (!published.ok) throw new Error(published.errors.join('; '));
       return published.version.id;
     };
-    const [older, newer] = [await publish(), await publish()];
+    const [older, newer, other] = [await publish(), await publish(), await publish()];
     await sql`insert into game.ticks (world_id, index, scheduled_at, seed, config_version_id, daily_close, season_switch)
       values (${world}, 5, now(), 'stewards-test-seed', ${older}, false, false),
-             (${world}, 7, now(), 'stewards-test-seed', ${newer}, false, false)`.execute(owner);
+             (${world}, 7, now(), 'stewards-test-seed', ${newer}, false, false),
+             (${steady}, 2, now(), 'stewards-test-seed', ${other}, false, false)`.execute(owner);
     const loaded: string[] = [];
     const byId = async (id: string) => {
       loaded.push(id);
       return { ...TEST_CONFIG, id };
     };
-    const results = await runAllStewards(db, { config: { byId } });
-    expect(results.find((result) => result.worldId === world)).toEqual({
-      worldId: world,
+    // Ces deux mondes seuls, pas ceux que d'autres essais ont laissés dans la base (#878, #1130).
+    const ours = onlyWorlds(db, [world, steady]);
+    const idle = {
       run: { acted: 0, refused: 0, failed: 0 },
       npc: { acted: 0, refused: 0, failed: 0 },
-    });
-    expect(loaded).toContain(newer);
-    expect(loaded).not.toContain(older);
-    const broken = await runAllStewards(db, {
+    };
+    const results = await runAllStewards(ours, { config: { byId } });
+    // Le passage n'a vu que ces deux mondes, chacun une fois : la restriction de l'essai s'applique bien.
+    expect(results).toEqual([
+      { worldId: world, ...idle },
+      { worldId: steady, ...idle },
+    ]);
+    expect(loaded.sort()).toEqual([newer, other].sort());
+    const broken = await runAllStewards(ours, {
       config: {
         byId: (id) => (id === newer ? Promise.reject(new Error('panne simulée')) : byId(id)),
       },
     });
-    expect(broken.find((result) => result.worldId === world)).toEqual({
-      worldId: world,
-      error: 'panne simulée',
-    });
+    expect(broken).toEqual([
+      { worldId: world, error: 'panne simulée' },
+      { worldId: steady, ...idle },
+    ]);
     // Base injoignable : rien n'est fait, et le passage du moteur n'échoue pas.
     const unreachable = createDb('postgresql://postgres:postgres@127.0.0.1:1/postgres');
     await expect(runAllStewards(unreachable, { config: { byId } })).resolves.toEqual([]);

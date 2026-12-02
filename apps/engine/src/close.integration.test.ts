@@ -8,7 +8,7 @@ import {
 import { createDb, serviceRoleUrl, type Db } from '@oikos/db';
 import { dailyCloseAt, gameDayAt } from '@oikos/sim';
 import { sql } from 'kysely';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runDailyClose, type CloseStep } from './close';
 import { advanceWorld, closeAllWorlds, closeWorld } from './scheduler';
 import { onlyWorlds } from './worlds.integration-fixtures';
@@ -42,6 +42,12 @@ beforeAll(async () => {
   byId = createConfigLoader(db).byId;
 });
 afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
+
+// Vitest n'arrête pas un test qui dépasse son délai : il passe au suivant pendant que le premier joue encore ses
+// clôtures (#878, #1130). Chaque test attend donc la fin du précédent, comme ceux du planificateur.
+let running: Promise<void> = Promise.resolve();
+const it = (name: string, body: () => Promise<void>) => vitestIt(name, () => (running = body()));
+afterEach(() => running.catch(() => undefined));
 
 async function newWorld(): Promise<string> {
   const id = randomUUID();
@@ -159,6 +165,8 @@ describe('clôtures quotidiennes d’un monde', () => {
       config,
       steps: [probe, flaky],
     });
+    // Le passage n'a vu que ces deux mondes : la restriction de l'essai s'applique bien.
+    expect(results.map((result) => result.worldId).sort()).toEqual([worldId, other].sort());
     const byWorld = new Map(results.map((result) => [result.worldId, result]));
     expect(byWorld.get(worldId)).toEqual({
       worldId,
