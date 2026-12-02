@@ -706,7 +706,11 @@
     },
     "messages": {
       "label": "Messages",
-      "summary": "Canaux, messagerie, notifications, mentor."
+      "summary": "Canaux, messagerie, notifications, mentor.",
+      "unread_one": "{{count}} non lu",
+      "unread_other": "{{count}} non lus",
+      "unreadAtLeast_one": "{{count}} non lus ou plus",
+      "unreadAtLeast_other": "{{count}} non lus ou plus"
     }
   },
   "money": {

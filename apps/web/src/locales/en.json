@@ -706,7 +706,11 @@
     },
     "messages": {
       "label": "Messages",
-      "summary": "Channels, direct messages, notifications, mentor."
+      "summary": "Channels, direct messages, notifications, mentor.",
+      "unread_one": "{{count}} unread",
+      "unread_other": "{{count}} unread",
+      "unreadAtLeast_one": "{{count}} or more unread",
+      "unreadAtLeast_other": "{{count}} or more unread"
     }
   },
   "money": {
