@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-import { createECDH } from 'node:crypto';
+import { createECDH, randomBytes } from 'node:crypto';
 import { defineConfig, devices } from '@playwright/test';
 import { serviceRoleUrl } from '@oikos/db';
 
@@ -58,6 +58,10 @@ export default defineConfig({
         DATABASE_URL: serviceRoleUrl(need('DB_URL')),
         SUPABASE_URL: need('API_URL'),
         API_PORT: '8787',
+        // Boutique (#755) : le fournisseur factice, au secret tiré au hasard à chaque lancement ; aucun secret réel.
+        PAYMENT_PROVIDER: 'fake',
+        PAYMENT_FAKE_SECRET: randomBytes(32).toString('hex'),
+        PAYMENT_PUBLIC_URL: 'http://127.0.0.1:8787',
       },
     },
     {
