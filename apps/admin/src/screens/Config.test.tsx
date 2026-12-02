@@ -1010,6 +1010,20 @@ const goodsOf = (editor: HTMLTextAreaElement) =>
   (JSON.parse(editor.value) as { goods: Record<string, unknown>[] }).goods;
 const PRICE = 'prix de référence (oboles)';
 
+it('formulaire des biens : une valeur changée sans frappe remplace la frappe en cours, au même rang (#1110)', async () => {
+  const editor = await openVersion(1);
+  const elasticity = cell('wheat', 'élasticité');
+  type(elasticity, '1.0');
+  expect(elasticity.value).toBe('1.0');
+  // Le texte JSON change la valeur pendant que le champ garde le foyer : il montre la nouvelle valeur.
+  type(editor, JSON.stringify({ clock: {}, goods: [{ ...GOODS[0], elasticity: 0.7 }, GOODS[1]] }));
+  expect(cell('wheat', 'élasticité').value).toBe('0.7');
+  // Frappe dans le premier bien, retiré ensuite du texte : son rang montre le bien suivant, pas la frappe.
+  type(cell('wheat', 'élasticité'), '0.70');
+  type(editor, JSON.stringify({ clock: {}, goods: [GOODS[1]] }));
+  expect(cell('bread', 'élasticité').value).toBe('1');
+});
+
 it('formulaire des biens : chaque saisie réécrit le texte, chaque texte lisible se relit dans le formulaire', async () => {
   api.adminCommand.mockResolvedValue({ ok: true, data: { number: 4 } });
   const editor = await openVersion(1);

@@ -23,7 +23,13 @@ it('les champs et les niveaux du formulaire sont ceux du schéma, dans son ordre
 it.each<[Kind, string, unknown]>([
   ['integer', ' -12 ', -12],
   ['decimal', '0,45', 0.45],
-  ['decimal', '1.000', 1],
+  // Sans ambiguïté avec un séparateur de milliers (#1110) : zéro en tête, autre nombre de chiffres, point sans zéro final.
+  ['decimal', '0,125', 0.125],
+  ['decimal', '1,5', 1.5],
+  ['decimal', '1,0001', 1.0001],
+  ['decimal', '1000,5', 1000.5],
+  ['decimal', '1.125', 1.125],
+  ['decimal', '1.000e0', 1],
   // Ni un autre nombre (2^53 + 1 s'arrondirait), ni `null` (ce que JSON écrit pour l'infini).
   ['integer', '9007199254740993', '9007199254740993'],
   ['decimal', '1e999', '1e999'],
@@ -39,6 +45,12 @@ it.each<[Kind, string, unknown]>([
 const KEPT = ['1.000', '1,000', '1 200', '1e3', '5.', '007', '1.5', '.5', '0x10', '+5', ' ', '१२'];
 it.each(KEPT)('dans un champ entier, « %s » reste un texte, que l’API refusera', (input) => {
   expect(typed('integer', input)).toBe(input);
+});
+
+// Mille ou un ? Dans un décimal, une saisie qui se lit aussi avec un séparateur de milliers reste un texte (#1110).
+const AMBIGUOUS = ['1,000', '1.000', ' 1.000 ', '12,500', '999,999', '-1,000', '1.250', '1,125'];
+it.each(AMBIGUOUS)('dans un champ décimal, « %s » est ambigu : il reste un texte', (input) => {
+  expect(typed('decimal', input)).toBe(input);
 });
 
 it('une valeur d’un autre type que celui du champ est montrée en JSON, une valeur absente est vide', () => {

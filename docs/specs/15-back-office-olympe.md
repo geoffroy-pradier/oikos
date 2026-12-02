@@ -330,6 +330,7 @@ Cette règle est tenue par l'API, pas par la base : le compte de service de l'AP
 Le premier super-administrateur est inscrit en base par un humain.
 Les rôles suivants s'accordent et se retirent par `admin.grantRole` et `admin.revokeRole`, ouvertes au seul super-administrateur : le compte est désigné par son identifiant, accorder un rôle à un compte qui en porte déjà un le remplace, nul ne s'accorde un autre rôle que le sien (un super-administrateur peut en revanche se retirer lui-même s'il en reste un autre), et il reste toujours au moins un super-administrateur (le dernier ne peut ni être retiré ni se retirer ;
 quand deux retraits se croisent, la base n'en laisse passer qu'un).
+Seul compte un super-administrateur dont le compte est utilisable : un compte effacé en douceur par Supabase Auth (`deleted_at`, #565) garde sa ligne de rôle, qui peut être retirée, mais ne tient pas lieu de dernier super-administrateur (#1110).
 Un rôle retiré cesse d'agir dès la requête suivante. Accorder à un compte le rôle qu'il porte déjà est refusé (`ROLE_UNCHANGED`), retirer le rôle d'un compte qui n'en a pas aussi (`ROLE_NOT_FOUND`) : le journal ne garde que des changements réels.
 L'API n'écrit pas la table des rôles elle-même : elle passe par une fonction de la base qui porte ces règles et vérifie que l'auteur désigné est super-administrateur.
 Cette fonction ne sait pas qui l'appelle : c'est l'API qui établit l'identité de l'auteur (jeton vérifié, second facteur, rôle relu) avant de la lui transmettre ;
@@ -419,8 +420,9 @@ Une saisie dans le formulaire est donc une saisie dans le texte : même avertiss
 Le formulaire ne contrôle rien, l'API fait foi : il compose une valeur JSON et ne devine jamais.
 Le prix, en oboles, n'écrit un nombre que pour une saisie faite de chiffres seuls, sans zéro en tête (signe moins admis, l'API le refusera) : « 1.000 », « 1,000 », « 1 200 », « 1e3 », « 5. », « 007 » et « 1.5 » sont écrits comme des textes, aucun ne devient 1, 1 000, 5 ou 7.
 L'élasticité écrit un nombre pour une écriture décimale, virgule ou point, exposant admis.
+Une saisie qui se lit aussi avec un séparateur de milliers (un à trois chiffres sans zéro en tête, puis une virgule et trois chiffres, ou un point et trois chiffres dont le dernier est un zéro : « 1,000 », « 1.000 », « 12,500 ») est ambiguë et écrite comme un texte (#1110) ; « 1.125 », comme le formulaire montre ce nombre, reste 1,125.
 Toute autre saisie, un entier au-delà de 2^53 compris, est écrite comme un texte, que l'API refuse en nommant le champ.
-Un champ vidé retire sa clé. Pendant la frappe, le champ garde ce qui est tapé ;
+Un champ vidé retire sa clé. Pendant la frappe, le champ garde ce qui est tapé, tant que sa valeur est celle que la frappe a écrite : une valeur changée sans frappe (texte JSON modifié, ligne retirée avant lui, les champs étant rendus par rang) remplace la frappe en cours (#1110) ;
 à sa sortie, il montre la valeur du texte, et une valeur d'un autre type que celui du champ y est montrée en JSON (`"12"`, `null`), pour qu'un texte ne passe pas pour un nombre.
 Un niveau absent de la liste reste affiché et n'est remplacé que par un choix.
 Les niveaux proposés sont ceux du schéma : un test les compare, comme les champs.

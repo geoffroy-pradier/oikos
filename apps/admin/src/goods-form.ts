@@ -47,16 +47,22 @@ export const withRows = (value: unknown, key: string, rows: Row[]): Row => ({
 
 // Entier : des chiffres seuls, sans zéro en tête. Décimal : point (ou virgule, voir `typed`), exposant.
 const NUMBER = { integer: /^-?(0|[1-9]\d*)$/, decimal: /^-?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i };
+// Décimal ambigu (#1110) : un à trois chiffres sans zéro en tête, un séparateur, trois chiffres. Mille ou un ? La
+// virgule l'est toujours ; le point seulement suivi d'un zéro final, que le formulaire n'écrit jamais (« 1.125 »,
+// montré tel quel, se relit tel quel ; « 1.000 » ou « 1.250 » non).
+const AMBIGUOUS = /^-?[1-9]\d{0,2}(,\d{3}|\.\d\d0)$/;
 
 /**
  * Valeur JSON d'une saisie, sans contrôle : l'API fait foi. `undefined` : champ vidé, la clé est retirée.
  * Jamais de valeur devinée : ce qui ne se lit pas comme un nombre reste un texte, que l'API refusera en
  * nommant le champ. Dans un prix, « 1.000 », « 1,000 », « 1e3 », « 5. » et « 007 » ne deviennent ni 1, ni
- * 1 000, ni 5, ni 7. Au-delà de 2^53 ou infini, JSON écrirait un autre nombre ou `null` : texte aussi.
+ * 1 000, ni 5, ni 7 ; dans un décimal, « 1,000 » et « 1.000 » ne deviennent pas 1 (`AMBIGUOUS`). Au-delà de
+ * 2^53 ou infini, JSON écrirait un autre nombre ou `null` : texte aussi.
  */
 export function typed(kind: TableField['kind'], input: string): unknown {
   if (input === '') return undefined;
   if (kind === 'text' || kind === 'choice') return input;
+  if (kind === 'decimal' && AMBIGUOUS.test(input.trim())) return input;
   const literal = (kind === 'decimal' ? input.replace(',', '.') : input).trim();
   const value = NUMBER[kind].test(literal) ? Number(literal) : NaN;
   const exact = Number.isInteger(value) ? Number.isSafeInteger(value) : Number.isFinite(value);
