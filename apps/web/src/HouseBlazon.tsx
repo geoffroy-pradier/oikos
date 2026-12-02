@@ -20,20 +20,16 @@ export function HouseBlazon({
   animated?: boolean;
 }) {
   const chosen = cosmetics.blazon;
-  const emblem = chosen
-    ? ({ className: tone }: { className: string }) => (
+  const shield = {
+    blazon,
+    animated,
+    ...(chosen && {
+      emblem: ({ className: tone }: { className: string }) => (
         <CosmeticEmblem cosmetic={chosen} className={tone} />
-      )
-    : undefined;
-  if (!cosmetics.frame)
-    return (
-      <Blazon
-        blazon={blazon}
-        className={className}
-        animated={animated}
-        {...(emblem && { emblem })}
-      />
-    );
+      ),
+    }),
+  };
+  if (!cosmetics.frame) return <Blazon {...shield} className={className} />;
   return (
     <span
       aria-hidden="true"
@@ -41,12 +37,7 @@ export function HouseBlazon({
       className={`relative inline-grid shrink-0 place-items-center ${className}`}
     >
       <CosmeticFrame cosmetic={cosmetics.frame} className="absolute inset-0 size-full" />
-      <Blazon
-        blazon={blazon}
-        className="size-[72%]"
-        animated={animated}
-        {...(emblem && { emblem })}
-      />
+      <Blazon {...shield} className="size-[72%]" />
     </span>
   );
 }
