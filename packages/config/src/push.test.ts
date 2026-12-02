@@ -44,6 +44,8 @@ describe('services push admis (#758)', () => {
 
   it('un envoi (#759) : délai borné, jeton de moins de 24 heures, charge chiffrée sous 4 096 octets', () => {
     expect(PUSH_SETTINGS.requestTimeoutMs).toBeGreaterThan(0);
+    expect(PUSH_SETTINGS.requestTimeoutMs).toBeLessThan(30_000);
+    expect(Number.isInteger(PUSH_SETTINGS.concurrency) && PUSH_SETTINGS.concurrency > 0).toBe(true);
     expect(PUSH_SETTINGS.vapidTokenSeconds).toBeLessThanOrEqual(86_400);
     // En-tête aes128gcm (86 octets), délimiteur (1) et étiquette (16) autour de la charge.
     expect(PUSH_SETTINGS.maxPayloadBytes + 86 + 1 + 16).toBeLessThanOrEqual(4_096);
