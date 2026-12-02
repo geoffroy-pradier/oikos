@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { createConfigLoader } from '@oikos/config';
 import { IDEMPOTENCY_HEADER } from '@oikos/contracts';
-import { createDb } from '@oikos/db';
+import { createDb, serviceRoleUrl } from '@oikos/db';
 import { bottomryArrivals, voyageArrivals } from '@oikos/engine';
-import { createRng } from '@oikos/sim';
+import { createRng, dailyCloseAt, gameDayAt } from '@oikos/sim';
 import { expect, type Page } from '@playwright/test';
 import { sql, type Transaction } from 'kysely';
 import type { GameDatabase } from '@oikos/db';
@@ -16,6 +16,7 @@ import { inTransaction, WORLD_ID } from './city-fixtures';
 // moteur l'écrirait.
 export const AGROTERA_ID = '01900000-0000-7000-8000-000000000124';
 export const PHROURION_ID = '01900000-0000-7000-8000-000000000125';
+export const CHALKEIA_ID = '01900000-0000-7000-8000-000000000127';
 
 export const LEAGUE_NAME = 'Ligue des Sporades';
 /** Maison citoyenne d'Agrotera que le vote d'ostracisme nomme. */
@@ -53,7 +54,10 @@ async function unguarded<T>(trx: Trx, tables: string[], run: () => Promise<T>): 
   for (const table of tables)
     await sql`alter table ${sql.table(`game.${table}`)} disable trigger user`.execute(trx);
   try {
-    return await run();
+    const done = await run();
+    // Les contrôles différés se font avant de rétablir les gardes, qui n'y survivent pas.
+    await sql`set constraints all immediate`.execute(trx);
+    return done;
   } finally {
     for (const table of tables)
       await sql`alter table ${sql.table(`game.${table}`)} enable trigger user`.execute(trx);
@@ -284,4 +288,201 @@ export async function arrive(houseName: string) {
       await bottomryArrivals.run(context);
     });
   });
+}
+
+/** Jour de jeu courant, selon l'horloge de la configuration en vigueur. */
+const today = () =>
+  own(async (conn) =>
+    gameDayAt(new Date(), (await createConfigLoader(conn).at(new Date())).config.clock),
+  );
+
+/**
+ * Conflit de course en cours entre Agrotera (qui le déclare) et Chalkeia, décret d'archonte à l'appui. Une guerre de
+ * course n'est pas dessinée sur la carte et n'allonge que les routes entre les deux camps : aucune autre suite n'y joue.
+ */
+export async function setUpConflict() {
+  const day = await today();
+  await inTransaction(async (trx) => {
+    await sql`select pg_advisory_xact_lock(hashtext('e2e:beta-conflict'))`.execute(trx);
+    const live = await sql`select 1 from game.conflicts where declaring_city_id = ${AGROTERA_ID}
+      and target_city_id = ${CHALKEIA_ID} and ended_at is null and end_day > ${day + 30}`.execute(
+      trx,
+    );
+    if (live.rows.length > 0) return;
+    await unguarded(trx, ['decrees', 'conflicts', 'conflict_sides'], async () => {
+      const declaration = await decree(
+        trx,
+        AGROTERA_ID,
+        id('e766a1', 'house'),
+        'conflict_declare',
+        { kind: 'privateering', targetCityId: CHALKEIA_ID },
+        true,
+      );
+      const { rows } = await sql<{
+        id: string;
+      }>`insert into game.conflicts (world_id, kind, declaration_decree_id,
+          declaring_city_id, target_city_id, effect_bps, start_day, end_day)
+        values (${WORLD_ID}, 'privateering', ${declaration}, ${AGROTERA_ID}, ${CHALKEIA_ID}, 2500, ${day - 1},
+          ${day + 400}) returning id`.execute(trx);
+      await sql`insert into game.conflict_sides (conflict_id, world_id, city_id, side) values
+        (${rows[0]?.id}, ${WORLD_ID}, ${AGROTERA_ID}, 'declarer'), (${rows[0]?.id}, ${WORLD_ID}, ${CHALKEIA_ID}, 'target')`.execute(
+        trx,
+      );
+    });
+  });
+}
+
+/** Hybris de la maison au palier « excessive » et présage de Némésis en cours, tels que la clôture les écrirait. */
+export async function setUpHubris(houseName: string, text: { fr: string; en: string }) {
+  const day = await today();
+  await inTransaction((trx) =>
+    unguarded(trx, ['hubris', 'nemesis_omens'], async () => {
+      const house = await sql<{
+        id: string;
+      }>`select id from game.houses where name = ${houseName}`.execute(trx);
+      await sql`insert into game.hubris (house_id, world_id, gauge) values (${house.rows[0]?.id}, ${WORLD_ID}, 6000)
+        on conflict (house_id) do update set gauge = 6000`.execute(trx);
+      await sql`insert into game.nemesis_omens (world_id, house_id, model, text_fr, text_en, omen_day, due_day)
+        values (${WORLD_ID}, ${house.rows[0]?.id}, 'lawsuit', ${text.fr}, ${text.en}, ${day}, ${day + 3})`.execute(
+        trx,
+      );
+    }),
+  );
+}
+
+/**
+ * Escale d'un marchand étranger à Agrotera, une journée : il vend de l'étain (50 unités à 30 oboles). Une escale naît de
+ * la clôture qui la planifie ; sa garde est levée, et la clôture de la veille posée si elle manque, comme pour l'oracle
+ * de `city-fixtures.ts`. Rend l'identifiant de l'offre.
+ */
+export async function setUpMerchant() {
+  const day = await today();
+  const start = day + 10 + Math.floor(Math.random() * 100_000);
+  return inTransaction(async (trx) => {
+    const { id: versionId, config } = await createConfigLoader(trx).at(new Date());
+    await sql`insert into game.daily_closes (world_id, game_day, close_at, config_version_id)
+      values (${WORLD_ID}, ${day - 1}, ${dailyCloseAt(day - 1, config.clock)}, ${versionId})
+      on conflict do nothing`.execute(trx);
+    return unguarded(trx, ['merchant_visits', 'merchant_offers'], async () => {
+      const visit = await sql<{
+        id: string;
+      }>`insert into game.merchant_visits (world_id, model, city_id, planned_day,
+          start_day, end_day, starts_at, ends_at, seed)
+        values (${WORLD_ID}, 'phoenician', ${AGROTERA_ID}, ${day - 1}, ${start}, ${start + 2}, now() - interval '1 hour',
+          now() + interval '1 day', ${'0'.repeat(64)}) returning id`.execute(trx);
+      const offer = await sql<{
+        id: string;
+      }>`insert into game.merchant_offers (world_id, visit_id, good_id, side,
+          quantity, price_oboles)
+        values (${WORLD_ID}, ${visit.rows[0]?.id}, 'tin', 'sell', 50, 30) returning id`.execute(
+        trx,
+      );
+      return offer.rows[0]?.id ?? '';
+    });
+  });
+}
+
+interface Device {
+  p256dh: string;
+  auth: string;
+  privateKey: Buffer;
+}
+interface Recipients {
+  recipients(
+    db: unknown,
+    event: { type: string; payload: unknown },
+  ): Promise<{ userId: string; order?: string; params: Record<string, string | number> }[] | null>;
+}
+interface PushKit {
+  newDevice(): Device;
+  decryptPayload(body: Buffer, device: Device): Buffer;
+  startFakePushService(): Promise<{
+    received: { path: string; body: Buffer }[];
+    fetch: unknown;
+    close(): Promise<void>;
+  }>;
+}
+/**
+ * Les modules du moteur qui préparent et envoient les notifications ne sont pas exportés par `@oikos/engine`, et ils sont
+ * typés pour Node, que le client (qui a la bibliothèque DOM) ne lit pas : ils sont chargés à l'exécution, sans leurs types.
+ */
+const engine = <T>(path: string) => import(`../../engine/src/${path}`) as Promise<T>;
+
+/**
+ * Une notification d'ordre exécuté part vers l'appareil de la maison, dans la langue de son compte : l'échange est lu
+ * dans les événements de domaine, la notification naît comme la tâche du moteur la pose (`TRADE_SOURCE`, sans toucher
+ * à son curseur, que partagent les autres suites), puis les envois sont préparés et partis vers un service push
+ * factice, qui les déchiffre avec les clés de l'appareil. Rend les charges reçues par cet appareil.
+ */
+export async function pushOrderExecuted(
+  houseName: string,
+  sellOrderId: string,
+  locale: 'fr' | 'en',
+) {
+  const [kit, vapids, webpush, plan, deliver, sources] = await Promise.all([
+    engine<PushKit>('push/fake-push.fixtures'),
+    engine<{ generateVapidKeys(): { privateKey: string } }>('push/vapid'),
+    engine<{ vapidFromPrivateKey(key: string, subject: string): unknown }>('push/webpush'),
+    engine<{ planPushes(db: unknown, options: unknown): Promise<unknown> }>('notifications/plan'),
+    engine<{ deliverPushes(db: unknown, options: unknown): Promise<unknown> }>(
+      'notifications/deliver',
+    ),
+    engine<{ TRADE_SOURCE: Recipients }>('notifications/sources'),
+  ]);
+  const service = await kit.startFakePushService();
+  const device = kit.newDevice();
+  const path = `/fcm/send/${randomUUID()}`;
+  const vapid = webpush.vapidFromPrivateKey(
+    vapids.generateVapidKeys().privateKey,
+    'mailto:e2e@example.test',
+  );
+  const service_ = createDb(serviceRoleUrl(process.env['DATABASE_URL'] ?? ''));
+  try {
+    await own(async (conn) => {
+      const { rows } = await sql<{
+        user_id: string;
+      }>`select user_id from game.houses where name = ${houseName}`.execute(conn);
+      const userId = rows[0]?.user_id;
+      await sql`insert into game.account_locales (user_id, locale) values (${userId}, ${locale})
+        on conflict (user_id) do update set locale = ${locale}`.execute(conn);
+      await sql`insert into game.push_subscriptions (user_id, endpoint, p256dh, auth, device)
+        values (${userId}, ${`https://fcm.googleapis.com${path}`}, ${device.p256dh}, ${device.auth}, 'Firefox')`.execute(
+        conn,
+      );
+      const events = await conn
+        .selectFrom('game.domain_events')
+        .select(['id', 'type', 'payload'])
+        .where('type', '=', 'TradeExecuted')
+        .where(sql<string>`payload ->> 'sellOrderId'`, '=', sellOrderId)
+        .execute();
+      expect(events.length, "l'échange de l'ordre").toBeGreaterThan(0);
+      for (const event of events)
+        for (const { params, order, userId: to } of (await sources.TRADE_SOURCE.recipients(conn, {
+          type: event.type,
+          payload: event.payload,
+        })) ?? [])
+          if (order && to === userId)
+            await conn
+              .insertInto('game.notifications')
+              .values({
+                user_id: to,
+                type: 'order_executed',
+                event_id: event.id,
+                params: JSON.stringify(params),
+              })
+              .onConflict((conflict) => conflict.columns(['event_id', 'user_id']).doNothing())
+              .execute();
+    });
+    const options = { now: new Date(), config: createConfigLoader(service_) };
+    await plan.planPushes(service_, options);
+    await deliver.deliverPushes(service_, { ...options, vapid, fetch: service.fetch });
+    return service.received
+      .filter((request) => request.path === path)
+      .map(
+        (request) =>
+          JSON.parse(kit.decryptPayload(request.body, device).toString()) as Record<string, string>,
+      );
+  } finally {
+    await Promise.all([service.close(), service_.destroy()]);
+  }
 }

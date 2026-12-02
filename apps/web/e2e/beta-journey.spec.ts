@@ -12,17 +12,29 @@ import {
   houseId,
   naturalize,
   PHROURION_ID,
+  pushOrderExecuted,
   setUpBetaTowns,
+  setUpConflict,
+  setUpHubris,
   setUpLiturgy,
+  setUpMerchant,
   TARGET_NAME,
 } from './beta-fixtures';
-import { closeCityDb, inTransaction, WORLD_ID } from './city-fixtures';
-import { citySection, expectNoHorizontalScroll, foundHouseForm, signIn } from './helpers';
+import { closeCityDb, inTransaction, setUpGamesResult, WORLD_ID } from './city-fixtures';
+import {
+  citySection,
+  expectNoHorizontalScroll,
+  fillOrder,
+  foundHouseForm,
+  placeOrderEn,
+  signIn,
+} from './helpers';
 
 // Parcours de la bêta (#766), critère de sortie de la phase 3, point 1 : plusieurs joueurs dans un monde de douze cités,
 // à 360 px, l'interface en anglais, IA coupée (configuration initiale calibrée) et aucun appel journalisé. Le joueur
 // emprunte au Trésor du temple et rembourse, dépose dans la banque d'un autre, en obtient un prêt gagé, part en mer avec
-// un prêt maritime, accomplit sa liturgie, vote l'ostracisme et l'entrée de sa cité dans une ligue ; la suite du parcours vient dans les parties suivantes. Chaque étape est aussi couverte en détail par
+// un prêt maritime, accomplit sa liturgie, vote l'ostracisme et l'entrée de sa cité dans une ligue, puis vit un conflit, l'Hybris, le marchand, les Jeux, la
+// boutique et une notification. Chaque étape est aussi couverte en détail par
 // le test de son écran ; celui-ci les enchaîne, le banquier agissant par l'API de jeu quand l'écran du joueur ne le
 // montre pas. Les écritures se font dans Agrotera et Phrourion, où aucune autre suite ne joue (voir `beta-fixtures.ts`).
 test.use({ locale: 'en-US' });
@@ -237,7 +249,151 @@ test('parcours de la bêta : plusieurs joueurs, douze cités, IA coupée, en ang
     await expectNoHorizontalScroll(page);
   });
 
-  // Suite du parcours (conflit, Hybris, marchand, Jeux, boutique, push) : parties suivantes.
+  await test.step('Le joueur contribue à un conflit de sa cité', async () => {
+    await setUpConflict();
+    await page.goto('/cite');
+    await citySection(page, 'Conflicts');
+    const panel = page.getByRole('tabpanel', { name: 'Conflicts' });
+    await expect(panel.getByText('Your house contributed nothing.')).toBeVisible();
+    await panel.getByRole('button', { name: 'Contribute' }).press('Enter');
+    const sheet = page.getByRole('dialog', { name: 'Contribute to the conflict' });
+    await sheet.getByLabel(/^Oboles to give/).fill('120');
+    // Monnaie, vivres, galères, puis le récapitulatif : le joueur n'a ni vivres libres ni galère à engager.
+    for (let step = 0; step < 3; step++)
+      await sheet.getByRole('button', { name: 'Continue' }).press('Enter');
+    await sheet.getByRole('button', { name: 'Give 20 drachmas' }).press('Enter');
+    await expect(
+      said(page, 'status', 'Contribution given: 20 drachmas for your camp.'),
+    ).toBeVisible();
+    await expect(panel.getByText('Your house contributed 20 drachmas.')).toBeVisible();
+    await expect(panel.getByText(/^Scores/)).toHaveCount(0);
+    await expectNoHorizontalScroll(page);
+  });
+
+  await test.step('Le joueur lit le palier de son Hybris et son présage', async () => {
+    const omen = 'Dark smoke rises from the harbour, and the priests fall silent.';
+    await setUpHubris(player, { fr: 'Une fumée sombre monte du port.', en: omen });
+    await page.goto('/');
+    await page
+      .getByRole('link', { name: /An omen from Nemesis has been sent to you/ })
+      .press('Enter');
+    await expect(page.getByRole('heading', { name: /^Temple of / })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Hubris and omens' })).toBeVisible();
+    await expect(page.getByText('Excessive', { exact: true })).toBeVisible();
+    await expect(page.getByText(omen, { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Nemesis will decide by /)).toBeVisible();
+    await expect(page.getByText(/^To avoid it, bring your Hubris back down/)).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  });
+
+  await test.step('Le joueur conclut un marché avec un marchand PNJ, par le formulaire', async () => {
+    const offer = await setUpMerchant();
+    await page.goto('/agora');
+    await page.getByRole('link', { name: 'Merchants', exact: true }).press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'Merchants' })).toBeVisible();
+    const card = page.locator(`[data-offer="${offer}"]`);
+    await expect(card.getByRole('heading', { name: 'Tin' })).toBeVisible();
+    await card.getByRole('button', { name: 'Buy: Tin' }).press('Enter');
+    const sheet = page.getByRole('dialog', { name: 'Buy from the merchant' });
+    await sheet.getByLabel(/^Quantity bought/).fill('5');
+    await sheet.getByRole('button', { name: 'Continue' }).press('Enter');
+    // 5 × 30 oboles : le total est dit avant l'envoi.
+    await sheet.getByRole('button', { name: 'Buy for 25 drachmas' }).press('Enter');
+    await expect(said(page, 'status', /^Trade made: 5 Tin bought for 25 drachmas/)).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  });
+
+  await test.step('Le joueur lit le palmarès des Jeux et la fiche publique d’une maison', async () => {
+    const { number, rank } = await setUpGamesResult(player);
+    await page.goto('/cite');
+    await citySection(page, 'Games');
+    const olympiad = page
+      .locator('h3', { hasText: new RegExp(`^Olympiad ${number}$`) })
+      .locator('..');
+    const row = olympiad
+      .getByRole('listitem')
+      .filter({ hasText: `${rank}.` })
+      .filter({ hasText: player });
+    await expect(row).toHaveCount(1);
+    await expect(olympiad.getByRole('heading', { name: 'Best operating result' })).toBeVisible();
+    await expect(olympiad.getByText(/score/i)).toHaveCount(0);
+    await row.getByRole('link', { name: player, exact: true }).press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: player })).toBeFocused();
+    await expect(page.getByText('Citizen of Agrotera')).toBeVisible();
+    const titles = page.getByRole('heading', { level: 2, name: 'Titles' }).locator('..');
+    await expect(titles.getByRole('listitem')).toContainText([
+      `Victor Best operating result, Olympiad ${number}`,
+    ]);
+    await expectNoHorizontalScroll(page);
+  });
+
+  await test.step('Le joueur achète un cosmétique au fournisseur de paiement factice', async () => {
+    const star = 'Sixteen-rayed star';
+    await page.getByRole('button', { name: 'Settings' }).press('Enter');
+    await page
+      .getByRole('dialog', { name: 'Settings' })
+      .getByRole('link', { name: /^Shop/ })
+      .press('Enter');
+    await expect(page.getByRole('heading', { name: 'Shop' })).toBeVisible();
+    await expect(page.getByText('No purchase gives a gameplay advantage')).toBeVisible();
+    await page.getByRole('button', { name: `Buy: ${star}` }).press('Enter');
+    const sheet = page.getByRole('dialog', { name: `Buy: ${star}` });
+    await sheet.getByRole('button', { name: 'Continue' }).click();
+    await expect(sheet.getByText(/Terms of sale: prices in euros/)).toBeVisible();
+    await expect(sheet.getByText(/Right of withdrawal: /)).toBeVisible();
+    // Le paiement se fait sur la page du fournisseur factice, dans un autre onglet, en anglais comme le navigateur.
+    const opened = page.context().waitForEvent('page');
+    await sheet.getByRole('button', { name: /^Pay / }).click();
+    const payment = await opened;
+    await payment.getByRole('button', { name: 'Pay', exact: true }).click();
+    await expect(payment.getByRole('status')).toContainText('Payment accepted');
+    await payment.close();
+    await sheet.getByRole('button', { name: 'Check my payment' }).click();
+    await expect(sheet.getByText('Payment received')).toBeVisible();
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('button', { name: `Buy: ${star}` })).toHaveCount(0);
+    await expect(page.getByText('Already owned')).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  });
+
+  await test.step('Un ordre du joueur s’exécute : la notification part vers son appareil, en anglais', async () => {
+    // Un troisième compte, dans son propre contexte : la session d'un contexte est celle de ses onglets.
+    const thirdContext = await browser.newContext({
+      baseURL: baseURL ?? '',
+      viewport,
+      locale: 'en-US',
+      serviceWorkers: 'block',
+    });
+    const third = await thirdContext.newPage();
+    await foundHouse(third, 'Negociants', AGROTERA_ID);
+    await give(player, 'wheat', 20, AGROTERA_ID);
+    await nav.getByRole('link', { name: 'Agora' }).click();
+    await expect(page.getByRole('heading', { name: 'Agora of Agrotera' })).toBeVisible();
+    await fillOrder(page, 'Sell', 10, 20, 'en');
+    await page.keyboard.press('Enter');
+    await placeOrderEn(page);
+    await expect(said(page, 'status', /^Sell order placed: 10 × Wheat at /)).toBeVisible();
+    const { rows: orders } = await sql<{ id: string }>`select id from game.orders
+      where side = 'sell' and good_id = 'wheat' and price = 20 and city_id = ${AGROTERA_ID}
+        and house_id = ${playerId} and status = 'open'`.execute(db);
+    expect(orders).toHaveLength(1);
+    await navOf(third).getByRole('link', { name: 'Agora' }).click();
+    await expect(third.getByRole('heading', { name: 'Agora of Agrotera' })).toBeVisible();
+    await fillOrder(third, 'Buy', 10, 21, 'en');
+    await third.keyboard.press('Enter');
+    await placeOrderEn(third);
+    await expect(said(third, 'status', /^Bought: 10 × Wheat for /)).toBeVisible();
+    const pushes = await pushOrderExecuted(player, orders[0]?.id ?? '', 'en');
+    expect(pushes).toEqual([
+      {
+        type: 'order_executed',
+        title: 'Order executed',
+        body: 'Wheat: 10 sold in Agrotera at 20 obols each.',
+      },
+    ]);
+    await expectNoHorizontalScroll(page);
+    await thirdContext.close();
+  });
 
   await test.step('IA coupée : aucun appel au fournisseur pendant le parcours', async () => {
     const calls = await sql<{ n: string }>`select count(*)::text as n from telemetry.ai_calls
