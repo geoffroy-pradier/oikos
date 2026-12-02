@@ -84,7 +84,7 @@ describe('arrivée d’un convoi escorté (#740)', () => {
     const drawn = await sail(world, houseId, halved, due, { olive_oil: 5 }, risk(5_000), [
       escorts[1] ?? '',
     ]);
-    const halvedLost = voyageLoss({ ...(await lossDrawOf(drawn)), riskBps: 5_000 });
+    const halvedLost = voyageLoss({ drawSeed: (await lossDrawOf(drawn)).drawSeed, riskBps: 5_000 });
 
     const summary = await arrive(world, tick);
     expect(summary).toMatchObject({ voyages: 5, lostVoyages: halvedLost ? 2 : 1 });

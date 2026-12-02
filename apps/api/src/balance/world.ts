@@ -147,13 +147,17 @@ const ofScenario = <T>(byCity: Record<string, T>): Record<string, T> =>
   );
 
 /**
- * Route dont le banc des quatre cités relève le risque de perte (#1244). À la graine du banc (`WORLD_SEED`), ses 945 voyages des jours mesurés (938 à l'époque de #1268, avant #765),
- * aux risques de la configuration, ne perdent aucune cargaison : le plancher de couverture après une perte
- * (`LOSS_GRACE_COVERAGE_BPS`) n'y serait jamais éprouvé. Doublé, le risque d'Elaia à Halos (de 0,03 % à 0,06 % par heure
- * de route : 24 points de base à 48) fait perdre le voyage de rang 523, tiré à 46 sur 10 000, le vingt-troisième jour. C'est un
- * choix du banc, qui ne touche pas la configuration du jeu ; il suit le rang des voyages, que le calibrage peut changer.
+ * Route dont le banc des quatre cités relève le risque de perte (#1244). À la graine du banc (`WORLD_SEED`), ses voyages
+ * des jours mesurés, aux risques de la configuration, ne perdent aucune cargaison : le plancher de couverture après une
+ * perte (`LOSS_GRACE_COVERAGE_BPS`) n'y serait jamais éprouvé. Relevé de 12 à 55 points de base, le risque d'Elaia à
+ * Kallistè fait perdre le seul voyage de rang 902, tiré à 52 sur 10 000 depuis que la graine du tirage est dérivée par
+ * HMAC (#1107), le trente-huitième jour. Le rang 619, sur la même route, tire 56 : à 57 points ou plus, il serait perdu
+ * aussi, et deux pertes excuseraient trop de jours-cités (`EXCUSED_SHARE_MAX_BPS`). Avant #1107, le risque d'Elaia à
+ * Halos, doublé (24 à 48), faisait perdre le voyage de rang 523, tiré à 46 ; il tire désormais 927. C'est un choix du
+ * banc, qui ne touche pas la configuration du jeu ; il suit le rang des voyages et leur tirage, que le calibrage ou la
+ * dérivation peuvent changer.
  */
-export const LOSS_TRIAL = { cities: ['elaia', 'halos'], lossRiskBps: 48 } as const;
+export const LOSS_TRIAL = { cities: ['elaia', 'kalliste'], lossRiskBps: 55 } as const;
 
 /**
  * Événements du banc des événements (#1310, 5.5) : une bonne année et une caravane, que le calendrier du jeu, tiré sur le

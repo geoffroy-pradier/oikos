@@ -1,7 +1,21 @@
+import { createHmac } from 'node:crypto';
 import { cargoLostAtSeaSchema, voyageArrivedSchema } from '@oikos/contracts';
 import { voyageLoss } from '@oikos/sim';
 import { sql } from 'kysely';
 import type { TickStep } from '../tick';
+
+/**
+ * Graine du tirage de perte d'un voyage (4.6, #1107) : HMAC-SHA-256 de son rang dans le monde, de clé la graine du
+ * monde, en hexadécimal. La graine du monde est le secret, que les joueurs ne lisent pas (7.3) : sans elle, une graine
+ * ne se calcule pas, et celles des autres tirages, même devinées, n'en livrent aucune (le hachage du générateur, lui,
+ * n'est pas cryptographique). Rejouable : même graine du monde, même rang, même graine du tirage.
+ */
+export function voyageLossSeed(worldSeed: string, worldRank: number): string {
+  if (worldSeed.length === 0) throw new RangeError('a loss draw needs a world seed');
+  if (!Number.isSafeInteger(worldRank) || worldRank < 1)
+    throw new RangeError('a loss draw needs the rank of the voyage in its world, from 1');
+  return createHmac('sha256', worldSeed).update(`voyage-loss:${worldRank}`).digest('hex');
+}
 
 /** Ordre des unités de code, celui du classement "C" de la base pour des identifiants ASCII. */
 const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -12,8 +26,9 @@ const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * manque), son navire y est à quai, un événement `VoyageArrived` l'annonce. Échu pendant une panne, il l'est
  * par le premier tick, rattrapé ou non, qui commence à son échéance ou après. Seuls les voyages échus sont
  * lus (`voyages_due_idx`), les listes passent en tableaux (aucune limite de paramètres), sans horloge.
- * Pertes en mer (#730) : un voyage au risque non nul tire sa perte (`voyageLoss`), à la graine du monde et de son
- * rang dans le monde (`world_rank`, #1268), non à celle du tick ni à son identifiant, que la graine ne fixe pas :
+ * Pertes en mer (#730) : un voyage au risque non nul tire sa perte (`voyageLoss`), à une graine dérivée de celle du
+ * monde et de son rang dans le monde (`voyageLossSeed`, `world_rank`, #1268, #1107), non à celle du tick ni à son
+ * identifiant, que la graine ne fixe pas :
  * rejouer le tick, le décharger à un autre tick, ou rejouer la partie à la même graine, rend la même issue. Une
  * cargaison perdue passe en entier de `in_transit` au puits `lost_at_sea`, sans ouvrir de stock ; le navire
  * accoste à vide, `VoyageArrived` ne porte rien de déchargé, et `CargoLostAtSea` dit ce qui est perdu.
@@ -90,7 +105,10 @@ export const voyageArrivals: TickStep = {
           (voyage) =>
             !omenOf.has(voyage.id) &&
             voyage.loss_risk_bps > 0 &&
-            voyageLoss({ worldSeed, worldRank: voyage.world_rank, riskBps: voyage.loss_risk_bps }),
+            voyageLoss({
+              drawSeed: voyageLossSeed(worldSeed, voyage.world_rank),
+              riskBps: voyage.loss_risk_bps,
+            }),
         )
         .map((voyage) => voyage.id),
     );
