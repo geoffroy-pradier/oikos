@@ -48,6 +48,8 @@ export default defineConfig({
         // Première installation : la page est prise en charge tout de suite (hors ligne dès le premier
         // chargement). Les versions suivantes attendent l'accord du joueur (pas de `skipWaiting`).
         clientsClaim: true,
+        // Notifications push : affichage et ouverture de l'écran concerné (`public/push-sw.js`, #760).
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

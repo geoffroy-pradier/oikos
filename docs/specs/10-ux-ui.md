@@ -470,6 +470,9 @@ Les maquettes de référence sont dans l'artefact « OIKOS — nouvelle interfac
   Un abonnement que le service dit expiré (404 ou 410) est retiré ; un service indisponible est retenté au plus `notifications.maxAttempts` fois, à intervalle doublé à chaque essai.
   Les textes, en français et en anglais, sont dans la langue du compte (le français s'il n'en a pas choisi) ; ils ne portent que des cités, des biens, des quantités et des jours, aucun nom de joueur ni donnée du compte.
   Sans clé VAPID (`VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), la liste se remplit et rien n'est poussé ; l'écran des réglages vient avec #760, et aucune notification ne part par courriel.
+  Service worker (#760) : `apps/web/public/push-sw.js`, importé par le service worker que Workbox génère, montre chaque envoi tel que le moteur l'a composé, une notification par type à la fois (la nouvelle remplace la précédente du même type).
+  Au clic, il ouvre l'écran du type : ordre exécuté, l'Agora ; navire arrivé, la Carte ; vote ouvert, la Cité ; liturgie désignée, l'écran de la liturgie ; échéance d'un prêt, les Finances ; présage, la Maison ; envoi regroupé, l'onglet Messages.
+  Si une page du jeu est ouverte, elle reçoit l'écran à ouvrir et y passe sans se recharger ; sinon une fenêtre s'ouvre dessus.
 - Français et anglais dès la structure du code, aucun texte en dur.
   Les textes français portent une espace insécable avant « : », « ; », « ! » et « ? », vérifiée par un test sur `fr.json` (#869).
   Parité (#756) : les catalogues `fr` et `en` du jeu, d'Olympe, du site public et de chaque gabarit du moteur (tout dossier `locales` d'`apps/engine` : chronique, oracles de repli, présages) ont les mêmes clés, rang des listes compris, et les mêmes variables.
