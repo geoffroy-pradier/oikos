@@ -432,8 +432,8 @@ export const LOSS_GRACE_COVERAGE_BPS = 9_000;
  * cargaison perdue en mer, arrivée prévue ce jour-là ou l'un des `LOSS_GRACE_DAYS` précédents, n'est pas une pénurie que
  * le calibrage des armateurs doive éviter : la livraison manque d'abord à sa cité, puis, les armateurs d'une même cité de
  * départ se disputant ses biens, aux cités que cette cité de départ approvisionne (à Chalkeia, le relais de Myrrhine, deux
- * à quatre jours après) ; les tirages des pertes viennent des identifiants des voyages, que le banc ne
- * fixe pas, si bien que la borne de 98 % ne pourrait sans cela tenir à chaque exécution.
+ * à quatre jours après). Les tirages des pertes suivent la graine (#1268) : la grâce ne sert pas à absorber un hasard
+ * d'exécution, mais une perte que la graine ou un calibrage nouveau fait jouer, et que la borne de 98 % refuserait.
  */
 export const excusedByLoss = (
   losses: readonly { slug: string; day: number }[],

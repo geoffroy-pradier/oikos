@@ -9,28 +9,18 @@ import { SCENARIO, SLUGS, WINDOW, worldConfig } from './balance/world';
 /*
  * Simulateur d'équilibrage (#284) : mêmes graine et configuration, même rapport. Deux parties courtes du banc
  * des quatre cités, sur la même graine, rendent les mêmes indicateurs, donc un rapport sans aucun écart ; les
- * deux joueraient le même monde neuf chacun, ce que fait la commande pour la référence et la candidate.
+ * deux joueraient le même monde neuf chacun, ce que fait la commande pour la référence et la candidate. Sur la mer de
+ * la configuration, pertes comprises : le tirage d'une perte suit le rang du voyage dans le monde, que la graine et le
+ * déroulé fixent, et non son identifiant (#1268).
  */
-/*
- * Mer sans pertes : le tirage d'une perte en mer dépend de l'identifiant du voyage, que la graine ne fixe pas (#764).
- * Deux parties de même graine divergeraient dès une cargaison perdue ; le tirage reproductible est suivi à part (#1268).
- */
-const calmSea = {
-  ...worldConfig,
-  ships: {
-    ...worldConfig.ships,
-    routes: worldConfig.ships.routes.map(
-      ({ lossRiskBps: _calm, stormLossRiskBps: _storm, ...route }) => route,
-    ),
-  },
-};
-const bench = openBench({ config: calmSea });
+const bench = openBench({ config: worldConfig });
 beforeAll(() => bench.start());
 afterAll(() => bench.stop());
 
 /**
- * Orders, then trades, of a run, each in the order of its own sequence, houses and cities by rank, without
- * identifiers. The two sequences are distinct and shared by all worlds: their interleaving says nothing.
+ * Orders, then trades, of a run, each in the order of its own sequence, then voyages in the order of their rank in
+ * the world (#1268) with their risk and outcome, houses and cities by rank, without identifiers. The two sequences
+ * are distinct and shared by all worlds: their interleaving says nothing.
  */
 const traces: string[][] = [];
 const trace = async (run: Awaited<ReturnType<typeof playWorld>>) => {
@@ -43,7 +33,14 @@ const trace = async (run: Awaited<ReturnType<typeof playWorld>>) => {
       union all
       select 2, t.seq, 'trade ' || o.city_id || ' ' || coalesce(b.house_id::text, 'npc') || ' ' || o.house_id || ' ' || o.good_id || ' ' || t.price || ' ' || t.quantity
         from game.trades t join game.orders o on o.id = t.sell_order_id left join game.orders b on b.id = t.buy_order_id
-        where t.world_id = ${run.world.worldId}) x order by kind, seq`.execute(run.world.db);
+        where t.world_id = ${run.world.worldId}
+      union all
+      select 3, v.world_rank, 'voyage ' || v.world_rank || ' ' || v.from_city_id || ' ' || v.to_city_id || ' ' || v.house_id || ' ' || v.loss_risk_bps || ' '
+          || case when exists (select 1 from game.stock_ledger l where l.voyage_id = v.id and l.to_system = 'lost_at_sea') then 'lost'
+                  when v.arrived_at is null then 'at-sea' else 'arrived' end
+        from game.voyages v where v.world_id = ${run.world.worldId}) x order by kind, seq`.execute(
+    run.world.db,
+  );
   const rank = (line: string) =>
     line
       .split(' ')
@@ -76,6 +73,16 @@ it('mêmes graine et configuration : même rapport', { timeout: TIMEOUT }, async
   // Les ordres et les échanges d'abord, dans leur ordre : la première divergence nomme sa cause mieux qu'un écart de rapport.
   const [a = [], b = []] = traces;
   expect(a.length).toBeGreaterThan(0);
+  // La mer de la configuration, pertes comprises (#1268) : des voyages, chacun à son risque, et ce qu'ils ont perdu.
+  // La partie est déterministe : à cette graine, 141 voyages et une cargaison perdue en mer, que la seconde partie
+  // doit perdre aussi. Un changement du banc qui n'en perd plus doit choisir une autre graine, qui en perd une.
+  const voyages = a.filter((line) => line.startsWith('voyage '));
+  const lost = voyages.filter((line) => line.endsWith(' lost'));
+  expect(
+    voyages.filter((line) => !line.endsWith(' 0 arrived') && !line.endsWith(' 0 at-sea')),
+  ).not.toEqual([]);
+  expect(lost.length, 'cargaisons perdues en mer').toBeGreaterThan(0);
+  console.info(`simulate: ${voyages.length} voyages, ${lost.length} lost at sea`);
   const at = a.findIndex((line, index) => line !== b[index]);
   expect(
     at < 0 && a.length === b.length ? 'same' : `first difference at ${at}: ${a[at]} | ${b[at]}`,

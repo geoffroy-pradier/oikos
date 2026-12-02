@@ -551,9 +551,14 @@ Pertes en mer, dans la phase 3 (#730) :
   `voyage.depart` le fixe avec la tempête qui allonge le trajet, l'écrit avec le voyage (`loss_risk_bps`), où il ne change plus, et `VoyageDeparted` le porte (`lossRiskBps`, absent des départs antérieurs).
   Il n'est pas un coût : un risque changé entre la feuille de départ et l'envoi n'est pas refusé.
   La feuille de départ annonce dans son récapitulatif le risque de la route choisie, en pourcentage, majoré par la tempête en cours qu'elle lit déjà pour la durée (avec alors le risque par temps calme) ; un risque nul n'est pas annoncé, si bien que l'écran de la configuration initiale ne change pas.
-- Le tirage se fait à l'arrivée (`voyageLoss`) : un entier uniforme de 0 à 9 999, tiré par un générateur dont la graine est celle du monde suivie de l'identifiant du voyage, perd la cargaison s'il est inférieur au risque.
-  Il est rejouable, et caché jusqu'à l'arrivée : les joueurs ne lisent pas la graine du monde (7.3).
-  Décision : la graine du monde s'ajoute à l'identifiant du voyage, que le joueur connaît dès le départ et qui seul lui ferait prévoir l'issue.
+- Le tirage se fait à l'arrivée (`voyageLoss`) : un entier uniforme de 0 à 9 999, tiré par un générateur dont la graine est celle du monde suivie du rang du voyage dans le monde, perd la cargaison s'il est inférieur au risque.
+  Le rang (`voyages.world_rank`, 12) numérote les voyages du monde dans l'ordre des départs, à partir de 1, escortes comprises ; la base le pose au départ, et il ne change plus.
+  Il est rejouable, et caché jusqu'à l'arrivée : les joueurs ne lisent ni la graine du monde (7.3) ni le rang de leurs voyages.
+  Décision (#1268) : le tirage ne dépend que de ce que la graine et le déroulé de la partie fixent ; deux parties de même graine et de même configuration, jouées de la même façon, perdent les mêmes cargaisons (ADR 0012).
+  Avant #1268, il prenait l'identifiant du voyage, un UUID aléatoire que la graine ne fixe pas : deux telles parties divergeaient dès une cargaison perdue.
+  Décision : le rang plutôt que le navire, la route et l'instant de départ, car un navire a lui aussi un identifiant aléatoire, et deux départs sur la même route au même instant tireraient la même issue.
+  Décision : la graine du monde reste dans le tirage, car le rang seul, qu'un joueur pourrait estimer, lui ferait prévoir l'issue.
+  Les voyages en mer lors de la migration 20261201002100 tirent sur le rang qu'elle leur donne, et non plus sur leur identifiant : leur issue, encore cachée, a pu changer, sans rien de perdu ni de rendu.
   Risque nul, jamais de perte ; risque plein, toujours ; la perte emporte toute la cargaison ou rien.
 - À l'arrivée, dans la transaction du tick, une cargaison perdue passe en entier de `in_transit` au puits `lost_at_sea` du journal des stocks (mouvements `voyage.loss`), sans ouvrir de stock dans la cité d'arrivée, et le navire y accoste à vide.
   `VoyageArrived` ne porte alors rien de déchargé ; un événement de domaine `CargoLostAtSea` dit, après lui, le risque et la cargaison perdue.
