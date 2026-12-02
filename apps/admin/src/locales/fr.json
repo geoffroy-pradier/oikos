@@ -65,7 +65,8 @@
     "audit": "Journal d'audit",
     "access": "Accès",
     "animation": "Animation",
-    "moderation": "Modération"
+    "moderation": "Modération",
+    "shop": "Boutique"
   },
   "vigie": {
     "title": "Vigie",
@@ -864,5 +865,35 @@
     "waiting": "Le moteur joue la simulation : le rapport paraîtra ici.",
     "failed": "La simulation a échoué : {{error}}",
     "unreadable": "Le rapport de cette simulation est illisible."
+  },
+  "shop": {
+    "title": "Boutique",
+    "account": "Compte",
+    "accountHint": "Identifiant d'un compte, pour ne lire que ses achats ; vide : les plus récents de tous.",
+    "accountInvalid": "Saisissez l'identifiant complet d'un compte.",
+    "filter": "Filtrer",
+    "all": "Tous les comptes",
+    "orders_one": "{{count}} commande",
+    "orders_other": "{{count}} commandes",
+    "noOrders": "Aucune commande.",
+    "columns": {
+      "order": "Commande",
+      "accountColumn": "Compte",
+      "offer": "Offre",
+      "amount": "Montant",
+      "status": "État",
+      "dates": "Dates",
+      "refund": "Remboursement"
+    },
+    "status": {
+      "open": "Ouverte",
+      "paid": "Payée",
+      "failed": "En échec",
+      "refunded": "Remboursée"
+    },
+    "subscription": "abonnement",
+    "cancelled": "résilié le {{at}}",
+    "datesValue": "ouverte {{created}}, payée {{settled}}, remboursée {{refunded}}",
+    "refundRequested": "Demandé le {{at}} : {{reason}}"
   }
 }

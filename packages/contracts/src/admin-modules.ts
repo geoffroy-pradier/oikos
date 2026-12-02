@@ -1,6 +1,7 @@
 import { ROLE_MANAGER_ROLES, type AdminRole } from './admin';
 import { MODERATION_ROLES } from './moderation-admin';
 import { SIMULATOR_ROLES } from './simulation';
+import { SHOP_ROLES } from './shop';
 
 /**
  * Modules d'Olympe et rôles qui y ont accès (docs/specs/15-back-office-olympe.md, 15.3). Liste unique :
@@ -22,6 +23,8 @@ export const ADMIN_MODULE_ROLES = {
    * que ses commandes ; le modérateur, peut-être bénévole, n'y lit aucune donnée économique.
    */
   moderation: MODERATION_ROLES,
+  /** Boutique : commandes, abonnements, remboursements et droits accordés (`GET /api/admin/shop`, #754). */
+  shop: SHOP_ROLES,
   audit: ['super_admin', 'observer'],
   /** Accès : qui porte quel rôle. Mêmes comptes que ceux qui accordent et retirent les rôles. */
   access: ROLE_MANAGER_ROLES,

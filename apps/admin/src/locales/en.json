@@ -65,7 +65,8 @@
     "audit": "Audit log",
     "access": "Access",
     "animation": "Live events",
-    "moderation": "Moderation"
+    "moderation": "Moderation",
+    "shop": "Shop"
   },
   "vigie": {
     "title": "Watch",
@@ -864,5 +865,35 @@
     "waiting": "The engine is playing the simulation: the report will appear here.",
     "failed": "The simulation failed: {{error}}",
     "unreadable": "This simulation's report cannot be read."
+  },
+  "shop": {
+    "title": "Shop",
+    "account": "Account",
+    "accountHint": "An account ID, to read only its purchases; empty: the latest of all accounts.",
+    "accountInvalid": "Enter the full ID of an account.",
+    "filter": "Filter",
+    "all": "All accounts",
+    "orders_one": "{{count}} order",
+    "orders_other": "{{count}} orders",
+    "noOrders": "No orders.",
+    "columns": {
+      "order": "Order",
+      "accountColumn": "Account",
+      "offer": "Offer",
+      "amount": "Amount",
+      "status": "Status",
+      "dates": "Dates",
+      "refund": "Refund"
+    },
+    "status": {
+      "open": "Open",
+      "paid": "Paid",
+      "failed": "Failed",
+      "refunded": "Refunded"
+    },
+    "subscription": "subscription",
+    "cancelled": "cancelled on {{at}}",
+    "datesValue": "opened {{created}}, paid {{settled}}, refunded {{refunded}}",
+    "refundRequested": "Requested on {{at}}: {{reason}}"
   }
 }

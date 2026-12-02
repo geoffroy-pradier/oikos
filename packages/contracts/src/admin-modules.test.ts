@@ -10,6 +10,7 @@ describe('modules d’Olympe par rôle (15.3)', () => {
       'simulator',
       'animation',
       'moderation',
+      'shop',
       'audit',
       'access',
     ]);
@@ -21,6 +22,7 @@ describe('modules d’Olympe par rôle (15.3)', () => {
         'simulator',
         'animation',
         'moderation',
+        'shop',
         'audit',
         'access',
       ],
@@ -28,7 +30,8 @@ describe('modules d’Olympe par rôle (15.3)', () => {
       community_manager: ['animation', 'moderation'],
       // Bénévoles possibles : aucune donnée économique, pas même les tableaux de bord (15.4).
       moderator: ['moderation'],
-      support: [],
+      // Le support lit les achats d'un compte et les rembourse ; aucun autre rôle ne les lit (#754).
+      support: ['shop'],
       observer: ['vigie', 'economy', 'config', 'animation', 'audit'],
     });
   });

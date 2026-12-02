@@ -17,6 +17,7 @@ import {
   Settings,
   ShieldAlert,
   Sparkles,
+  Store,
   type Icon,
   useScrollRow,
 } from '@oikos/ui';
@@ -34,6 +35,7 @@ import { Events } from './screens/Events';
 import { Moderation } from './screens/Moderation';
 import { Simulator } from './screens/Simulator';
 import { SecondFactor } from './screens/SecondFactor';
+import { Shop } from './screens/Shop';
 import { SignIn } from './screens/SignIn';
 import { Vigie } from './screens/Vigie';
 import { refusedToken, renewOrEnd, SESSION_ENDED_EVENT } from './session';
@@ -50,6 +52,7 @@ const ICONS: Record<AdminModule, Icon> = {
   access: KeyRound,
   animation: Sparkles,
   moderation: Gavel,
+  shop: Store,
 };
 
 export function App() {
@@ -193,6 +196,8 @@ export function App() {
         <Events accessToken={token} />
       ) : current === 'moderation' ? (
         <Moderation accessToken={token} />
+      ) : current === 'shop' ? (
+        <Shop accessToken={token} />
       ) : (
         <p>{t('app.forbiddenModule')}</p>
       );
