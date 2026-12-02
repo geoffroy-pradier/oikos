@@ -1,8 +1,9 @@
 begin;
-select plan(52);
+select plan(54);
 
 -- Jeu d'essai : Alice et Bob ont chacun une maison, un site et un intendant en poste ; Chloé n'a pas de maison.
 -- L'intendant de Bob a reçu des règles une fois (révision 1) ; un second intendant de Bob a été renvoyé.
+-- Damon, second intendant d'Alice, est en poste ; il sera renvoyé avec une consigne en attente.
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-0000000300aa', 'instructions-alice@example.test'),
   ('00000000-0000-4000-8000-0000000300ab', 'instructions-bob@example.test'),
@@ -12,10 +13,12 @@ insert into game.houses (id, world_id, user_id, name, blazon) values
   ('00000000-0000-7000-8000-0000000300b1', '01900000-0000-7000-8000-000000000001', '00000000-0000-4000-8000-0000000300ab', 'Cypsélides', '{}');
 insert into game.sites (id, world_id, house_id, city_id, recipe_id) values
   ('00000000-0000-7000-8000-0000000300a3', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000300a1', '01900000-0000-7000-8000-000000000101', 'grow_wheat'),
+  ('00000000-0000-7000-8000-0000000300a4', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000300a1', '01900000-0000-7000-8000-000000000101', 'grow_wheat'),
   ('00000000-0000-7000-8000-0000000300b3', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000300b1', '01900000-0000-7000-8000-000000000101', 'grow_wheat'),
   ('00000000-0000-7000-8000-0000000300b4', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000300b1', '01900000-0000-7000-8000-000000000101', 'grow_wheat');
 insert into game.stewards (id, world_id, house_id, site_id, name) values
   ('00000000-0000-7000-8000-0000000300a5', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000300a1', '00000000-0000-7000-8000-0000000300a3', 'Nikias'),
+  ('00000000-0000-7000-8000-0000000300a6', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000300a1', '00000000-0000-7000-8000-0000000300a4', 'Damon'),
   ('00000000-0000-7000-8000-0000000300b5', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000300b1', '00000000-0000-7000-8000-0000000300b3', 'Kléon'),
   ('00000000-0000-7000-8000-0000000300b6', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000300b1', '00000000-0000-7000-8000-0000000300b4', 'Lysias');
 update game.stewards set rules_revision = 1 where id = '00000000-0000-7000-8000-0000000300b5';
@@ -140,6 +143,10 @@ select throws_ok(format('select pg_temp.as_service(%L)', format(
   'insert into game.steward_proposals (instruction_id, refusal) select id, %L from game.steward_instructions where status = %L and steward_id = %L',
   'AMBIGUOUS', 'answered', '00000000-0000-7000-8000-0000000300b5')),
   '23001', 'a proposal answers a pending instruction of a steward in post', 'une consigne répondue ne reçoit pas de seconde réponse');
+select lives_ok(pg_temp.submit('récolte', 0, '00000000-0000-7000-8000-0000000300a6'), 'Damon, en poste, reçoit une consigne');
+update game.stewards set dismissed_at = now() where id = '00000000-0000-7000-8000-0000000300a6';
+select throws_ok(pg_temp.propose(pg_temp.pending('00000000-0000-7000-8000-0000000300a6'), null, null, 'AMBIGUOUS'),
+  '23001', 'a proposal answers a pending instruction of a steward in post', 'renvoyé depuis, sa consigne en attente ne reçoit aucune réponse');
 select throws_ok($$update game.steward_instructions set status = 'pending' where status = 'answered'$$,
   '23001', 'an instruction is answered once, by its proposal', 'ni ne revient en attente');
 select throws_ok($$select pg_temp.as_service($s$update game.steward_instructions set text = null$s$)$$,

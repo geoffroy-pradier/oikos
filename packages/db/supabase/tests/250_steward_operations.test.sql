@@ -1,8 +1,8 @@
 begin;
-select plan(32);
+select plan(33);
 
 -- Jeu d'essai : Alice et Bob ont chacun une maison, un site et un intendant payé qui récolte ; Chloé n'a pas de
--- maison. Celui d'Alice n'est pas encore payé.
+-- maison. Celui d'Alice n'est pas encore payé. Lysias, second intendant de Bob, payé et sous ses règles, a été renvoyé.
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-0000000029aa', 'operations-alice@example.test'),
   ('00000000-0000-4000-8000-0000000029ab', 'operations-bob@example.test'),
@@ -12,16 +12,21 @@ insert into game.houses (id, world_id, user_id, name, blazon) values
   ('00000000-0000-7000-8000-0000000029b1', '01900000-0000-7000-8000-000000000001', '00000000-0000-4000-8000-0000000029ab', 'Cypsélides', '{}');
 insert into game.sites (id, world_id, house_id, city_id, recipe_id) values
   ('00000000-0000-7000-8000-0000000029a3', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000029a1', '01900000-0000-7000-8000-000000000101', 'grow_wheat'),
-  ('00000000-0000-7000-8000-0000000029b3', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000029b1', '01900000-0000-7000-8000-000000000101', 'grow_wheat');
+  ('00000000-0000-7000-8000-0000000029b3', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000029b1', '01900000-0000-7000-8000-000000000101', 'grow_wheat'),
+  ('00000000-0000-7000-8000-0000000029b4', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000029b1', '01900000-0000-7000-8000-000000000101', 'grow_wheat');
 insert into game.stewards (id, world_id, house_id, site_id, name) values
   ('00000000-0000-7000-8000-0000000029a5', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000029a1', '00000000-0000-7000-8000-0000000029a3', 'Nikias'),
-  ('00000000-0000-7000-8000-0000000029b5', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000029b1', '00000000-0000-7000-8000-0000000029b3', 'Kléon');
-update game.stewards set rules_revision = 1 where id in ('00000000-0000-7000-8000-0000000029a5', '00000000-0000-7000-8000-0000000029b5');
+  ('00000000-0000-7000-8000-0000000029b5', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000029b1', '00000000-0000-7000-8000-0000000029b3', 'Kléon'),
+  ('00000000-0000-7000-8000-0000000029b6', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000029b1', '00000000-0000-7000-8000-0000000029b4', 'Lysias');
+update game.stewards set rules_revision = 1
+  where id in ('00000000-0000-7000-8000-0000000029a5', '00000000-0000-7000-8000-0000000029b5', '00000000-0000-7000-8000-0000000029b6');
 insert into game.steward_rules (steward_id, revision, position, kind, good_id, price_oboles, units) values
   ('00000000-0000-7000-8000-0000000029a5', 1, 0, 'collect', null, null, null),
   ('00000000-0000-7000-8000-0000000029b5', 1, 0, 'collect', null, null, null),
-  ('00000000-0000-7000-8000-0000000029b5', 1, 1, 'sell', 'wheat', 6, 0);
-update game.stewards set unpaid_since = null where id = '00000000-0000-7000-8000-0000000029b5';
+  ('00000000-0000-7000-8000-0000000029b5', 1, 1, 'sell', 'wheat', 6, 0),
+  ('00000000-0000-7000-8000-0000000029b6', 1, 0, 'collect', null, null, null);
+update game.stewards set unpaid_since = null where id in ('00000000-0000-7000-8000-0000000029b5', '00000000-0000-7000-8000-0000000029b6');
+update game.stewards set dismissed_at = now() where id = '00000000-0000-7000-8000-0000000029b6';
 
 create function pg_temp.as_service(statement text) returns void language plpgsql as $$
 begin
@@ -86,6 +91,8 @@ select throws_ok(pg_temp.op(100, 20), '23514', null, 'au plus 20 rangs');
 select throws_ok(pg_temp.op(100, 1, pos => 2), '23503', null, 'l''opération mène une règle existante');
 select throws_ok(pg_temp.op(100, 1, steward => '00000000-0000-7000-8000-0000000029a5'),
   '23001', 'an operation follows the current rules of a paid steward in post', 'un intendant impayé n''agit pas');
+select throws_ok(pg_temp.op(100, 1, steward => '00000000-0000-7000-8000-0000000029b6'),
+  '23001', 'an operation follows the current rules of a paid steward in post', 'un intendant renvoyé non plus, même payé');
 select throws_ok(pg_temp.op(100, 1, world => '01900000-0000-7000-8000-000000000002'),
   '23001', 'an operation follows the current rules of a paid steward in post', 'ni hors de son monde');
 select throws_ok($$select pg_temp.as_service($s$insert into game.steward_operations (world_id, steward_id, tick_index, rank, rules_revision,
