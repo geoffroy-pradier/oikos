@@ -44,3 +44,13 @@ export const cityOrnamentPlacedSchema = z.strictObject({
     donorHouseId: z.uuid().nullable(),
   }),
 });
+
+/** L'ornement d'un don remboursé (#754) a été retiré de la cité : plus personne ne le voit. */
+export const cityOrnamentRemovedSchema = z.strictObject({
+  type: z.literal('CityOrnamentRemoved'),
+  payload: z.strictObject({
+    orderId: z.uuid(),
+    cityId: z.uuid(),
+    ornament: z.enum(CITY_ORNAMENTS),
+  }),
+});

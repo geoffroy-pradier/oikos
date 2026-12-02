@@ -97,3 +97,17 @@ export const subscriptionCancelledSchema = z.strictObject({
     endsAt: z.iso.datetime().nullable(),
   }),
 });
+
+/**
+ * L'avis du fournisseur a remboursé une commande payée (#754), une fois : ses périodes de droit sont retirées, le
+ * cosmétique choisi d'un droit retiré est vidé, l'ornement d'un don est retiré de la cité. `revoked` : les droits
+ * retirés, sans doublon, dans l'ordre alphabétique.
+ */
+export const shopOrderRefundedSchema = z.strictObject({
+  type: z.literal('ShopOrderRefunded'),
+  payload: z.strictObject({
+    orderId: z.uuid(),
+    userId: z.uuid(),
+    revoked: z.array(z.string().regex(/^[a-z][a-z_]{0,31}$/)),
+  }),
+});

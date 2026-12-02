@@ -60,7 +60,7 @@ import { gamesConcludedSchema } from './games';
 import { liturgyAssignedSchema, liturgyLeviedSchema, liturgyPerformedSchema } from './liturgy';
 import { accountLocaleSetSchema } from './locale';
 import { cosmeticChosenSchema } from './cosmetics';
-import { cityOrnamentPlacedSchema } from './donation';
+import { cityOrnamentPlacedSchema, cityOrnamentRemovedSchema } from './donation';
 import {
   notificationPreferencesSetSchema,
   pushSubscribedSchema,
@@ -69,6 +69,7 @@ import {
 import {
   entitlementGrantedSchema,
   shopOrderOpenedSchema,
+  shopOrderRefundedSchema,
   shopOrderSettledSchema,
   subscriptionCancelledSchema,
   subscriptionRenewalFailedSchema,
@@ -228,6 +229,7 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   accountLocaleSetSchema,
   cosmeticChosenSchema,
   cityOrnamentPlacedSchema,
+  cityOrnamentRemovedSchema,
   pushSubscribedSchema,
   pushUnsubscribedSchema,
   notificationPreferencesSetSchema,
@@ -326,6 +328,7 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   entitlementGrantedSchema,
   subscriptionRenewalFailedSchema,
   subscriptionCancelledSchema,
+  shopOrderRefundedSchema,
 ]);
 export type DomainEvent = z.infer<typeof domainEventSchema>;
 export type DomainEventType = DomainEvent['type'];

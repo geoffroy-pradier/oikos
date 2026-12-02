@@ -13,6 +13,7 @@ import {
 import type { Env, Hono, MiddlewareHandler } from 'hono';
 import { sql } from 'kysely';
 import { placeOrnament } from './city-ornaments';
+import { refundOrder } from './refunds';
 import type { Telemetry } from './telemetry';
 
 /** Issue d'un avis vérifié : il a réglé sa commande, il ne change rien, ou il avait déjà été reçu. */
@@ -58,7 +59,9 @@ async function grant(trx: Db, order: Order, noticeId: string | null): Promise<Do
  * - un avis de paiement règle une commande ouverte, ou paie une commande en échec que le fournisseur encaisse ensuite ;
  *   payée, elle accorde ses droits pour la durée qu'elle a vendue ;
  * - un avis de renouvellement porte sur un abonnement payé et non résilié : réussi, il accorde une période de plus ; en
- *   échec, il n'accorde rien, et le droit finit à la fin de la période payée.
+ *   échec, il n'accorde rien, et le droit finit à la fin de la période payée ;
+ * - un avis de remboursement (#754) porte sur une commande payée, remboursée en entier : il retire ses droits, même
+ *   ceux de ses renouvellements, vide le cosmétique choisi d'un droit retiré et retire l'ornement d'un don.
  * Les périodes d'un même droit se suivent sans se recouvrir. L'avis est gardé, une fois par identifiant : rejoué, même
  * en même temps, il ne change rien. Aucune écriture au grand livre ni au journal des stocks.
  */
@@ -85,10 +88,12 @@ export async function applyPaymentNotice(
         order.provider === provider &&
         order.price_cents === notice.amountCents &&
         notice.currency === 'EUR' &&
-        (renewal
-          ? order.status === 'paid' && order.duration_days !== null && order.cancelled_at === null
-          : order.status === 'open' ||
-            (order.status === 'failed' && notice.kind === 'payment.succeeded'));
+        (notice.kind === 'payment.refunded'
+          ? order.status === 'paid'
+          : renewal
+            ? order.status === 'paid' && order.duration_days !== null && order.cancelled_at === null
+            : order.status === 'open' ||
+              (order.status === 'failed' && notice.kind === 'payment.succeeded'));
       const kept = await trx
         .insertInto('game.payment_notices')
         .values({
@@ -104,7 +109,9 @@ export async function applyPaymentNotice(
       if (!kept) return 'replayed';
       if (!applies || !order) return 'ignored';
       const events: DomainEvent[] = [];
-      if (notice.kind === 'renewal.succeeded') events.push(...(await grant(trx, order, kept.id)));
+      if (notice.kind === 'payment.refunded') events.push(...(await refundOrder(trx, order)));
+      else if (notice.kind === 'renewal.succeeded')
+        events.push(...(await grant(trx, order, kept.id)));
       else if (notice.kind === 'renewal.failed')
         events.push({
           type: 'SubscriptionRenewalFailed',

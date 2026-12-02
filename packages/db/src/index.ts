@@ -42,9 +42,16 @@ export * from './sanctions';
 
 /** Issue de l'essai de réécriture d'un oracle par l'IA (7.3, #270) : celle de la passerelle, hors usage coupé. */
 export type OracleRewriteOutcome = 'ok' | 'invalid' | 'timeout' | 'error' | 'capped';
-/** Avis du fournisseur de paiement : paiement d'une commande (#751) ou renouvellement d'un abonnement (#752). */
+/**
+ * Avis du fournisseur de paiement : paiement d'une commande (#751), renouvellement d'un abonnement (#752) ou
+ * remboursement d'une commande payée (#754).
+ */
 export type PaymentNoticeKind =
-  'payment.succeeded' | 'payment.failed' | 'renewal.succeeded' | 'renewal.failed';
+  | 'payment.succeeded'
+  | 'payment.failed'
+  | 'renewal.succeeded'
+  | 'renewal.failed'
+  | 'payment.refunded';
 
 /** Tables du schéma `game`. À remplacer par les types générés quand le schéma grossira. */
 export interface GameDatabase {
@@ -100,6 +107,8 @@ export interface GameDatabase {
     signed_by: ColumnType<string | null, string | null, never>;
     created_at: ColumnType<Date, never, never>;
     placed_at: ColumnType<Date | null, never, Date>;
+    /** Retrait de l'ornement d'un don remboursé (#754), daté par la base : plus personne ne le voit. */
+    removed_at: ColumnType<Date | null, never, Date>;
   };
   /**
    * Citoyenneté d'une maison : elle naît métèque, maintenant, et la clôture la fait citoyenne (garde de
@@ -865,11 +874,24 @@ export interface GameDatabase {
     grants: ColumnType<string[], string[], never>;
     duration_days: ColumnType<number | null, number | null, never>;
     provider: ColumnType<'fake', 'fake', never>;
-    status: ColumnType<'open' | 'paid' | 'failed', never, 'paid' | 'failed'>;
+    status: ColumnType<
+      'open' | 'paid' | 'failed' | 'refunded',
+      never,
+      'paid' | 'failed' | 'refunded'
+    >;
     created_at: ColumnType<Date, never, never>;
     settled_at: ColumnType<Date | null, never, never>;
     /** Résiliation d'un abonnement payé (#752), datée par la base : le droit court jusqu'à sa fin. */
     cancelled_at: ColumnType<Date | null, never, Date>;
+    /** Remboursement d'une commande payée (#754), daté par la base par l'avis du fournisseur. */
+    refunded_at: ColumnType<Date | null, never, never>;
+  };
+  /** Demande de remboursement faite d'Olympe (#754), une par commande payée : auteur, motif, instant. */
+  'game.shop_refunds': {
+    order_id: string;
+    requested_by: ColumnType<string | null, string, never>;
+    reason: ColumnType<string, string, never>;
+    requested_at: ColumnType<Date, never, never>;
   };
   /**
    * Droits accordés par une commande payée (#751) ou par le renouvellement de son abonnement (#752) : une période par
@@ -884,6 +906,8 @@ export interface GameDatabase {
     order_id: ColumnType<string, string, never>;
     /** Avis de renouvellement qui accorde la période (#752) ; nul : la période vendue par le paiement. */
     notice_id: ColumnType<string | null, string | null | undefined, never>;
+    /** Retrait par le remboursement de la commande (#754), daté par la base, qui borne la période à cet instant. */
+    revoked_at: ColumnType<Date | null, never, Date>;
   };
   /** Avis reçus du fournisseur de paiement (#751, #752), un par identifiant d'avis. */
   'game.payment_notices': {
