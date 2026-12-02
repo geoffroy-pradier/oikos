@@ -18,7 +18,7 @@ const instant = z.string().transform((value, ctx) => {
 
 /** Colonnes lues dans `my_loans`. */
 export const LOAN_COLUMNS =
-  'id, lender, principal, rate_bps, term_days, interest, due_day, due_at, principal_repaid, interest_repaid, outstanding, status';
+  'id, lender, principal, rate_bps, term_days, interest, due_day, due_at, principal_repaid, interest_repaid, outstanding, status, defaulted_day, written_off';
 
 const loanRow = z.object({
   id,
@@ -33,6 +33,8 @@ const loanRow = z.object({
   interest_repaid: money,
   outstanding: money,
   status: z.enum(LOAN_STATUSES),
+  defaulted_day: z.number().int().nullable().default(null),
+  written_off: money.default(0),
 });
 
 /** Prêt de la maison du joueur, montants en oboles, échéance en millisecondes. */
@@ -49,17 +51,25 @@ export interface MyLoan {
   interestDue: number;
   outstanding: number;
   status: LoanStatus;
+  /**
+   * Reste dû remis au solde sans paiement (#1100) : par la saisie de la garantie d'un prêt de banque (`seized`), ou par
+   * la perte en mer de la cargaison d'un prêt maritime ; zéro pour tout autre prêt.
+   */
+  writtenOff: number;
+  /** Soldé par la saisie de sa garantie : remis, et passé en défaut le jour de la saisie. */
+  seized: boolean;
 }
 
 /**
  * Prêts non soldés de la maison, le plus proche de son échéance d'abord ; `null` si une ligne est illisible. Un prêt
- * remboursé n'est pas montré : l'historique des prêts soldés est hors de cet écran.
+ * remboursé n'est pas montré : l'historique des prêts soldés est hors de cet écran. Un prêt soldé sans paiement, son
+ * reste dû remis (saisi, ou éteint par la perte de sa cargaison), l'est (#1100) : sans quoi il disparaîtrait sans mention.
  */
 export function parseMyLoans(rows: unknown): MyLoan[] | null {
   const parsed = z.array(loanRow).safeParse(rows);
   if (!parsed.success) return null;
   return parsed.data
-    .filter((row) => row.status !== 'repaid')
+    .filter((row) => row.status !== 'repaid' || row.written_off > 0)
     .map((row) => ({
       id: row.id,
       lender: row.lender,
@@ -71,6 +81,8 @@ export function parseMyLoans(rows: unknown): MyLoan[] | null {
       interestDue: Math.min(Math.max(row.interest - row.interest_repaid, 0), row.outstanding),
       outstanding: row.outstanding,
       status: row.status,
+      writtenOff: row.written_off,
+      seized: row.written_off > 0 && row.defaulted_day !== null,
     }))
     .sort((a, b) => a.dueAt - b.dueAt);
 }

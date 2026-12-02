@@ -1,5 +1,5 @@
 begin;
-select plan(60);
+select plan(63);
 
 -- Jeu d'essai : un monde à lui, deux cités, Pella et Dion. Alice (a) tient la banque, 20 000 oboles au coffre et 100 en
 -- trésorerie ; Bob (b), 100 olives à Pella dont 10 offertes à la vente, et Chloé (c), 20 olives à Pella, empruntent sur
@@ -309,6 +309,25 @@ select throws_ok($$select pg_temp.as_player('c', 'select count(*) from game.loan
 select throws_ok($$select pg_temp.as_player('a', format('insert into game.loan_seizures (world_id, loan_id, game_day)
   values (%L, %L, %s)', '01900000-0000-7000-8000-0000000729f1', (pg_temp.loan('c')).id, pg_temp.today()))$$, '42501', null,
   'ni la maison de la banque n''en écrit');
+-- Le prêt saisi se lit des deux côtés, soldé, son reste dû remis et son jour de défaut posé (#1100) ; d'aucun autre.
+create function pg_temp.read_as(n text, query text) returns text language plpgsql as $$
+declare seen text;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000729b' || n)::text, true);
+  perform set_config('role', 'authenticated', true);
+  execute query into seen;
+  perform set_config('role', 'none', true);
+  return seen;
+end $$;
+select is(pg_temp.read_as('b', format('select status || '':'' || written_off || '':'' || (defaulted_day = %s)
+  from public.my_loans where id = %L', pg_temp.today(), (pg_temp.loan('b')).id)), 'repaid:1010:true',
+  'l''emprunteur lit son prêt saisi et le reste dû remis');
+select is(pg_temp.read_as('a', format('select string_agg(right(borrower_house_id::text, 2) || '':'' || status || '':''
+  || written_off || '':'' || (defaulted_day = %s), '' '' order by borrower_house_id) from public.my_bank_loans
+  where written_off > 0', pg_temp.today())), 'b2:repaid:1010:true d2:repaid:303:true',
+  'la maison de la banque lit ses prêts saisis et leur reste dû remis');
+select is(pg_temp.read_as('c', 'select count(*)::text from public.my_bank_loans'), '0',
+  'une autre maison ne lit pas les prêts saisis par la banque');
 
 -- 6. La clôture du jour enregistrée, la saisie valide avec elle ; ensuite, plus de saisie pour ce jour.
 select pg_temp.as_service(format('insert into game.daily_closes (world_id, game_day, close_at, config_version_id)

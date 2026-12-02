@@ -23,6 +23,8 @@ const loan: MyLoan = {
   interestDue: 30,
   outstanding: 6030,
   status: 'active',
+  writtenOff: 0,
+  seized: false,
 };
 const plain = (node: HTMLElement | null) => node?.textContent?.replace(/\p{Zs}/gu, ' ');
 const callbacks = {
