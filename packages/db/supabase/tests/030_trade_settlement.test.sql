@@ -1,5 +1,5 @@
 begin;
-select plan(36);
+select plan(37);
 
 -- Règlement des échanges et séquestre, tenus par la base (migrations 35 et 36 ; ticket 100). Chaque écriture
 -- est jouée sous le rôle de service, comme le jeu, puis les contrôles différés sont validés : un refus
@@ -237,6 +237,17 @@ select lives_ok(format($$select pg_temp.as_service(%L)$$,
     pg_temp.entry('520', 'market.escrow_hold', array['00000000-0000-7000-8000-0000000000aa', '00000000-0000-7000-8000-0000000000ae']::uuid[], array[-5, 5])
     || pg_temp.entry('521', 'market.escrow_release', array['00000000-0000-7000-8000-0000000000ae', '00000000-0000-7000-8000-0000000000aa']::uuid[], array[-5, 5])),
   'il rend à la trésorerie de sa maison ce qu''il retiendrait de trop');
+-- Contrôle forcé entre le retour à la trésorerie et des lignes ajoutées après lui (#1095) : l'écriture débite
+-- toujours le séquestre, et ces lignes relancent son contrôle complet. Alice n'y verse pas 5 oboles à Bob.
+select throws_ok(format($$select pg_temp.as_service(%L)$$,
+    pg_temp.entry('530', 'market.escrow_hold', array['00000000-0000-7000-8000-0000000000aa', '00000000-0000-7000-8000-0000000000ae']::uuid[], array[-5, 5])
+    || pg_temp.entry('531', 'market.escrow_release', array['00000000-0000-7000-8000-0000000000ae', '00000000-0000-7000-8000-0000000000aa']::uuid[], array[-5, 5])
+    || $s$set constraints all immediate; set constraints all deferred;
+       insert into game.ledger_lines (entry_id, account_id, amount) values
+         ('00000000-0000-7000-8000-000000000531', '00000000-0000-7000-8000-0000000000aa', -5),
+         ('00000000-0000-7000-8000-000000000531', '00000000-0000-7000-8000-0000000000bb', 5);$s$),
+  '23514', 'escrow of house 00000000-0000-7000-8000-0000000000a1 pays only for its own trades or back to its own treasury',
+  'forcer le contrôle du séquestre avant d''ajouter une ligne ne la soustrait pas au contrôle');
 
 -- 3. Séquestre = restes à payer, quoi que le rôle appelant puisse lire : le service ne voit plus les
 -- ordres d'Alice, et rend à sa trésorerie le prix de son achat en attente sans l'annuler.
