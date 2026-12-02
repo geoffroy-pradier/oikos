@@ -101,12 +101,17 @@ select throws_ok($$insert into public.city_treasury (city_id, balance) values ('
 select throws_ok($$delete from public.city_treasury_flows$$, '55000', null, 'ni par celle des flux');
 reset role;
 
--- Sans horloge en vigueur, les flux restent lisibles, sans jour de jeu.
+-- Les flux sont cumulés à l'écriture (#1101) : une écriture sans horloge en vigueur compte sans jour de jeu, et celles
+-- d'avant gardent le leur.
 with v as (insert into config.versions (payload) values ('{}') returning id)
 insert into config.activations (version_id, activate_at) select id, now() from v;
+select pg_temp.entry('market.trade', '2026-11-12 08:00Z', 2, 38);
 set local role authenticated;
-select is((select count(*) from public.city_treasury_flows where game_day is null and city_id = '01900000-0000-7000-8000-000000000101'),
-  5::bigint, 'sans configuration d''horloge, une ligne par nature, sans jour');
+select results_eq($$select coalesce(game_day::text, 'sans jour'), nature, amount from public.city_treasury_flows
+  where city_id = '01900000-0000-7000-8000-000000000101' and (game_day is null or game_day = pg_temp.day())
+  order by game_day nulls first$$,
+  $$values ('sans jour', 'market_tax', 2::bigint), (pg_temp.day()::text, 'market_tax', 50::bigint)$$,
+  'sans configuration d''horloge à l''écriture, ses flux comptent sans jour ; ceux d''avant gardent le leur');
 reset role;
 
 select * from finish();
