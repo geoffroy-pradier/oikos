@@ -1,5 +1,5 @@
 import { isCosmetic } from '@oikos/config/cosmetics';
-import { Button, Card, Dialog, StatusRegion } from '@oikos/ui';
+import { Ban, Button, Card, Check, Dialog, StatusRegion, X } from '@oikos/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cancelShopSubscription } from '../api';
@@ -69,7 +69,11 @@ export function ShopMine(props: {
           </p>
           {patron.cancellable && (
             <div>
-              <Button variant="secondary" onClick={() => setConfirming(true)}>
+              <Button
+                variant="secondary"
+                icon={<Ban aria-hidden="true" />}
+                onClick={() => setConfirming(true)}
+              >
                 {t('shop.mine.cancel')}
               </Button>
             </div>
@@ -84,10 +88,15 @@ export function ShopMine(props: {
         description={t('shop.mine.cancelText', { date: patron ? date(patron.endsAt) : '' })}
         actions={
           <>
-            <Button variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>
+            <Button
+              variant="secondary"
+              icon={<Check aria-hidden="true" />}
+              disabled={busy}
+              onClick={() => setConfirming(false)}
+            >
               {t('shop.mine.keep')}
             </Button>
-            <Button disabled={busy} onClick={() => void cancel()}>
+            <Button icon={<X aria-hidden="true" />} disabled={busy} onClick={() => void cancel()}>
               {t('shop.mine.cancelConfirm')}
             </Button>
           </>
