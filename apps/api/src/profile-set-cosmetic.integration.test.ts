@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   buy,
   db,
-  houseValues,
+  gameValues,
   newCity,
   newHouse,
   owner,
@@ -35,11 +35,23 @@ const eventsOf = async (houseId: string) =>
     )
   ).rows.map((row) => row.payload);
 
+/** Déplace la période d'un droit, garde levée le temps de l'écriture : en jeu, un droit ne change jamais. */
+const shift = (user: string, entitlement: string, starts: string, ends: string | null) =>
+  owner.transaction().execute(async (trx) => {
+    await sql`alter table game.entitlements disable trigger entitlements_guard`.execute(trx);
+    await sql`update game.entitlements set starts_at = now() + ${starts}::interval,
+      ends_at = now() + ${ends}::interval where user_id = ${user} and entitlement = ${entitlement}`.execute(
+      trx,
+    );
+    await sql`alter table game.entitlements enable trigger entitlements_guard`.execute(trx);
+  });
+
 describe('profile.setCosmetic (#753)', () => {
   it('refusé sans le droit ; après l’achat payé, porté et vu du monde ; aucune valeur du jeu ne change', async () => {
     const alice = await newHouse(cityId, 'Alcmeonides');
     const bob = await newHouse(cityId, 'Philaides');
-    const before = await houseValues(alice.houseId);
+    const elsewhere = await newHouse((await newCity()).cityId, 'Cypselides');
+    const before = await gameValues();
     const star = { slot: 'blazon', cosmetic: 'blazon_star' };
     expect(await send(alice.user, 'profile.setCosmetic', star)).toMatchObject({
       status: 409,
@@ -65,10 +77,9 @@ describe('profile.setCosmetic (#753)', () => {
     expect(await readAs(bob.user, query)).toEqual([
       { house_id: alice.houseId, blazon: 'blazon_star', frame: null },
     ]);
-    const elsewhere = await newHouse((await newCity()).cityId, 'Cypselides');
     expect(await readAs(elsewhere.user, query)).toEqual([]);
-    // Trois achats payés et un choix : ni solde, ni écriture, ni stock, ni Timè, ni Charis, ni Hybris.
-    expect(await houseValues(alice.houseId)).toBe(before);
+    // Trois achats payés et un choix : rien, dans toute la base, au grand livre, aux stocks, à la Timè, la Charis, l'Hybris.
+    expect(await gameValues()).toBe(before);
   });
 
   it('refuse un cosmétique inconnu ou d’un autre emplacement, et un compte sans maison', async () => {
@@ -129,5 +140,22 @@ describe('profile.setCosmetic (#753)', () => {
     expect(replies.map((reply) => reply.body.ok)).toEqual([true, true]);
     expect(await chosenOf(houseId)).toEqual({ blazon: 'blazon_lyre', frame: 'frame_laurel' });
     expect(await eventsOf(houseId)).toHaveLength(2);
+  });
+
+  it('un droit expiré ou pas encore commencé ne se porte pas ; en cours, si', async () => {
+    const { user, houseId } = await newHouse(cityId, 'Kerykes');
+    await buy(user, 'frame_gilded', 200);
+    await buy(user, 'blazon_lyre', 300);
+    await shift(user, 'frame_gilded', '-2 days', '-1 day');
+    await shift(user, 'blazon_lyre', '1 day', null);
+    const gilded = { slot: 'frame', cosmetic: 'frame_gilded' };
+    for (const input of [gilded, { slot: 'blazon', cosmetic: 'blazon_lyre' }])
+      expect(await send(user, 'profile.setCosmetic', input)).toMatchObject({
+        status: 409,
+        body: { error: { code: 'NOT_OWNED' } },
+      });
+    expect(await chosenOf(houseId)).toBeUndefined();
+    await shift(user, 'frame_gilded', '-2 days', '1 day');
+    expect((await send(user, 'profile.setCosmetic', gilded)).body.ok).toBe(true);
   });
 });

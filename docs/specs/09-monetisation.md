@@ -50,7 +50,9 @@ Décision : seul le Mécène voit son blason animé, dans le cartouche de sa mai
 
 Décision : la phase vend des blasons d'apparat (`blazon_star`, `blazon_lyre`) et des cadres de profil (`frame_laurel`, `frame_gilded`), dessinés en SVG dans le dépôt (ADR 0011) ; les apparences de villa, de navire et de temple attendent leurs écrans.
 Chaque cosmétique est un droit de la liste fermée, sans fin, vendu par une offre de la configuration à son nom (2 à 3 € dans la configuration initiale).
+La configuration refuse une offre à durée qui porte un cosmétique : un dessin choisi ne s'éteint pas.
 `profile.setCosmetic` (emplacement, cosmétique ou rien) fait porter à la maison du compte un cosmétique dont le compte a le droit en cours, ou la ramène au dessin de sa fondation.
+Un droit en cours a commencé et n'a pas fini ; un droit expiré ou pas encore commencé ne se porte pas.
 Elle refuse un cosmétique dont le compte n'a pas le droit (`NOT_OWNED`), un nom hors du catalogue ou d'un autre emplacement (`UNKNOWN_COSMETIC`) et un compte sans maison (`HOUSE_NOT_FOUND`) ; la base vérifie aussi le droit, sous un droit retiré entre-temps.
 Le blason d'apparat remplace le blason de la fondation, le cadre l'entoure, sur la fiche publique de la maison (#705) et dans l'en-tête ; tout joueur du monde les voit par `public.house_cosmetics`.
 Un cosmétique n'a aucun effet de jeu : ni solde, ni stock, ni Timè, ni Charis, ni Hybris (pgTAP 753_house_cosmetics, test d'intégration de `profile.setCosmetic`).

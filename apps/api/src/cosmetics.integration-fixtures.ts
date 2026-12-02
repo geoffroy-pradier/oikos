@@ -97,23 +97,21 @@ export async function buy(user: string, offerId: string, priceCents: number) {
 }
 
 /**
- * Ce que le jeu compte pour une maison : solde et écritures de ses comptes, stocks et mouvements de ses inventaires,
- * Timè, Charis et Hybris et leurs journaux. Un achat ou un don ne doit rien y changer.
+ * Ce que le jeu compte, dans toute la base : écritures et lignes du grand livre, solde de chaque compte (maisons,
+ * cités, système), journal et état des stocks, Timè, Charis et Hybris de chaque maison et leurs journaux. Un achat ou
+ * un don ne doit rien y changer. Sûr ici : les fichiers d'intégration passent l'un après l'autre (CI, `--concurrency=1`).
  */
-export async function houseValues(houseId: string) {
-  const { rows } = await sql<{ values: string }>`select
-      (select coalesce(sum(balance), 0) from game.accounts where house_id = ${houseId}) || '/'
-      || (select count(*) from game.ledger_lines l join game.accounts a on a.id = l.account_id
-          where a.house_id = ${houseId}) || '/'
-      || (select coalesce(sum(quantity), 0) from game.inventories where house_id = ${houseId}) || '/'
-      || (select count(*) from game.stock_ledger s join game.inventories i
-            on i.id in (s.from_inventory_id, s.to_inventory_id) where i.house_id = ${houseId}) || '/'
-      || (select coalesce(sum(honor), 0) from game.honor where house_id = ${houseId}) || '/'
-      || (select count(*) from game.honor_ledger where house_id = ${houseId}) || '/'
-      || (select coalesce(sum(charis), 0) from game.favor where house_id = ${houseId}) || '/'
-      || (select count(*) from game.favor_ledger where house_id = ${houseId}) || '/'
-      || (select coalesce(sum(gauge), 0) from game.hubris where house_id = ${houseId}) || '/'
-      || (select count(*) from game.hubris_ledger where house_id = ${houseId}) as values`.execute(
+export async function gameValues() {
+  const digest = (rows: string, of: string) =>
+    sql.raw(`(select md5(coalesce(string_agg(${rows}, ',' order by ${rows}), '')) from ${of})`);
+  const count = (of: string) => sql.raw(`(select count(*) from ${of})`);
+  const { rows } = await sql<{ values: string }>`select concat_ws('/',
+      ${count('game.ledger_entries')}, ${count('game.ledger_lines')},
+      ${digest("id || ':' || balance", 'game.accounts')},
+      ${count('game.stock_ledger')}, ${digest("id || ':' || quantity || ':' || reserved", 'game.inventories')},
+      ${digest("house_id || ':' || honor", 'game.honor')}, ${count('game.honor_ledger')},
+      ${digest("house_id || ':' || god_id || ':' || charis", 'game.favor')}, ${count('game.favor_ledger')},
+      ${digest("house_id || ':' || gauge", 'game.hubris')}, ${count('game.hubris_ledger')}) as values`.execute(
     owner,
   );
   return rows[0]?.values;
