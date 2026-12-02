@@ -111,15 +111,20 @@ describe('dépouillement de l’ostracisme', () => {
         [2, 0],
       ],
     });
-    // Élection du mandat suivant, close à cette clôture : l'archonte, candidat le premier, a deux bulletins.
-    const electionId = randomUUID();
+    // Élection close à cette clôture, dans une autre cité du monde, l'ostracisme écartant d'une élection où qu'elle soit :
+    // l'archonte, candidat le premier, a deux bulletins. Dans sa cité, le mandat suivant ne commencerait qu'à la fin du
+    // sien, la base n'admettant pas deux périodes d'exercice qui se recouvrent (#1101).
+    const [electionId, otherCity] = [randomUUID(), randomUUID()];
     await owner.transaction().execute(async (trx) => {
+      await sql`insert into game.cities (id, world_id, slug, name) values (${otherCity}, ${world.worldId}, 'elaia', 'E')`.execute(
+        trx,
+      );
       for (const name of ['elections', 'candidacies', 'ballots'])
         await sql`alter table ${sql.table(`game.${name}`)} disable trigger ${sql.ref(`${name}_guard`)}`.execute(
           trx,
         );
       await sql`insert into game.elections (id, world_id, city_id, office, candidacy_opens_at, voting_opens_at, voting_closes_at, term_ends_at)
-        values (${electionId}, ${world.worldId}, ${world.cityId}, 'archon', now() - interval '8 days', now() - interval '4 days', ${at(TODAY)}, ${at(TODAY + 28)})`.execute(
+        values (${electionId}, ${world.worldId}, ${otherCity}, 'archon', now() - interval '8 days', now() - interval '4 days', ${at(TODAY)}, ${at(TODAY + 28)})`.execute(
         trx,
       );
       for (const [rank, house] of [0, 1].entries())
@@ -155,7 +160,7 @@ describe('dépouillement de l’ostracisme', () => {
         in_office: boolean;
       }>`select o.id, o.house_id,
         o.vacated_at is not null as vacated, v.in_office from game.offices o join public.offices v on v.id = o.id
-        where o.city_id = ${world.cityId} order by o.starts_at`.execute(owner)
+        where o.world_id = ${world.worldId} order by o.starts_at`.execute(owner)
     ).rows;
     expect(offices).toEqual([
       { id: world.officeId, house_id: world.houseIds[0], vacated: true, in_office: false },

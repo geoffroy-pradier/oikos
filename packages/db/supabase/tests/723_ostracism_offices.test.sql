@@ -3,7 +3,7 @@ select plan(21);
 
 -- Jeu d'essai, monde de test, Kallistè (101). Alice est archonte en charge (charge A) ; Bob et Chloé sont citoyens.
 -- Décret d'ostracisme adopté et son vote X, clos depuis une heure : Bob et Chloé ont nommé Alice. Élection E du
--- mandat suivant, close depuis une heure : Alice, candidate la première, a deux bulletins, Bob un. Élection F au
+-- mandat suivant, close à l'instant : Alice, candidate la première, a deux bulletins, Bob un. Élection F au
 -- dépôt des candidatures. Tout est posé garde levée.
 insert into auth.users (id, email)
 select ('00000000-0000-4000-8000-0000007230a' || u)::uuid, 'ostracism-office-' || u || '@example.test'
@@ -30,7 +30,7 @@ values
   ('00000000-0000-7000-8000-0000007230e0', '01900000-0000-7000-8000-000000000001', '01900000-0000-7000-8000-000000000101', 'archon',
    now() - interval '9 days', now() - interval '6 days', now() - interval '2 days', now() + interval '26 days', now() - interval '2 days'),
   ('00000000-0000-7000-8000-0000007230e1', '01900000-0000-7000-8000-000000000001', '01900000-0000-7000-8000-000000000101', 'archon',
-   now() - interval '8 days', now() - interval '5 days', now() - interval '1 hour', now() + interval '27 days', null);
+   now() - interval '8 days', now() - interval '5 days', now(), now() + interval '27 days', null);
 insert into game.offices (id, world_id, city_id, office, house_id, election_id, starts_at, ends_at)
 select '00000000-0000-7000-8000-0000007230f0', world_id, city_id, office, '00000000-0000-7000-8000-0000007230a1', id, voting_closes_at, term_ends_at
 from game.elections where id = '00000000-0000-7000-8000-0000007230e0';

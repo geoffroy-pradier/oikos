@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(14);
 
 -- Mandats sans recouvrement (6.2) et hégémon membre de sa ligue à la validation (6.5) ; ticket 1101, points 1 et 2.
 -- Alice est archonte de Kallistè (101) pour le mandat de l'élection A, posé garde levée ; sa charge sert aux décrets.
@@ -50,6 +50,30 @@ select lives_ok(pg_temp.open('103', 'now() + interval ''10 days''') || '; ' || p
 select lives_ok(
   pg_temp.fill('101', '(select term_ends_at from game.elections where id = ''00000000-0000-7000-8000-00000110100a'')'),
   'la charge suivante commence à la fin de la précédente');
+
+-- Une charge quittée (ostracisme) garde la période qu'elle a exercée : Ampelos (104), charge d'Alice quittée à l'instant,
+-- puis une élection suivante, posées garde levée.
+alter table game.elections disable trigger elections_guard;
+alter table game.offices disable trigger offices_guard;
+insert into game.elections (id, world_id, city_id, office, candidacy_opens_at, voting_opens_at, voting_closes_at, term_ends_at, tallied_at)
+select ('00000000-0000-7000-8000-0000011010c' || k)::uuid, '01900000-0000-7000-8000-000000000001', pg_temp.c('104'), 'archon',
+       now() - interval '9 days', now() - interval '8 days', now() - (d || ' days')::interval, now() + interval '26 days', now()
+from (values ('1', 2), ('2', 1)) as v (k, d);
+insert into game.offices (world_id, city_id, office, house_id, election_id, starts_at, ends_at, vacated_at)
+select world_id, city_id, office, '00000000-0000-7000-8000-0000011010a1', id, voting_closes_at, term_ends_at, now()
+from game.elections where id = '00000000-0000-7000-8000-0000011010c1';
+alter table game.elections enable trigger elections_guard;
+alter table game.offices enable trigger offices_guard;
+create function pg_temp.next(starts text) returns text language sql as $$
+  select format($f$alter table game.offices disable trigger offices_guard;
+    insert into game.offices (world_id, city_id, office, house_id, election_id, starts_at, ends_at)
+    select world_id, city_id, office, '00000000-0000-7000-8000-0000011010a1', id, %s, term_ends_at from game.elections
+    where id = '00000000-0000-7000-8000-0000011010c2';
+    alter table game.offices enable trigger offices_guard;$f$, starts)
+$$;
+select throws_ok(pg_temp.next('now() - interval ''1 hour'''), '23P01', null,
+  'une charge ne recouvre pas la période qu''une charge quittée a exercée');
+select lives_ok(pg_temp.next('now()'), 'elle peut commencer à l''instant où l''autre est quittée');
 
 -- Point 2 : décrets adoptés posés garde levée, écritures du service vérifiées à la validation.
 create function pg_temp.d(key text) returns uuid language sql as $$ select md5('decree-1101-' || key)::uuid $$;

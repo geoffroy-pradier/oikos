@@ -82,7 +82,7 @@ Décision (ambiguïté de cette section) : le vote est secret ; un joueur lit qu
 La charge va à la candidature maintenue qui a le plus de bulletins.
 Décision (ticket 260) : une égalité, à zéro bulletin comme ailleurs, est départagée par l'ancienneté de la candidature ; un candidat seul est donc élu même sans voix.
 Une élection sans candidat laisse la charge vacante jusqu'au mandat suivant.
-Décision (#1101) : la base n'admet pas, dans une cité, deux charges non quittées aux mandats recouvrants (contrainte d'exclusion) ; un seul archonte au plus est en charge à chaque instant, même sous le service.
+Décision (#1101) : la base n'admet pas, dans une cité, deux charges dont les périodes d'exercice se recouvrent (contrainte d'exclusion), une période allant du début du mandat à sa fin ou à l'instant où la charge est quittée ; un seul archonte au plus est en charge à chaque instant, même sous le service.
 Une maison qui a tenu la charge aux `maxConsecutiveTerms` derniers mandats de sa cité (2) ne se présente pas au suivant ; un mandat vacant ou tenu par une autre maison interrompt la suite.
 Une maison ostracisée (6.4) ne se présente à aucune élection jusqu'à la fin de son ostracisme (`OSTRACIZED`), et le dépouillement d'une élection l'écarte même candidate d'avant : la charge va alors à la candidature suivante.
 Archonte en charge, elle la quitte à la clôture qui l'ostracise, et la charge est vacante jusqu'au mandat suivant.

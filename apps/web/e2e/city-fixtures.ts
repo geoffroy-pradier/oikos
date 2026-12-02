@@ -107,7 +107,7 @@ export const setUpCity = (houseName: string, role: 'metic' | 'citizen' | 'archon
     ).rows[0];
     if (!house) throw new Error(`Maison ${houseName} introuvable`);
     if (role !== 'metic') await naturalize(trx, house.id);
-    if (role === 'archon') await archon(trx, house.id, '1 hour', '1 day');
+    if (role === 'archon') await archon(trx, house.id, '0 seconds', '1 day');
   });
 
 /**
