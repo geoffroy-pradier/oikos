@@ -433,6 +433,59 @@ describe('opérations des intendants', () => {
     );
   });
 
+  it('panne durable (#1095) : une trace sans clé par intendant et par durée de tick, la file retenue sur son rang', async () => {
+    const [alice, bob] = [await newPlayer(), await newPlayer()];
+    const buyWheat = { kind: 'buy', goodId: 'wheat', maxPriceOboles: 1, targetUnits: 2 } as const;
+    const ids = [
+      await steward(alice.user, alice.mill, [buyWheat]),
+      await steward(bob.user, bob.mill, [buyWheat]),
+    ];
+    const traces = async () =>
+      Promise.all(
+        ids.map(
+          async (id) =>
+            (
+              await db
+                .selectFrom('game.command_log')
+                .select('id')
+                .where('steward_id', '=', id)
+                .where('status', '=', 'failed')
+                .execute()
+            ).length,
+        ),
+      );
+    // Une erreur que la commande ne connaît pas, à la pose de tout ordre de ces deux maisons.
+    const houses = sql.join([alice.houseId, bob.houseId].map((id) => sql.lit(id)));
+    await sql`create function public.fail_1095() returns trigger language plpgsql as $f$
+      begin raise exception 'unexpected failure'; end $f$`.execute(owner);
+    await sql`create trigger fail_1095 before insert on game.orders for each row
+      when (new.house_id in (${houses})) execute function public.fail_1095()`.execute(owner);
+    try {
+      // Trois passages du moteur, sur deux ticks : chaque fois en panne, sans opération ; une trace chacun.
+      const [t1, t2] = [tick(), tick()];
+      for (const t of [t1, t1, t2]) expect(await runStewards(db, t)).toMatchObject({ failed: 2 });
+      expect(await traces()).toEqual([1, 1]);
+      for (const id of ids) expect(await operationsOf(id)).toEqual([]);
+      // La fenêtre est la durée d'un tick de la configuration : nulle, chaque passage a sa trace.
+      const instant = tick();
+      const t3 = {
+        ...instant,
+        config: { ...instant.config, clock: { ...instant.config.clock, tickMinutes: 0 } },
+      };
+      expect(await runStewards(db, t3)).toMatchObject({ failed: 2 });
+      expect(await traces()).toEqual([2, 2]);
+    } finally {
+      await sql`drop trigger fail_1095 on game.orders`.execute(owner);
+      await sql`drop function public.fail_1095()`.execute(owner);
+    }
+    // La panne finie, le rang retenté est mené : la file reprend où elle s'était arrêtée.
+    expect(await runStewards(db, tick())).toMatchObject({ failed: 0 });
+    for (const id of ids)
+      expect((await operationsOf(id)).map((op) => [op.rank, op.rule_position, op.status])).toEqual([
+        [0, 0, 'ok'],
+      ]);
+  });
+
   it('inactif impayé ; une configuration qui réduit les règles ne mène que les premières ; plusieurs opérations par tick', async () => {
     const player = await newPlayer();
     const id = await steward(player.user, player.field, [collect, holdWheat]);

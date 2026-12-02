@@ -57,6 +57,10 @@ fin, ni être purgé au hasard.
   Ne pas écrire au journal un refus identique au précédent aurait laissé sans clé une opération que la purge peut supprimer, et que la contrainte n'aurait plus protégée.
   La base ne garde pas ce repos : une garde qui refuserait l'inscription d'un refus changerait ce refus en panne, dont la trace sans clé s'écrit à chaque passage du moteur.
   Le partitionnement reste à livrer avant l'alpha fermée : le repos borne la pente de ces journaux, pas leur taille.
+  Une panne durable d'intendant n'inscrit plus qu'une trace sans clé par intendant et par durée de tick (`clock.tickMinutes`) depuis #1095, au lieu d'une à chaque passage du moteur, soit chaque minute ; le journal du moteur garde chaque panne.
+  Décision (#1095) : ni repos ni plafond qui ferait passer la file d'une panne à la règle suivante.
+  Une panne est une erreur inattendue (bogue, base indisponible), sans effet ni clé : la sauter demanderait d'inscrire l'opération, donc de prendre sa clé, pour une opération que rien n'a refusée, et cacherait le bogue.
+  L'intendant reste donc sur ce rang tant que dure la panne, que la Vigie compte (`stewardOperations24h`, 15.4) à raison d'une trace par tick.
   Les messages se suppriment ligne à ligne, par date, et non par partition : leur conservation se compte en jours et change avec la configuration, ce qu'un découpage par mois ne suit pas.
   La garde des messages refuse toute autre suppression, même au propriétaire, comme celle des passages de clôture.
   Pour le reste, les volumes du prototype ne le justifient pas, et une purge improvisée affaiblirait les garanties d'immuabilité.

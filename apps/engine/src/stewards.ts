@@ -275,8 +275,10 @@ async function operate(
         .execute()
         .catch((rollbackError: unknown) => console.error('Steward rollback failed', rollbackError));
     console.error(`Steward ${steward.id}: operation ${tick.index}/${rank} failed`, error);
-    // Trace d'audit sans clé, comme une commande en panne : l'opération sera retentée sous le même rang.
-    if (tried)
+    // Trace d'audit sans clé, comme une commande en panne : l'opération sera retentée sous le même rang. Une par
+    // intendant et par durée de tick au plus (#1095, ADR 0002) : une panne durable, retentée à chaque passage du
+    // moteur, n'en inscrit plus une par minute ; le journal du moteur, lui, garde chaque panne.
+    if (tried && !(await tracedWithinTick(db, steward, tick)))
       await db
         .insertInto('game.command_log')
         .values({
@@ -298,6 +300,25 @@ async function operate(
         .catch((logError: unknown) => console.error('Audit log write failed', logError));
     return 'failed';
   }
+}
+
+/** L'intendant a une trace de panne inscrite depuis moins d'une durée de tick ; faute de pouvoir le lire, non. */
+async function tracedWithinTick(db: Db, steward: Steward, tick: StewardTick): Promise<boolean> {
+  const traced = await db
+    .selectFrom('game.command_log')
+    .select('id')
+    .where('user_id', '=', steward.user_id)
+    .where('steward_id', '=', steward.id)
+    .where('status', '=', 'failed')
+    .where(
+      'created_at',
+      '>',
+      sql<Date>`now() - make_interval(mins => ${tick.config.clock.tickMinutes})`,
+    )
+    .limit(1)
+    .executeTakeFirst()
+    .catch(() => undefined);
+  return traced !== undefined;
 }
 
 /**
