@@ -1,11 +1,28 @@
-import type { AdminSimulation } from '@oikos/contracts';
-import { Badge, EmptyState, FlaskConical, PageHeader, type BadgeProps } from '@oikos/ui';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ADMIN_REQUEST_SIMULATION_ERROR_CODES,
+  SIMULATION_MAX_DAYS,
+  SIMULATION_MIN_DAYS,
+  type AdminSimulation,
+} from '@oikos/contracts';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Field,
+  FlaskConical,
+  PageHeader,
+  Play,
+  Sheet,
+  type BadgeProps,
+} from '@oikos/ui';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { adminCommand } from '../api';
 import { LoadError } from '../LoadError';
 import { TABLE } from '../table';
 import { CONTROL } from '../ui';
 import { useAdmin } from '../useAdmin';
+import { Notice } from './Moderation';
 
 interface Versions {
   activeVersionId: string | null;
@@ -20,10 +37,13 @@ const TONES = {
   done: 'success',
   failed: 'danger',
 } as const satisfies Record<AdminSimulation['state'], BadgeProps['tone']>;
+const MIN_SEED = 16;
+const MAX_SEED = 128;
 
 /**
- * Module Simulateur (15.1, 15.2 ; #762) : liste les 50 dernières demandes de simulation avec leur état. `versionId` restreint la liste aux simulations d'une version
- * (lien des Paramètres).
+ * Module Simulateur (15.1, 15.2 ; #762) : lance une simulation d'une version enregistrée de la configuration, en feuille,
+ * et liste les 50 dernières demandes avec leur état. `versionId` restreint la liste aux simulations d'une version
+ * (lien des Paramètres). L'API juge la candidate ; l'écran ne fait que proposer et dire le refus.
  */
 export function Simulator({
   accessToken,
@@ -41,6 +61,16 @@ export function Simulator({
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'short', timeStyle: 'short' });
   const [filter, setFilter] = useState<string | null>(versionId);
   useEffect(() => setFilter(versionId), [versionId]);
+  const [launching, setLaunching] = useState(false);
+  const [version, setVersion] = useState('');
+  const [days, setDays] = useState(String(SIMULATION_MAX_DAYS));
+  const [seed, setSeed] = useState('');
+  const [invalid, setInvalid] = useState<{ days?: boolean; seed?: boolean }>({});
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  // Intention en attente de réponse : le même lancement renvoyé après une panne réutilise sa clé.
+  const pending = useRef<{ intent: string; key: string } | null>(null);
+
   const simulations = list.data?.simulations;
   const numbers = new Map(versions.data?.versions.map((entry) => [entry.id, entry.number]));
   const shown = simulations?.filter((row) => filter === null || row.versionId === filter);
@@ -60,6 +90,70 @@ export function Simulator({
     },
     [onVersionFilter],
   );
+  function open() {
+    setVersion(filter ?? versions.data?.activeVersionId ?? versions.data?.versions[0]?.id ?? '');
+    setInvalid({});
+    setNotice(null);
+    setLaunching(true);
+  }
+
+  async function launch(event: FormEvent) {
+    event.preventDefault();
+    const count = Number(days);
+    const text = seed.trim();
+    const problems = {
+      days: !Number.isInteger(count) || count < SIMULATION_MIN_DAYS || count > SIMULATION_MAX_DAYS,
+      seed: text !== '' && (text.length < MIN_SEED || text.length > MAX_SEED),
+    };
+    setInvalid(problems);
+    if (problems.days) return document.getElementById('simulator-days')?.focus();
+    if (problems.seed) return document.getElementById('simulator-seed')?.focus();
+    if (!version) return document.getElementById('simulator-version')?.focus();
+    const input = {
+      candidate: { versionId: version },
+      days: count,
+      ...(text ? { seed: text } : {}),
+    };
+    setBusy(true);
+    setNotice(null);
+    const intent = JSON.stringify(input);
+    try {
+      if (pending.current?.intent !== intent)
+        pending.current = { intent, key: crypto.randomUUID() };
+      const reply = await adminCommand<{ unsimulated: string[] }>(
+        'admin.requestSimulation',
+        input,
+        accessToken,
+        pending.current.key,
+      );
+      // Sans réponse de l'API (`INTERNAL`), l'intention reste en attente : son issue est inconnue.
+      if (reply.ok || reply.code !== 'INTERNAL') pending.current = null;
+      if (reply.ok) {
+        setLaunching(false);
+        await reload();
+        setNotice({
+          kind: 'status',
+          text: t('simulator.requested', { count: reply.data.unsimulated.length }),
+        });
+        title.current?.focus();
+        return;
+      }
+      const known = (ADMIN_REQUEST_SIMULATION_ERROR_CODES as readonly string[]).includes(
+        reply.code,
+      );
+      setNotice({
+        kind: 'alert',
+        text: t(known ? `simulator.errors.${reply.code}` : 'simulator.errors.INTERNAL', {
+          fields: reply.fields?.join(' ; '),
+        }),
+      });
+    } catch {
+      setNotice({ kind: 'alert', text: t('simulator.errors.INTERNAL') });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const label = (row: AdminSimulation) =>
     row.versionId === null
       ? t('simulator.freeConfig')
@@ -70,8 +164,23 @@ export function Simulator({
 
   return (
     <>
-      <PageHeader title={t('simulator.title')} titleRef={title} />
+      <PageHeader
+        title={t('simulator.title')}
+        titleRef={title}
+        action={
+          <Button
+            icon={<Play aria-hidden="true" />}
+            aria-haspopup="dialog"
+            disabled={sorted.length === 0}
+            onClick={open}
+          >
+            {t('simulator.launch')}
+          </Button>
+        }
+      />
       <p className="text-sm text-muted-foreground">{t('simulator.intro')}</p>
+      {/* Toujours présent : un lecteur d'écran annonce le résultat dès qu'il apparaît. */}
+      <Notice notice={launching ? null : notice} />
       {!simulations && !list.error && <p>{t('app.loading')}</p>}
       {list.error && <LoadError code={list.error} onRetry={() => void list.reload()} />}
       {simulations?.length === 0 && (
@@ -150,6 +259,73 @@ export function Simulator({
           </div>
         </>
       )}
+      <Sheet
+        open={launching}
+        // Commande en vol : ni Échap ni le voile ne referment la feuille (doc de `Sheet`).
+        onClose={() => !busy && setLaunching(false)}
+        closeDisabled={busy}
+        closeLabel={t('simulator.close')}
+        title={t('simulator.launchTitle')}
+      >
+        <form noValidate onSubmit={(event) => void launch(event)} className="flex flex-col gap-3">
+          <Notice notice={notice} />
+          <label htmlFor="simulator-version" className="font-medium">
+            {t('simulator.candidate')}
+          </label>
+          <select
+            id="simulator-version"
+            className={CONTROL}
+            value={version}
+            onChange={(event) => setVersion(event.target.value)}
+          >
+            {sorted.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {t('config.version', { number: entry.number })}
+                {entry.id === versions.data?.activeVersionId ? ` (${t('config.active')})` : ''}
+              </option>
+            ))}
+          </select>
+          <Field
+            id="simulator-days"
+            label={t('simulator.daysLabel')}
+            hint={t('simulator.daysHint', { min: SIMULATION_MIN_DAYS, max: SIMULATION_MAX_DAYS })}
+            error={
+              invalid.days
+                ? t('simulator.daysInvalid', { min: SIMULATION_MIN_DAYS, max: SIMULATION_MAX_DAYS })
+                : undefined
+            }
+            type="number"
+            inputMode="numeric"
+            min={SIMULATION_MIN_DAYS}
+            max={SIMULATION_MAX_DAYS}
+            value={days}
+            onChange={(event) => setDays(event.target.value)}
+          />
+          <Field
+            id="simulator-seed"
+            label={t('simulator.seedLabel')}
+            hint={t('simulator.seedHint', { min: MIN_SEED, max: MAX_SEED })}
+            error={
+              invalid.seed
+                ? t('simulator.seedInvalid', { min: MIN_SEED, max: MAX_SEED })
+                : undefined
+            }
+            className="font-mono"
+            autoComplete="off"
+            spellCheck={false}
+            value={seed}
+            onChange={(event) => setSeed(event.target.value)}
+          />
+          <Button
+            icon={<Play aria-hidden="true" />}
+            type="submit"
+            className="self-end"
+            disabled={busy}
+          >
+            {t('simulator.run')}
+          </Button>
+        </form>
+      </Sheet>
     </>
   );
 }

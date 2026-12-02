@@ -776,7 +776,19 @@
   "simulator": {
     "title": "Simulator",
     "intro": "Replays game days on fresh worlds in a database separate from the game's, with a candidate configuration version and automated agents, then compares its indicators to the reference. One simulation at a time.",
+    "launch": "Run a simulation",
+    "launchTitle": "Run a simulation",
+    "run": "Run",
+    "close": "Close",
     "candidate": "Candidate version",
+    "daysLabel": "Measured days",
+    "daysHint": "From {{min}} to {{max}} days.",
+    "daysInvalid": "A whole number of days, from {{min}} to {{max}}.",
+    "seedLabel": "Seed (optional)",
+    "seedHint": "{{min}} to {{max}} characters; without a seed, the balance bench's.",
+    "seedInvalid": "The seed is {{min}} to {{max}} characters long.",
+    "requested_one": "Simulation requested: the engine will play it shortly. One field of the candidate is not simulated (it will be listed in the report).",
+    "requested_other": "Simulation requested: the engine will play it shortly. {{count}} fields of the candidate are not simulated (they will be listed in the report).",
     "empty": "No simulation requested.",
     "caption_one": "{{count}} simulation, newest first",
     "caption_other": "{{count}} simulations, newest first",
@@ -794,6 +806,15 @@
       "running": "Running",
       "done": "Done",
       "failed": "Failed"
+    },
+    "errors": {
+      "FORBIDDEN": "Your role does not allow this action.",
+      "CONFIG_VERSION_NOT_FOUND": "This configuration version no longer exists.",
+      "CANDIDATE_INVALID": "The candidate is refused before any simulation: {{fields}}",
+      "SIMULATION_BUSY": "A simulation is already queued or running: one at a time. Try again once it is finished.",
+      "RATE_LIMITED": "Too many requests in a short time. Please wait a moment.",
+      "VALIDATION_FAILED": "Request refused: malformed version, days or seed.",
+      "INTERNAL": "The action did not go through. Try again: it will not run twice."
     }
   }
 }

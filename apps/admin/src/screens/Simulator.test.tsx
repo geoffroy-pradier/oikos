@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { initI18n } from '../i18n';
 import { Simulator } from './Simulator';
 
-const api = vi.hoisted(() => ({ adminGet: vi.fn() }));
+const api = vi.hoisted(() => ({ adminGet: vi.fn(), adminCommand: vi.fn() }));
 vi.mock('../api', () => api);
-const { adminGet } = api;
+const { adminGet, adminCommand } = api;
 
 const V1 = '11111111-0000-4000-8000-000000000001';
 const V2 = '22222222-0000-4000-8000-000000000002';
@@ -57,6 +57,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   adminGet.mockReset();
+  adminCommand.mockReset();
 });
 afterEach(async () => {
   vi.useRealTimers();
@@ -92,6 +93,78 @@ it('arrive filtrée sur la version d’un lien, et dit le filtre au parent', asy
   fireEvent.change(screen.getByLabelText('Filtrer par version'), { target: { value: 'all' } });
   expect(onVersionFilter).toHaveBeenCalledWith(null);
   expect(rows()).toHaveLength(3);
+});
+
+it('lance une simulation de la version choisie ; la même demande renvoyée garde sa clé', async () => {
+  serve([]);
+  adminCommand.mockResolvedValueOnce({ ok: false, code: 'INTERNAL' });
+  adminCommand.mockResolvedValueOnce({
+    ok: true,
+    data: { simulationId: 'x', unsimulated: ['a', 'b'] },
+  });
+  render(<Simulator accessToken="token" />);
+  expect(await screen.findByText('Aucune simulation demandée.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Lancer une simulation' }));
+  const sheet = await screen.findByRole('dialog');
+  // La version en vigueur est proposée d’abord ; on prend la 2.
+  const version = within(sheet).getByLabelText('Version candidate') as HTMLSelectElement;
+  expect(version.value).toBe(V1);
+  fireEvent.change(version, { target: { value: V2 } });
+  fireEvent.change(within(sheet).getByLabelText(/Jours mesurés/), { target: { value: '10' } });
+  fireEvent.change(within(sheet).getByLabelText(/Graine/), {
+    target: { value: ' graine-de-seize-car ' },
+  });
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Lancer' }));
+  expect(await within(sheet).findByText(/L'action n'a pas abouti/)).toBeTruthy();
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Lancer' }));
+  await waitFor(() => expect(adminCommand).toHaveBeenCalledTimes(2));
+  const calls = adminCommand.mock.calls as [string, unknown, string, string][];
+  const [first, second] = [calls[0], calls[1]];
+  if (!first || !second) throw new Error('deux appels attendus');
+  expect(first.slice(0, 3)).toEqual([
+    'admin.requestSimulation',
+    { candidate: { versionId: V2 }, days: 10, seed: 'graine-de-seize-car' },
+    'token',
+  ]);
+  expect(second[3]).toBe(first[3]);
+  expect(await screen.findByText(/2 champs de la candidate ne sont pas simulés/)).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('refuse à l’écran des jours ou une graine hors bornes, sans appeler l’API', async () => {
+  serve([]);
+  render(<Simulator accessToken="token" />);
+  await screen.findByText('Aucune simulation demandée.');
+  fireEvent.click(screen.getByRole('button', { name: 'Lancer une simulation' }));
+  const sheet = await screen.findByRole('dialog');
+  fireEvent.change(within(sheet).getByLabelText(/Jours mesurés/), { target: { value: '1' } });
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Lancer' }));
+  expect(await within(sheet).findByText(/nombre entier de jours, de 2 à 30/)).toBeTruthy();
+  fireEvent.change(within(sheet).getByLabelText(/Jours mesurés/), { target: { value: '30' } });
+  fireEvent.change(within(sheet).getByLabelText(/Graine/), { target: { value: 'courte' } });
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Lancer' }));
+  expect(await within(sheet).findByText(/compte de 16 à 128 caractères/)).toBeTruthy();
+  expect(adminCommand).not.toHaveBeenCalled();
+});
+
+it('dit le refus de l’API en laissant la feuille ouverte (simulation déjà en cours, candidate refusée)', async () => {
+  serve([]);
+  adminCommand.mockResolvedValueOnce({ ok: false, code: 'SIMULATION_BUSY' });
+  adminCommand.mockResolvedValueOnce({
+    ok: false,
+    code: 'CANDIDATE_INVALID',
+    fields: ['clock: refusée'],
+  });
+  render(<Simulator accessToken="token" />);
+  await screen.findByText('Aucune simulation demandée.');
+  fireEvent.click(screen.getByRole('button', { name: 'Lancer une simulation' }));
+  const sheet = await screen.findByRole('dialog');
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Lancer' }));
+  expect(await within(sheet).findByText(/une seule à la fois/)).toBeTruthy();
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Lancer' }));
+  expect(
+    await within(sheet).findByText(/refusée avant toute simulation : clock: refusée/),
+  ).toBeTruthy();
 });
 
 it('relit la liste tant qu’une simulation attend ou tourne, puis s’arrête', async () => {

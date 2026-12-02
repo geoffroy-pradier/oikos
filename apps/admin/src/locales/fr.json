@@ -776,7 +776,19 @@
   "simulator": {
     "title": "Simulateur",
     "intro": "Rejoue des jours de jeu sur des mondes neufs d'une base distincte de celle du jeu, avec une version de configuration candidate et des agents automates, puis compare ses indicateurs à la référence. Une seule simulation à la fois.",
+    "launch": "Lancer une simulation",
+    "launchTitle": "Lancer une simulation",
+    "run": "Lancer",
+    "close": "Fermer",
     "candidate": "Version candidate",
+    "daysLabel": "Jours mesurés",
+    "daysHint": "De {{min}} à {{max}} jours.",
+    "daysInvalid": "Un nombre entier de jours, de {{min}} à {{max}}.",
+    "seedLabel": "Graine (facultative)",
+    "seedHint": "De {{min}} à {{max}} caractères ; sans graine, celle du banc d'équilibrage.",
+    "seedInvalid": "La graine compte de {{min}} à {{max}} caractères.",
+    "requested_one": "Simulation demandée : le moteur la jouera sous peu. Un champ de la candidate n'est pas simulé (il sera listé dans le rapport).",
+    "requested_other": "Simulation demandée : le moteur la jouera sous peu. {{count}} champs de la candidate ne sont pas simulés (ils seront listés dans le rapport).",
     "empty": "Aucune simulation demandée.",
     "caption_one": "{{count}} simulation, de la plus récente à la plus ancienne",
     "caption_other": "{{count}} simulations, de la plus récente à la plus ancienne",
@@ -794,6 +806,15 @@
       "running": "En cours",
       "done": "Terminée",
       "failed": "En échec"
+    },
+    "errors": {
+      "FORBIDDEN": "Votre rôle ne permet pas cette action.",
+      "CONFIG_VERSION_NOT_FOUND": "Cette version de configuration n'existe plus.",
+      "CANDIDATE_INVALID": "La candidate est refusée avant toute simulation : {{fields}}",
+      "SIMULATION_BUSY": "Une simulation attend ou tourne déjà : une seule à la fois. Reprenez quand elle sera finie.",
+      "RATE_LIMITED": "Trop de demandes en peu de temps. Patientez un instant.",
+      "VALIDATION_FAILED": "Demande refusée : version, jours ou graine mal formés.",
+      "INTERNAL": "L'action n'a pas abouti. Réessayez : elle ne sera pas exécutée deux fois."
     }
   }
 }

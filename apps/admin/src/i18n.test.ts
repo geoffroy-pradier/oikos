@@ -9,6 +9,7 @@ import {
   ADMIN_SANCTION_ERROR_CODES,
   ADMIN_GRANT_ROLE_ERROR_CODES,
   ADMIN_PUBLISH_CONFIG_ERROR_CODES,
+  ADMIN_REQUEST_SIMULATION_ERROR_CODES,
   ADMIN_REVOKE_ROLE_ERROR_CODES,
   ADMIN_ROLES,
   ADMIN_SCHEDULE_CONFIG_ERROR_CODES,
@@ -59,6 +60,14 @@ describe('traductions du back-office', () => {
   it('chaque refus des commandes de rôle a son message', () => {
     const codes = [...ADMIN_GRANT_ROLE_ERROR_CODES, ...ADMIN_REVOKE_ROLE_ERROR_CODES];
     expect(keys(fr)).toEqual(expect.arrayContaining(codes.map((code) => `access.errors.${code}`)));
+  });
+
+  it('chaque refus de la commande du simulateur a son message', () => {
+    expect(keys(fr)).toEqual(
+      expect.arrayContaining(
+        ADMIN_REQUEST_SIMULATION_ERROR_CODES.map((code) => `simulator.errors.${code}`),
+      ),
+    );
   });
 
   it('chaque refus des commandes de configuration a son message (le refus du schéma a le sien)', () => {
