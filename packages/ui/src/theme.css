@@ -168,6 +168,9 @@
   --animate-fade: fade var(--motion-base) ease-out both;
   --animate-sheet-up: sheet-up var(--motion-slow) var(--ease-out) both;
   --animate-sheet-left: sheet-left var(--motion-slow) var(--ease-out) both;
+  /* Blason animé du Mécène (#752) : l'emblème se soulève et un liseré d'ocre luit, lentement, sans fin. */
+  --animate-blazon: blazon 6s ease-in-out infinite;
+  --animate-blazon-glow: blazon-glow 6s ease-in-out infinite;
 }
 @keyframes fade {
   from {
@@ -189,6 +192,16 @@
   from {
     opacity: 0;
     transform: translateY(0.375rem);
+  }
+}
+@keyframes blazon {
+  50% {
+    transform: translateY(-6%) rotate(-6deg) scale(1.06);
+  }
+}
+@keyframes blazon-glow {
+  50% {
+    opacity: 1;
   }
 }
 @keyframes shimmer {

@@ -750,6 +750,7 @@
       "action": "Exporter les comptes (CSV)",
       "busy": "Export en cours…",
       "failed": "L'export n'a pas pu être lu. Réessayez.",
+      "unloaded": "L'export n'a pas pu se charger. Vérifiez votre connexion, puis réessayez.",
       "hint": "Avantage Mécène : écritures, flux par nature et compte de résultat, en oboles.",
       "file": "comptes-{{name}}.csv",
       "entries": "Écritures",

@@ -22,13 +22,19 @@ const SHAPES: Record<BlazonValue['shape'], string> = {
   thyreos: 'M20 2c9 0 15 7 15 18s-6 18-15 18S5 31 5 20 11 2 20 2Z',
 };
 
-/** Blason d'une maison : forme, couleur et emblème choisis à la fondation. Décoratif, le nom l'accompagne. */
+/**
+ * Blason d'une maison : forme, couleur et emblème choisis à la fondation. Décoratif, le nom l'accompagne. `animated` :
+ * variante du Mécène (9, #752), l'emblème qui se soulève et un liseré d'ocre qui luit ; rien ne bouge sous
+ * `prefers-reduced-motion` (`motion-safe`), où le liseré reste éteint.
+ */
 export function Blazon({
   blazon,
   className = 'size-10',
+  animated = false,
 }: {
   blazon: BlazonValue;
   className?: string;
+  animated?: boolean;
 }) {
   const Emblem = EMBLEMS[blazon.emblem];
   return (
@@ -43,9 +49,18 @@ export function Blazon({
           stroke="var(--border)"
           strokeWidth="1.5"
         />
+        {animated && (
+          <path
+            d={SHAPES[blazon.shape]}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="3"
+            className="opacity-0 motion-safe:animate-blazon-glow"
+          />
+        )}
       </svg>
       <Emblem
-        className={`relative size-[45%] ${blazon.tincture === 'ochre' ? 'text-[#1c1917]' : 'text-white'}`}
+        className={`relative size-[45%] ${blazon.tincture === 'ochre' ? 'text-[#1c1917]' : 'text-white'}${animated ? ' motion-safe:animate-blazon' : ''}`}
         strokeWidth={1.75}
       />
     </span>
