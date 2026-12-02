@@ -16,6 +16,7 @@ import {
   verifyVapid,
   type Device,
 } from '../push/fake-push.fixtures';
+import type { PushFetch } from '../push/send';
 import { generateVapidKeys } from '../push/vapid';
 import { vapidFromPrivateKey } from '../push/webpush';
 import { deliverPushes } from './deliver';
@@ -128,34 +129,39 @@ describe('envoi aux appareils (#759)', () => {
     await notify(alice.id, 'omen', { days: 2 });
     await notify(bob.id, 'ship_arrived', { city: 'elaia' });
     expect(await run()).toMatchObject({ sent: 7, expired: 0, retry: 0, refused: 0 });
-    expect(received('/a1', alice.devices.get('/a1'))).toEqual([
-      {
-        type: 'order_executed',
-        title: 'Order executed',
-        body: 'Wheat: 3 bought in Kallistè at 7 obols each.',
-      },
-      { type: 'ship_arrived', title: 'Ship arrived', body: 'Your ship has docked in Elaia.' },
-      {
-        type: 'vote_opened',
-        title: 'Vote open',
-        body: 'The assembly of Halos is voting on an ostracism.',
-      },
-      {
-        type: 'liturgy_assigned',
-        title: 'Liturgy assigned',
-        body: 'Your house is appointed to the festival of Halos: 90 obols.',
-      },
-      {
-        type: 'loan_due',
-        title: 'Loan falling due',
-        body: 'Your loan falls due in 3 days: 501 obols remain owed.',
-      },
-      {
-        type: 'omen',
-        title: 'Omen',
-        body: 'An omen weighs on your house: it will come to pass in 2 days.',
-      },
-    ]);
+    // Envoyés en parallèle : l'ordre d'arrivée ne compte pas.
+    const byType = (a: Record<string, string>, b: Record<string, string>) =>
+      String(a['type']).localeCompare(String(b['type']));
+    expect(received('/a1', alice.devices.get('/a1')).sort(byType)).toEqual(
+      [
+        {
+          type: 'order_executed',
+          title: 'Order executed',
+          body: 'Wheat: 3 bought in Kallistè at 7 obols each.',
+        },
+        { type: 'ship_arrived', title: 'Ship arrived', body: 'Your ship has docked in Elaia.' },
+        {
+          type: 'vote_opened',
+          title: 'Vote open',
+          body: 'The assembly of Halos is voting on an ostracism.',
+        },
+        {
+          type: 'liturgy_assigned',
+          title: 'Liturgy assigned',
+          body: 'Your house is appointed to the festival of Halos: 90 obols.',
+        },
+        {
+          type: 'loan_due',
+          title: 'Loan falling due',
+          body: 'Your loan falls due in 3 days: 501 obols remain owed.',
+        },
+        {
+          type: 'omen',
+          title: 'Omen',
+          body: 'An omen weighs on your house: it will come to pass in 2 days.',
+        },
+      ].sort(byType),
+    );
     expect(received('/b1', bob.devices.get('/b1'))).toEqual([
       { type: 'ship_arrived', title: 'Navire arrivé', body: 'Votre navire est à quai à Elaia.' },
     ]);
@@ -241,5 +247,50 @@ describe('envoi aux appareils (#759)', () => {
       'refused/1',
       'refused/1',
     ]);
+  });
+
+  it('un envoi qui ne se compose pas est refusé sans arrêter les autres', async () => {
+    const alice = await account('fr', '/x1');
+    const bob = await account('fr', '/x2');
+    await notify(alice.id, 'vote_opened', { kind: 'referendum', city: 'halos' });
+    await notify(bob.id, 'ship_arrived', { city: 'elaia' });
+    expect(await run()).toMatchObject({ sent: 1, rejected: 1 });
+    expect([...(await statuses(alice.id)), ...(await statuses(bob.id))]).toEqual([
+      'failed/1',
+      'sent/1',
+    ]);
+  });
+
+  it('deux moteurs : chaque envoi part une fois, avant l’échéance de sa réservation, par lots bornés', async () => {
+    const paths = Array.from({ length: 25 }, (_, index) => `/p${index}`);
+    const alice = await account('fr', ...paths);
+    await notify(alice.id, 'omen', { days: 2 });
+    await planPushes(db, { now: new Date(), config: config({}) });
+    let [inFlight, most] = [0, 0];
+    const checks: boolean[] = [];
+    const slow: PushFetch = async (url, init) => {
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      // Réservé avant son échéance, et au plus deux lots (un par moteur) réservés sans issue notée.
+      const { rows } = await sql<{ ok: boolean }>`select d.next_attempt_at > clock_timestamp()
+          and (select count(*) from game.push_deliveries x where x.push_id = d.push_id
+            and x.status = 'pending' and x.attempts > 0) <= 20 as ok
+        from game.push_deliveries d join game.push_subscriptions s on s.id = d.subscription_id
+        where s.endpoint = ${url}`.execute(owner);
+      checks.push(rows[0]?.ok === true);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      inFlight -= 1;
+      return service.fetch(url, init);
+    };
+    const options = { now: new Date(), config: config({}), vapid, fetch: slow };
+    const [first, second] = await Promise.all([
+      deliverPushes(db, options),
+      deliverPushes(db, options),
+    ]);
+    expect((first?.sent ?? 0) + (second?.sent ?? 0)).toBe(25);
+    expect(checks).toEqual(paths.map(() => true));
+    expect(most).toBeLessThanOrEqual(20);
+    for (const path of paths) expect(received(path, alice.devices.get(path))).toHaveLength(1);
+    expect(new Set(await statuses(alice.id))).toEqual(new Set(['sent/1']));
   });
 });
