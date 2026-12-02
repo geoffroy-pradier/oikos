@@ -1,4 +1,4 @@
-import { Badge, Card, Check, Crown, CosmeticEmblem, CosmeticFrame } from '@oikos/ui';
+import { Card, Crown, CosmeticEmblem, CosmeticFrame } from '@oikos/ui';
 import { useTranslation } from 'react-i18next';
 import { formatEuros, offerCosmetic, type ShopOffer } from '../shop';
 
@@ -20,13 +20,11 @@ function OfferArt({ offer }: { offer: ShopOffer }) {
 }
 
 /**
- * Offres de la boutique (9) : pour chacune, ce qu'elle donne, son prix en euros et, d'un cosmétique déjà possédé, la
- * mention « Déjà possédé » à la place du prix à payer. `action` rend le contrôle d'achat de l'offre ; sans lui
+ * Offres de la boutique (9) : pour chacune, ce qu'elle donne, son prix en euros et le contrôle d'achat que rend `action` rend le contrôle d'achat de l'offre ; sans lui
  * (compte mineur, ou lecture des droits en échec), l'offre se lit sans bouton.
  */
 export function ShopOffers(props: {
   offers: readonly ShopOffer[];
-  owned: ReadonlySet<string> | null;
   action?: ((offer: ShopOffer) => React.ReactNode) | undefined;
 }) {
   const { t, i18n } = useTranslation();
@@ -34,7 +32,6 @@ export function ShopOffers(props: {
     <ul className="grid gap-3 sm:grid-cols-2" aria-label={t('shop.offers.label')}>
       {props.offers.map((offer) => {
         const cosmetic = offerCosmetic(offer);
-        const owned = cosmetic !== null && props.owned?.has(cosmetic.id) === true;
         const name = t(`shop.offers.${offer.id}.name`, {
           defaultValue: t(`cosmetics.${offer.grants[0] ?? ''}`, { defaultValue: offer.id }),
         });
@@ -69,13 +66,7 @@ export function ShopOffers(props: {
                     </span>
                   )}
                 </p>
-                {owned ? (
-                  <Badge tone="success" icon={<Check aria-hidden="true" />}>
-                    {t('shop.owned')}
-                  </Badge>
-                ) : (
-                  props.action?.(offer)
-                )}
+                {props.action?.(offer)}
               </div>
             </Card>
           </li>

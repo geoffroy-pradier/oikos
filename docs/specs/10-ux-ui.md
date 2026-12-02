@@ -18,7 +18,8 @@ L'onglet Messages porte le nombre de messages non lus de tous les canaux, compt�
 Hors de l'onglet Messages, ce compte est relu à chaque changement d'écran, au retour sur l'onglet du navigateur, à intervalle (`chatSafetyRereadSeconds`) et quand un canal est marqué lu.
 À partir de 1 024 px, la barre latérale porte la marque, la carte de la maison (blason, nom, cité, statut et trésorerie), les cinq onglets et, en bas, un bouton Réglages.
 En dessous, un en-tête compact montre le blason, le nom et la cité de la maison et l'heure de jeu, avec le bouton Réglages réduit à son icône, sous le même nom accessible.
-Le bouton Réglages ouvre une feuille : thème (clair, sombre ou celui de l'appareil), langue, naissance déclarée et déconnexion ; Échap la referme et rend le foyer au bouton.
+Le bouton Réglages ouvre une feuille : lien vers la Boutique (#755), thème (clair, sombre ou celui de l'appareil), langue, naissance déclarée et déconnexion ; Échap la referme et rend le foyer au bouton.
+Le lien Boutique ferme la feuille et ouvre l'écran `/boutique`, qui n'a pas d'onglet de navigation : il se quitte par le retour.
 La naissance déclarée (#1227) montre le mois et l'année lus par `public.my_birth`, et deux listes (mois, année) pour la corriger vers un âge plus jeune par `account.correctBirth` ; les années offertes vont de l'année en cours à celle déclarée.
 Une naissance qui ne rajeunit pas, ou postérieure au mois en cours, est refusée sous le champ sans appeler l'API, et la feuille dit que vieillir une déclaration passe par l'équipe, sur demande écrite au support.
 Un compte sans déclaration lit qu'il n'en a pas et que les achats lui restent fermés ; la feuille ne lui offre pas de formulaire tant qu'aucune commande ne lui permet de déclarer : ce formulaire vient avec #1319 (voir la spécification 18).

@@ -1,31 +1,52 @@
-import { INITIAL_CONFIG, type GameConfig } from '@oikos/config';
+import type { ShopRulesRow } from '@oikos/contracts';
 import { describe, expect, it } from 'vitest';
-import {
-  buyerOf,
-  formatEuros,
-  offerCosmetic,
-  ownedCosmetics,
-  parsePeriods,
-  shopOffers,
-} from './shop';
+import { buyerOf, formatEuros, offerCosmetic, parseShopRules, shopOffers } from './shop';
+
+const row = {
+  offers: [
+    { id: 'patron_month', priceCents: 499, grants: ['patron'], durationDays: 30 },
+    { id: 'blazon_star', priceCents: 299, grants: ['blazon_star'], durationDays: null },
+    { id: 'frame_laurel', priceCents: 199, grants: ['frame_laurel'], durationDays: null },
+    { id: 'mystery', priceCents: 100, grants: ['patron', 'frame_laurel'], durationDays: null },
+  ],
+  donation_min_cents: 100,
+  donation_max_cents: 10_000,
+};
+
+/** Ligne lue et acceptée par le contrat ; un refus fait échouer le test. */
+function rules(value: unknown): ShopRulesRow {
+  const parsed = parseShopRules(value);
+  if (!parsed) throw new Error('shop_rules refusée');
+  return parsed;
+}
+function at<T>(list: readonly T[], index: number): T {
+  const item = list[index];
+  if (item === undefined) throw new Error(`rien à ${index}`);
+  return item;
+}
 
 describe('offres de la boutique (9, #755)', () => {
-  it('reprend les offres de la configuration, abonnement ou cosmétique d’après leurs droits', () => {
-    const offers = shopOffers();
+  it('lit les offres de shop_rules, abonnement ou cosmétique d’après leurs droits', () => {
+    const offers = shopOffers(rules(row));
     expect(offers.map((offer) => [offer.id, offer.kind])).toEqual([
       ['patron_month', 'subscription'],
       ['blazon_star', 'cosmetic'],
-      ['blazon_lyre', 'cosmetic'],
       ['frame_laurel', 'cosmetic'],
-      ['frame_gilded', 'cosmetic'],
+      ['mystery', 'other'],
     ]);
-    expect(offerCosmetic(offers[1]!)).toEqual({ id: 'blazon_star', slot: 'blazon' });
-    expect(offerCosmetic(offers[3]!)).toEqual({ id: 'frame_laurel', slot: 'frame' });
-    expect(offerCosmetic(offers[0]!)).toBeNull();
+    expect(offerCosmetic(at(offers, 1))).toEqual({ id: 'blazon_star', slot: 'blazon' });
+    expect(offerCosmetic(at(offers, 2))).toEqual({ id: 'frame_laurel', slot: 'frame' });
+    expect(offerCosmetic(at(offers, 0))).toBeNull();
+    expect(offerCosmetic(at(offers, 3))).toBeNull();
   });
 
-  it('sans section boutique, aucune offre', () => {
-    expect(shopOffers({ ...(INITIAL_CONFIG as GameConfig), shop: undefined })).toEqual([]);
+  it('une boutique sans offre est vide ; une ligne refusée par le contrat est une lecture en échec', () => {
+    expect(
+      shopOffers(rules({ offers: [], donation_min_cents: null, donation_max_cents: null })),
+    ).toEqual([]);
+    expect(parseShopRules({ ...row, offers: [{ ...row.offers[0], id: null }] })).toBeNull();
+    expect(parseShopRules({ ...row, donation_max_cents: 50 })).toBeNull();
+    expect(parseShopRules(null)).toBeNull();
   });
 
   it('écrit le prix en euros depuis des centimes entiers', () => {
@@ -50,27 +71,5 @@ describe('majorité de l’acheteur (9, #750)', () => {
     expect(buyerOf([], tz, new Date())).toBe('undeclared');
     expect(buyerOf([{ birth_year: 'x' }], tz, new Date())).toBeNull();
     expect(buyerOf(null, tz, new Date())).toBeNull();
-  });
-});
-
-describe('droits du compte (my_entitlements)', () => {
-  const row = (entitlement: string, starts_at: string, ends_at: string | null) => ({
-    entitlement,
-    starts_at,
-    ends_at,
-    order_id: null,
-  });
-  const now = Date.parse('2026-12-02T12:00:00Z');
-  it('ne retient que les cosmétiques dont une période court', () => {
-    const periods = parsePeriods([
-      row('blazon_star', '2026-12-01T00:00:00Z', null),
-      row('frame_laurel', '2026-12-03T00:00:00Z', null),
-      row('frame_gilded', '2026-11-01T00:00:00Z', '2026-12-02T12:00:00Z'),
-      row('patron', '2026-12-01T00:00:00Z', '2027-01-01T00:00:00Z'),
-    ]);
-    expect([...ownedCosmetics(periods ?? [], now)]).toEqual(['blazon_star']);
-  });
-  it('une ligne illisible rend null, jamais un droit deviné', () => {
-    expect(parsePeriods([{ entitlement: 'patron' }])).toBeNull();
   });
 });

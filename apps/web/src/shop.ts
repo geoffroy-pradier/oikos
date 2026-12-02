@@ -1,5 +1,6 @@
-import { AGE_RULES, INITIAL_CONFIG, type GameConfig } from '@oikos/config';
+import { AGE_RULES } from '@oikos/config/age';
 import { COSMETIC_SLOT, isCosmetic, type Cosmetic } from '@oikos/config/cosmetics';
+import { shopRulesRowSchema, type ShopRulesRow } from '@oikos/contracts';
 import { isAdult, localTime } from '@oikos/sim';
 import { z } from 'zod';
 
@@ -15,13 +16,18 @@ export interface ShopOffer {
   kind: OfferKind;
 }
 
+/** Ligne de `public.shop_rules` (#1398) ; `null` si elle est refusée par le contrat : une lecture en échec, pas une boutique vide. */
+export const parseShopRules = (row: unknown): ShopRulesRow | null => {
+  const parsed = shopRulesRowSchema.safeParse(row);
+  return parsed.success ? parsed.data : null;
+};
+
 /**
- * Offres en vente, dans l'ordre de la configuration. Le client lit celles que la version embarquée connaît ; un prix
- * que la configuration en vigueur a changé depuis est refusé par l'API (`PRICE_CHANGED`) : le joueur ne paie jamais un
- * autre montant que celui qu'il a vu.
+ * Offres en vente, dans l'ordre de la configuration en vigueur. Le prix lu est celui que `shop.checkout` attend : un
+ * prix changé depuis est refusé par l'API (`PRICE_CHANGED`), le joueur ne paie jamais un autre montant que celui vu.
  */
-export function shopOffers(config: GameConfig = INITIAL_CONFIG as GameConfig): ShopOffer[] {
-  return (config.shop?.offers ?? []).map((offer) => ({
+export function shopOffers(rules: ShopRulesRow): ShopOffer[] {
+  return rules.offers.map((offer) => ({
     id: offer.id,
     priceCents: offer.priceCents,
     grants: offer.grants,
@@ -53,7 +59,9 @@ export function formatEuros(cents: number, language: string): string {
 /** Majorité du compte d'après `public.my_birth` : `undeclared` pour un compte d'avant la déclaration de naissance (#750). */
 export type Buyer = 'adult' | 'minor' | 'undeclared';
 
-const birthRows = z.array(z.object({ birth_year: z.number().int(), birth_month: z.number().int() }));
+const birthRows = z.array(
+  z.object({ birth_year: z.number().int(), birth_month: z.number().int() }),
+);
 
 /**
  * Le compte peut-il acheter, au jour `now` dans le fuseau du jeu (même règle que `shop.checkout`, `isAdult`) ?
@@ -68,30 +76,4 @@ export function buyerOf(rows: unknown, timezone: string, now: Date): Buyer | nul
   return isAdult({ year: birth.birth_year, month: birth.birth_month }, today, AGE_RULES.adultAge)
     ? 'adult'
     : 'minor';
-}
-
-const period = z.object({
-  entitlement: z.string(),
-  starts_at: z.iso.datetime({ offset: true }),
-  ends_at: z.iso.datetime({ offset: true }).nullable(),
-  order_id: z.string().nullable().default(null),
-});
-/** Une période de droit lue dans `my_entitlements`. */
-export type Period = z.infer<typeof period>;
-
-/** Périodes de droit lues ; `null` si une ligne est illisible : l'écran n'affiche jamais un droit qu'il ne comprend pas. */
-export function parsePeriods(rows: unknown): Period[] | null {
-  const parsed = z.array(period).safeParse(rows);
-  return parsed.success ? parsed.data : null;
-}
-
-/** La période court à l'instant `now` : commencée, et pas finie (fin exclue). */
-export const running = (p: Period, now: number) =>
-  Date.parse(p.starts_at) <= now && (p.ends_at === null || now < Date.parse(p.ends_at));
-
-/** Cosmétiques dont le compte a le droit en cours. */
-export function ownedCosmetics(periods: readonly Period[], now: number): Set<Cosmetic> {
-  const owned = new Set<Cosmetic>();
-  for (const p of periods) if (isCosmetic(p.entitlement) && running(p, now)) owned.add(p.entitlement);
-  return owned;
 }

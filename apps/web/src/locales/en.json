@@ -931,6 +931,7 @@
     },
     "offers": {
       "label": "Offers",
+      "none": "No offer is on sale right now.",
       "patron_month": {
         "name": "Patron subscription"
       }
@@ -945,8 +946,7 @@
     "subscription_other": "Renews at the end of each {{count}}-day period, until you cancel.",
     "price": "Price:",
     "perPeriod_one": "per {{count}}-day period",
-    "perPeriod_other": "per {{count}}-day period",
-    "owned": "Already owned"
+    "perPeriod_other": "per {{count}}-day period"
   },
   "gods": {
     "demeter": "Demeter",

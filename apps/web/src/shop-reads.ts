@@ -1,7 +1,6 @@
-import { INITIAL_CONFIG, type GameConfig } from '@oikos/config';
 import { useClockRules, useRows } from './data';
 import { useGameTime } from './game-time';
-import { buyerOf, parsePeriods, type Buyer, type Period } from './shop';
+import { buyerOf, type Buyer } from './shop';
 
 /** Lecture d'une vue : en cours, lue, ou en échec (jamais prise pour « rien »). */
 export type ReadState = 'loading' | 'ready' | 'failed';
@@ -11,40 +10,30 @@ export type ReadState = 'loading' | 'ready' | 'failed';
  * jour de jeu, dans le fuseau de l'horloge du monde. `buyer` est nul tant que la lecture n'est pas faite, ou si elle
  * est illisible : l'écran laisse alors l'API décider (`ADULTS_ONLY`).
  */
-export function useBuyer(): { buyer: Buyer | null; state: ReadState; reload: () => Promise<unknown> } {
-  const birth = useRows<unknown>('my_birth', 'birth_year, birth_month', 'birth_year');
-  const clock = useClockRules();
-  const now = useGameTime();
-  const timezone = clock.rules?.clock?.timezone ?? (INITIAL_CONFIG as GameConfig).clock.timezone;
-  const buyer = birth.rows === null ? null : buyerOf(birth.rows, timezone, now);
-  const state: ReadState = birth.failed
-    ? 'failed'
-    : birth.rows === null
-      ? 'loading'
-      : buyer === null
-        ? 'failed'
-        : 'ready';
-  return { buyer, state, reload: birth.reload };
-}
-
-/** Périodes de droit du compte (`public.my_entitlements`), les plus récentes en dernier. */
-export function useEntitlements(): {
-  periods: Period[] | null;
+export function useBuyer(): {
+  buyer: Buyer | null;
   state: ReadState;
   reload: () => Promise<unknown>;
 } {
-  const read = useRows<unknown>(
-    'my_entitlements',
-    'entitlement, starts_at, ends_at, order_id',
-    'starts_at',
-  );
-  const periods = read.rows === null ? null : parsePeriods(read.rows);
-  const state: ReadState = read.failed
-    ? 'failed'
-    : read.rows === null
-      ? 'loading'
-      : periods === null
-        ? 'failed'
-        : 'ready';
-  return { periods, state, reload: read.reload };
+  const birth = useRows<unknown>('my_birth', 'birth_year, birth_month', 'birth_year');
+  const clock = useClockRules();
+  const now = useGameTime();
+  // Sans fuseau de jeu connu, la majorité ne se juge pas : l'API décide (`ADULTS_ONLY`).
+  const timezone = clock.rules?.clock?.timezone ?? null;
+  const buyer =
+    birth.rows === null || timezone === null ? null : buyerOf(birth.rows, timezone, now);
+  const pending = birth.rows === null || (clock.rules === null && !clock.failed);
+  const state: ReadState =
+    birth.failed || clock.failed
+      ? 'failed'
+      : pending
+        ? 'loading'
+        : buyer === null
+          ? 'failed'
+          : 'ready';
+  return {
+    buyer,
+    state,
+    reload: () => Promise.all([birth.reload(), clock.reload()]),
+  };
 }

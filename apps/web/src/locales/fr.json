@@ -931,6 +931,7 @@
     },
     "offers": {
       "label": "Offres",
+      "none": "Aucune offre n'est en vente pour le moment.",
       "patron_month": {
         "name": "Abonnement Mécène"
       }
@@ -945,8 +946,7 @@
     "subscription_other": "Renouvelé à la fin de chaque période de {{count}} jours, jusqu'à votre résiliation.",
     "price": "Prix :",
     "perPeriod_one": "par période de {{count}} jour",
-    "perPeriod_other": "par période de {{count}} jours",
-    "owned": "Déjà possédé"
+    "perPeriod_other": "par période de {{count}} jours"
   },
   "gods": {
     "demeter": "Déméter",
