@@ -575,6 +575,37 @@ describe('échéance des prêts de banque (#728, #729)', () => {
     expect([await vaultOf(bankId), await seizuresOf(borrower)]).toMatchObject([4_300, [{}]]);
   });
 
+  it('avant le stock gagé, la clôture tient les sites des deux maisons, dans l’ordre de l’entretien (#1100)', async () => {
+    // Soldé (le gage se libère) ou saisi (le stock passe à la banque) : l'un et l'autre touchent au stock gagé.
+    for (const treasury of [1_100, 300]) {
+      const { worldId, banker, borrower } = await newBankWorld(treasury);
+      await owner.transaction().execute(async (trx) => {
+        await sql`set local session_replication_role = replica`.execute(trx);
+        await sql`insert into game.sites (world_id, house_id, city_id, recipe_id, created_at, cycle_started_at)
+          select world_id, ${banker}, city_id, 'grow_wheat', created_at, cycle_started_at from game.sites
+          where house_id = ${borrower}`.execute(trx);
+      });
+      // Depuis une autre connexion, la clôture encore ouverte : les sites que nul ne tient.
+      let free: string[] = [];
+      const probe: CloseStep = {
+        name: 'probe',
+        async run() {
+          free = await ownerTexts(sql<Row>`select house_id::text as s from game.sites
+            where world_id = ${worldId} for update skip locked`);
+          return {};
+        },
+      };
+      const outcome = await close(worldId, DUE, [loanDefaultLocks, loanCollection, probe]);
+      expect(outcome.summary['loanCollection']).toMatchObject({ seized: treasury === 300 ? 1 : 0 });
+      // Deux sites ouverts, l'un à l'emprunteur, l'autre à la banque : aucun n'est resté libre.
+      expect(
+        await ownerTexts(sql<Row>`select count(*)::text as s from game.sites
+          where world_id = ${worldId} and closed_at is null`),
+      ).toEqual(['2']);
+      expect(free).toEqual([]);
+    }
+  });
+
   it('un logement loué saisi passe à la banque avec son bail, qui la paie dès la clôture suivante', async () => {
     const { worldId, bankId, banker, borrower, tenant, propertyId } = await newBankWorld(
       0,
