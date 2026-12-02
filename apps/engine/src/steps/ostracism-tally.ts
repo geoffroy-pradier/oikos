@@ -7,11 +7,12 @@ import type { CloseStep } from '../close';
  * Dépouillement des votes d'ostracisme (docs/specs/06-cites-politique-communaute.md, 6.4 ; #722) : chaque vote du
  * monde clos à l'instant de jeu de la clôture. Le vote est d'abord verrouillé : un bulletin en cours, qui le tient
  * en partage, est attendu puis compté ; un bulletin plus tardif est refusé par la base. Si les bulletins atteignent
- * le quorum fixé à l'ouverture, en part des citoyens devenus citoyens avant la fin du vote, la maison la plus nommée,
- * seule en tête, est ostracisée jusqu'à la clôture `ostracism_days` jours de jeu après celle-ci, datée par son jour de
- * jeu et non par l'heure où elle est jouée ; archonte en charge, elle quitte sa charge, vacante jusqu'au mandat
- * suivant, si l'ostracisme court encore. La base recompte et n'admet que cette issue, une seule fois :
- * rejouée, l'étape ne retrouve plus le vote. Placée avant le dépouillement des élections, qu'elle prive de l'ostracisé.
+ * le quorum fixé à l'ouverture, en part des citoyens devenus citoyens avant la fin du vote dont le compte n'est pas
+ * exclu à cet instant (#1101), la maison la plus nommée, seule en tête, est ostracisée jusqu'à la clôture
+ * `ostracism_days` jours de jeu après celle-ci, datée par son jour de jeu et non par l'heure où elle est jouée ;
+ * archonte en charge, elle quitte sa charge, vacante jusqu'au mandat suivant, si l'ostracisme court encore. La base
+ * recompte et n'admet que cette issue, une seule fois : rejouée, l'étape ne retrouve plus le vote. Placée avant le
+ * dépouillement des élections, qu'elle prive de l'ostracisé.
  */
 export const ostracismTally: CloseStep = {
   name: 'ostracismTally',
@@ -49,6 +50,7 @@ export const ostracismTally: CloseStep = {
         .where('city_id', '=', ostracism.city_id)
         .where('status', '=', 'citizen')
         .where('since', '<', ostracism.voting_closes_at)
+        .where(sql<boolean>`not game.house_banned(house_id, ${ostracism.voting_closes_at})`)
         .executeTakeFirstOrThrow();
       const decision = ostracismOutcome({
         ostraca: Object.fromEntries(named.map((row) => [row.target_house_id, Number(row.votes)])),

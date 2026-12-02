@@ -71,6 +71,26 @@ describe('dépouillement de l’ostracisme', () => {
     expect(season).toEqual({ during: true, after: false });
   });
 
+  it('un citoyen exclu avant la fin du vote ne compte pas au quorum (#1101)', async () => {
+    // Quatre citoyens, le dernier exclu : deux bulletins sur trois comptés atteignent 60 %, deux sur quatre non.
+    const world = await newWorld(4, {
+      closesAt: at(TODAY),
+      quorumBps: 6000,
+      ostraca: [
+        [0, 1],
+        [1, 1],
+      ],
+    });
+    await sql`with staff as (insert into auth.users (id, email)
+        select gen_random_uuid(), gen_random_uuid() || '@example.test' from generate_series(1, 2) returning id),
+      ids as (select array_agg(id order by id) as a from staff)
+      insert into admin.sanctions (user_id, kind, reason, author_id, validated_by, starts_at)
+      select h.user_id, 'ban', 'Test', ids.a[1], ids.a[2], now() - interval '2 days' from game.houses h, ids
+      where h.id = ${world.houseIds[3]}`.execute(owner);
+    expect(await step(world, ostracismTally)).toEqual({ tallied: 1, ostracized: 1, vacated: 0 });
+    expect((await ostracism(world.ostracismId))?.outcome).toBe('ostracized:2:3');
+  });
+
   it('égalité en tête ou quorum manqué : personne n’est ostracisé', async () => {
     const tie = await newWorld(4, {
       closesAt: at(TODAY),

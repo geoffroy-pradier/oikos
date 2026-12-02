@@ -122,6 +122,28 @@ const eventsOf = async (decreeId: string) =>
   ).rows;
 
 describe('dépouillement des décrets à la clôture', () => {
+  it('un citoyen exclu avant la fin du vote ne compte pas au quorum ; un citoyen suspendu, si (#1101)', async () => {
+    // Quatre citoyens : le dernier exclu (exclusion validée) avant la fin du vote, le troisième suspendu.
+    const world = await newWorld(4);
+    await sql`with u as (select h.user_id, n from unnest(${world.houseIds.slice(2)}::uuid[]) with ordinality as v (id, n)
+        join game.houses h on h.id = v.id),
+      staff as (insert into auth.users (id, email)
+        select gen_random_uuid(), gen_random_uuid() || '@example.test' from generate_series(1, 2) returning id),
+      ids as (select array_agg(id order by id) as a from staff)
+      insert into admin.sanctions (user_id, kind, reason, author_id, validated_by, starts_at, ends_at)
+      select u.user_id, case n when 1 then 'suspension' else 'ban' end, 'Test', ids.a[1],
+        case n when 2 then ids.a[2] end, now() - interval '2 days', case n when 1 then now() + interval '5 days' end
+      from u, ids`.execute(owner);
+    const closes = at(TODAY);
+    const decreeId = await world.decree(closes, 5000, [
+      [0, true],
+      [1, true],
+    ]);
+    await closeWorld(db, { worldId: world.worldId, now: closes, config, steps: [decreeTally] });
+    // Deux pour sur trois citoyens comptés : la base, qui recompte, admet le même corps électoral.
+    expect(await outcome(decreeId)).toBe('adopted:2:0:3');
+  });
+
   it('quorum en part des citoyens à la fin du vote, majorité stricte ; une seule fois même rejouée', async () => {
     // Quatre citoyens comptés, et deux promus après la fin du vote, qui ne le sont pas.
     const world = await newWorld(4, 2);
