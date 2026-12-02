@@ -46,7 +46,8 @@ Le jeu tourne en temps réel persistant : une saison de jeu dure 7 jours réels,
   à moins d'une minute de son échéance, elle ne peut plus être annulée et le journal dit qu'elle s'appliquera (#213).
   Le tick de clôture se reconnaît à la hausse du jour de jeu entre son début et celui du tick précédent, sans hypothèse sur l'ampleur d'un saut d'heure : un saut de trois heures (Antarctica/Casey, octobre 2009) ou d'un jour (Pacific/Apia, décembre 2011) porte sa clôture comme un autre.
   Un retour à l'heure d'hiver qui franchit l'heure de clôture (Pacific/Chatham à 3 h, Antarctica/Troll à 2 h) fait reculer le jour de jeu pendant l'heure répétée, puis le rend (#1111).
-  Ni ce recul ni ce retour ne portent de clôture : celle du jour rendu a eu lieu à sa première occurrence, et le tick qui la porte est le premier à commencer à cet instant ou après.
+  La clôture du jour rendu a lieu à sa première occurrence, et le tick qui la porte est le premier, depuis cet instant, à être de ce jour : ni le recul ni le retour ne portent de clôture de plus.
+  Un tick plus long que l'heure répétée peut tomber dans la veille dès l'instant de la clôture (Pacific/Chatham, clôture à 3 h, ticks d'une heure) : c'est alors le tick du retour qui porte la clôture, et chaque jour garde la sienne.
   Une écriture faite pendant l'heure répétée porte le jour précédent, en base comme dans l'API ; une programmation « à la prochaine clôture » faite alors échoit à la clôture suivante, jamais à une clôture passée.
   Si l'heure de clôture est sautée par le passage à l'heure d'été, la clôture a lieu au premier instant qui suit ;
   si elle se répète au retour à l'heure d'hiver, à sa première occurrence.

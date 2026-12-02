@@ -40,7 +40,8 @@ const isParisClose = (index: number) => {
 /** Ticks de clôture trouvés sur une plage, rendus en heure UTC. */
 const closesBetween = (fromIso: string, toIso: string, clock = PARIS) => {
   const found: string[] = [];
-  for (let index = at(fromIso); index < at(toIso); index++) {
+  const indexAt = (iso: string) => tickIndexAt(new Date(iso), clock.tickMinutes);
+  for (let index = indexAt(fromIso); index < indexAt(toIso); index++) {
     const close = clock === PARIS ? isParisClose(index) : isDailyClose(index, clock);
     if (close) found.push(tickStart(index, clock.tickMinutes).toISOString());
   }
@@ -356,6 +357,14 @@ describe('jour de jeu et instant de clôture', () => {
       '2026-04-04T13:20:00.000Z',
       '2026-04-05T14:20:00.000Z',
     ]);
+    // Ticks d'une heure : celui de 14 h 00 UTC est déjà revenu à la veille ; celui de 15 h 00, premier du jour, porte
+    // la clôture.
+    expect(
+      closesBetween('2026-04-04T00:00:00Z', '2026-04-06T00:00:00Z', {
+        ...chatham,
+        tickMinutes: 60,
+      }),
+    ).toEqual(['2026-04-04T15:00:00.000Z', '2026-04-05T15:00:00.000Z']);
     // Programmée pendant la répétition, l'échéance est la clôture suivante, pas celle déjà jouée.
     expect(nextDailyClose(repeated, chatham).toISOString()).toBe('2026-04-05T14:15:00.000Z');
     // Antarctica/Troll, 25 octobre 2026 : 03 h 00 locales (+2 h) redeviennent 01 h 00 (UTC) à 01 h 00 UTC.
@@ -366,44 +375,60 @@ describe('jour de jeu et instant de clôture', () => {
     ]);
   });
 
-  it('propriété : une clôture par jour de jeu, dans l’ordre, au premier tick de son jour, retours d’heure compris', () => {
-    // Changements d'heure de 2026 : chaque tranche de 48 heures tirée en contient un.
-    const transitions = fc.constantFrom(
-      ['Pacific/Chatham', '2026-04-04T14:00:00Z'],
-      ['Pacific/Chatham', '2026-09-26T14:00:00Z'],
-      ['Antarctica/Troll', '2026-03-29T01:00:00Z'],
-      ['Antarctica/Troll', '2026-10-25T01:00:00Z'],
-      ['Europe/Paris', '2026-10-25T01:00:00Z'],
-      ['Australia/Lord_Howe', '2026-04-04T15:00:00Z'],
+  it('propriété : une clôture par jour de jeu, jours consécutifs, au premier tick de son jour, retours d’heure compris', () => {
+    // Changements d'heure de 2026, chacun avec l'heure de clôture qu'il touche : chaque tranche de 48 heures tirée en
+    // contient un ; l'heure de clôture est celle-là une fois sur deux. Tranches de 30 heures, qui couvrent le jour
+    // touché et ses deux voisins : la tranche d'une minute coûte 1 800 lectures de l'heure locale.
+    const transitions = fc.constantFrom<[string, string, number]>(
+      ['Pacific/Chatham', '2026-04-04T14:00:00Z', 3],
+      ['Pacific/Chatham', '2026-09-26T14:00:00Z', 3],
+      ['Antarctica/Troll', '2026-03-29T01:00:00Z', 2],
+      ['Antarctica/Troll', '2026-10-25T01:00:00Z', 2],
+      ['Europe/Paris', '2026-10-25T01:00:00Z', 2],
+      ['Australia/Lord_Howe', '2026-04-04T15:00:00Z', 1],
     );
     fc.assert(
       fc.property(
         transitions,
-        fc.integer({ min: 0, max: 23 }),
-        fc.constantFrom(5, 10, 15),
-        fc.integer({ min: 1, max: 47 }),
-        ([zone, transition], dailyCloseHour, tickMinutes, hoursBefore) => {
+        fc.option(fc.integer({ min: 0, max: 23 }), { freq: 2 }),
+        // Tranche commencée au moins 3 heures avant le changement, finie au moins 3 heures après : ni son début ni sa
+        // fin ne tombent dans une heure répétée.
+        fc.integer({ min: 3, max: 27 }),
+        ([zone, transition, touched], hour, hoursBefore) => {
           const from = new Date(new Date(transition).getTime() - hoursBefore * 3_600_000);
-          const clock = { ...PARIS, timezone: zone, dailyCloseHour, tickMinutes };
-          const first = tickIndexAt(from, tickMinutes);
-          const last = first + (48 * 60) / tickMinutes;
-          const closed: number[] = [];
-          for (let index = first; index < last; index++) {
-            if (!isDailyClose(index, clock)) continue;
-            const day = gameDayAt(tickStart(index, tickMinutes), clock);
-            const at = dailyCloseAt(day, clock).getTime();
-            expect(tickStart(index - 1, tickMinutes).getTime()).toBeLessThan(at);
-            expect(tickStart(index, tickMinutes).getTime()).toBeGreaterThanOrEqual(at);
-            closed.push(day);
+          // Les douze diviseurs de 60, de la minute à l'heure, chacun sur la même tranche.
+          for (const tickMinutes of [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60]) {
+            const clock = {
+              ...PARIS,
+              timezone: zone,
+              dailyCloseHour: hour ?? touched,
+              tickMinutes,
+            };
+            const dayOf = (index: number) => gameDayAt(tickStart(index, tickMinutes), clock);
+            const first = tickIndexAt(from, tickMinutes);
+            const last = first + (30 * 60) / tickMinutes;
+            const closed: number[] = [];
+            for (let index = first; index < last; index++) {
+              if (!isDailyClose(index, clock)) continue;
+              const day = dayOf(index);
+              // Au plus tôt à l'instant de la clôture, et le premier tick de ce jour depuis cet instant.
+              const since = Math.ceil(dailyCloseAt(day, clock).getTime() / (tickMinutes * 60_000));
+              expect(index).toBeGreaterThanOrEqual(since);
+              for (let earlier = since; earlier < index; earlier++)
+                expect(dayOf(earlier)).toBeLessThan(day);
+              closed.push(day);
+            }
+            // Chaque jour ouvert dans la tranche a sa clôture, une seule, dans l'ordre : ni trou ni doublon.
+            const expected: number[] = [];
+            for (let day = dayOf(first - 1) + 1; day <= dayOf(last - 1); day++) expected.push(day);
+            expect(closed).toEqual(expected);
           }
-          // Jours strictement croissants, et au moins une clôture par tranche de 48 heures.
-          expect(closed.length).toBeGreaterThan(0);
-          closed.slice(1).forEach((day, rank) => expect(day).toBeGreaterThan(closed[rank] ?? day));
         },
       ),
-      { numRuns: 80 },
+      { numRuns: 25 },
     );
-  });
+    // Sous la charge des suites lancées ensemble, le parcours peut dépasser le délai par défaut de 5 secondes.
+  }, 30_000);
 
   it('propriété : la clôture est le premier instant de son jour de jeu, et les clôtures se suivent à un jour près', () => {
     const timezone = fc.constantFrom(
