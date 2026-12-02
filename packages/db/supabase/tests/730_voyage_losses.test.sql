@@ -140,13 +140,13 @@ select throws_ok(pg_temp.out_of_transit(5, 'wheat', 30), '23505', null, 'une car
 select throws_ok(pg_temp.out_of_transit(5, 'oil', 10, '00000000-0000-7000-8000-000000730e02'), '23001',
   'a voyage loses all its cargo or none', 'et ne se décharge plus après sa perte, même plus tard');
 
--- Lecture et écriture : Alice lit le risque de ses voyages, Bob ne lit ni n'écrit rien de tout cela.
+-- Lecture et écriture : Alice ne lit pas le risque dans la table, que la feuille de départ annonce (#1107) ; Bob ne lit
+-- ni n'écrit rien de tout cela.
 set local role anon;
 select throws_ok('select loss_risk_bps from game.voyages', '42501', null, 'anon ne lit aucun risque');
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-000000730aaa", "role": "authenticated"}';
-select results_eq($$select loss_risk_bps from game.voyages order by ship_id$$, $$values (2500), (0), (10000)$$,
-  'Alice lit le risque de ses voyages');
+select throws_ok('select loss_risk_bps from game.voyages', '42501', null, 'Alice ne lit pas le risque dans la table');
 set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-000000730aab", "role": "authenticated"}';
 select is((select count(*) from game.voyages), 0::bigint, 'Bob ne lit le risque d''aucun voyage d''Alice');
 select throws_ok('select voyage_id from game.stock_ledger', '42501', null, 'ni ses pertes au journal des stocks');
