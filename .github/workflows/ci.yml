@@ -212,11 +212,11 @@ jobs:
 
   # Banc d'équilibrage des quatre cités (#281, README, « Banc d'équilibrage ») et simulateur (#284) : à part, car ils
   # durent plusieurs minutes. Un morceau par fichier `.bench.ts` (`vitest --shard`, #900) : chacun joue son propre
-  # monde neuf (`openBench`) et ne lit rien de l'autre. Un banc ajouté sans morceau de plus tourne quand même, dans
-  # un morceau existant ; on ajoute alors un morceau. Un échec rend `ci` rouge. La durée de chaque banc est bornée
-  # par son test (`MAX_MINUTES`) et par ce délai, et notée dans le résumé du job.
-  # La matrice compte autant de morceaux que de fichiers `.bench.ts` (trois : quatre cités, événements, simulateur) : dès qu'un
-  # quatrième fichier arrive, il faut l'agrandir (`shard` et `shards`), sans quoi un morceau reste vide et vitest échoue.
+  # monde neuf (`openBench`) et ne lit rien de l'autre. La matrice compte autant de morceaux que de fichiers
+  # `.bench.ts` (trois : quatre cités, événements, simulateur) : un fichier de plus demande un morceau de plus (`shard`
+  # et `shards`), sans quoi deux bancs partagent un morceau ou un morceau reste vide et vitest échoue. Un échec rend
+  # `ci` rouge. La durée de chaque banc est bornée par son test (`MAX_MINUTES`) et par ce délai, et notée dans le
+  # résumé du job.
   balance:
     name: balance (${{ matrix.shard }}/${{ matrix.shards }})
     needs: changes
