@@ -12,6 +12,7 @@ import type { Hono } from 'hono';
 import { sql } from 'kysely';
 import { readAiUsage } from './admin-ai';
 import { readEconomy } from './admin-economy';
+import { readSimulation, readSimulations } from './admin-simulations';
 import {
   commonIds,
   configIds,
@@ -113,7 +114,7 @@ export function registerAdminReads(
     const known =
       OPEN_PATHS.includes(c.req.path) ||
       c.req.path.startsWith('/api/admin/config/') ||
-      c.req.path === '/api/admin/simulations';
+      /^\/api\/admin\/simulations(\/[^/]+)?$/.test(c.req.path);
     if (!known) return forbidden();
     return next();
   });
@@ -121,6 +122,18 @@ export function registerAdminReads(
     fail({ code: 'VALIDATION_FAILED', message: 'Invalid query parameter.', fields: [field] });
 
   app.get('/api/admin/me', (c) => c.json({ ok: true, data: { role: c.get('adminRole') } }));
+
+  // Simulateur (#761) : les demandes, les plus récentes d'abord, puis une demande et son rapport.
+  app.get('/api/admin/simulations', async (c) =>
+    c.json({ ok: true, data: await readSimulations(db) }),
+  );
+  app.get('/api/admin/simulations/:id', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return invalid('id');
+    const data = await readSimulation(db, id);
+    if (!data) return fail({ code: 'SIMULATION_NOT_FOUND', message: 'No such simulation.' });
+    return c.json({ ok: true, data });
+  });
 
   // Accès : comptes qui portent un rôle, du plus ancien au plus récent. Identifiants seuls, aucune adresse :
   // comme les commandes de rôle, cette lecture ne touche pas aux comptes de Supabase Auth.

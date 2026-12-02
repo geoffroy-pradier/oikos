@@ -289,6 +289,7 @@ Avec le pré-tri de l'IA (#763), chaque entrée porte aussi `triage`, et la file
 Elle rend aussi les appels à trancher, les exclusions à valider et les levées d'exclusion à confirmer (#616), les plus anciens d'abord.
 La base la compose par une fonction accordée au seul service de l'API (`admin.moderation_queue`) : un modérateur connecté au jeu n'en lit rien par Supabase, et son rôle ne lui ouvre aucune lecture de plus qu'à un joueur.
 Les levées à confirmer, elles, sont lues par l'API dans `admin.sanctions`, sous le même compte de service, qui y lit déjà les sanctions à chaque commande ; aucun droit n'est ouvert de plus (#616).
+Les simulations (`GET /api/admin/simulations` et `GET /api/admin/simulations/:id`, #761) se lisent par la même voie, pour le super-administrateur et le concepteur de jeu seuls, et leurs lectures sont tracées de même.
 Pré-tri par l'IA (#763, 15.1, 8.1).
 L'usage `moderation_triage` range chaque message signalé dans une catégorie d'une liste fermée, `likely_violation` (violation probable), `doubtful` (douteux) ou `likely_unfounded` (probablement infondé), et le résume en une phrase.
 La longueur du résumé est `moderation.triageSummaryMaxLength` (200 caractères par défaut) ; l'usage est coupé dans la configuration initiale, comme tous les usages (8.4).
