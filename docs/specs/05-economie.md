@@ -1093,5 +1093,8 @@ Les flux d'une contribution apparaissent dans les comptes publics de la cité so
 
 Comptes publics du trésor, décision du ticket #263 (6.2 : « comptes publics visibles de tous ») : tout joueur connecté lit, pour chaque cité de son monde (#875), le solde de son trésor (vue `city_treasury`) et ses flux par jour de jeu et par nature (vue `city_treasury_flows`), un visiteur anonyme rien.
 Les natures sont la part de la taxe de marché que garde la cité (échanges de l'agora, achats des PNJ, revente d'un bien), celle du droit de port, les grands travaux et les fêtes ; `other` recueille toute nature d'écriture que la vue ne connaît pas encore, pour que la somme des flux reste le solde.
-Le jour de jeu se compte comme dans les comptes de la maison (4.1), avec l'horloge en vigueur à la lecture ; un jour dont le net d'une nature est nul n'a pas de ligne.
+Le jour de jeu se compte comme dans les comptes de la maison (4.1) ; un jour dont le net d'une nature est nul n'a pas de ligne.
+Décision (#1101) : les flux sont cumulés à l'écriture, par cité, jour de jeu et nature, avec l'horloge en vigueur à l'écriture, qui ne change pas d'une version à l'autre (3).
+Une lecture ne parcourt plus toutes les lignes des trésors : sur un monde de démonstration d'une année de jeu (12 cités, 1,1 million de lignes au trésor), elle passait de 1,3 s à moins de 5 ms.
+Une écriture faite sans horloge en vigueur compte sans jour de jeu.
 Les joueurs ne lisent ni le compte lui-même ni ses lignes : seulement ces agrégats.

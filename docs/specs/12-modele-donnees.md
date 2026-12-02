@@ -315,7 +315,8 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   Il relit l'écriture entière à chacune de ses lignes, quel que soit son signe, comme pour une écriture de banque (relecture D7, B1, #1099) : une ligne ajoutée dans la même transaction après des contrôles forcés est refusée, et une écriture de dépense n'est valide que dans la transaction qui applique son décret (`applied_at` égal à maintenant).
   Le plafond de dépense, part du trésor que la base ne lit pas dans la configuration, est contrôlé par le moteur sous le verrou du trésor.
   Comptes publics (5.6) : `public.city_treasury` (solde du trésor de chaque cité) et `public.city_treasury_flows` (flux par cité, jour de jeu et nature) sont rendus aux joueurs connectés, pour les cités de leur monde, par `game.city_treasuries()` et `game.city_treasury_flows()`, exécutées au nom du propriétaire, qui n'en rendent que ces agrégats ; le compte et ses lignes restent fermés.
-  La lecture des flux parcourt toutes les lignes des trésors (index sur le compte) : à surveiller avec le volume, comme les comptes de la maison.
+  Les flux sont cumulés à l'écriture dans `game.city_treasury_days` (#1101), par un déclencheur du grand livre qui part une fois par instruction : la lecture ne parcourt plus les lignes des trésors.
+  La table n'a pas de droit pour les joueurs ; le service la lit sans l'écrire.
   Taux en vigueur d'une cité : `game.city_rates(monde, règles)` est le seul calcul, pour le service (qui lui passe la configuration qu'il a lue) comme pour les joueurs.
   Il rend, pour chaque cité du monde, la valeur du dernier décret appliqué, ramenée dans les bornes du modèle, sinon celle de la configuration, que ces bornes ne touchent pas ; un modèle que la configuration ne borne pas rend la valeur de la configuration.
   Dernier appliqué : le plus récemment appliqué, puis, à la même clôture, celui dont le vote a fini le plus tard, puis l'identifiant le plus grand.
