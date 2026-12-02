@@ -114,7 +114,10 @@ begin
     (select id from game.inventories where house_id = pg_temp.house(n) and good_id = 'olives'), 'consumption', 'test'));
 end $$;
 create function pg_temp.loan(n text) returns game.loans language sql as $$
-  select * from game.loans where borrower_house_id = pg_temp.house(n) order by created_at desc, id desc limit 1
+  -- Le prêt en cours d'abord : deux prêts d'une même transaction ont le même `created_at`, et l'ordre de deux uuid_v7
+  -- d'une même milliseconde n'est pas celui des insertions (#1215).
+  select * from game.loans where borrower_house_id = pg_temp.house(n)
+  order by status = 'repaid', created_at desc, id desc limit 1
 $$;
 -- Toute la monnaie du monde hors robinets et puits : trésoreries et coffre.
 create function pg_temp.money() returns bigint language sql as $$

@@ -53,6 +53,9 @@ begin
   execute statement;
   perform set_config('role', 'none', true);
 end $$;
+-- Offres créées par `pg_temp.offer`, dans l'ordre : toutes portent le même `created_at` (celui de la transaction) et deux
+-- identifiants uuid_v7 d'une même milliseconde ne suivent pas l'ordre des insertions, d'où ce journal (#1215).
+create temporary table made_offers (seq serial primary key, id uuid not null unique);
 -- Offre de la banque à Bob, garantie par le voyage du navire `ship` de `origin` à `destination` (ou par un stock).
 create function pg_temp.offer(ship int, origin text = 'c2', destination text = 'c3', n text = 'b') returns uuid
 language plpgsql as $$
@@ -63,7 +66,9 @@ begin
     pg_temp.bank(), pg_temp.house(n), case when ship is null then 'stock' else 'voyage' end, pg_temp.city(origin),
     pg_temp.ship(ship), case when ship is not null then pg_temp.city(destination) end,
     case when ship is null then 'olives' end, case when ship is null then 10 end));
-  return (select id from game.bank_loan_offers order by created_at desc, id desc limit 1);
+  insert into made_offers (id) select o.id from game.bank_loan_offers o
+  where o.world_id = '01900000-0000-7000-8000-0000000731f1' and o.id not in (select m.id from made_offers m);
+  return (select id from made_offers order by seq desc limit 1);
 end $$;
 -- Départ du navire `ship` de Pella vers `destination`, au nom du service ; rend le voyage.
 create function pg_temp.depart(ship int, destination text = 'c3') returns uuid language plpgsql as $$

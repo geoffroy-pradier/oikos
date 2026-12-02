@@ -41,6 +41,9 @@ begin
   perform set_config('role', 'none', true);
 end $$;
 -- Offre de la banque d'Alice à la maison `n`, au nom du service : un stock de 10 olives à Kallistè, ou le logement.
+-- Offres créées par `pg_temp.offer`, dans l'ordre : elles portent le même `created_at` (celui de la transaction) et deux
+-- identifiants uuid_v7 d'une même milliseconde ne suivent pas l'ordre des insertions, d'où ce journal (#1215).
+create temporary table made_offers (seq serial primary key, id uuid not null unique);
 create function pg_temp.offer(n text, kind text = 'stock', principal bigint = 1000) returns void language plpgsql as $$
 begin
   perform pg_temp.as_service(format(
@@ -51,10 +54,11 @@ begin
     case kind when 'stock' then '01900000-0000-7000-8000-0000000728c1' end, case kind when 'stock' then 'olives' end,
     case kind when 'stock' then '10' else 'null' end,
     case kind when 'property' then '01900000-0000-7000-8000-0000000728d1' end));
+  insert into made_offers (id) select o.id from game.bank_loan_offers o
+  where o.world_id = '01900000-0000-7000-8000-0000000728f0' and o.id not in (select m.id from made_offers m);
 end $$;
 create function pg_temp.last_offer() returns uuid language sql as $$
-  select id from game.bank_loan_offers where world_id = '01900000-0000-7000-8000-0000000728f0'
-  order by created_at desc, id desc limit 1
+  select id from made_offers order by seq desc limit 1
 $$;
 
 -- 1. Naissance : ouverte, maintenant, d'un stock ou d'un logement de l'emprunteur.
