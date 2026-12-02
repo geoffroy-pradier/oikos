@@ -1,4 +1,5 @@
 import { notificationTypeSchema, type NotificationType } from '@oikos/contracts';
+import type { TFunction } from 'i18next';
 import { z } from 'zod';
 import type { Unread } from './chat';
 import type { KeyStorage } from './pending-keys';
@@ -95,5 +96,57 @@ export function markNotificationsRead(
     memory.delete(houseId);
   } catch {
     memory.set(houseId, at);
+  }
+}
+
+/**
+ * Titre et phrase d'une notification, composés par le client dans sa langue d'après le type et les variables
+ * (identifiants et nombres, jamais un nom de joueur) : mêmes gabarits que ceux des envois (`apps/engine`). Un nom de
+ * cité, de bien ou de genre inconnu est dit par son identifiant.
+ */
+export function notificationText(
+  t: TFunction,
+  language: string,
+  { type, params }: Pick<AppNotification, 'type' | 'params'>,
+): { title: string; body: string } {
+  const text = (name: string) => String(params[name] ?? '');
+  const number = (name: string) => new Intl.NumberFormat(language).format(Number(params[name]));
+  const known = (group: string, id: string) => t(`${group}.${id}`, { defaultValue: id });
+  const city = known('cities', text('city'));
+  const title = t(`notifications.types.${type}`);
+  const body = (path: string, values: Record<string, unknown> = {}) =>
+    t(`notifications.body.${path}`, { city, ...values });
+  switch (type) {
+    case 'order_executed':
+      return {
+        title,
+        body: body(text('side') === 'buy' ? 'order_executed.buy' : 'order_executed.sell', {
+          good: known('goods', text('good')),
+          quantity: number('quantity'),
+          price: number('price'),
+        }),
+      };
+    case 'vote_opened':
+      return { title, body: body(`vote_opened.${text('kind')}`) };
+    case 'liturgy_assigned':
+      return {
+        title,
+        body: body('liturgy_assigned', {
+          genre: known('notifications.genres', text('genre')),
+          due: number('due'),
+        }),
+      };
+    case 'loan_due':
+      return {
+        title,
+        body: body('loan_due', {
+          count: Number(params['days']),
+          outstanding: number('outstanding'),
+        }),
+      };
+    case 'omen':
+      return { title, body: body('omen', { count: Number(params['days']) }) };
+    case 'ship_arrived':
+      return { title, body: body('ship_arrived') };
   }
 }
