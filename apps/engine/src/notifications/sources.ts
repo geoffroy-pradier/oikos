@@ -16,6 +16,11 @@ import type { z } from 'zod';
 export interface Recipient {
   userId: string;
   params: Record<string, string | number>;
+  /**
+   * Ordre de joueur dont l'événement est une exécution (#1325) : les exécutions d'un même ordre dans une même
+   * transaction n'y font qu'une notification (`groupExecutions`), dont `quantity` est la somme et `price` la moyenne.
+   */
+  order?: string;
 }
 
 /** Ce qu'un événement de domaine fait naître : le type de notification et ses destinataires. */
@@ -98,15 +103,16 @@ export const TRADE_SOURCE = source('order_executed', tradeExecutedSchema, async 
     .selectFrom('game.orders as o')
     .innerJoin('game.houses as h', 'h.id', 'o.house_id')
     .innerJoin('game.cities as c', 'c.id', 'o.city_id')
-    .select(['h.user_id', 'o.side', 'c.slug'])
+    .select(['h.user_id', 'o.id as orderId', 'o.side', 'c.slug'])
     .where('o.id', 'in', orders)
     .orderBy('o.side', 'desc')
     .execute();
-  return rows.flatMap(({ user_id: userId, side, slug }) =>
+  return rows.flatMap(({ user_id: userId, orderId, side, slug }) =>
     userId
       ? [
           {
             userId,
+            order: orderId,
             params: {
               city: slug,
               good: payload.goodId,
