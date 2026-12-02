@@ -977,13 +977,29 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   Mesures à quatre cités avec la perte et la marge : masse du monde à +16,2 % sur les 30 jours mesurés (+17,5 % sans perte ni marge), fortune de négoce des armateurs de +43 oboles par jour, besoins vitaux couverts à 98,3 % au moins (hippeis de Kallistè, au 10e jour), exposition du temple de 535 points de base.
   À douze cités, avec la marge, la graine joue deux pertes, de Myrrhinè vers Chalkeia au 14e jour et de Gamelia vers Emporion au 31e, et aucune cité ne passe sous 98,1 % de couverture : la marge les absorbe, et la grâce n'y sert pas.
   Plancher de la grâce : de 90 % à 95 % (`LOSS_GRACE_COVERAGE_BPS`).
-  Le pire creux mesuré, 95,5 % à Chalkeia, l'était à 0,2 % de risque par heure, vingt fois le risque retenu (0,03 %), et sans marge de stock ; les deux parties mesurées à douze cités avec la marge et le risque retenu restent au-dessus de 98 %.
+  Le pire creux mesuré, 95,5 % à Chalkeia, l'était à 0,2 % de risque par heure, vingt fois le risque retenu (0,03 %), et sans marge de stock ; la partie mesurée à douze cités avec la marge et le risque retenu reste au-dessus de 98 % (98,1 % au plus bas).
   Part des jours excusés : 10,0 % à quatre cités (une perte excuse Halos et Kallistè six jours chacun, sur 120 jours-cités) et 6,7 % à douze cités (deux pertes) ; une seconde perte à quatre cités dépasse la borne, et le banc échoue plutôt que de la laisser vider.
   Fortune de négoce des armateurs : la cargaison perdue dans les dix derniers jours est rendue à la variation de leur fortune (`lostCargoPerCarrier`).
   À douze cités, la perte de Gamelia vers Emporion (2 346 oboles au prix de référence, au 31e jour) coûte 8,1 oboles par jour en moyenne aux 29 armateurs : la variation est de −3,7 oboles par jour avec la perte et de +4,4 sans elle ; la borne de 0 la refuserait, pour un risque du métier que les routes chiffrent et que le prêt maritime reporte sur la banque.
   Coût du panier : à douze cités, le plancher de sa hausse passe de 0 à −5 points de base (`BASKET_DRIFT_MIN_BPS`), le plafond de 200 points ne bouge pas.
   À douze cités, avec la marge de stock, Elaia mesure −1 point de base (une baisse de 0,01 %, le rapport étant arrondi au point le plus proche) et les onze autres cités 0 ; sans la marge, aucune ne baissait.
   Le banc à quatre cités mesure 0 partout et garde le plancher de 0.
+  Mesure à douze cités (#1244), run local du 2 décembre 2026, 40 jours dont 30 mesurés, avec la marge de stock et la perte en mer jouée par la graine : masse du monde à +18,7 % (2 290 215 oboles au dernier jour), création nette de 33 899 oboles par jour les dix premiers jours mesurés et de 6 410 les dix derniers.
+  Besoins vitaux couverts à 98,1 % au moins (hippeis d'Agrotera, au 38e jour), coût du panier inchangé sauf Elaia (−1 point de base), aucun site ni navire arrêté, marges des ateliers de 437 à 1 218 oboles.
+  Temple : 87 prêts, 124 000 oboles de principal encore dû de plus qu'au début de la fenêtre ; deux banques, 500 prêts maritimes dont un éteint (239 oboles passés en pertes à la banque).
+  Dix-sept présages, seize évités, aucune sanction ; Jeux : 5 250 oboles.
+  Fortune de négoce des armateurs : −3,7 oboles par jour (+4,4 une fois rendue la cargaison perdue à Gamelia), contre +3 sans la marge ni la correction.
+  Défaut sans perte de Timè : le ticket partait d'un défaut qui ne coûtait rien en Timè ; #765 l'a porté à 300, autant qu'une dérobade, et la configuration initiale le fixe ainsi.
+  Une maison neuve emprunte au temple sans gage, 3 000 oboles au premier palier ; un défaut lui ôte 300 Timè, la fait tomber à −300, sous le premier palier, et le temple lui est fermé tant qu'elle n'a pas accompli trois liturgies de 100 Timè (`finance.test.ts`).
+  Ce que le temple ne récupère pas reste en circulation : la monnaie créée par `faucet_temple_loans` n'est détruite que par le remboursement, si bien que le principal encore dû est ce que des défauts simultanés laisseraient en circulation, au plus.
+  Le banc ne joue aucun défaut (hors périmètre), mais il mesure cette exposition, le principal du temple encore dû à la fin de la partie, et la borne à 10 % de la masse de fin de partie (`TEMPLE_EXPOSURE_MAX_BPS`).
+  Mesures : 535 points de base à quatre cités (39 000 oboles sur 729 116) et 738 à douze (169 000 sur 2 290 215).
+  Décision : le risque est mesuré et borné ici, et n'est renvoyé à aucun autre ticket.
+  Durée du banc à douze cités : la limite reste à 45 minutes et le délai du job à 60.
+  Le nightly de `main` a mis 19,5 minutes (b83b9cd), 21,3 minutes avec #765 (e4a4561) et 31,9 minutes au pire passage du 2 décembre (8fa3f17, sur un runner plus lent) : la limite garde 13 minutes de marge sur le pire.
+  Les 53,7 minutes de #764, les 42,1 et 45,9 minutes de #765 sont des runs locaux, sur une machine que d'autres bancs chargent ; ils ne mesurent pas le nightly.
+  Run local de #1244 : 44,9 minutes (37,8 minutes à un passage précédent), avec la marge de stock et deux pertes, sous la charge d'un banc à quatre cités et d'autres sessions ; il passe donc de justesse sous 45 minutes dans ces conditions, que le nightly n'a pas.
+  Règle : si deux passages de suite du nightly dépassent 40 minutes, la limite passe à 60 minutes et le délai du job à 75, avant que le banc ne devienne rouge sur `main`.
 - **Limites connues.**
   Le banc ne joue aucune demande de crédit : ses maisons empruntent quel que soit le taux, si bien qu'il mesure ce que le taux directeur coûte et détruit, et non ce qu'il retient d'emprunteurs (l'effet du taux sur l'inflation passe par cette demande, que seuls de vrais joueurs montrent).
   Aucune maison du banc ne se met en défaut : la saisie d'un gage, le défaut d'un prêt maritime et la ruée sur une banque restent couverts par les tests d'intégration, non par le banc.

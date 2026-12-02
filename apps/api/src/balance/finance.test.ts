@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { setOwedToLoans, type City } from './city';
+import { config, setOwedToLoans, type City } from './city';
 import { hasRole, pledgeOffer, templeAsk, TEMPLE_EVERY } from './finance';
 
 /*
@@ -26,6 +26,34 @@ describe('templeAsk', () => {
     expect(
       templeAsk({ ...RULES, principalCaps: [{ minHonor: 0, maxPrincipal: 0 }] }, 500),
     ).toBeNull();
+  });
+});
+
+describe('défaut d’un prêt du temple (#1244)', () => {
+  const rules = config.templeTreasury;
+
+  it('le temple prête sans gage à une maison sans Timè : au plus le premier palier, 3 000 oboles', () => {
+    expect(rules).toBeDefined();
+    if (!rules) return;
+    expect(templeAsk(rules, 0)?.principal).toBe(3_000);
+  });
+
+  it('un défaut, à la Timè de la configuration, ferme le temple à la maison qui n’avait aucune Timè', () => {
+    if (!rules) throw new Error('No temple treasury in the played configuration');
+    // La perte est celle de #765 (300), pas nulle : une perte nulle laisserait la maison rouvrir un prêt aussitôt.
+    expect(rules.defaultHonorLoss).toBeGreaterThan(0);
+    expect(templeAsk(rules, 0 - (rules.defaultHonorLoss ?? 0))).toBeNull();
+  });
+
+  it('la perte d’un défaut est celle d’une dérobade, et il faut accomplir des liturgies pour rouvrir le temple', () => {
+    if (!rules) throw new Error('No temple treasury in the played configuration');
+    const [liturgy, evasion] = [
+      config.liturgies?.honorGain ?? 0,
+      config.liturgies?.evasionHonorLoss ?? 0,
+    ];
+    expect(rules.defaultHonorLoss).toBe(evasion);
+    // Trois liturgies accomplies (100 Timè chacune) pour effacer les 300 Timè perdus : la maison n'emprunte pas de nouveau aussitôt.
+    expect(Math.ceil((rules.defaultHonorLoss ?? 0) / liturgy)).toBe(3);
   });
 });
 
