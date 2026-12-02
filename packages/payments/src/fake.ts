@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   paymentNoticeSchema,
   type NoticeVerification,
@@ -21,6 +21,14 @@ export interface FakeProviderSettings {
   secret: string;
   /** Adresse publique de l'API, qui sert la page de paiement locale. */
   publicUrl: string;
+  /**
+   * Remise d'un avis à la route d'avis de l'API, comme le ferait le fournisseur (`fetch` hors des tests). Sans elle, le
+   * factice n'envoie de lui-même aucun avis : un test remet ses avis à la main.
+   */
+  deliver?: (
+    url: string,
+    init: { method: 'POST'; headers: Record<string, string>; body: string },
+  ) => Promise<unknown>;
 }
 
 /** Fournisseur factice : sa page de paiement est servie par l'API elle-même, qui lui fait signer l'avis. */
@@ -45,12 +53,18 @@ const hmac = (secret: string, seconds: string, body: string) =>
 export function createFakeProvider({
   secret,
   publicUrl,
+  deliver,
 }: FakeProviderSettings): FakePaymentProvider {
   if (secret.length < FAKE_SECRET_MIN_LENGTH)
     throw new Error(
       `The fake payment secret must have at least ${FAKE_SECRET_MIN_LENGTH} characters`,
     );
   const base = new URL(publicUrl);
+  const signNotice = (notice: PaymentNotice, now: Date) => {
+    const body = JSON.stringify(notice);
+    const seconds = String(Math.floor(now.getTime() / 1000));
+    return { body, signature: `t=${seconds},v1=${hmac(secret, seconds, body).toString('hex')}` };
+  };
   return {
     name: 'fake',
     signatureHeader: FAKE_SIGNATURE_HEADER,
@@ -61,13 +75,26 @@ export function createFakeProvider({
     },
     // Le fournisseur factice n'envoie jamais de renouvellement de lui-même : rien à arrêter.
     async cancelSubscription() {},
-    // Le fournisseur factice accepte tout remboursement ; il n'en envoie pas encore l'avis de lui-même.
-    async refundOrder() {},
-    signNotice(notice, now) {
-      const body = JSON.stringify(notice);
-      const seconds = String(Math.floor(now.getTime() / 1000));
-      return { body, signature: `t=${seconds},v1=${hmac(secret, seconds, body).toString('hex')}` };
+    // Le remboursement est accepté aussitôt ; son avis part après coup, sans que la demande l'attende (#754).
+    async refundOrder({ orderId, amountCents }) {
+      if (!deliver) return;
+      const notice: PaymentNotice = {
+        id: `evt_${randomUUID()}`,
+        kind: 'payment.refunded',
+        orderId,
+        amountCents,
+        currency: 'EUR',
+      };
+      const { body, signature } = signNotice(notice, new Date());
+      const url = new URL('/api/payments/fake/notices', base).toString();
+      const headers = { 'content-type': 'application/json', [FAKE_SIGNATURE_HEADER]: signature };
+      setTimeout(() => {
+        deliver(url, { method: 'POST', headers, body }).catch((error: unknown) =>
+          console.error('Fake payment provider: refund notice not delivered', error),
+        );
+      }, 0);
     },
+    signNotice,
     verifyNotice(body, signature, now): NoticeVerification {
       const match = SIGNATURE.exec(signature ?? '');
       if (!match) return { ok: false, reason: 'bad_signature' };
@@ -109,5 +136,6 @@ export function paymentProviderFromEnv(
   return createFakeProvider({
     secret: env['PAYMENT_FAKE_SECRET'] ?? '',
     publicUrl: env['PAYMENT_PUBLIC_URL'] || 'http://127.0.0.1:8787',
+    deliver: (url, init) => fetch(url, init),
   });
 }
