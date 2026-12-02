@@ -33,3 +33,13 @@ export async function waitUntil(check: () => Promise<boolean>, ms = 5_000): Prom
   }
   return check();
 }
+
+/** Une promesse et son état, lu sans l'attendre : réglée ou non. */
+export function tracked<T>(promise: Promise<T>) {
+  const state = { settled: false, promise };
+  promise.then(
+    () => (state.settled = true),
+    () => (state.settled = true),
+  );
+  return state;
+}

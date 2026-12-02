@@ -4,8 +4,9 @@ import { buybackPreviewSchema, type BuybackTotals } from '@oikos/contracts';
 import { createDb, serviceRoleUrl } from '@oikos/db';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { cancelLockedOrders, type OpenOrder } from '@oikos/operations';
 import { createApp } from './app';
-import { blockedBy, heldOpen, waitUntil } from './locks.integration-fixtures';
+import { blockedBy, heldOpen, tracked, waitUntil } from './locks.integration-fixtures';
 import { unlimited } from './rate-limit';
 import type { ConfigSource } from './registry';
 import { createTelemetry } from './telemetry';
@@ -130,9 +131,10 @@ const house = async (units: number) => {
       insert into game.inventories (world_id, house_id, city_id, good_id)
       values (${world}, ${houseId}, ${city}, ${RELIC}) returning id`.execute(db)
   ).rows as [{ id: string }];
-  await sql`insert into game.stock_ledger (world_id, good_id, quantity, from_system, to_inventory_id, kind)
-    values (${world}, ${RELIC}, ${units}, 'production', ${id}, 'test.relic')`.execute(db);
-  return { user, houseId };
+  if (units > 0)
+    await sql`insert into game.stock_ledger (world_id, good_id, quantity, from_system, to_inventory_id, kind)
+      values (${world}, ${RELIC}, ${units}, 'production', ${id}, 'test.relic')`.execute(db);
+  return { user, houseId, inventoryId: id };
 };
 const treasury = async (houseId: string) =>
   Number(
@@ -247,6 +249,112 @@ describe('admin.buyBackGood : suites de la relecture (#1110)', () => {
       return statements;
     };
     expect(await count(4)).toBe(await count(1));
+  });
+
+  // Point 1 : chaque garde de concurrence a son test, qui échoue sans elle. Une transaction tenue par le test arrête
+  // l'une des deux commandes à un point connu, le temps que l'autre écrive.
+  it('verrou d’agora : un ordre placé pendant que le rachat attend le fait refuser ; sans lui, le rachat ignorerait l’ordre', async () => {
+    await house(3);
+    const shown = await preview();
+    if (!shown) throw new Error(`${RELIC} is not held`);
+    const buyer = await house(0);
+    // L'ordre prend le verrou d'agora, puis attend la trésorerie de sa maison, tenue par le test.
+    const holder = await heldOpen(owner);
+    await sql`select 1 from game.accounts where house_id = ${buyer.houseId} and kind = 'house' for update`.execute(
+      holder.trx,
+    );
+    const order = { cityId: city, goodId: RELIC, side: 'buy', price: 5, quantity: 2 };
+    const placing = send(buyer.user, 'market.placeOrder', order);
+    expect(await waitUntil(async () => (await blockedBy(owner, holder.pid)).length === 1)).toBe(
+      true,
+    );
+    const [placer = 0] = await blockedBy(owner, holder.pid);
+    const buying = tracked(buyBack(shown));
+    await waitUntil(async () => buying.settled || (await blockedBy(owner, placer)).length === 1);
+    await holder.release();
+    expect((await placing).status).toBe(200);
+    expect(await buying.promise).toMatchObject(refused('BUYBACK_CHANGED'));
+    const changed = { houses: shown.houses + 1, cancelledOrders: shown.cancelledOrders + 1 };
+    expect(await preview()).toEqual({ ...shown, ...changed });
+  });
+
+  it('stocks verrouillés : une consommation validée entre la lecture et l’écriture attend le rachat, puis échoue', async () => {
+    await clear();
+    const { houseId, inventoryId } = await house(4);
+    // Le rachat a lu et verrouillé les stocks ; il attend la trésorerie de la maison, tenue par le test.
+    const holder = await heldOpen(owner);
+    await sql`select 1 from game.accounts where house_id = ${houseId} and kind = 'house' for update`.execute(
+      holder.trx,
+    );
+    const buying = buyBack({ houses: 1, units: 4, cancelledOrders: 0, oboles: 4 * PRICE });
+    expect(await waitUntil(async () => (await blockedBy(owner, holder.pid)).length === 1)).toBe(
+      true,
+    );
+    const [buyer = 0] = await blockedBy(owner, holder.pid);
+    const consuming = tracked(
+      sql`insert into game.stock_ledger (world_id, good_id, quantity, from_inventory_id, to_system, kind)
+        values (${world}, ${RELIC}, 1, ${inventoryId}, 'consumption', 'test.consumption')`.execute(
+        db,
+      ),
+    );
+    await waitUntil(async () => consuming.settled || (await blockedBy(owner, buyer)).length === 1);
+    await holder.release();
+    expect(await buying).toMatchObject({ status: 200, body: { data: { totals: { units: 4 } } } });
+    await expect(consuming.promise).rejects.toThrow();
+    expect(await held()).toBe(0);
+  });
+
+  it('ordres verrouillés : une annulation validée entre la lecture et l’écriture attend le rachat, et ne trouve plus l’ordre', async () => {
+    const { user, houseId, inventoryId } = await house(2);
+    const order = { cityId: city, goodId: RELIC, side: 'buy', price: 3, quantity: 1 };
+    const placed = await send(user, 'market.placeOrder', order);
+    const orderId = String(placed.body.data?.['orderId']);
+    const before = await treasury(houseId);
+    // Le rachat a lu et verrouillé les ordres ; il attend les stocks, dont une ligne est tenue par le test.
+    const holder = await heldOpen(owner);
+    await sql`select 1 from game.inventories where id = ${inventoryId} for update`.execute(
+      holder.trx,
+    );
+    const buying = buyBack({ houses: 1, units: 2, cancelledOrders: 1, oboles: 2 * PRICE });
+    expect(await waitUntil(async () => (await blockedBy(owner, holder.pid)).length === 1)).toBe(
+      true,
+    );
+    const [buyer = 0] = await blockedBy(owner, holder.pid);
+    // Annulation comme `market.cancelOrder` (séquestre rendu), sans le verrou d'agora.
+    const cancelling = tracked(
+      db.transaction().execute(async (trx) => {
+        const rows = await trx
+          .selectFrom('game.orders')
+          .select([
+            'id',
+            'world_id',
+            'house_id',
+            'city_id',
+            'good_id',
+            'side',
+            'price',
+            'remaining',
+          ])
+          .where('id', '=', orderId)
+          .where('status', '=', 'open')
+          .forUpdate()
+          .execute();
+        await cancelLockedOrders(
+          trx,
+          rows as OpenOrder[],
+          () => undefined,
+          (id) => ({ houseId: id }),
+        );
+        return rows.length;
+      }),
+    );
+    await waitUntil(async () => cancelling.settled || (await blockedBy(owner, buyer)).length === 1);
+    await holder.release();
+    expect((await buying).status).toBe(200);
+    expect(await cancelling.promise).toBe(0);
+    // Séquestre rendu une seule fois, par le rachat ; stock racheté.
+    expect(await treasury(houseId)).toBe(before + 3 + 2 * PRICE);
+    expect(await held()).toBe(0);
   });
 
   it('une instruction bloquée est abandonnée au bout de dix secondes : rien n’est racheté, l’agora est rendue', async () => {
