@@ -2347,7 +2347,12 @@
       "counting": "Voting is closed: the count takes place at the next closing.",
       "voted": "Your city has voted.",
       "archonOnly": "Only the archon in office votes, on behalf of their city.",
-      "voteFor": "Vote for {{city}}"
+      "voteFor": "Vote for {{city}}",
+      "elected": "Hegemon elected: {{city}}",
+      "tie": "Tie: the outgoing hegemon is kept ({{city}}).",
+      "votes_one": "{{city}}: {{count}} vote",
+      "votes_other": "{{city}}: {{count}} votes",
+      "dissolved": "The league was dissolved before the count: nobody is elected."
     },
     "noneHint": "A league is founded, joined and left by decree of the assembly."
   }
