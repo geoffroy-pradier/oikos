@@ -6,17 +6,24 @@ import { sql } from 'kysely';
  * Monde d'essai du marché du travail (#258), posé par le propriétaire de la base, gardes levées le temps
  * d'antidater : des cités, des maisons dotées de leurs oboles, leurs sites créés il y a dix jours dans
  * l'ordre donné (toutes maisons confondues), leurs biens achetés il y a dix jours, les baux en cours et la
- * population des classes nommées. Les baux sont signés à l'instant de l'essai.
+ * population des classes nommées. Les baux sont signés la veille, par le chemin des commandes puis antidatés.
+ * `late` : un bien acquis, ou un bail signé, à l'instant de l'essai, après celui de la clôture du jour (#1097).
  */
 export interface LaborWorldSpec {
   cities?: string[];
   houses: {
     oboles: number;
     sites: { city: string; recipe: string }[];
-    properties?: { city: string; size: string; condition?: number; unpaid?: boolean }[];
+    properties?: {
+      city: string;
+      size: string;
+      condition?: number;
+      unpaid?: boolean;
+      late?: boolean;
+    }[];
   }[];
   /** Bien `property` de la maison `landlord`, loué à la maison `tenant` (indices). */
-  leases?: { landlord: number; property: number; tenant: number; rent?: number }[];
+  leases?: { landlord: number; property: number; tenant: number; rent?: number; late?: boolean }[];
   population?: Record<string, Record<string, number>>;
   /** Identifiants des maisons, dans l'ordre de `houses` (aléatoires par défaut) : l'ordre de la clôture. */
   houseIds?: string[];
@@ -55,7 +62,13 @@ export async function laborWorld(owner: Db, spec: LaborWorldSpec) {
   });
   // Les biens naissent à la cité, gardes en place ; une transaction à part les donne à leur maison, garde
   // levée : une table dont un contrôle différé attend la validation ne se modifie pas.
-  const owned: { houseId: string; id: string; condition: number; unpaid: boolean }[] = [];
+  const owned: {
+    houseId: string;
+    id: string;
+    condition: number;
+    unpaid: boolean;
+    late: boolean;
+  }[] = [];
   await owner.transaction().execute(async (trx) => {
     for (const [index, house] of spec.houses.entries())
       for (const property of house.properties ?? []) {
@@ -74,6 +87,7 @@ export async function laborWorld(owner: Db, spec: LaborWorldSpec) {
           id,
           condition: property.condition ?? 10_000,
           unpaid: property.unpaid ?? false,
+          late: property.late ?? false,
         });
       }
   });
@@ -92,13 +106,14 @@ export async function laborWorld(owner: Db, spec: LaborWorldSpec) {
       }
     for (const [rank, property] of owned.entries())
       await sql`update game.properties set owner_house_id = ${property.houseId},
-          acquired_at = now() - interval '10 days' + ${rank} * interval '1 minute', condition = ${property.condition},
+          acquired_at = case when ${property.late} then now()
+            else now() - interval '10 days' + ${rank} * interval '1 minute' end, condition = ${property.condition},
           upkeep_unpaid_since = case when ${property.unpaid} then now() - interval '1 day' end
         where id = ${property.id}`.execute(trx);
     await sql`alter table game.sites enable trigger sites_guard`.execute(trx);
     await sql`alter table game.properties enable trigger properties_guard`.execute(trx);
   });
-  // Les baux, signés maintenant par le chemin des commandes : une offre de location, le bail, l'offre close.
+  // Les baux, signés par le chemin des commandes : une offre de location, le bail, l'offre close.
   await owner.transaction().execute(async (trx) => {
     for (const lease of spec.leases ?? []) {
       const landlord = houses[lease.landlord]?.houseId;
@@ -120,6 +135,19 @@ export async function laborWorld(owner: Db, spec: LaborWorldSpec) {
       );
     }
   });
+  // Puis antidatés à la veille, sauf ceux signés après l'instant de la clôture (`late`), garde levée dans une
+  // transaction à part : celle des baux a des contrôles différés en attente, et la table ne s'y modifie pas.
+  const early = (spec.leases ?? []).filter((lease) => !lease.late);
+  if (early.length > 0)
+    await owner.transaction().execute(async (trx) => {
+      await sql`alter table game.leases disable trigger leases_guard`.execute(trx);
+      for (const lease of early)
+        await sql`update game.leases set started_at = now() - interval '1 day'
+          where property_id = ${houses[lease.landlord]?.propertyIds[lease.property]} and ended_at is null`.execute(
+          trx,
+        );
+      await sql`alter table game.leases enable trigger leases_guard`.execute(trx);
+    });
   for (const [index, house] of spec.houses.entries())
     if (house.oboles > 0)
       await sql`with entry as (insert into game.ledger_entries (world_id, kind) values (${worldId}, 'test.seed') returning id)

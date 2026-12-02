@@ -421,6 +421,7 @@ Phase 2, première version (#256) :
 - **Logements utiles** : un bien loge sa capacité si son état atteint le seuil de sa taille et que son entretien est payé, personne sinon (`usableHousingUnits`, `packages/sim`).
 - **Logement des travailleurs** (#258, 4.4) : les logements utiles des biens qu'une maison possède sans les avoir loués, et de ceux qu'elle loue par un bail en cours, logent les travailleurs de ses sites de la cité du bien, les plus anciens sites d'abord (`allocateWorkforce`) ; un bien loué loge son locataire, pas son propriétaire, et un bien de la cité ne loge personne.
   La clôture lit ces logements une fois, après la fin des baux impayés et la vétusté du jour, avant l'entretien : un bien que cette clôture trouve impayé loge encore ce jour-là, et plus à partir de la clôture suivante ; un impayé qu'elle règle ne loge qu'à partir de la suivante, quel que soit l'ordre dans lequel elle examine les maisons.
+  La clôture lit ce parc à son instant, même jouée en retard (#1097) : un bien acquis après lui ne loge personne, comme il ne doit pas l'entretien du jour, et un bail signé après lui ne loge pas son locataire, qui ne doit pas le loyer du jour, mais encore le propriétaire ; aucune nuit n'est logée gratuitement.
   La relance d'un site les lit à l'instant de la commande.
   Chaque travailleur sans logement coûte une nuit d'hébergement chez les PNJ (4.4).
 
@@ -440,6 +441,8 @@ Ces mouvements transfèrent de la monnaie d'une maison à une autre sans en cré
 - **Bail** (`property.lease`, bien et loyer vu) : une autre maison loue le bien au loyer de l'offre ; un autre loyer est refusé (`PRICE_CHANGED`), et une maison ne loue pas son propre bien (`OWN_PROPERTY`).
   Une offre d'avant le plafond en vigueur, ou d'avant sa baisse, qui le dépasse ne se loue plus (`RENT_TOO_HIGH`) ; un bail déjà signé garde son loyer.
   Rien n'est payé à la signature : le premier loyer est celui de la première clôture qui suit.
+  La trésorerie du locataire doit pourtant couvrir le loyer d'un jour de ce bail et de chacun de ses baux en cours dont la fin n'est pas demandée (`INSUFFICIENT_FUNDS`, #1097), sans qu'il soit prélevé ni réservé : une maison sans le sou ne ferme pas chaque jour les offres des autres sans rien risquer.
+  Ces baux ne changent que sous le verrou de l'agora, que la location tient ; la trésorerie, elle, peut baisser ensuite, et la clôture met alors fin aux baux qu'elle ne paie pas.
   Le bail n'a pas de durée : il court jusqu'à ce que l'une ou l'autre partie en demande la fin (`property.endLease`), une fois et sans retour, ou jusqu'à un loyer impayé.
   La fin demandée prend effet à la clôture suivante, qui ne demande alors plus de loyer.
   Une fin demandée entre l'instant de jeu d'une clôture et son passage réel, quand la clôture est jouée en retard, termine le bail à cette clôture, sans loyer du jour.

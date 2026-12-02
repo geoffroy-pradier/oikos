@@ -184,6 +184,29 @@ describe('hébergement des travailleurs sans logement (#258)', () => {
     ]);
   });
 
+  it('un bail signé après l’instant de la clôture (#1097) loge encore le bailleur ; le locataire paie son hébergement', async () => {
+    const world = await laborWorld(owner, {
+      houses: [
+        {
+          oboles: 500,
+          sites: [{ city: 'kalliste', recipe: 'grow_wheat' }],
+          properties: [{ city: 'kalliste', size: 'townhouse' }],
+        },
+        { oboles: 500, sites: [{ city: 'kalliste', recipe: 'grow_olives' }] },
+      ],
+      leases: [{ landlord: 0, property: 0, tenant: 1, late: true }],
+    });
+    const [alice, bob] = world.houses;
+    await close(world.worldId);
+    // Comme ci-dessus, les rôles échangés : Bob paie 40 de salaires et 40 d'hébergement, Alice ses salaires.
+    expect(await balances(world)).toEqual([460, 420, 80, 40]);
+    expect(await entriesOf(alice?.houseId ?? '')).toEqual([['upkeep.daily', [-40, 40]]]);
+    expect(await entriesOf(bob?.houseId ?? '')).toEqual([
+      ['lodging.daily', [-40, 40]],
+      ['upkeep.daily', [-40, 40]],
+    ]);
+  });
+
   it('configuration neutre : ni hébergement ni écriture à part, un événement comme avant', async () => {
     const world = await laborWorld(owner, {
       houses: [{ oboles: 500, sites: [{ city: 'kalliste', recipe: 'grow_wheat' }] }],

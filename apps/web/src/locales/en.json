@@ -131,7 +131,7 @@
     "haltedNow": "Halted while you were here, upkeep unpaid at the daily close: {{list}}.",
     "restart": "Restart ({{cost}})",
     "restartSite": "Restart: {{site}}, for {{cost}}",
-    "restarted": "Site restarted: {{site}}, for {{cost}} of upkeep and wages.",
+    "restarted": "Site restarted: {{site}}, for {{cost}} of upkeep, wages and lodging.",
     "alreadyRestarted": "This site was already restarted: {{site}}, for {{cost}}. Nothing more was paid.",
     "held": "plus {{amount}} held for your resting buy orders at the agora",
     "watch": "Needs attention",
@@ -1157,6 +1157,11 @@
       "unpaid": "Lease terminated: rent unpaid."
     },
     "endLease": "End the lease",
+    "refused": {
+      "lease": {
+        "INSUFFICIENT_FUNDS": "Your treasury does not cover a day of this rent and of your current leases: no lease was signed, nothing was taken."
+      }
+    },
     "done": {
       "buy": "Property bought.",
       "buyListed": "Property bought.",

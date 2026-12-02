@@ -14,16 +14,17 @@ import { notDeserted } from './nemesis-sanctions';
  * Logement des travailleurs des sites d'un monde, ou d'une maison (4.4, 4.5 ; #258) : chaque site emploie
  * les travailleurs de sa recette (aucun si elle a quitté la configuration), et les biens de sa maison dans
  * sa cité les logent, les plus anciens sites d'abord. `sites` : dans l'ordre de leur création, puis de
- * leur identifiant.
+ * leur identifiant. `asOf` : l'instant de la clôture, dont le parc fait foi (`readHousing`, #1097).
  */
 export async function housedWorkforce(
   trx: Db,
   config: Pick<GameConfig, 'recipes' | 'properties'>,
   scope: { worldId: string } | { houseId: string },
   sites: readonly { id: string; house_id: string; city_id: string; recipe_id: string }[],
+  asOf?: Date,
 ) {
   const workersOf = new Map(config.recipes.map((recipe) => [recipe.id, recipe.workers]));
-  const holdings = (await readHousing(trx, scope)).map((row) => ({
+  const holdings = (await readHousing(trx, scope, asOf)).map((row) => ({
     houseId: row.houseId,
     cityId: row.cityId,
     units: holdingUnits(row, config.properties.sizes),
@@ -74,7 +75,7 @@ export const laborMarket: CloseStep = {
       .orderBy('created_at')
       .orderBy('id')
       .execute();
-    const housed = await housedWorkforce(trx, config, { worldId }, sites);
+    const housed = await housedWorkforce(trx, config, { worldId }, sites, closeAt);
     const summary = { cities: 0, employed: 0, unhoused: 0, saturated: 0 };
     const rows = cities.map((city) => {
       const employed = sites.filter((site) => site.city_id === city.id);

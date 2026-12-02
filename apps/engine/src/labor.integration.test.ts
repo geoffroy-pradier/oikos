@@ -168,10 +168,11 @@ describe('marché du travail et logement à la clôture (#258)', () => {
     expect(await laborMarketOf(db, world.cityIds['kalliste'] ?? '')).toEqual([
       { gameDay: TODAY, supply: 12, employed: 16, unhoused: 8, wage: 15, lodging: 10 },
     ]);
-    // Alice : 8 × 15 de salaires, 4 × 10 d'hébergement. Bob : 4 × 15 ; son bail, signé après l'instant de
-    // la clôture, ne doit pas encore de loyer, mais le loge déjà. Chloé : 4 × 15 et 4 × 10.
+    // Alice : 8 × 15 de salaires, 4 × 10 d'hébergement, et le loyer d'un jour (1 obole) de Bob, dont le bail,
+    // signé la veille, le loge. Bob : 4 × 15 et ce loyer. Chloé : 4 × 15 et 4 × 10. Un bail signé après
+    // l'instant de la clôture ne logerait pas encore (#1097, `labor-market.integration.test.ts`).
     expect(await outcome(world)).toEqual({
-      treasuries: [1_000 - 120 - 40, 1_000 - 60, 1_000 - 60 - 40],
+      treasuries: [1_000 - 120 - 40 + 1, 1_000 - 60 - 1, 1_000 - 60 - 40],
       wages: 240,
       lodging: 80,
       halted: 0,

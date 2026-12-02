@@ -152,7 +152,13 @@ describe('prix envoyés par la carte des sites', () => {
     state.workforce = [{ site_id: 's1', unhoused: 2 }];
     api.restartSite.mockResolvedValue({
       ok: true,
-      data: { siteId: 's1', upkeepOboles: 30, wagesOboles: 28, cycleStartedAt: halted.halted_at },
+      data: {
+        siteId: 's1',
+        upkeepOboles: 30,
+        wagesOboles: 28,
+        lodgingOboles: 6,
+        cycleStartedAt: halted.halted_at,
+      },
     });
     await show();
     restartThrough(
@@ -160,6 +166,12 @@ describe('prix envoyés par la carte des sites', () => {
     );
     await waitFor(() => expect(api.restartSite).toHaveBeenCalledTimes(1));
     expect(sends(api.restartSite).map((sent) => sent.price)).toEqual([64]);
+    // Le message compte l'hébergement payé (#1097) : 30 + 28 + 6.
+    expect(
+      await screen.findByText(
+        /Site relancé.*10 drachmes 4 oboles d'entretien, de salaires et d'hébergement/,
+      ),
+    ).toBeTruthy();
   });
 
   it('fiche du site (#259) : personnel logé ou non, salaire du jour et coût d’un jour', async () => {

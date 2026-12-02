@@ -350,7 +350,7 @@ test('parcours de l’alpha : deux joueurs, deux cités, IA coupée', async ({
       .click();
     await page.getByRole('button', { name: `Relancer pour ${money(upkeep + wages)}` }).click();
     await expect(said(page, 'status', 'Site relancé')).toContainText(
-      `Site relancé : Champ de blé, pour ${money(upkeep + wages)} d'entretien et de salaires.`,
+      `Site relancé : Champ de blé, pour ${money(upkeep + wages)} d'entretien, de salaires et d'hébergement.`,
     );
     // Les comptes portent les salaires payés, sous leur nature.
     await page.getByRole('link', { name: 'Comptes', exact: true }).click();

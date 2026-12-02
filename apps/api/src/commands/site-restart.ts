@@ -126,9 +126,10 @@ export const siteRestart = defineCommand({
           lodgingPriceOboles,
         })
       : { upkeepOboles: 0, wagesOboles: 0, lodgingOboles: 0, oboles: 0 };
-    // Le prix affiché fait foi : un autre tarif (configuration activée entre-temps) n'est pas prélevé. Un
-    // client qui n'annonçait que l'entretien voit son prix refusé dès qu'il y a des salaires.
-    if (input.expectedUpkeepOboles !== undefined && input.expectedUpkeepOboles !== oboles)
+    // Le prix affiché fait foi : un autre tarif (configuration activée entre-temps, salaire ou hébergement d'un
+    // autre jour) n'est pas prélevé. Un client qui n'annonçait que l'entretien voit son prix refusé dès qu'il y a
+    // des salaires.
+    if (input.expectedUpkeepOboles !== oboles)
       return refuse('PRICE_CHANGED', `Restarting now costs ${oboles} oboles.`);
     if (Number(account.balance) < oboles) return refuse('INSUFFICIENT_FUNDS', 'Not enough money.');
     if (upkeepOboles + wagesOboles > 0) {

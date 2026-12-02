@@ -144,7 +144,7 @@ export const siteUpkeep: CloseStep = {
     // : un bien trouvé impayé par cette clôture loge encore ce jour-là, quel que soit l'ordre des maisons,
     // comme l'a compté le marché du travail (4.5). Inutile si nulle part l'hébergement ne coûte rien.
     const holdings = lodgingDue
-      ? (await readHousing(trx, { worldId })).map((row) => ({
+      ? (await readHousing(trx, { worldId }, closeAt)).map((row) => ({
           houseId: row.houseId,
           cityId: row.cityId,
           units: holdingUnits(row, config.properties.sizes),

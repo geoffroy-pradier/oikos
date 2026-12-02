@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { cityDailyWageOboles } from '@oikos/config';
+import { siteDailyDue } from '@oikos/sim';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
 import { TEST_CONFIG } from './test-config';
@@ -74,9 +76,22 @@ const halt = (siteIds: string[], at: Date) =>
     await trx.updateTable('game.sites').set({ halted_at: at }).where('id', 'in', siteIds).execute();
     await sql`alter table game.sites enable trigger sites_guard`.execute(trx);
   });
-/** Relance d'un site par la commande, entretien d'un jour payé. */
+/**
+ * Relance d'un champ par la commande, au dû d'un jour : son entretien et les salaires de ses travailleurs au salaire de
+ * base de Kallistè (aucun marché du travail dans ce monde neuf, donc aucun hébergement).
+ */
 const restart = (player: { user: string }, siteId: string) =>
-  send(player.user, 'site.restart', { siteId });
+  send(player.user, 'site.restart', {
+    siteId,
+    expectedUpkeepOboles: siteDailyDue({
+      upkeepBaseOboles: TEST_CONFIG.config.sites.upkeep.dailyOboles.field,
+      coefficientBps: TEST_CONFIG.config.sites.upkeep.coefficientBps,
+      workers: recipe.workers,
+      wageOboles: cityDailyWageOboles(TEST_CONFIG.config, 'kalliste'),
+      unhoused: 0,
+      lodgingPriceOboles: 0,
+    }).oboles,
+  });
 
 describe('sécheresse et récolte (#267)', () => {
   it('à cheval sur son début : seuls les cycles terminés pendant la sécheresse sont réduits', async () => {

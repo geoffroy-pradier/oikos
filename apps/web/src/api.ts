@@ -190,7 +190,7 @@ export const setSiteRecipe = (siteId: string, recipeId: string, accessToken: str
  */
 export const restartSite = (
   siteId: string,
-  expectedUpkeepOboles: number | undefined,
+  expectedUpkeepOboles: number,
   accessToken: string,
   idempotencyKey: string,
 ) =>

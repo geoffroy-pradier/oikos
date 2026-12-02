@@ -169,7 +169,8 @@ describe('prix attendu des commandes de site', () => {
       expect(siteAcquireInputSchema.safeParse({ recipeId, expectedCostOboles }).success).toBe(
         false,
       );
-    expect(siteRestartInputSchema.parse({ siteId: FIELD })).toEqual({ siteId: FIELD });
+    // Le prix vu est obligatoire (#1097) : il change chaque jour.
+    expect(siteRestartInputSchema.safeParse({ siteId: FIELD }).success).toBe(false);
     expect(
       siteRestartInputSchema.safeParse({ siteId: FIELD, expectedUpkeepOboles: 0 }).success,
     ).toBe(true);

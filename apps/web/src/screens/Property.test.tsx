@@ -165,6 +165,22 @@ describe('écran Immobilier (#259)', () => {
     expect(screen.getByRole('dialog', { name: /^Acheter à la cité/ })).toBeTruthy();
   });
 
+  it('bail refusé faute de trésorerie : le refus propre au bail, pas le texte commun (#1097)', async () => {
+    api.propertyCommand.mockResolvedValueOnce({
+      ok: false,
+      error: { code: 'INSUFFICIENT_FUNDS', message: 'x' },
+    });
+    await showProperty();
+    open(/^Louer \(5 drachmes par jour\)/);
+    confirm();
+    const sheet = within(screen.getByRole('dialog'));
+    await waitFor(() =>
+      expect(sheet.getByRole('alert').textContent).toBe(
+        fr.property.refused.lease.INSUFFICIENT_FUNDS,
+      ),
+    );
+  });
+
   it('sans réponse : le nouvel essai rejoue la même clé ; un refus est dit, la clé suivante est neuve', async () => {
     api.propertyCommand
       .mockResolvedValueOnce({ ok: false, error: { code: 'INTERNAL', message: 'lost' } })

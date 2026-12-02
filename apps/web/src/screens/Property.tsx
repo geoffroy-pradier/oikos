@@ -125,7 +125,12 @@ export function PropertyScreen() {
       );
       const text = result.ok
         ? t(`property.done.${name.slice('property.'.length)}`)
-        : t([`errors.${result.error.code}`, 'errors.INTERNAL']);
+        : // Un refus propre à la commande d'abord (bail faute de trésorerie, #1097), puis le texte commun.
+          t([
+            `property.refused.${name.slice('property.'.length)}.${result.error.code}`,
+            `errors.${result.error.code}`,
+            'errors.INTERNAL',
+          ]);
       // Refus ou réponse perdue : la feuille reste ouverte, saisie gardée, et le dit près du bouton.
       if (sheet && !result.ok) sheet.refuse(text);
       else {
