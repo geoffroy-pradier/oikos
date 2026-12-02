@@ -1,5 +1,5 @@
 begin;
-select plan(63);
+select plan(66);
 
 -- Jeu d'essai : un monde à lui, deux cités, Pella et Dion. Alice (a) tient la banque, 20 000 oboles au coffre et 100 en
 -- trésorerie ; Bob (b), 100 olives à Pella dont 10 offertes à la vente, et Chloé (c), 20 olives à Pella, empruntent sur
@@ -276,6 +276,11 @@ select throws_ok($$update game.properties set owner_house_id = pg_temp.house('c'
   'a leased property does not change hands', 'la saisie ne remet le logement qu''à la maison de la banque');
 select throws_ok($$update game.leases set landlord_house_id = pg_temp.house('c') where property_id = pg_temp.property(1)$$,
   '23001', 'a lease changes landlord only with the seizure of its property', 'ni son bail');
+-- Le second logement de Démétrios, loué à Alice, n'est pas gagé : la saisie du premier ne le remet pas (#1100).
+select throws_ok($$update game.properties set owner_house_id = pg_temp.house('a') where id = pg_temp.property(2)$$, '23001',
+  'a leased property does not change hands', 'la saisie d''un logement ne remet pas un autre logement de l''emprunteur');
+select throws_ok($$update game.leases set landlord_house_id = pg_temp.house('a') where property_id = pg_temp.property(2)$$,
+  '23001', 'a lease changes landlord only with the seizure of its property', 'ni le bail de cet autre logement');
 
 -- 4. Timè perdue et marque de déshonneur : un prêt saisi est en défaut et soldé le jour de sa saisie.
 create function pg_temp.honor(n text, p_day int = null) returns void language sql as $$
@@ -411,6 +416,15 @@ select throws_ok($$select pg_temp.as_service(format('update game.properties set 
   pg_temp.house('a'), pg_temp.property(1)))$$, '23001', 'a leased property does not change hands', 'ni le logement');
 select throws_ok($$update game.leases set landlord_house_id = pg_temp.house('d') where property_id = pg_temp.property(1)$$,
   '23001', 'a lease changes landlord only with the seizure of its property', 'ni son bail');
+
+-- Le prêt de Chloé, gagé sur ce logement loué à Alice, soldé (gardes levées) : il ne sera jamais saisi, et laisse passer
+-- 0602 (#1100).
+set local session_replication_role = replica;
+update game.loans set status = 'repaid', principal_repaid = principal, interest_repaid = interest, outstanding = 0
+where id = (pg_temp.loan('c')).id;
+set local session_replication_role = origin;
+select lives_ok('select game.check_no_pledge_leased_to_lender()',
+  'un gage loué à la maison de la banque, d''un prêt soldé, laisse passer 0602');
 
 select * from finish();
 rollback;
