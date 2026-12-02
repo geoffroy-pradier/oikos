@@ -947,7 +947,9 @@
       "minor": "Vous voyez les offres, mais l'achat est réservé aux comptes de 18 ans révolus d'après la naissance déclarée. Rien n'est perdu pour jouer : aucune offre ne change le jeu.",
       "undeclared": "Aucune naissance n'est déclarée pour ce compte, qui date d'avant cette déclaration : il n'est pas majeur tant qu'elle manque, et les achats restent fermés. Les Réglages ne peuvent pas encore l'ajouter ; pour en faire enregistrer une, écrivez au support."
     },
-    "owned": "Déjà possédé"
+    "owned": "Déjà possédé",
+    "terms": "Conditions de vente : prix en euros toutes taxes comprises ; un abonnement se renouvelle à la fin de chaque période payée, au même prix, jusqu’à sa résiliation, effective à la fin de la période payée. Aucun achat ne donne d’avantage de jeu.",
+    "withdrawal": "Droit de rétractation : en payant, vous demandez que le contenu numérique soit fourni aussitôt et reconnaissez perdre votre droit de rétractation de 14 jours dès cette fourniture. En cas d’erreur, écrivez au support : une commande remboursée perd les droits qu’elle accordait, et l’ornement d’un don est retiré."
   },
   "gods": {
     "demeter": "Déméter",
