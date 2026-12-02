@@ -123,3 +123,18 @@ export function conflictTribute(input: {
     totalOboles: Number(total),
   };
 }
+
+/**
+ * Coefficient du droit de port d'un port qui a déclaré un embargo en cours à la cité de la maison (6.5, 5.6 ; #741,
+ * #742) : majoré de `embargoBps`, arrondi au point supérieur, comme `game.city_rates` le calcule pour l'API ; la feuille
+ * de départ l'annonce ainsi. Sans embargo, inchangé.
+ */
+export function embargoedPortDuesCoefficientBps(
+  coefficientBps: number,
+  embargoBps: number,
+): number {
+  safe(coefficientBps, 'coefficientBps');
+  if (!Number.isInteger(embargoBps) || embargoBps < 0 || embargoBps > 10_000)
+    throw new RangeError('embargoBps must be an integer between 0 and 10 000');
+  return Math.ceil((coefficientBps * (10_000 + embargoBps)) / 10_000);
+}

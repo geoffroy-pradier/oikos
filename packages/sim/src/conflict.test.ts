@@ -1,6 +1,12 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { conflictScores, conflictTribute, conflictWinner, contributionValue } from './conflict';
+import {
+  conflictScores,
+  conflictTribute,
+  conflictWinner,
+  contributionValue,
+  embargoedPortDuesCoefficientBps,
+} from './conflict';
 
 // Petits trésors fréquents : une part d'une obole exactement est souvent tirée.
 const balance = fc.oneof(fc.bigInt({ min: 0n, max: 20n }), fc.bigInt({ min: 0n, max: 10n ** 12n }));
@@ -193,5 +199,16 @@ describe('tribut (6.5, 5.5 ; #742)', () => {
         expect(sorted(shuffled.received)).toEqual(sorted(tribute.received));
       }),
     );
+  });
+});
+
+describe('droit de port sous embargo (6.5, 5.6 ; #742)', () => {
+  it('majoré, arrondi au point supérieur, comme la base', () => {
+    expect(embargoedPortDuesCoefficientBps(10_000, 5000)).toBe(15_000);
+    expect(embargoedPortDuesCoefficientBps(1, 5000)).toBe(2);
+    expect(embargoedPortDuesCoefficientBps(0, 5000)).toBe(0);
+    expect(embargoedPortDuesCoefficientBps(12_345, 0)).toBe(12_345);
+    expect(embargoedPortDuesCoefficientBps(100_000, 10_000)).toBe(200_000);
+    expect(() => embargoedPortDuesCoefficientBps(10_000, 10_001)).toThrow(RangeError);
   });
 });

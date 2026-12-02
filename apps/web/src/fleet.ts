@@ -69,13 +69,14 @@ export function useFleet() {
   }, [reloadShips, reloadVoyages]);
   // Cités du monde de la maison, lues avec elle (`App.tsx`) : la table les rend toutes, au-delà d'une page.
   const slugs = useMemo(() => new Map(Object.entries(house.citySlugs ?? {})), [house.citySlugs]);
-  // Droit de port en vigueur de chaque cité (décrets, 5.6) et sa remise entre membres d'une ligue (6.5) : seul le
+  // Droit de port en vigueur de chaque cité (décrets, 5.6), sa remise entre membres d'une ligue (6.5) et la majoration
+  // d'un embargo contre la cité de la maison (#742) : seul le
   // départ en a besoin, et il attend de l'avoir lu plutôt que d'annoncer le coefficient de la configuration. Les
   // seules cités du monde de la maison : la vue les rend toutes, au-delà d'une page.
   const cityIds = useMemo(() => [...slugs.keys()].sort(), [slugs]);
   const cityRates = useRows<unknown>(
     'city_rates',
-    'city_id, port_dues_coefficient_bps, league_id, port_dues_discount_bps',
+    'city_id, port_dues_coefficient_bps, league_id, port_dues_discount_bps, port_dues_embargo_bps',
     'city_id',
     {
       city_id: cityIds,

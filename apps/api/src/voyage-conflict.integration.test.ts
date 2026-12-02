@@ -1,15 +1,24 @@
 import { randomUUID } from 'node:crypto';
-import { shipRoute } from '@oikos/config';
+import { ensureInitialConfig, INITIAL_CONFIG, shipRoute } from '@oikos/config';
 import { voyageArrivals } from '@oikos/engine';
-import { convoyDurationSeconds, createRng, tickIndexAt, tickStart } from '@oikos/sim';
+import {
+  convoyDurationSeconds,
+  createRng,
+  departureCost,
+  embargoedPortDuesCoefficientBps,
+  tickIndexAt,
+  tickStart,
+} from '@oikos/sim';
 import { sql } from 'kysely';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newWorld } from './city-decree.integration-fixtures';
 import { TEST_CONFIG } from './test-config';
 import { appWithConfig, db, give, owner, pricedConfig, send } from './voyage.integration-fixtures';
 
 // Effets des conflits au départ d'un navire (4.6, 5.6, 6.5, #741), contre Supabase local. Chaque test a son monde,
 // Kallistè et Elaia ; Elaia déclare un conflit à Kallistè, posé garde levée, fini de même.
+// La feuille de départ lit les taux par la configuration en vigueur en base (#742).
+beforeAll(() => ensureInitialConfig(db, INITIAL_CONFIG));
 afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
 
 /** 30 de provisions ; droit de port de 41 à ×1,25 à Elaia, moitié détruite. */
@@ -211,6 +220,45 @@ describe('voyage.depart : effets d’un conflit en cours entre les deux cités',
       portDuesOboles: 58,
       costOboles: 88,
     });
+  });
+
+  it('la feuille de départ lit la majoration de l’embargo : le coût annoncé est celui prélevé (#742)', async () => {
+    // Le coefficient d'Elaia de la configuration en vigueur en base, que lit la vue, et celui de l'API : ×1.
+    const plain = appWithConfig(pricedConfig(30, 41));
+    const world = await newWorld();
+    const embargo = await conflict(world, 'embargo', 5_000);
+    const player = await shipowner(world);
+    /** Ce que la feuille lit du port d'Elaia (`city_rates`, au nom du joueur) et le coût qu'elle en annonce. */
+    const sheet = () =>
+      owner.transaction().execute(async (trx) => {
+        await sql`set local role authenticated`.execute(trx);
+        const claims = JSON.stringify({ sub: player.user, role: 'authenticated' });
+        await sql`select set_config('request.jwt.claims', ${claims}, true)`.execute(trx);
+        const { rows } = await sql<{ coefficient: number; embargo: number }>`
+          select port_dues_coefficient_bps as coefficient, port_dues_embargo_bps as embargo
+          from public.city_rates where city_id = ${world.elaia}`.execute(trx);
+        const [row] = rows;
+        const cityCoefficientBps = embargoedPortDuesCoefficientBps(
+          row?.coefficient ?? -1,
+          row?.embargo ?? 0,
+        );
+        const cost = departureCost({
+          provisionsOboles: 30,
+          portDuesBaseOboles: 41,
+          cityCoefficientBps,
+          burnShareBps: 5_000,
+        });
+        return { embargo: row?.embargo, cost: cost.totalOboles };
+      });
+    // ⌈41 × 1,5⌉ = 62 de droit, plus 30 de provisions : 92, et non le droit ordinaire (« le prix a changé »).
+    expect(await sheet()).toEqual({ embargo: 5_000, cost: 92 });
+    expect((await player.depart(71, plain)).body.error?.code).toBe('PRICE_CHANGED');
+    expect((await player.depart(92, plain)).body.data).toMatchObject({
+      portDuesOboles: 62,
+      costOboles: 92,
+    });
+    await embargo.end();
+    expect(await sheet()).toEqual({ embargo: 0, cost: 71 });
   });
 
   it('blocus : le départ entre les deux camps est refusé, sans rien payer ni charger ; fini, le navire part', async () => {

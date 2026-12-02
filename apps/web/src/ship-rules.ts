@@ -9,7 +9,7 @@ import {
   shipRoute,
   upkeepDailyObolesSchema,
 } from '@oikos/config/schema';
-import { departureCost, voyageDurationSeconds } from '@oikos/sim';
+import { departureCost, embargoedPortDuesCoefficientBps, voyageDurationSeconds } from '@oikos/sim';
 import { z } from 'zod';
 
 const name = z.string().min(1);
@@ -81,6 +81,8 @@ const coefficientRowsSchema = z.array(
     // Ligue de la cité et remise de son port entre membres (#738) ; absentes, aucune remise.
     league_id: name.nullable().optional(),
     port_dues_discount_bps: z.number().int().min(0).max(10_000).optional(),
+    // Majoration de l'embargo de ce port contre la cité de la maison (#742) ; absente ou nulle, aucune.
+    port_dues_embargo_bps: z.number().int().min(0).max(10_000).nullable().optional(),
   }),
 );
 /**
@@ -88,7 +90,9 @@ const coefficientRowsSchema = z.array(
  * `public.city_rates` : dernier décret appliqué, sinon la configuration, 5.6). `slugs` donne l'identifiant de
  * configuration de chaque cité du monde ; les lignes des autres mondes sont ignorées, une cité sans ligne
  * garde le coefficient de la configuration. Les ports des autres cités de la ligue de `homeCityId`, la cité de la
- * maison, ont la remise entre membres (6.5, #738), comme l'API la calcule. `null` si une ligne est illisible.
+ * maison, ont la remise entre membres (6.5, #738), comme l'API la calcule ; le port d'une cité qui a déclaré un embargo
+ * en cours à la cité de la maison, le coefficient majoré de l'embargo (#742), comme l'API. `null` si une ligne est
+ * illisible.
  */
 export function withCityCoefficients(
   rules: ShipRules,
@@ -104,7 +108,10 @@ export function withCityCoefficients(
   for (const row of parsed.data) {
     const slug = slugs.get(row.city_id);
     if (slug === undefined) continue;
-    inForce[slug] = row.port_dues_coefficient_bps;
+    inForce[slug] = embargoedPortDuesCoefficientBps(
+      row.port_dues_coefficient_bps,
+      row.port_dues_embargo_bps ?? 0,
+    );
     // Entre cités membres différentes seulement : pas de remise dans le port de la cité de la maison.
     if (
       home !== null &&

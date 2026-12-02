@@ -206,4 +206,33 @@ describe('règles du transport lues par le client', () => {
       ),
     ).toBeNull();
   });
+
+  it('un embargo du port d’arrivée contre la cité de la maison majore son droit de port, comme l’API (#742)', () => {
+    const priced = {
+      ...initial(),
+      portDues: { byClassOboles: { coaster: 41 }, burnShareBps: 5000, cityCoefficientBps: {} },
+    };
+    const slugs = new Map([
+      ['e1', 'elaia'],
+      ['k1', 'kalliste'],
+    ]);
+    const rows = [
+      { city_id: 'k1', port_dues_coefficient_bps: 10_000, port_dues_embargo_bps: 0 },
+      { city_id: 'e1', port_dues_coefficient_bps: 12_500, port_dues_embargo_bps: 5_000 },
+    ];
+    // ⌈41 × ⌈1,25 × 1,5⌉⌉ = ⌈41 × 1,875⌉ = 77 à Elaia ; une vue d'avant la colonne, ou nulle : 52.
+    const quote = (read: unknown[]) =>
+      quoteDeparture(
+        withCityCoefficients(priced, read, slugs, 'k1') ?? priced,
+        'coaster',
+        'kalliste',
+        'elaia',
+      )?.portDuesOboles;
+    expect(quote(rows)).toBe(77);
+    expect(quote(rows.map(({ port_dues_embargo_bps: _, ...row }) => row))).toBe(52);
+    expect(quote(rows.map((row) => ({ ...row, port_dues_embargo_bps: null })))).toBe(52);
+    expect(
+      withCityCoefficients(priced, [{ ...rows[1], port_dues_embargo_bps: 10_001 }], slugs, 'k1'),
+    ).toBeNull();
+  });
 });
