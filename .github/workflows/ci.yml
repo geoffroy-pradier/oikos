@@ -30,16 +30,20 @@ jobs:
           fetch-depth: 0
 
       # Une migration publiée est immuable : `infra/deploy.sh` ne rejoue jamais une migration enregistrée, une
-      # modification sur place ne serait donc jamais déployée. On corrige par une migration nouvelle.
-      # Base de comparaison : la branche de base d'une demande de fusion, ou l'état de `main` avant l'envoi.
-      - name: Published migrations are immutable
+      # modification sur place ne serait donc jamais déployée. On corrige par une migration nouvelle, rangée après
+      # toutes celles de la base de comparaison : une base déployée suit l'ordre des fusions, une base neuve celui
+      # des noms (`infra/check-migrations.sh`, testé par `infra/test-migration-checks.sh`).
+      # Base de comparaison : pour une demande de fusion, le premier parent du commit de fusion testé (l'état de la
+      # branche de base qu'il fusionne, plus récent que `base.sha` si elle a avancé depuis) ; pour un envoi sur
+      # `main`, l'état d'avant l'envoi.
+      - name: Published migrations are immutable and added ones come last
         id: diff
         env:
           BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
           PR_BASE: ${{ github.event.pull_request.base.sha || '' }}
         run: |
           if [ -n "$PR_BASE" ]; then
-            base="$PR_BASE"
+            if git rev-parse -q --verify 'HEAD^2' > /dev/null; then base="$(git rev-parse 'HEAD^1')"; else base="$PR_BASE"; fi
           elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
             base="$BEFORE"
           else
@@ -47,11 +51,7 @@ jobs:
             echo "server=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          changed="$(git diff --diff-filter=MDR --name-only "$base" HEAD -- packages/db/supabase/migrations)"
-          if [ -n "$changed" ]; then
-            echo "::error::Migrations publiées modifiées, supprimées ou renommées : $changed"
-            exit 1
-          fi
+          bash infra/check-migrations.sh "$base" HEAD
           # Documents seuls (docs/, fichiers Markdown, réglages des agents) : ni base, ni intégration, ni
           # bout en bout. Tout autre fichier déclenche toute la suite. Sans détection des renommages, un
           # fichier de code renommé en document compte par son ancien chemin. La liste est lue avant le
@@ -98,6 +98,9 @@ jobs:
         run: pnpm typecheck
       - name: Test
         run: pnpm test
+      # Contrôle des migrations et liste d'adoption du déploiement, sur des dépôts git jetables.
+      - name: Test migration checks
+        run: bash infra/test-migration-checks.sh
 
   # pgTAP sur Supabase local : migrations rejouées depuis zéro, tests de schéma et de règles par ligne, rejeu
   # de la suite (règle 9) et application des migrations comme au déploiement.
@@ -176,11 +179,13 @@ jobs:
           FILTER: ${{ matrix.filter }}
           ARGS: ${{ matrix.args }}
         run: pnpm exec turbo run test:integration --concurrency=1 "--filter=$FILTER" ${ARGS:+-- "$ARGS"}
-      # Un déploiement arrête l'API et le moteur avant de migrer. De même, aucune connexion laissée par les
-      # tests (une requête encore en cours quand vitest s'arrête) ne doit croiser le rejeu : elle peut tenir
-      # un verrou que le rejeu attend, et attendre une ligne que le rejeu tient (interblocage vu sur #308,
-      # cause non établie). Toutes les connexions de la base sont listées dans le journal du job ; seules
-      # celles des tests (rôle postgres) sont fermées.
+      # Un déploiement migre avant le basculement, l'API et le moteur de la version précédente en marche : chaque
+      # migration y attend un verrou au plus `OIKOS_MIGRATION_LOCK_TIMEOUT_MS`, puis est retentée
+      # (`infra/apply-migrations.sh`). Le rejeu n'est pas ce déploiement : aucune connexion laissée par les tests
+      # (une requête encore en cours quand vitest s'arrête) ne doit le croiser, car elle peut tenir un verrou que le
+      # rejeu attend, et attendre une ligne que le rejeu tient (interblocage vu sur #308,
+      # cause non établie). Toutes les connexions de la base sont listées dans le journal du job ; seules celles des
+      # tests (rôle postgres) sont fermées.
       - name: Close test connections
         run: |
           psql postgresql://postgres:postgres@127.0.0.1:${SUPABASE_DB_PORT}/postgres -X -q -v ON_ERROR_STOP=1 <<'SQL'

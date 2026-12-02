@@ -3,6 +3,8 @@
 -- Couvre les schémas du jeu (`game`, `config`, `telemetry`, `admin`, `public`), sans les objets des
 -- extensions : colonnes, vues, fonctions, contraintes, index, déclencheurs, règles par ligne, droits
 -- (triés), propriétaires, nombre de lignes de chaque table, et réglages des rôles des clients et du service.
+-- S'y ajoutent les règles par ligne que les migrations posent sur `realtime.messages` (ADR 0008), dont le schéma
+-- appartient à Realtime.
 with nsp as (
   select oid, nspname from pg_namespace where nspname in ('game', 'config', 'telemetry', 'admin', 'public')
 ), rel as (
@@ -51,7 +53,7 @@ select line from (
   union all
   select format('policy %s.%s %s %s %s roles=%s using=%s check=%s', schemaname, tablename, policyname, permissive, cmd,
                 roles, qual, with_check)
-  from pg_policies where schemaname in (select nspname from nsp)
+  from pg_policies where schemaname in (select nspname from nsp) or (schemaname, tablename) = ('realtime', 'messages')
   union all
   select format('default acl %s %s %s %s', pg_get_userbyid(defaclrole), coalesce(defaclnamespace::regnamespace::text, '*'),
                 defaclobjtype, array(select x::text from unnest(defaclacl) x order by 1))
