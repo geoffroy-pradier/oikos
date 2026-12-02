@@ -2564,6 +2564,7 @@
     "errors": {
       "PRICE_CHANGED": "Le prix affiché a changé : rien n'a été échangé. Relisez-le puis réessayez.",
       "OFFER_EXHAUSTED": "Il ne reste pas assez de cette offre : rien n'a été échangé.",
+      "AMOUNT_TOO_LARGE": "Ce montant est trop grand pour être compté : rien n'a été échangé. Prenez une quantité plus petite.",
       "MERCHANT_NOT_IN_PORT": "Ce marchand a quitté le port : rien n'a été échangé.",
       "OFFER_NOT_FOUND": "Cette offre n'existe plus : rien n'a été échangé.",
       "INSUFFICIENT_FUNDS": "Votre trésorerie ne couvre pas ce montant : rien n'a été échangé.",

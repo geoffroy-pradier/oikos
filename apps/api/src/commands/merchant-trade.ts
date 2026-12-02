@@ -4,7 +4,7 @@ import {
   merchantTradeOutputSchema,
 } from '@oikos/contracts';
 import { accountHouseId, lockAgora } from '@oikos/operations';
-import type { Db } from '@oikos/db';
+import { notSanctioned, type Db } from '@oikos/db';
 import { merchantTrade as tradeAt, type MerchantTrade as MerchantTradeLines } from '@oikos/sim';
 import { sql } from 'kysely';
 import { defineCommand, type CommandResult } from '../registry';
@@ -16,6 +16,7 @@ const refuse = (code: string, message: string): CommandResult<never> => ({
 const NO_FUNDS = { code: 'INSUFFICIENT_FUNDS', message: 'Not enough money.' };
 const NO_STOCK = { code: 'INSUFFICIENT_STOCK', message: 'Not enough free stock in this city.' };
 const EXHAUSTED = { code: 'OFFER_EXHAUSTED', message: 'The merchant has not that much left.' };
+const TOO_LARGE = { code: 'AMOUNT_TOO_LARGE', message: 'The amount is not a safe integer.' };
 
 /**
  * Marché au prix affiché avec un marchand PNJ en escale (docs/specs/08-ia.md, 8.1 ; 05-economie.md, 5.5 ; #744). Le
@@ -37,7 +38,7 @@ export const merchantTrade = defineCommand({
     inventories_reserved_within_quantity: NO_STOCK,
     inventories_quantity_check: NO_STOCK,
   },
-  async handler({ trx, userId, emit, config }, input) {
+  async handler({ trx, userId, emit, now, configAt }, input) {
     const house = await trx
       .selectFrom('game.houses')
       .select(['id', 'world_id'])
@@ -47,6 +48,16 @@ export const merchantTrade = defineCommand({
     // Ordre des verrous : l'agora du monde, puis l'offre, puis la trésorerie, puis le stock, comme un ordre ou une
     // offrande. La clôture prend l'agora avant toute trésorerie et tout stock : elle et le marché se suivent.
     await lockAgora(trx, house.world_id);
+    // Sanction relue sous ce verrou, comme un ordre de l'agora (#528) : une exclusion validée pendant l'attente compte.
+    const sanctioned = await trx
+      .selectFrom('game.houses as h')
+      .select('h.id')
+      .where('h.id', '=', house.id)
+      .where((eb) => eb.not(notSanctioned(sql.ref('h.user_id'))))
+      .executeTakeFirst();
+    if (sanctioned) return refuse('SUSPENDED', 'This account is suspended.');
+    // La configuration en vigueur à l'instant de la transaction, pas au chargement de la commande (#1151).
+    const config = await configAt(now);
     const offer = await trx
       .selectFrom('game.merchant_offers as o')
       .innerJoin('game.merchant_visits as v', 'v.id', 'o.visit_id')
@@ -64,7 +75,10 @@ export const merchantTrade = defineCommand({
       return refuse('PRICE_CHANGED', `The posted price is ${price} oboles.`);
     const remaining = await lockMerchantOffer(trx, offer);
     const result = tradeAt(offer.side, price, input.quantity, remaining);
-    if (!result.ok) return refuse(EXHAUSTED.code, EXHAUSTED.message);
+    if (!result.ok) {
+      const { code, message } = result.error === 'OVERFLOW' ? TOO_LARGE : EXHAUSTED;
+      return refuse(code, message);
+    }
     const written = await writeMerchantTrade(trx, house, offer, result.trade, price, remaining);
     if (!written) return refuse(NO_STOCK.code, NO_STOCK.message);
     emit({ type: 'MerchantTrade', payload: { ...written.event, houseId: house.id } });

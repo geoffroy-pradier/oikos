@@ -91,6 +91,7 @@ export const merchantCounterOffer = defineCommand({
     if (round > rules.roundsPerDay) return refuse(CLOSED.code, CLOSED.message);
     const { quantity, priceOboles } = input;
     const lines = tradeAt(offer.side, priceOboles, quantity, remaining);
+    // Un montant non sûr (`OVERFLOW`) est déjà refusé par le schéma d'entrée : seul le reste de l'offre refuse ici.
     if (!lines.ok) return refuse('OFFER_EXHAUSTED', 'The merchant has not that much left.');
 
     // Fonds ou stock libre au prix proposé, avant toute réponse du marchand.

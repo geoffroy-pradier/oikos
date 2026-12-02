@@ -13,6 +13,10 @@ import {
   owner,
   send,
 } from './property.integration-fixtures';
+import { createApp } from './app';
+import { unlimited } from './rate-limit';
+import { createTelemetry } from './telemetry';
+import { TEST_CONFIG, testVerifier } from './test-config';
 import { WORLD } from './voyage.integration-fixtures';
 
 // Marché au prix affiché des marchands PNJ (#744), contre Supabase local. Chaque test pose son escale à Kallistè, dans le
@@ -22,6 +26,20 @@ const FAUCET = 'faucet_merchant_purchases';
 const SINK = 'sink_merchant_sales';
 const codeOf = (reply: { body: { error?: { code: string } } }) => reply.body.error?.code;
 type Offer = { goodId: string; side: 'buy' | 'sell'; quantity: number; price: number };
+/** Attend qu'une transaction attende le verrou consultatif `key`, et lui seul (#1151). */
+async function waitingOn(key: string) {
+  for (let tries = 0; tries < 300; tries += 1) {
+    const { rows } = await sql<{ n: number }>`select count(*)::int as n
+      from pg_locks, hashtextextended(${key}, 0) as k
+      where locktype = 'advisory' and not granted
+        and classid::bigint = (k >> 32) & 4294967295 and objid::bigint = k & 4294967295`.execute(
+      owner,
+    );
+    if ((rows[0]?.n ?? 0) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error(`Nobody waited for ${key}`);
+}
 
 /** Une escale de `from` à `to` (en heures depuis maintenant) et ses offres ; rend leurs identifiants dans l'ordre. */
 async function visit(
@@ -153,6 +171,10 @@ describe('merchant.trade', () => {
       await one('unobtainium', -1, 24),
       await one('tin', -1, 24, far.rows[0]?.id, elsewhere),
     ];
+    // Un prix affiché que la planification n'admettrait pas : prix × quantité passe 2^53 (#1151).
+    const [huge] = (
+      await visit([{ goodId: 'tin', side: 'sell', quantity: 1_000_000, price: 10_000_000_000 }])
+    ).offerIds;
     const sale = { cityId: KALLISTE, goodId: 'olive_oil', side: 'sell', price: 999, quantity: 4 };
     expect((await send(player.user, 'market.placeOrder', sale)).status).toBe(200);
     const before = [await balanceOf(player.houseId), await stockOf(player.houseId, 'olive_oil')];
@@ -164,6 +186,7 @@ describe('merchant.trade', () => {
       [foreign, 1, 30, 'OFFER_NOT_FOUND'],
       [oil, 1, 31, 'PRICE_CHANGED'],
       [oil, 51, 30, 'OFFER_EXHAUSTED'],
+      [huge, 1_000_000, 10_000_000_000, 'AMOUNT_TOO_LARGE'],
       // 10 huiles, dont 4 réservées par l'ordre de vente : 6 libres.
       [oil, 7, 30, 'INSUFFICIENT_STOCK'],
       [oil, 11, 30, 'INSUFFICIENT_STOCK'],
@@ -225,13 +248,69 @@ describe('merchant.trade', () => {
     await written;
     const second = db.transaction().execute((trx) => write(trx, 1));
     // La seconde attend le verrou de l'offre que tient la première.
-    const waits = sql<{ n: number }>`select count(*)::int as n from pg_locks
-      where locktype = 'advisory' and not granted`;
-    for (let n = 0; n < 100 && !(await waits.execute(owner)).rows[0]?.n; n++)
-      await new Promise((resolve) => setTimeout(resolve, 20));
+    await waitingOn(`merchant_offer:${oil}`);
     release();
     await first;
     await expect(second).rejects.toThrow('a merchant offer serves at most its quantity');
     expect(await servedOf(oil)).toBe(5);
+  });
+
+  it('un compte suspendu pendant qu’il attend l’agora : relu sous ce verrou, il n’échange rien (#528, #1151)', async () => {
+    const player = await newPlayer(KALLISTE);
+    await give(player.houseId, 'olive_oil', 10);
+    const [oil] = (await visit([{ goodId: 'olive_oil', side: 'buy', quantity: 50, price: 30 }]))
+      .offerIds as [string];
+    const author = randomUUID();
+    await sql`insert into auth.users (id, email) values (${author}, ${`${author}@example.test`})`.execute(
+      owner,
+    );
+    const agora = owner.startTransaction().execute();
+    const held = await agora;
+    await sql`select pg_advisory_xact_lock(hashtextextended(${`market:${WORLD}`}, 0))`.execute(
+      held,
+    );
+    const reply = trade(player.user, oil, 5, 30);
+    try {
+      await waitingOn(`market:${WORLD}`);
+      await sql`insert into admin.sanctions (user_id, kind, starts_at, ends_at, reason, author_id)
+        values (${player.user}, 'suspension', now(), now() + interval '1 hour', 'Essai', ${author})`.execute(
+        owner,
+      );
+    } finally {
+      await held.commit().execute();
+    }
+    expect(codeOf(await reply)).toBe('SUSPENDED');
+    expect(await servedOf(oil)).toBe(0);
+    expect(await stockOf(player.houseId, 'olive_oil')).toBe(10);
+  });
+
+  it('le bien est lu dans la configuration en vigueur à l’instant de la transaction, pas au chargement (#1151)', async () => {
+    const player = await newPlayer(KALLISTE);
+    await give(player.houseId, 'olive_oil', 10);
+    const [oil] = (await visit([{ goodId: 'olive_oil', side: 'buy', quantity: 50, price: 30 }]))
+      .offerIds as [string];
+    // Une clôture passée entre le chargement et la transaction a rendu, ou retiré, l'huile.
+    const switched = (inTransaction: boolean) =>
+      createApp({
+        db,
+        telemetry: createTelemetry(db),
+        verifyToken: testVerifier,
+        rateLimiter: unlimited,
+        loadConfig: async (_at, executor) => {
+          const known = (executor !== undefined) === inTransaction;
+          const goods = TEST_CONFIG.config.goods.filter((g) => known || g.id !== 'olive_oil');
+          return { ...TEST_CONFIG, config: { ...TEST_CONFIG.config, goods } };
+        },
+      });
+    const via = (inTransaction: boolean) =>
+      send(
+        player.user,
+        'merchant.trade',
+        { offerId: oil, quantity: 1, expectedPriceOboles: 30 },
+        undefined,
+        switched(inTransaction),
+      );
+    expect(codeOf(await via(false))).toBe('OFFER_NOT_FOUND');
+    expect((await via(true)).body.data).toMatchObject({ quantity: 1, remaining: 49 });
   });
 });
