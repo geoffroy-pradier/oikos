@@ -65,6 +65,10 @@ export const MERCHANT_TRADE_ERROR_CODES = [
   'PRICE_CHANGED',
   /** La quantité dépasse ce qui reste de l'offre. */
   'OFFER_EXHAUSTED',
+  /** Prix affiché × quantité n'est pas un entier sûr (#1151) : rien n'est échangé. */
+  'AMOUNT_TOO_LARGE',
+  /** Compte suspendu ou exclu, relu sous le verrou d'agora (#528, #1151). */
+  'SUSPENDED',
   'INSUFFICIENT_FUNDS',
   /** Le stock libre de la maison dans la cité de l'escale, hors réservations des ventes, ne couvre pas la quantité. */
   'INSUFFICIENT_STOCK',

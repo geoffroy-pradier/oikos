@@ -1,5 +1,5 @@
 begin;
-select plan(36);
+select plan(37);
 
 -- Escales des marchands PNJ (#744) : un monde à lui, deux cités, et une clôture du jour 100 pas encore enregistrée.
 -- Les escales sont planifiées sous le rôle de service, comme par le moteur.
@@ -32,7 +32,8 @@ $$;
 create function pg_temp.offer(model text, good text, side text default 'buy', quantity bigint default 50,
   price bigint default 30, world uuid default '01900000-0000-7000-8000-0000000744f0') returns text language sql as $$
   select pg_temp.svc(format($s$insert into game.merchant_offers (world_id, visit_id, good_id, side, quantity, price_oboles)
-    values (%L, (select id from game.merchant_visits where model = %L order by start_day desc limit 1), %L, %L, %s, %s)$s$,
+    values (%L, (select id from game.merchant_visits where world_id = '01900000-0000-7000-8000-0000000744f0' and model = %L
+      order by start_day desc limit 1), %L, %L, %s, %s)$s$,
     world, model, good, side, quantity, price))
 $$;
 
@@ -119,9 +120,18 @@ select throws_ok($$insert into game.merchant_visits (world_id, model, city_id, p
     now() + interval '2 days', now() + interval '4 days', repeat('ab', 32), now() - interval '1 second')$$,
   '23001', 'a merchant visit is planned now', 'même le propriétaire ne date pas une escale');
 
--- Une escale planifiée sans sa clôture : le contrôle différé la refuse à la validation.
-select throws_ok(pg_temp.visit('egyptian', 102, now() + interval '1 day', 99) || '; set constraints game.merchant_visits_played_close immediate',
-  '23503', null, 'une escale est planifiée par une clôture jouée');
+-- Une escale planifiée sans sa clôture : le contrôle différé la refuse à la validation. La clôture du jour 100 est
+-- enregistrée dans la même instruction, annulée avec elle : seule l'escale essayée reste sans clôture (#1151). Le
+-- témoin, planifié au jour 100, passe le contrôle, puis lève exprès pour ne rien laisser.
+create function pg_temp.planned_by(day integer) returns text language sql as $$
+  select pg_temp.visit('egyptian', 102, now() + interval '1 day', day) || $s$;
+    insert into game.daily_closes (world_id, game_day, close_at, config_version_id)
+    values ('01900000-0000-7000-8000-0000000744f0', 100, now(), '00000000-0000-7000-8000-00000000c744');
+    set constraints game.merchant_visits_played_close immediate$s$
+$$;
+select throws_ok(pg_temp.planned_by(99), '23503', null, 'une escale est planifiée par une clôture jouée');
+select throws_ok(pg_temp.planned_by(100) || $t$; do $d$ begin raise exception 'checked'; end $d$$t$, 'P0001', 'checked',
+  'témoin : planifiée par la clôture enregistrée, la même escale passe le contrôle');
 set constraints game.merchant_visits_played_close deferred;
 
 -- Clôture du jour 100 enregistrée : plus rien ne se planifie pour elle, ni escale, ni offre d'une escale déjà là.
@@ -140,7 +150,8 @@ select throws_ok(pg_temp.offer('delian', 'tin', 'sell'), '23001', 'a merchant vi
 select throws_ok(replace(replace(pg_temp.offer('phoenician', 'wine'), 'price_oboles)', 'price_oboles, created_at)'),
     '30)', '30, now())'), '42501', null, 'le service ne date pas une offre');
 select throws_ok($$insert into game.merchant_offers (world_id, visit_id, good_id, side, quantity, price_oboles, created_at)
-  select world_id, id, 'wine', 'buy', 5, 30, now() - interval '1 second' from game.merchant_visits where model = 'phoenician'$$,
+  select world_id, id, 'wine', 'buy', 5, 30, now() - interval '1 second' from game.merchant_visits
+  where world_id = '01900000-0000-7000-8000-0000000744f0' and model = 'phoenician'$$,
   '23001', 'a merchant offer is planned with its visit', 'même le propriétaire ne date pas une offre');
 
 select * from finish();

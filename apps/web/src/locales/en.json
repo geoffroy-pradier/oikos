@@ -2562,6 +2562,7 @@
     "errors": {
       "PRICE_CHANGED": "The displayed price has changed: nothing was traded. Check it and try again.",
       "OFFER_EXHAUSTED": "Not enough of this offer is left: nothing was traded.",
+      "AMOUNT_TOO_LARGE": "This amount is too large to be counted: nothing was traded. Take a smaller quantity.",
       "MERCHANT_NOT_IN_PORT": "This merchant has left the port: nothing was traded.",
       "OFFER_NOT_FOUND": "This offer no longer exists: nothing was traded.",
       "INSUFFICIENT_FUNDS": "Your treasury does not cover this amount: nothing was traded.",

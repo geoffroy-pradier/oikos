@@ -33,6 +33,12 @@ const certainly = (planningLeadDays: number): GameConfig => {
   const models = { phoenician: { ...phoenician, probabilityBps: 10_000 } };
   const rest = structuredClone(initial);
   delete rest.worldEvents;
+  // Huile à une autre référence que la configuration initiale : une étape qui lirait celle-ci se verrait (#1151).
+  rest.goods = rest.goods.map((good) =>
+    good.id === 'olive_oil'
+      ? { ...good, referencePriceOboles: good.referencePriceOboles * 3 + 1 }
+      : good,
+  );
   return {
     ...rest,
     merchants: {
@@ -111,8 +117,12 @@ describe('planification des escales des marchands à la clôture (#744)', () => 
       planned: 2,
       models: ['cretan', 'phoenician'],
     });
-    // Les cités hors de la configuration (Atlantis) ne reçoivent personne ; prix au prix de référence en vigueur.
-    const prices = new Map(initial.goods.map((good) => [good.id, good.referencePriceOboles]));
+    // Les cités hors de la configuration (Atlantis) ne reçoivent personne ; prix au prix de référence en vigueur, celui
+    // de la configuration passée à la clôture, qui diffère de l'initiale pour l'huile.
+    const prices = new Map(sure.goods.map((good) => [good.id, good.referencePriceOboles]));
+    expect(prices.get('olive_oil')).not.toBe(
+      initial.goods.find((good) => good.id === 'olive_oil')?.referencePriceOboles,
+    );
     const expected = planMerchantVisits({
       daySeed: eventDaySeed(seed, startDay),
       startDay,
