@@ -1,5 +1,6 @@
 import { ROLE_MANAGER_ROLES, type AdminRole } from './admin';
 import { MODERATION_ROLES } from './moderation-admin';
+import { SIMULATOR_ROLES } from './simulation';
 
 /**
  * Modules d'Olympe et rôles qui y ont accès (docs/specs/15-back-office-olympe.md, 15.3). Liste unique :
@@ -12,6 +13,8 @@ export const ADMIN_MODULE_ROLES = {
   /** Économie : masse monétaire, robinets et puits (`GET /api/admin/economy`). */
   economy: ['super_admin', 'game_designer', 'observer'],
   config: ['super_admin', 'game_designer', 'observer'],
+  /** Simulateur : les simulations et leurs rapports (`GET /api/admin/simulations`, #761, #762) ; mêmes rôles que sa commande. */
+  simulator: SIMULATOR_ROLES,
   /** Animation : calendrier des événements du monde, en lecture (`GET /api/admin/events`, #267). */
   animation: ['super_admin', 'game_designer', 'community_manager', 'observer'],
   /**

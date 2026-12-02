@@ -122,10 +122,19 @@ describe('accès au back-office', () => {
   it.each([
     [
       'super_admin',
-      ['Vigie', 'Économie', 'Paramètres', 'Animation', 'Modération', "Journal d'audit", 'Accès'],
+      [
+        'Vigie',
+        'Économie',
+        'Paramètres',
+        'Simulateur',
+        'Animation',
+        'Modération',
+        "Journal d'audit",
+        'Accès',
+      ],
     ],
     ['observer', ['Vigie', 'Économie', 'Paramètres', 'Animation', "Journal d'audit"]],
-    ['game_designer', ['Vigie', 'Économie', 'Paramètres', 'Animation']],
+    ['game_designer', ['Vigie', 'Économie', 'Paramètres', 'Simulateur', 'Animation']],
   ])('le rôle %s voit les onglets prévus', async (role, expected) => {
     api({ ok: true, data: { role } });
     signedIn();

@@ -7,14 +7,24 @@ describe('modules d’Olympe par rôle (15.3)', () => {
       'vigie',
       'economy',
       'config',
+      'simulator',
       'animation',
       'moderation',
       'audit',
       'access',
     ]);
     expect(Object.fromEntries(ADMIN_ROLES.map((role) => [role, adminModulesFor(role)]))).toEqual({
-      super_admin: ['vigie', 'economy', 'config', 'animation', 'moderation', 'audit', 'access'],
-      game_designer: ['vigie', 'economy', 'config', 'animation'],
+      super_admin: [
+        'vigie',
+        'economy',
+        'config',
+        'simulator',
+        'animation',
+        'moderation',
+        'audit',
+        'access',
+      ],
+      game_designer: ['vigie', 'economy', 'config', 'simulator', 'animation'],
       community_manager: ['animation', 'moderation'],
       // Bénévoles possibles : aucune donnée économique, pas même les tableaux de bord (15.4).
       moderator: ['moderation'],

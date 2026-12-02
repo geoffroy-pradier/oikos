@@ -68,3 +68,21 @@ export const adminSimulationReportSchema = adminSimulationSchema.extend({
   report: z.record(z.string(), z.unknown()).nullable(),
 });
 export type AdminSimulationReport = z.infer<typeof adminSimulationReportSchema>;
+
+/** Indicateurs d'une partie, à plat : `groupe/clé` vers un entier, ou nul quand il n'existe pas (rapport du banc). */
+const indicatorsSchema = z.record(z.string(), z.number().nullable());
+/**
+ * Rapport d'une simulation terminée (`Report` de `apps/api/src/balance/report.ts`) : les indicateurs de la référence
+ * et de la candidate, l'écart de chacun (candidate moins référence) et les champs que le banc ne simule pas.
+ * L'API rend `report` tel que le moteur l'a gardé ; l'écran le juge avec ce schéma avant de le montrer.
+ */
+export const simulationReportSchema = z.object({
+  seed: z.string(),
+  days: z.int(),
+  unsimulated: z.array(z.string()),
+  reference: indicatorsSchema,
+  candidate: indicatorsSchema,
+  deltas: indicatorsSchema,
+  deltaPercents: indicatorsSchema,
+});
+export type SimulationReport = z.infer<typeof simulationReportSchema>;

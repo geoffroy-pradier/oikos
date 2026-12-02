@@ -1,7 +1,6 @@
 import { ConfigError, DEFAULT_MODERATION, databaseKnowsTimezone } from '@oikos/config';
 import {
   ADMIN_MODULE_ROLES,
-  SIMULATOR_ROLES,
   adminEventsDataSchema,
   type AdminEventsData,
   type AdminRole,
@@ -90,6 +89,8 @@ export function registerAdminReads(
     ['/api/admin/vigie', 'vigie'],
     ['/api/admin/economy', 'economy'],
     ['/api/admin/config/*', 'config'],
+    // Simulateur (#761, #762) : `/*` couvre aussi la liste, sans suffixe.
+    ['/api/admin/simulations/*', 'simulator'],
     ['/api/admin/audit', 'audit'],
     ['/api/admin/roles', 'access'],
     ['/api/admin/events', 'animation'],
@@ -101,11 +102,6 @@ export function registerAdminReads(
       return next();
     });
   }
-  // Simulateur (#761) : pas encore de module dans la navigation (l'écran vient ensuite), les rôles de ses commandes.
-  app.use('/api/admin/simulations/*', async (c, next) => {
-    if (!SIMULATOR_ROLES.some((role) => role === c.get('adminRole'))) return forbidden();
-    return next();
-  });
   // Tout autre chemin que ceux déclarés ici et `/me` est refusé, quel que soit le rôle.
   const OPEN_PATHS = ['me', 'vigie', 'economy', 'audit', 'roles', 'events', 'reports'].map(
     (name) => `/api/admin/${name}`,

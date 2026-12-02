@@ -61,6 +61,7 @@
     "vigie": "Watch",
     "economy": "Economy",
     "config": "Parameters",
+    "simulator": "Simulator",
     "audit": "Audit log",
     "access": "Access",
     "animation": "Live events",
@@ -771,5 +772,28 @@
       }
     },
     "subtitle": "Balance configuration versions: open and compare with the version in force, save, schedule for the next close."
+  },
+  "simulator": {
+    "title": "Simulator",
+    "intro": "Replays game days on fresh worlds in a database separate from the game's, with a candidate configuration version and automated agents, then compares its indicators to the reference. One simulation at a time.",
+    "candidate": "Candidate version",
+    "empty": "No simulation requested.",
+    "caption_one": "{{count}} simulation, newest first",
+    "caption_other": "{{count}} simulations, newest first",
+    "filter": "Filter by version",
+    "allVersions": "All versions",
+    "state": "State",
+    "days": "Days",
+    "seed": "Seed",
+    "requestedAt": "Requested",
+    "finishedAt": "Finished",
+    "freeConfig": "Free configuration",
+    "versionUnknown": "Unknown version",
+    "states": {
+      "queued": "Queued",
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed"
+    }
   }
 }
