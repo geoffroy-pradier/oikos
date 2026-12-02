@@ -150,4 +150,47 @@ describe('pose de l’ornement d’un don (#753)', () => {
     expect(placed).toHaveLength(1);
     expect((await ornamentOf(orderId)).placed_at).not.toBeNull();
   });
+
+  // Après #752, une commande en échec peut encore être payée ; un don n'est jamais un abonnement.
+  async function paidOnce(orderId: string, before: string | undefined) {
+    const placed = (await eventsOf(orderId)).filter((event) => event.type === 'CityOrnamentPlaced');
+    expect(placed).toHaveLength(1);
+    expect((await ornamentOf(orderId)).placed_at).not.toBeNull();
+    const granted = await owner
+      .selectFrom('game.entitlements')
+      .select('id')
+      .where('order_id', '=', orderId)
+      .execute();
+    expect(granted).toEqual([]);
+    expect(await gameValues()).toBe(before);
+  }
+
+  it('un don en échec puis payé pose son ornement', async () => {
+    const { user } = await newHouse(cityId, 'Kerykes');
+    const before = await gameValues();
+    const orderId = await donate(user, { amountCents: 700, ornament: 'stele', signed: true });
+    expect((await notify(orderId, 700, 'payment.failed')).data?.outcome).toBe('applied');
+    expect((await ornamentOf(orderId)).placed_at).toBeNull();
+    expect((await notify(orderId, 700)).data?.outcome).toBe('applied');
+    await paidOnce(orderId, before);
+  });
+
+  it('un second avis de paiement sur un don payé est ignoré', async () => {
+    const { user } = await newHouse(cityId, 'Lykomidai');
+    const before = await gameValues();
+    const orderId = await donate(user, { amountCents: 800, ornament: 'statue', signed: false });
+    expect((await notify(orderId, 800)).data?.outcome).toBe('applied');
+    expect((await notify(orderId, 800)).data?.outcome).toBe('ignored');
+    await paidOnce(orderId, before);
+  });
+
+  it('un avis de renouvellement sur un don est ignoré, réussi ou non', async () => {
+    const { user } = await newHouse(cityId, 'Praxiergidai');
+    const before = await gameValues();
+    const orderId = await donate(user, { amountCents: 900, ornament: 'fountain', signed: true });
+    expect((await notify(orderId, 900)).data?.outcome).toBe('applied');
+    for (const kind of ['renewal.succeeded', 'renewal.failed'] as const)
+      expect((await notify(orderId, 900, kind)).data?.outcome).toBe('ignored');
+    await paidOnce(orderId, before);
+  });
 });

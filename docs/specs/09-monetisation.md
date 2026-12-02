@@ -65,5 +65,6 @@ Décision : le don n'a aucun effet de jeu, ni Timè, ni Charis, ni Hybris, ni é
 Elle refuse un montant hors des bornes (`AMOUNT_OUT_OF_BOUNDS`), une configuration sans bornes (`DONATION_CLOSED`), un compte sans maison (`HOUSE_NOT_FOUND`), et, comme `shop.checkout`, un compte qui n'est pas majeur (`ADULTS_ONLY`) et une boutique sans fournisseur (`SHOP_CLOSED`).
 Le don réserve dans la même transaction un ornement (`stele`, `statue` ou `fountain`), signé du nom de la maison ou anonyme au choix du donateur.
 L'avis du fournisseur qui paie le don pose l'ornement, une seule fois, même rejoué ou doublé en même temps ; un don refusé, ou un avis d'un autre montant, ne pose rien.
+Un don en échec que le fournisseur encaisse ensuite devient payé et pose son ornement, comme toute commande (#752) ; un second avis de paiement ou un avis de renouvellement sur un don sont gardés `ignored`.
 Tout joueur du monde voit les ornements posés de chaque cité et la maison qui les signe par `public.city_ornaments`, jamais le montant, que seul le donateur lit dans ses commandes.
 Décision : effacé avec le compte du donateur, le don laisse l'ornement posé à la cité ; la signature s'efface avec la maison.
