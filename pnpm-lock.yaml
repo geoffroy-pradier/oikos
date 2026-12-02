@@ -129,6 +129,9 @@ importers:
       '@oikos/operations':
         specifier: workspace:*
         version: link:../../packages/operations
+      '@oikos/payments':
+        specifier: workspace:*
+        version: link:../../packages/payments
       '@oikos/sim':
         specifier: workspace:*
         version: link:../../packages/sim
