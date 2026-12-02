@@ -924,11 +924,6 @@
       "title": "No purchase gives a gameplay advantage",
       "text": "No drachmas, no Charis, no faster production: the shop only sells comfort, appearance and patronage. The game stays fully playable without buying anything. Prices are in euros, taxes included."
     },
-    "closed": {
-      "title": "Purchases are reserved to adult accounts",
-      "minor": "You can see the offers, but buying is reserved to accounts aged 18 or more according to the declared birth. Nothing is lost for playing: no offer changes the game.",
-      "undeclared": "No birth is declared for this account, which predates that declaration: it is not adult while it is missing, and purchases stay closed. Settings show the declared birth; to have one recorded, write to support."
-    },
     "offers": {
       "label": "Offers",
       "none": "No offer is on sale right now.",

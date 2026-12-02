@@ -924,11 +924,6 @@
       "title": "Aucun achat ne donne d'avantage de jeu",
       "text": "Ni drachmes, ni Charis, ni accélération de production : la boutique ne vend que du confort, de l'apparence et du mécénat. Le jeu reste entièrement jouable sans rien acheter. Prix en euros, toutes taxes comprises."
     },
-    "closed": {
-      "title": "Achats réservés aux comptes majeurs",
-      "minor": "Vous voyez les offres, mais l'achat est réservé aux comptes de 18 ans révolus d'après la naissance déclarée. Rien n'est perdu pour jouer : aucune offre ne change le jeu.",
-      "undeclared": "Aucune naissance n'est déclarée pour ce compte, qui date d'avant cette déclaration : il n'est pas majeur tant qu'elle manque, et les achats restent fermés. Les Réglages montrent la naissance déclarée ; pour en faire enregistrer une, écrivez au support."
-    },
     "offers": {
       "label": "Offres",
       "none": "Aucune offre n'est en vente pour le moment.",

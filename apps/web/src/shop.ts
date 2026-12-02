@@ -1,8 +1,5 @@
-import { AGE_RULES } from '@oikos/config/age';
 import { COSMETIC_SLOT, isCosmetic, type Cosmetic } from '@oikos/config/cosmetics';
 import { shopRulesRowSchema, type ShopRulesRow } from '@oikos/contracts';
-import { isAdult, localTime } from '@oikos/sim';
-import { z } from 'zod';
 
 /** Ce que vend une offre : l'abonnement Mécène (à durée) ou un cosmétique (sans fin), d'après ses droits. */
 export type OfferKind = 'subscription' | 'cosmetic' | 'other';
@@ -54,26 +51,4 @@ export function formatEuros(cents: number, language: string): string {
   return new Intl.NumberFormat(language, { style: 'currency', currency: 'EUR' }).format(
     cents / 100,
   );
-}
-
-/** Majorité du compte d'après `public.my_birth` : `undeclared` pour un compte d'avant la déclaration de naissance (#750). */
-export type Buyer = 'adult' | 'minor' | 'undeclared';
-
-const birthRows = z.array(
-  z.object({ birth_year: z.number().int(), birth_month: z.number().int() }),
-);
-
-/**
- * Le compte peut-il acheter, au jour `now` dans le fuseau du jeu (même règle que `shop.checkout`, `isAdult`) ?
- * `null` si la lecture est illisible : l'écran ne devine pas et laisse l'API décider (`ADULTS_ONLY`).
- */
-export function buyerOf(rows: unknown, timezone: string, now: Date): Buyer | null {
-  const parsed = birthRows.safeParse(rows);
-  if (!parsed.success) return null;
-  const birth = parsed.data[0];
-  if (!birth) return 'undeclared';
-  const today = localTime(now, timezone);
-  return isAdult({ year: birth.birth_year, month: birth.birth_month }, today, AGE_RULES.adultAge)
-    ? 'adult'
-    : 'minor';
 }

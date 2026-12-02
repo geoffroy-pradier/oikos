@@ -6,11 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../locales/en.json';
 import fr from '../locales/fr.json';
 
-// Écran Boutique (9, #755), partie lecture : offres de `shop_rules`, mineur et compte sans naissance sans bouton d'achat.
+// Écran Boutique (9, #755), partie lecture : offres de `shop_rules`.
 const state = vi.hoisted(() => ({
   rules: null as unknown,
   failed: false,
-  buyer: 'adult' as string | null,
 }));
 vi.mock('../data', () => ({
   useShopRules: () => ({
@@ -19,13 +18,6 @@ vi.mock('../data', () => ({
     reload: () => Promise.resolve(),
   }),
   useClockRules: () => ({ rules: null, failed: false, reload: () => Promise.resolve() }),
-}));
-vi.mock('../shop-reads', () => ({
-  useBuyer: () => ({
-    buyer: state.buyer,
-    state: state.buyer === null ? 'failed' : 'ready',
-    reload: () => Promise.resolve(),
-  }),
 }));
 const { ShopScreen } = await import('./Shop');
 
@@ -48,7 +40,7 @@ async function show(language: 'fr' | 'en' = 'fr') {
 }
 afterEach(() => {
   cleanup();
-  Object.assign(state, { rules: null, failed: false, buyer: 'adult' });
+  Object.assign(state, { rules: null, failed: false });
 });
 
 describe('écran Boutique (#755)', () => {
@@ -72,18 +64,5 @@ describe('écran Boutique (#755)', () => {
     state.rules = { offers: [], donation_min_cents: null, donation_max_cents: null };
     await show();
     expect(screen.getByText(fr.shop.offers.none)).toBeTruthy();
-  });
-
-  it('un compte sans naissance déclarée est renvoyé au support, un mineur est informé', async () => {
-    state.rules = { offers, donation_min_cents: null, donation_max_cents: null };
-    state.buyer = 'undeclared';
-    await show();
-    expect(screen.getByText(fr.shop.closed.undeclared)).toBeTruthy();
-    expect(fr.shop.closed.undeclared).toContain('support');
-    cleanup();
-    state.buyer = 'minor';
-    await show();
-    expect(screen.getByText(fr.shop.closed.minor)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /acheter|payer/i })).toBeNull();
   });
 });
