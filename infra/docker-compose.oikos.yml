@@ -15,6 +15,15 @@ services:
   # La passerelle n'est joignable que par Caddy, sur le réseau interne.
   api-gw:
     ports: !reset []
+  # Limites de débit de Supabase Auth par adresse du client (#1135) : sans en-tête, GoTrue n'en applique aucune.
+  # Caddy pose cet en-tête et écrase celui du client (Caddyfile) ; valeurs : infra/.env.example.
+  auth:
+    environment:
+      GOTRUE_RATE_LIMIT_HEADER: X-Oikos-Client-Ip
+      GOTRUE_SECURITY_SB_FORWARDED_FOR_ENABLED: 'false'
+      GOTRUE_RATE_LIMIT_OTP: ${OIKOS_AUTH_RATE_LIMIT_OTP:-30}
+      GOTRUE_RATE_LIMIT_VERIFY: ${OIKOS_AUTH_RATE_LIMIT_VERIFY:-30}
+      GOTRUE_RATE_LIMIT_TOKEN_REFRESH: ${OIKOS_AUTH_RATE_LIMIT_TOKEN_REFRESH:-150}
   # Postgres (par le pooler) n'écoute que sur la boucle locale : accès par VPN ou tunnel SSH.
   supavisor:
     ports: !override

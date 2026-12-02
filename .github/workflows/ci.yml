@@ -364,6 +364,10 @@ jobs:
           VITE_SUPABASE_URL: http://127.0.0.1:54321
           VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
         run: bash infra/test-static.sh
+      # Limites de débit de Supabase Auth par adresse (#1135) : GoTrue réglé comme par la surcouche, derrière le
+      # Caddyfile du dépôt, refuse une même adresse au-delà de la limite, même avec un en-tête forgé.
+      - name: Auth rate limits by client address
+        run: bash infra/test-auth-rate-limit.sh
 
   # Seul contrôle à attendre avant une fusion (CLAUDE.md, boucle de travail, étapes 7 et 8). Il n'est créé
   # qu'à la fin de l'exécution : tant qu'il est absent, rien n'est fusionné. Tout job ajouté à ce fichier
