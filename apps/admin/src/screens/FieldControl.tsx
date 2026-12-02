@@ -1,7 +1,7 @@
 import { cn } from '@oikos/ui';
 import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { shown, type TableField } from '../goods-form';
+import { shown, typed, type TableField } from '../goods-form';
 import { CONTROL } from '../ui';
 
 const INPUT_MODE = { text: undefined, integer: 'numeric', decimal: 'decimal' } as const;
@@ -28,8 +28,14 @@ interface FieldControlProps {
 export const FieldControl = memo(function FieldControl(props: FieldControlProps) {
   const { t } = useTranslation();
   const { field, value } = props;
-  /** Frappe en cours : affichée telle quelle (« 1.0 » ne redevient pas « 1 » avant « 1.05 »). */
-  const [typing, setTyping] = useState<string | null>(null);
+  /**
+   * Frappe en cours, avec la valeur qu'elle écrit : affichée telle quelle (« 1.0 » ne redevient pas « 1 » avant
+   * « 1.05 ») tant que le champ reçoit cette valeur. Un champ est rendu par rang : si sa valeur change sans frappe
+   * (ligne retirée avant lui, texte JSON modifié), la frappe est oubliée et la valeur reçue montrée (#1110).
+   */
+  const [typing, setTyping] = useState<{ text: string; value: unknown } | null>(null);
+  const kept = typing !== null && Object.is(typing.value, value);
+  if (typing !== null && !kept) setTyping(null);
   // Un choix hors de la liste reste affiché : rien n'est remplacé sans un choix.
   const known = props.choices?.some((choice) => choice.value === value) === true;
   return (
@@ -65,10 +71,11 @@ export const FieldControl = memo(function FieldControl(props: FieldControlProps)
           autoComplete="off"
           spellCheck={false}
           readOnly={props.readOnly}
-          value={typing ?? shown(field.kind, value)}
+          value={kept ? typing.text : shown(field.kind, value)}
           onChange={(event) => {
-            setTyping(event.target.value);
-            props.onInput(event.target.value);
+            const text = event.target.value;
+            setTyping({ text, value: typed(field.kind, text) });
+            props.onInput(text);
           }}
           onBlur={() => setTyping(null)}
         />
