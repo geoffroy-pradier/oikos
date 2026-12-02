@@ -133,6 +133,27 @@ export interface GameDatabase {
     locale: ColumnType<'fr' | 'en', 'fr' | 'en', 'fr' | 'en'>;
   };
 
+  /**
+   * Abonnement push web d'un appareil (#758) : le compte n'en lit que l'identifiant, l'appareil et la date ; le service
+   * ne le retire que par `game.remove_push_subscription`.
+   */
+  'game.push_subscriptions': {
+    id: ColumnType<string, never, never>;
+    user_id: ColumnType<string, string, never>;
+    endpoint: ColumnType<string, string, never>;
+    p256dh: ColumnType<string, string, never>;
+    auth: ColumnType<string, string, never>;
+    device: ColumnType<string, string, never>;
+    created_at: ColumnType<Date, never, never>;
+  };
+
+  /** Préférence d'un compte pour un type de notification (#758) ; un type sans ligne est actif. */
+  'game.notification_preferences': {
+    user_id: ColumnType<string, string, never>;
+    type: ColumnType<string, string, never>;
+    enabled: ColumnType<boolean, boolean, boolean>;
+  };
+
   'game.command_log': {
     id: Generated<string>;
     user_id: string;
