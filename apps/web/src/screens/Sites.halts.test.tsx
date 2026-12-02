@@ -16,7 +16,13 @@ const workshop = {
   cycle_started_at: '2026-05-31T20:00:00Z',
   halted_at: '2026-05-31T22:00:00Z' as string | null,
 };
-const state = vi.hoisted(() => ({ sites: [] as unknown[], omens: [] as unknown[] }));
+const state = vi.hoisted(() => ({
+  sites: [] as unknown[],
+  /** `null` : présages non lus (lecture en échec). */
+  omens: [] as unknown[] | null,
+  /** Filtres de chaque lecture de `my_omens`. */
+  omenFilters: [] as unknown[],
+}));
 const restartSite = vi.hoisted(() => vi.fn());
 vi.mock('../api', () => ({
   collectSite: vi.fn(),
@@ -31,9 +37,10 @@ vi.mock('../data', async () => {
   const byView = (view: string) =>
     ({ my_sites: state.sites, my_omens: state.omens, city_identity: [identity] })[view] ?? [];
   return {
-    useRows: (view: string) => {
+    useRows: (view: string, _columns: string, _order: string, filters?: unknown) => {
+      if (view === 'my_omens') state.omenFilters.push(filters);
       const rows = byView(view);
-      return { rows, failed: false, reload: () => Promise.resolve(rows) };
+      return { rows, failed: rows === null, reload: () => Promise.resolve(rows) };
     },
     useSiteRules: () => ({ rules, failed: false, reload: () => Promise.resolve() }),
   };
@@ -78,6 +85,7 @@ beforeEach(() => {
   restartSite.mockReset();
   state.sites = [workshop];
   state.omens = [];
+  state.omenFilters = [];
 });
 afterEach(cleanup);
 
@@ -142,5 +150,50 @@ describe('relance restée sans réponse, puis nouvel arrêt (#1113, point 3)', (
     const keys = restartSite.mock.calls.map((call) => call[3] as unknown);
     expect(keys[1]).toBe(keys[0]);
     expect(keys[2]).not.toBe(keys[0]);
+  });
+});
+
+describe('présages lus par l’écran (#1468)', () => {
+  it('la lecture de my_omens est bornée aux présages frappés', async () => {
+    await show();
+    await screen.findByRole('button', { name: RESTART });
+    expect(state.omenFilters.length).toBeGreaterThan(0);
+    expect(
+      state.omenFilters.every(
+        (filters) =>
+          JSON.stringify(filters) === JSON.stringify({ house_id: 'h1', outcome: 'struck' }),
+      ),
+    ).toBe(true);
+  });
+
+  it('présages non lus ou en échec : rien n’est dit déserté, la relance reste proposée', async () => {
+    state.omens = null;
+    await show();
+    expect(await screen.findByRole('button', { name: RESTART })).toBeTruthy();
+    expect(screen.getByText(/entretien impayé/)).toBeTruthy();
+    expect(screen.queryByText(/a déserté/)).toBeNull();
+    expect(screen.getByText(/^Coût d'un jour : /)).toBeTruthy();
+  });
+
+  it('atelier déserté : ni relance ni « Coût d’un jour … comme une relance »', async () => {
+    state.omens = [desertion('2026-06-01T03:00:00Z')];
+    await show();
+    await screen.findByText(/son artisan a déserté/);
+    expect(screen.queryByText(/comme une relance/)).toBeNull();
+  });
+});
+
+describe('annonce d’arrêt dont les sites ont disparu (#1468)', () => {
+  it('aucun paragraphe vide quand les sites retenus ne sont plus dans les lignes', async () => {
+    state.sites = [{ ...workshop, halted_at: null }];
+    const { again } = await show();
+    await screen.findByRole('heading', { name: /Moulin/ });
+    state.sites = [workshop];
+    again();
+    await waitFor(() => expect(screen.getAllByRole('alert').some((r) => r.textContent)).toBe(true));
+    state.sites = [];
+    again();
+    await waitFor(() => expect(screen.queryByRole('heading', { name: /Moulin/ })).toBeNull());
+    for (const region of screen.getAllByRole('alert')) expect(region.querySelector('p')).toBeNull();
   });
 });

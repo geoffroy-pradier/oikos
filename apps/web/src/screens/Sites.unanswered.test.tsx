@@ -126,6 +126,25 @@ describe('acquisition sans réponse, d’un écran à l’autre', () => {
     expect(warned()).toBeNull();
   });
 
+  it('achat abouti dont la relecture des sites n’a rien montré : « en attente de relecture », pas « sans réponse »', async () => {
+    api.acquireSite.mockResolvedValue(acquired);
+    await show();
+    submit();
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem(stored()[0] ?? '')).toMatch(/answered/),
+    );
+    // Les sites relus sont encore 1 : la clé reste en attente, son effet n'est pas vu.
+    await reopen();
+    fireEvent.click(screen.getByRole('button', { name: fr.home.acquire }));
+    fireEvent.click(screen.getByRole('button', { name: fr.steps.next }));
+    expect(screen.getByText(fr.sites.acquire.answered)).toBeTruthy();
+    expect(screen.queryByText(fr.sites.acquire.retained)).toBeNull();
+    // La relecture montre le site acquis : la clé est rendue (la mémoire du module ne survit pas au test).
+    state.rows = [site('s1'), site('s2')];
+    await reopen();
+    expect(stored()).toEqual([]);
+  });
+
   it('clic pendant une récolte : rien ne part, aucune clé n’est rangée, l’avertissement reste', async () => {
     window.sessionStorage.setItem('oikos.unanswered.h1', '1');
     let harvested: (value: unknown) => void = () => undefined;

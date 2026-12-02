@@ -40,10 +40,21 @@ const priced = (upkeep: number, cost: number): GameConfig => ({
 });
 // Avant la transaction, l'ancien tarif ; dans la transaction, celui de la version activée depuis.
 const [OLD_UPKEEP, NEW_UPKEEP, OLD_COST, NEW_COST] = [30, 41, 600, 457];
-const loadConfig: ConfigSource = async (_at, executor) => ({
-  ...TEST_CONFIG,
-  config: executor ? priced(NEW_UPKEEP, NEW_COST) : priced(OLD_UPKEEP, OLD_COST),
-});
+// Lectures faites dans une transaction : l'instant demandé doit être celui de la base, pas celui de l'API.
+const inTransaction = { reads: 0 };
+const loadConfig: ConfigSource = async (at, executor) => {
+  if (executor) {
+    const { rows } = await sql<{
+      now: Date;
+    }>`select date_trunc('milliseconds', now()) as now`.execute(executor);
+    expect(at.getTime()).toBe(rows[0]?.now.getTime());
+    inTransaction.reads += 1;
+  }
+  return {
+    ...TEST_CONFIG,
+    config: executor ? priced(NEW_UPKEEP, NEW_COST) : priced(OLD_UPKEEP, OLD_COST),
+  };
+};
 const app = createApp({
   db,
   telemetry: createTelemetry(db),
@@ -123,6 +134,7 @@ describe('commandes de site : configuration de l’instant de la base (#1113)', 
       body: { data: { upkeepOboles: NEW_UPKEEP, wagesOboles: 0, lodgingOboles: 0 } },
     });
     expect(await balanceOf(player.houseId)).toBe(before - NEW_UPKEEP);
+    expect(inTransaction.reads).toBeGreaterThan(0);
   });
 
   it('site.acquire paie le prix de la version en vigueur dans sa transaction', async () => {
@@ -140,5 +152,6 @@ describe('commandes de site : configuration de l’instant de la base (#1113)', 
       body: { data: { costOboles: NEW_COST } },
     });
     expect(await balanceOf(player.houseId)).toBe(before - NEW_COST);
+    expect(inTransaction.reads).toBeGreaterThan(0);
   });
 });
