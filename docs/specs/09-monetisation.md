@@ -17,6 +17,9 @@ La version web installée (PWA) évite la commission des magasins d'applications
 
 Les offres sont dans la configuration (`shop.offers`) : un prix en centimes d'euro, les droits accordés, pris dans une liste fermée (`patron` pour l'instant), et la durée de l'abonnement en jours, nulle pour un droit sans fin.
 Le schéma n'admet aucune clé de tirage ni de lot : une offre accorde toujours exactement sa liste de droits.
+L'écran Boutique (#755) lit les offres et les bornes du don dans `public.shop_rules` (#1398), qui ne rend rien d'autre de la configuration.
+Une offre est en vente tant que la version en vigueur de la configuration la porte.
+`SHOP_CLOSED` ne se lit qu'au paiement : le fournisseur est configuré dans l'environnement de l'API, que la vue ne connaît pas.
 Aucun droit ne touche le grand livre, le journal des stocks ni une valeur d'équilibrage : un achat ne change ni solde, ni stock, ni Timè, ni Charis.
 `shop.checkout` (offre, prix vu) ouvre une commande et rend l'adresse de la page de paiement du fournisseur.
 Elle refuse un compte qui n'est pas majeur au jour de la commande (`ADULTS_ONLY`), quelle que soit l'offre, un prix qui n'est plus celui que le joueur a vu (`PRICE_CHANGED`), une offre inconnue (`OFFER_NOT_FOUND`) et une boutique sans fournisseur (`SHOP_CLOSED`).
