@@ -259,3 +259,27 @@ export function parseBankOffers(rows: unknown): BankOffer[] | null {
   }
   return offers.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
+
+/** Colonnes lues dans `bank_borrower_ships`. */
+export const BORROWER_SHIP_COLUMNS = 'id, house_id, class_id, docked_city_id';
+const borrowerShipRow = z.object({
+  id,
+  house_id: id,
+  class_id: z.string().min(1),
+  docked_city_id: id,
+});
+/** Navire à quai d'un emprunteur possible, que le banquier nomme dans une offre de prêt maritime (#1147). */
+export interface BorrowerShip {
+  id: string;
+  classId: string;
+  dockedCityId: string;
+}
+/** Navires à quai de la maison `houseId`, dans l'ordre de leur identifiant ; `null` si une ligne est illisible. */
+export function parseBorrowerShips(rows: unknown, houseId: string): BorrowerShip[] | null {
+  const parsed = z.array(borrowerShipRow).safeParse(rows);
+  if (!parsed.success) return null;
+  return parsed.data
+    .filter((row) => row.house_id === houseId)
+    .map((row) => ({ id: row.id, classId: row.class_id, dockedCityId: row.docked_city_id }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
