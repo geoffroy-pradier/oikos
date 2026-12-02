@@ -195,10 +195,11 @@ const SEED = 'banc-equilibrage-78';
  * Un lundi du passé, fixé : le premier jour de tout monde du banc (#663). Il ne vient pas de l'heure réelle du
  * lancement, qui ferait jouer à deux parties de part et d'autre de la clôture des jours, donc des saisons et des
  * changements d'heure, différents. Il reste antérieur à l'instant de la base, qui refuse une clôture datée après lui.
- * Depuis #1188, les quarante jours du banc franchissent la bascule d'Olympiade du jour de jeu 20500, entre ses deux
- * fenêtres de dix jours : l'étape des Jeux y est jouée, sans peser sur la création nette qu'elles comparent.
+ * Il ne bouge plus (#1188) : le calendrier des événements du monde est tiré sur le jour de jeu absolu (`events.ts`), et le
+ * décaler de deux semaines n'en laissait que deux sur sept ; c'est la mise en route, plus longue, qui amène le banc
+ * jusqu'à la bascule d'Olympiade du jour de jeu 20500 (`WARMUP`, `world.ts`).
  */
-const FIRST_DAY_AT = new Date('2026-01-19T12:00:00Z');
+const FIRST_DAY_AT = new Date('2026-01-05T12:00:00Z');
 /** Jour de jeu du jour 0 d'un monde du banc : celui de `FIRST_DAY_AT` dans l'horloge de la configuration. */
 export const benchFirstDay = () => gameDayAt(FIRST_DAY_AT, config.clock);
 /** Cités d'un monde neuf, une par identifiant de la configuration ; les `days` jours de jeu sont passés. */

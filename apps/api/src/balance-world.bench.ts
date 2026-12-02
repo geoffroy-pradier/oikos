@@ -48,7 +48,7 @@ afterAll(() => bench.stop());
 const MAX_MINUTES = SCENARIO.maxMinutes;
 
 it(
-  `${SCENARIO.name}, 40 jours : grand livre rapproché`,
+  `${SCENARIO.name}, 44 jours : grand livre rapproché`,
   { timeout: MAX_MINUTES * 60_000 },
   async () => {
     const run = await playWorld(bench);

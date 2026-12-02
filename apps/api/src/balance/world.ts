@@ -19,8 +19,14 @@ export type Slug = string;
  * ainsi à la durée d'un banc à une cité.
  */
 export const POPULATION_DIVISOR = 8;
-/** Mise en route, non mesurée, puis jours mesurés. */
-export const WARMUP = 10;
+/**
+ * Mise en route, non mesurée, puis jours mesurés. Depuis #1188, quatorze jours de mise en route et non dix : les 44 jours
+ * du banc, du jour de jeu 20458 au 20501, franchissent la bascule d'Olympiade du jour 20500 (jour 42, dans la dernière
+ * fenêtre de dix jours), sans décaler le premier jour, donc sans changer le calendrier des événements du monde. Il garde
+ * ses sept événements, aux mêmes jours (3, 4, 8, 9, 15, 16 et 33 du banc) ; les trois des jours mesurés sont ceux
+ * d'avant : caravane de Halos, tempête Elaia–Kallistè et sécheresse d'Ampélos.
+ */
+export const WARMUP = 14;
 export const MEASURED = 30;
 /** Jours d'une fenêtre de moyenne (début et fin de la période mesurée). */
 export const WINDOW = 10;
@@ -38,22 +44,23 @@ export const paysGames = (games: GamesRules | undefined) =>
  * Jeux joués par le banc : ceux de la configuration dès qu'elle règle une récompense ; sinon ses épreuves (toutes, à
  * défaut), avec `GAMES_REWARD_OBOLES` au premier rang de chacune.
  */
-export const benchGames = (games: GamesRules | undefined): GamesRules =>
-  games && paysGames(games)
-    ? games
-    : {
-        olympiadDays: games?.olympiadDays ?? 112,
-        events: (games?.events.length
-          ? games.events
-          : GAMES_EVENTS.map((id) => ({ id, ranks: [{ rewardOboles: 0, title: null }] }))
-        ).map((event) => ({
-          ...event,
-          ranks: event.ranks.map((rank, index) => ({
-            ...rank,
-            rewardOboles: index === 0 ? GAMES_REWARD_OBOLES : rank.rewardOboles,
-          })),
-        })),
-      };
+export function benchGames(games: GamesRules | undefined): GamesRules {
+  if (!games) throw new Error('The played configuration has no games');
+  if (paysGames(games)) return games;
+  const events = games.events.length
+    ? games.events
+    : GAMES_EVENTS.map((id) => ({ id, ranks: [{ rewardOboles: 0, title: null }] }));
+  return {
+    olympiadDays: games.olympiadDays,
+    events: events.map((event) => ({
+      ...event,
+      ranks: event.ranks.map((rank, index) => ({
+        ...rank,
+        rewardOboles: index === 0 ? GAMES_REWARD_OBOLES : rank.rewardOboles,
+      })),
+    })),
+  };
+}
 
 /**
  * Logement du scénario (4.5) : l'hébergement, l'entretien et la vétusté sont ceux de la configuration initiale (#668).
