@@ -53,9 +53,8 @@ export async function send<T = Record<string, unknown>>(
 /** Un monde et une cité neufs. */
 export async function newCity() {
   const [worldId, cityId, slug] = [randomUUID(), randomUUID(), randomUUID().slice(0, 8)];
-  await sql`insert into game.worlds (id, slug, name) values (${worldId}, ${`w-${slug}`}, 'Monde')`.execute(
-    owner,
-  );
+  await sql`insert into game.worlds (id, slug, name)
+    values (${worldId}, ${`w-${slug}`}, 'Monde')`.execute(owner);
   await sql`insert into game.cities (id, world_id, slug, name)
     values (${cityId}, ${worldId}, ${`c-${slug}`}, 'Kallistè')`.execute(owner);
   return { worldId, cityId };
@@ -65,12 +64,8 @@ export async function newCity() {
 export async function newHouse(cityId: string, name: string) {
   const user = await newAccount(owner);
   const blazon = { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' };
-  const reply = await send<{ houseId: string }>(user, 'house.create', {
-    cityId,
-    name,
-    blazon,
-    birth: { year: 1990, month: 6 },
-  });
+  const input = { cityId, name, blazon, birth: { year: 1990, month: 6 } };
+  const reply = await send<{ houseId: string }>(user, 'house.create', input);
   if (!reply.body.data) throw new Error(`house.create: ${reply.body.error?.code}`);
   return { user, houseId: reply.body.data.houseId };
 }
@@ -81,13 +76,8 @@ export async function notify(
   amountCents: number,
   kind: PaymentNotice['kind'] = 'payment.succeeded',
 ) {
-  const notice: PaymentNotice = {
-    id: `evt_${randomUUID()}`,
-    kind,
-    orderId,
-    amountCents,
-    currency: 'EUR',
-  };
+  const id = `evt_${randomUUID()}`;
+  const notice: PaymentNotice = { id, kind, orderId, amountCents, currency: 'EUR' };
   const { body, signature } = payments.signNotice(notice, new Date());
   const res = await app.request('/api/payments/fake/notices', {
     method: 'POST',
