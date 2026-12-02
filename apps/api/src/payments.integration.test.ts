@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { createDb, serviceRoleUrl } from '@oikos/db';
-import { createFakeProvider, type PaymentNotice } from '@oikos/payments';
+import { createFakeProvider, FAKE_PAGE_TEXTS, type PaymentNotice } from '@oikos/payments';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createApp } from './app';
@@ -44,8 +44,8 @@ async function openOrder() {
     },
     body: JSON.stringify({ offerId: 'patron_month', priceCents: 499 }),
   });
-  const { data } = (await res.json()) as { data: { orderId: string } };
-  return { user, orderId: data.orderId };
+  const { data } = (await res.json()) as { data: { orderId: string; checkoutUrl: string } };
+  return { user, orderId: data.orderId, page: new URL(data.checkoutUrl) };
 }
 const paid = (orderId: string, overrides: Partial<PaymentNotice> = {}): PaymentNotice => ({
   id: `evt_${randomUUID()}`,
@@ -251,5 +251,31 @@ describe('avis du fournisseur de paiement (#751)', () => {
     });
     expect(res.status).toBe(404);
     expect((await orderOf(orderId)).status).toBe('open');
+  });
+
+  it('la page factice montre le montant, puis paie ou refuse par un avis signé', async () => {
+    const { user, orderId, page } = await openOrder();
+    const at = `${page.pathname}${page.search}`;
+    expect(page.pathname).toBe(`/api/payments/fake/checkout/${orderId}`);
+    const shown = await app.request(at, { headers: { 'accept-language': 'en-GB' } });
+    expect(shown.status).toBe(200);
+    expect(await shown.text()).toContain('€4.99');
+    const pay = async (outcome: string, amountCents = '499', path = page.pathname) => {
+      const body = new URLSearchParams({ outcome, amountCents });
+      return (await app.request(path, { method: 'POST', body })).text();
+    };
+    expect(await pay('succeeded')).toContain(FAKE_PAGE_TEXTS.fr.paid);
+    expect((await orderOf(orderId)).status).toBe('paid');
+    expect(await pay('succeeded')).toContain(FAKE_PAGE_TEXTS.fr.error);
+    expect(await entitlementsOf(user)).toHaveLength(1);
+    // Un montant changé dans le formulaire ne paie pas la commande ; un refus la règle en échec.
+    const other = await openOrder();
+    expect(await pay('succeeded', '1', other.page.pathname)).toContain(FAKE_PAGE_TEXTS.fr.error);
+    expect(await pay('failed', '499', other.page.pathname)).toContain(FAKE_PAGE_TEXTS.fr.failed);
+    expect((await orderOf(other.orderId)).status).toBe('failed');
+    expect(await entitlementsOf(other.user)).toEqual([]);
+    for (const bad of ['/api/payments/fake/checkout/not-an-id?amountCents=499', page.pathname])
+      expect((await app.request(bad)).status).toBe(404);
+    expect((await createApp(deps).request(at)).status).toBe(404);
   });
 });

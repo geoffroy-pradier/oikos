@@ -110,6 +110,7 @@
     "refusedRateLimited": "Requêtes au-delà du débit (24 h)",
     "refusedTooLarge": "Requêtes trop volumineuses (24 h)",
     "refusedForbidden": "Lectures du back-office refusées (24 h)",
+    "refusedPaymentNotices": "Avis de paiement mal signés (24 h)",
     "adminReads": "Lectures du back-office (24 h)",
     "timezone": "Fuseau en vigueur (tous les mondes)",
     "timezoneNone": "Aucune configuration en vigueur",

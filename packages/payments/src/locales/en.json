@@ -1,0 +1,10 @@
+{
+  "title": "Fake payment",
+  "warning": "No money changes hands: locally and in tests, this page stands in for the payment provider's.",
+  "amount": "Amount: {{amount}}",
+  "pay": "Pay",
+  "refuse": "Decline the payment",
+  "paid": "Payment accepted. You can close this page and return to the game.",
+  "failed": "Payment declined. You can close this page and return to the game.",
+  "error": "The payment notice was not accepted. Try again later."
+}

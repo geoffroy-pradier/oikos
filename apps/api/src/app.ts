@@ -9,7 +9,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { registerAdminReads } from './admin-read';
-import { registerPaymentNotices } from './payments';
+import { registerFakeCheckout, registerPaymentNotices } from './payments';
 import { adminRouteTemplate, type RefusalReason, type Telemetry } from './telemetry';
 import { existingAccountVerifier, type Identity, type TokenVerifier } from './auth';
 import {
@@ -244,6 +244,7 @@ export function createApp(deps: AppDeps) {
   const [gameLimit, adminLimit] = [limit(MAX_BODY_BYTES), limit(MAX_ADMIN_BODY_BYTES)];
   // Avis du fournisseur de paiement : hors des commandes, sans jeton de joueur, authentifiés par leur signature.
   registerPaymentNotices(app, { db, payments: settings?.payments, telemetry }, gameLimit);
+  registerFakeCheckout(app, settings?.payments, gameLimit);
   app.use('/api/commands/:name', (c, next) =>
     (c.req.param('name').startsWith('admin.') ? adminLimit : gameLimit)(c, next),
   );

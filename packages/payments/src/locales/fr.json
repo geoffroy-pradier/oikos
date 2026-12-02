@@ -1,0 +1,10 @@
+{
+  "title": "Paiement factice",
+  "warning": "Aucun argent ne circule : cette page remplace, en local et en test, celle du fournisseur de paiement.",
+  "amount": "Montant : {{amount}}",
+  "pay": "Payer",
+  "refuse": "Refuser le paiement",
+  "paid": "Paiement accepté. Vous pouvez fermer cette page et revenir au jeu.",
+  "failed": "Paiement refusé. Vous pouvez fermer cette page et revenir au jeu.",
+  "error": "L’avis de paiement n’a pas été accepté. Réessayez plus tard."
+}

@@ -110,6 +110,7 @@
     "refusedRateLimited": "Requests over the rate limit (24 h)",
     "refusedTooLarge": "Oversized requests (24 h)",
     "refusedForbidden": "Refused back-office reads (24 h)",
+    "refusedPaymentNotices": "Badly signed payment notices (24 h)",
     "adminReads": "Back-office reads (24 h)",
     "timezone": "Time zone in force (all worlds)",
     "timezoneNone": "No configuration in force",

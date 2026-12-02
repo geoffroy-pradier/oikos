@@ -30,6 +30,10 @@ export interface FakePaymentProvider extends PaymentProvider {
   signNotice(notice: PaymentNotice, now: Date): { body: string; signature: string };
 }
 
+/** Vrai pour le fournisseur factice, le seul dont l'API sert elle-même la page de paiement. */
+export const isFakeProvider = (provider: PaymentProvider): provider is FakePaymentProvider =>
+  provider.name === 'fake' && 'signNotice' in provider;
+
 const SIGNATURE = /^t=(\d{1,12}),v1=([0-9a-f]{64})$/;
 const hmac = (secret: string, seconds: string, body: string) =>
   createHmac('sha256', secret).update(`${seconds}.${body}`).digest();
