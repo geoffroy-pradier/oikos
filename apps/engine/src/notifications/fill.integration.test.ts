@@ -163,4 +163,132 @@ describe('file des notifications (#759)', () => {
     ]);
     expect((await cursor())?.seq).toBe(await lastSeq());
   });
+
+  it('les rangs de transactions annulées sont attendus `gapSeconds`, puis passés tous d’un coup', async () => {
+    const w = await newWorld();
+    const rolledBack = () =>
+      owner
+        .transaction()
+        .execute(async (trx) => {
+          await emit('VoyageArrived', arrival(w, w.house), trx);
+          throw new Error('annulée');
+        })
+        .catch(() => undefined);
+    // Trois trous entrelacés, comme une clôture annulée entre des commandes validées.
+    for (let index = 0; index < 3; index += 1) {
+      await rolledBack();
+      await emit('VoyageArrived', arrival(w, w.house));
+    }
+    const start = new Date();
+    const at = (seconds: number) => new Date(start.getTime() + seconds * 1000);
+    const stuck = await fill(start, { gapSeconds: 600 });
+    expect(stuck).toMatchObject({ created: 3, stuck: true, passed: 0 });
+    // Un trou de plus, apparu pendant l'attente : il attendra la sienne.
+    await rolledBack();
+    await emit('VoyageArrived', arrival(w, w.house));
+    expect(await fill(at(599), { gapSeconds: 600 })).toMatchObject({
+      cursor: stuck.cursor,
+      created: 1,
+      stuck: true,
+      passed: 0,
+    });
+    const first = await fill(at(600), { gapSeconds: 600 });
+    expect(first).toMatchObject({ created: 0, stuck: true, passed: 3 });
+    expect(await fill(at(1_199), { gapSeconds: 600 })).toMatchObject({ cursor: first.cursor });
+    const last = await fill(at(1_200), { gapSeconds: 600 });
+    expect(last).toMatchObject({ created: 0, stuck: false, passed: 1, cursor: await lastSeq() });
+    expect(await notified(w.alice)).toHaveLength(4);
+  });
+
+  it('chaque événement d’une maison notifie son compte, avec les seules variables de ses textes', async () => {
+    const w = await newWorld();
+    await emit('VoyageArrived', arrival(w, w.house));
+    await emit('LiturgyAssigned', {
+      liturgyId: randomUUID(),
+      houseId: w.house,
+      cityId: w.kalliste,
+      season: 4,
+      genre: 'trierarchy',
+      due: 1_200,
+      dueDay: 30,
+      dueAt: '2026-12-30T03:00:00.000Z',
+    });
+    await emit('LoanDueSoon', {
+      loanId: randomUUID(),
+      houseId: w.house,
+      outstanding: 501,
+      dueDay: 12,
+      dueAt: '2026-12-12T03:00:00.000Z',
+      gameDay: 9,
+    });
+    await emit('OmenReceived', {
+      omenId: randomUUID(),
+      houseId: w.house,
+      model: 'lawsuit',
+      omenDay: 9,
+      dueDay: 11,
+    });
+    // Une charge qui ne suit pas son schéma est écartée, sans notification ni erreur.
+    await emit('LiturgyAssigned', { liturgyId: randomUUID(), houseId: w.house });
+    const summary = await fill();
+    expect(summary).toMatchObject({ read: 5, created: 4, invalid: 1, stuck: false });
+    expect(summary.cursor).toBe(await lastSeq());
+    expect(await notified(w.alice)).toEqual([
+      'ship_arrived {"city": "elaia"}',
+      'liturgy_assigned {"due": 1200, "city": "kalliste", "genre": "trierarchy"}',
+      'loan_due {"days": 3, "outstanding": 501}',
+      'omen {"days": 2}',
+    ]);
+    // Rien ne nomme la maison, un autre joueur ni le présage : la liste n'en dit pas plus que les textes.
+    const { rows } = await sql<{ n: string }>`select count(*)::text as n from game.notifications
+      where params::text ~ ${`${w.house}|Alcm|lawsuit`}`.execute(owner);
+    expect(rows[0]?.n).toBe('0');
+  });
+
+  it('un échange notifie le compte de chaque ordre de joueur qu’il exécute, jamais celui d’une maison PNJ', async () => {
+    const w = await newWorld();
+    const bob = randomUUID();
+    const [sell, buy, npcSell, bobHouse] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    await owner.transaction().execute(async (trx) => {
+      await sql`insert into auth.users (id, email) values (${bob}, ${`${bob}@example.test`})`.execute(
+        trx,
+      );
+      await sql`insert into game.houses (id, world_id, user_id, name, blazon) values (${bobHouse}, ${w.worldId}, ${bob},
+        'Philaïdes', '{}')`.execute(trx);
+      await sql`alter table game.orders disable trigger user`.execute(trx);
+      await sql`insert into game.orders (id, world_id, city_id, house_id, good_id, side, price, quantity, remaining)
+        values (${sell}, ${w.worldId}, ${w.kalliste}, ${w.house}, 'olive_oil', 'sell', 30, 10, 4),
+          (${buy}, ${w.worldId}, ${w.kalliste}, ${bobHouse}, 'olive_oil', 'buy', 30, 8, 1),
+          (${npcSell}, ${w.worldId}, ${w.kalliste}, ${w.npc}, 'olive_oil', 'sell', 31, 5, 5)`.execute(
+        trx,
+      );
+      await sql`alter table game.orders enable trigger user`.execute(trx);
+    });
+    const trade = (sellOrderId: string, buyOrderId: string | null, quantity: number) => ({
+      tradeId: randomUUID(),
+      cityId: w.kalliste,
+      goodId: 'olive_oil',
+      sellOrderId,
+      buyOrderId,
+      price: 30,
+      quantity,
+    });
+    await emit('TradeExecuted', trade(sell, buy, 6));
+    // Vente à la demande finale des PNJ : seul le vendeur ; ordre d'une maison PNJ acheté par Bob : seul Bob.
+    await emit('TradeExecuted', trade(sell, null, 2));
+    await emit('TradeExecuted', trade(npcSell, buy, 1));
+    expect(await fill()).toMatchObject({ read: 3, created: 4 });
+    const line = (side: string, quantity: number) =>
+      `order_executed {"city": "kalliste", "good": "olive_oil", "side": "${side}", "price": 30, "quantity": ${quantity}}`;
+    expect(await notified(w.alice)).toEqual([line('sell', 6), line('sell', 2)]);
+    expect(await notified(bob)).toEqual([line('buy', 6), line('buy', 1)]);
+  });
+
+  it('au plus `batchSize` événements par passage, le reste au suivant', async () => {
+    const w = await newWorld();
+    for (let index = 0; index < 12; index += 1) await emit('VoyageArrived', arrival(w, w.house));
+    expect(await fill(new Date(), { batchSize: 10 })).toMatchObject({ read: 10, created: 10 });
+    expect(await fill(new Date(), { batchSize: 10 })).toMatchObject({ read: 2, created: 2 });
+    expect(await notified(w.alice)).toHaveLength(12);
+  });
 });
