@@ -65,6 +65,8 @@ import {
   type SiteRestartOutput,
   type SiteSetRecipeOutput,
   type ShipAcquireOutput,
+  type ShopCheckoutInput,
+  type ShopCheckoutOutput,
   type StewardDismissInput,
   type StewardHireInput,
   type StewardSetRulesInput,
@@ -460,3 +462,13 @@ export const reportMessage = (
   idempotencyKey: string,
 ) =>
   sendCommand<ChatReportOutput>('chat.report', { messageId, reason }, accessToken, idempotencyKey);
+
+/**
+ * Ouvre une commande de la boutique (9, #751). `input.priceCents` : le prix vu, que l'API refuse (`PRICE_CHANGED`)
+ * plutôt que de faire payer un autre montant. `idempotencyKey` : la même clé tant que cette intention n'a pas reçu de réponse.
+ */
+export const checkoutShop = (
+  input: ShopCheckoutInput,
+  accessToken: string,
+  idempotencyKey: string,
+) => sendCommand<ShopCheckoutOutput>('shop.checkout', input, accessToken, idempotencyKey);

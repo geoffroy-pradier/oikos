@@ -20,6 +20,10 @@ Le schéma n'admet aucune clé de tirage ni de lot : une offre accorde toujours 
 L'écran Boutique (#755), ouvert depuis les Réglages (`/boutique`), liste les offres avec leur prix en euros, ce qu'elles donnent, et la mention qu'aucune ne donne d'avantage de jeu.
 Un compte mineur, ou sans naissance déclarée, voit les offres sans bouton d'achat, et l'écran dit pourquoi.
 Tant que la naissance ou le fuseau du jeu n'est pas lisible, l'écran propose de relire et n'offre aucun achat ; il ne laisse pas l'API décider à sa place.
+L'achat se fait en feuille à deux étapes (ADR 0011) : le récapitulatif, puis les mentions de vente et de rétractation, dont la confirmation envoie `shop.checkout` au prix vu.
+La page du fournisseur s'ouvre dans un nouvel onglet ; la feuille propose son lien si le navigateur ne l'a pas ouverte, relit la commande quand la fenêtre reprend le foyer ou au bouton « Vérifier mon paiement », puis relit les droits d'une commande payée.
+Un prix changé (`PRICE_CHANGED`) ou une offre retirée (`OFFER_NOT_FOUND`) fait relire les règles : la feuille dit le refus et montre le prix en vigueur, sans jamais renvoyer le prix périmé, et se ferme si l'offre n'existe plus.
+Une boutique fermée ou un compte non majeur sont dits dans la feuille, qui reste ouverte sans ouvrir de paiement.
 Une offre dont le contrat est refusé (identifiant nul) fait échouer la lecture entière : l'écran propose de relire, il ne montre pas une boutique vide.
 L'écran Boutique (#755) lit les offres et les bornes du don dans `public.shop_rules` (#1398), qui ne rend rien d'autre de la configuration.
 Une offre est en vente tant que la version en vigueur de la configuration la porte.
