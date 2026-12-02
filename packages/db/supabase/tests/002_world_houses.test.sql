@@ -87,7 +87,7 @@ select is(
     || 'property_listings(closed_at,created_at,house_id,id,kind,ledger_entry_id,outcome,price_oboles,property_id) '
     || 'push_subscriptions(created_at,device,id,user_id) '
     || 'reports(created_at,house_id,id,message_id,reason,state) '
-    || 'ships(class_id,docked_city_id,house_id,id,laid_up_at) shop_orders(created_at,id,offer_id,price_cents,settled_at,status,user_id) '
+    || 'ships(class_id,docked_city_id,house_id,id,laid_up_at) shop_orders(cancelled_at,created_at,id,offer_id,price_cents,settled_at,status,user_id) '
     || 'sites(city_id,cycle_started_at,halted_at,house_id,id,recipe_id) '
     || 'steward_instructions(answered_at,created_at,id,rules_revision,status,steward_id,text) '
     || 'steward_operations(created_at,error_code,rank,rule_position,rules_revision,status,steward_id,summary,tick_index) '
