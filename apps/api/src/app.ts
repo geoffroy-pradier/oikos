@@ -66,6 +66,7 @@ import {
   propertyOfferLease,
   propertyWithdrawOffer,
 } from './commands/property-offer';
+import { profileSetCosmetic } from './commands/profile-set-cosmetic';
 import { propertyRenovate } from './commands/property-renovate';
 import { shipAcquire } from './commands/ship-acquire';
 import { shopCancelSubscription } from './commands/shop-cancel-subscription';
@@ -163,6 +164,7 @@ export const COMMANDS = [
   chatReport,
   moderationAppeal,
   accountCorrectBirth,
+  profileSetCosmetic,
   shopCheckout,
   shopCancelSubscription,
   marketPlaceOrder,

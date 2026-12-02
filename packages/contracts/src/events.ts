@@ -58,6 +58,7 @@ import {
 import { gamesConcludedSchema } from './games';
 import { liturgyAssignedSchema, liturgyLeviedSchema, liturgyPerformedSchema } from './liturgy';
 import { accountLocaleSetSchema } from './locale';
+import { cosmeticChosenSchema } from './cosmetics';
 import {
   notificationPreferencesSetSchema,
   pushSubscribedSchema,
@@ -223,6 +224,7 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   stewardInstructionSubmittedSchema,
   shipAcquiredSchema,
   accountLocaleSetSchema,
+  cosmeticChosenSchema,
   pushSubscribedSchema,
   pushUnsubscribedSchema,
   notificationPreferencesSetSchema,
