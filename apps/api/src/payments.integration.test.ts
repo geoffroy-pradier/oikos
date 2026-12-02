@@ -134,6 +134,21 @@ describe('avis du fournisseur de paiement (#751)', () => {
       'EntitlementGranted',
     ]);
     expect(await books()).toBe(before);
+    // Plus tard, dans une autre transaction, la commande payée n'accorde plus rien, même au service : la base refuse
+    // avant la contrainte d'unicité (23505), sur la date de règlement (`entitlements_from_paid_order`).
+    const late = db
+      .insertInto('game.entitlements')
+      .values({
+        user_id: user,
+        entitlement: 'patron',
+        order_id: orderId,
+        ends_at: sql<Date>`now() + interval '30 days'`,
+      })
+      .execute();
+    await expect(late).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'entitlements_from_paid_order',
+    });
   });
 
   it('rejoué, ou suivi d’un autre avis, il n’accorde rien de plus', async () => {
