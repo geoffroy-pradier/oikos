@@ -164,23 +164,28 @@ select results_eq($$select status, closed_at = now() from game.bank_loan_offers 
   $$values ('accepted', true)$$, 'le prêt ferme son offre, acceptée, à l''instant de la transaction');
 select throws_ok($$select pg_temp.lend((select id from offers where n = 'b'))$$, '23505', null,
   'une offre ne fait naître qu''un prêt');
-select throws_ok($$select pg_temp.lend((select id from offers where n = 'w'))$$, '23514', null,
+select throws_ok($$select pg_temp.lend((select id from offers where n = 'w'))$$, '23514',
+  'a bank loan accepts an open offer, on its terms',
   'une offre retirée ne fait naître aucun prêt');
-select throws_ok($$select pg_temp.lend((select id from offers where n = 'c'), p => 2999)$$, '23514', null,
+select throws_ok($$select pg_temp.lend((select id from offers where n = 'c'), p => 2999)$$, '23514',
+  'a bank loan accepts an open offer, on its terms',
   'un prêt qui n''a pas les conditions de son offre est refusé');
 select throws_ok($$select pg_temp.lend((select id from offers where n = 'c'),
   src => (select id from game.accounts where world_id = '01900000-0000-7000-8000-0000000728f1' and system_key = 'faucet_temple_loans'))$$,
-  '23001', null, 'un prêt de banque ne vient pas du robinet du temple');
-select throws_ok($$select pg_temp.lend((select id from offers where n = 'c'), dst => pg_temp.treasury('a'))$$, '23001', null,
+  '23001', 'a bank entry moves money between its house treasury and its vault, or pays its charter fee', 'un prêt de banque ne vient pas du robinet du temple');
+select throws_ok($$select pg_temp.lend((select id from offers where n = 'c'), dst => pg_temp.treasury('a'))$$, '23001',
+  'a bank entry moves money between its house treasury and its vault, or pays its charter fee',
   'un prêt de banque va à son emprunteur');
 select throws_ok($$select pg_temp.entry('bank.loan_disburse', pg_temp.vault_id(), pg_temp.treasury('c'), 100);
-  set constraints all immediate$$, '23001', null, 'une écriture de décaissement de banque décaisse un prêt');
+  set constraints all immediate$$, '23001', 'a bank entry moves money between its house treasury and its vault, or pays its charter fee',
+  'une écriture de décaissement de banque décaisse un prêt');
 select throws_ok($$select pg_temp.as_service(format(
   'insert into game.loans (world_id, lender, borrower_house_id, principal, rate_bps, term_days, interest, borrowed_day, due_day,
      due_at, disbursement_entry_id, bank_id) values (%L, %L, %L, 100, 0, 1, 0, %s, %s, %L, %L, %L)',
   '01900000-0000-7000-8000-0000000728f1', 'bank', pg_temp.house('c'), pg_temp.today(), pg_temp.today() + 1,
   pg_temp.close_at(pg_temp.today() + 1), pg_temp.entry('bank.loan_disburse', pg_temp.vault_id(), pg_temp.treasury('c'), 100),
-  pg_temp.bank()))$$, '23514', null, 'un prêt de banque nomme son offre');
+  pg_temp.bank()))$$, '23514', 'new row for relation "loans" violates check constraint "loans_bank_lender"',
+  'un prêt de banque nomme son offre');
 select lives_ok($$select pg_temp.lend((select id from offers where n = 'c'))$$, 'un second emprunteur, de la même banque');
 
 -- 2. Remboursements : de l'emprunteur au coffre, intérêts d'abord ; rien au temple.
@@ -190,25 +195,29 @@ select results_eq($$select (pg_temp.loan('b')).outstanding::bigint, (pg_temp.loa
   $$values (4050::bigint, 50::bigint, 13000::bigint)$$, 'le reste dû baisse, le coffre reçoit intérêts et principal');
 select throws_ok($$select pg_temp.repay('b', 0, 100, 'loan.repay',
   (select id from game.accounts where world_id = '01900000-0000-7000-8000-0000000728f1' and system_key = 'faucet_temple_loans'))$$,
-  '23001', null, 'un prêt de banque ne se rembourse pas au temple');
-select throws_ok($$select pg_temp.repay('b', 0, 100, dst => pg_temp.treasury('a'))$$, '23001', null,
+  '23001', 'a temple loan entry keeps the lines of the loan or repayment it settles',
+  'un prêt de banque ne se rembourse pas au temple');
+select throws_ok($$select pg_temp.repay('b', 0, 100, dst => pg_temp.treasury('a'))$$, '23001', 'a bank entry moves money between its house treasury and its vault, or pays its charter fee',
   'un remboursement de banque va au coffre, pas au banquier');
-select throws_ok($$select pg_temp.repay('b', 0, 100, 'bank.loan_collect')$$, '23001', null,
+select throws_ok($$select pg_temp.repay('b', 0, 100, 'bank.loan_collect')$$, '23001', 'a bank entry moves money between its house treasury and its vault, or pays its charter fee',
   'un remboursement de la maison n''est pas un prélèvement');
 select throws_ok($$select pg_temp.entry('loan.repay', pg_temp.treasury('b'), pg_temp.vault_id(), 10, (pg_temp.loan('b')).id)$$,
-  '23514', null, 'un coffre ne reçoit pas d''une écriture du temple');
+  '23514', 'the vault of bank ' || pg_temp.bank() || ' moves only by its own bank entries',
+  'un coffre ne reçoit pas d''une écriture du temple');
 
 -- 3. Lignes ajoutées après coup à une écriture de prêt validée, même équilibrées : refusées.
 select throws_ok($$select pg_temp.append((select ledger_entry_id from game.loan_repayments where loan_id = (pg_temp.loan('b')).id),
-  pg_temp.treasury('b'), 1)$$, '23001', null, 'une ligne ajoutée à un remboursement validé est refusée');
-select throws_ok($$select pg_temp.append((pg_temp.loan('b')).disbursement_entry_id, pg_temp.treasury('b'), 1)$$, '23001', null,
+  pg_temp.treasury('b'), 1)$$, '23001', 'a bank entry moves money between its house treasury and its vault, or pays its charter fee',
+  'une ligne ajoutée à un remboursement validé est refusée');
+select throws_ok($$select pg_temp.append((pg_temp.loan('b')).disbursement_entry_id, pg_temp.treasury('b'), 1)$$, '23001',
+  'a bank entry moves money between its house treasury and its vault, or pays its charter fee',
   'une ligne ajoutée à un décaissement validé est refusée');
 
 -- 4. Solde, conditions, défaut et conservation.
 select lives_ok($$select pg_temp.repay('b', 0, 4050)$$, 'le reste dû se rembourse au coffre');
 select is((pg_temp.loan('b')).status, 'repaid', 'à zéro, le prêt de banque est remboursé');
 select throws_ok($$update game.loans set offer_id = null where borrower_house_id = '00000000-0000-7000-8000-0000000728c2'$$,
-  '23001', null, 'un prêt de banque garde son offre');
+  '23001', 'a loan keeps its terms', 'un prêt de banque garde son offre');
 -- Le prêt de Chloé, reculé gardes levées pour être échu depuis trois jours : seule la garde du prêteur refuse son défaut.
 set local session_replication_role = replica;
 update game.loans set borrowed_day = pg_temp.today() - 33, due_day = pg_temp.today() - 3,
