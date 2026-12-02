@@ -122,6 +122,8 @@ Dans la première version : une maison acquiert un site dans sa cité en choisis
 le type du site est celui de la recette, et son prix, fixé par type dans la configuration, est détruit (puits « acquisition de sites »).
 La commande porte le prix que le joueur a vu : un autre tarif en vigueur est refusé (« le prix a changé »), rien n'est payé ;
 comme pour la relance (5.5), ce prix est facultatif pour un client antérieur, servi au tarif en vigueur, et il est retenu avec la clé d'une acquisition restée sans réponse : un nouvel essai renvoie ce prix sous la même clé, même si le tarif affiché a changé entre-temps.
+Tant que cette clé attend, la feuille d'acquisition affiche ce prix retenu, avec un avis qui le dit, et non le tarif relu (#1113).
+Le tarif en vigueur est celui de la version active à l'instant de la base, lue dans la transaction de la commande (#234, #1113).
 Le nombre de sites d'une maison est borné par le niveau de son siège (toute maison est au premier niveau).
 Un site peut changer de recette parmi celles de son type : ce qu'il a déjà produit doit d'abord être récolté, le cycle entamé est perdu et le nouveau commence à l'instant du changement.
 Il n'y a encore ni carte des parcelles, ni fertilité, ni marché foncier.

@@ -85,6 +85,14 @@ export function pendingKeys(scope: string, storage: () => KeyStorage | undefined
     keyFor: (intent: string, fresh: () => string): string =>
       entryFor<undefined>(intent, fresh, undefined).key,
     entryFor,
+    /**
+     * Entrée retenue avec la clé en attente de l'intention, sans en créer aucune : celle que le prochain essai
+     * renverra. `undefined` sans clé en attente, ou pour une clé rangée seule.
+     */
+    inputOf<T>(intent: string): T | undefined {
+      const stored = read(intent);
+      return stored === undefined ? undefined : parseEntry<T>(stored).input;
+    },
     settle,
     /**
      * La commande a abouti, mais la clé reste en attente jusqu'à la relecture qui montre son effet

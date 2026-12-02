@@ -29,7 +29,9 @@ export const siteAcquire = defineCommand({
   errorByConstraint: {
     accounts_no_overdraft: { code: 'INSUFFICIENT_FUNDS', message: 'Not enough money.' },
   },
-  async handler({ trx, userId, emit, config }, input) {
+  async handler({ trx, userId, emit, configAt, now }, input) {
+    // Recette, terroir et prix de la version en vigueur à l'instant de la base, lus dans la transaction (#234).
+    const config = await configAt(now);
     // Verrouille la maison : deux acquisitions simultanées se suivent, la limite est comptée juste.
     // `FOR NO KEY UPDATE` et non `FOR UPDATE` : un achat à l'agora verrouille le compte puis insère un
     // ordre, dont la clé étrangère demande `FOR KEY SHARE` sur la maison. Avec `FOR UPDATE`, les deux

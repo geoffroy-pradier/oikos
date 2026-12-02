@@ -20,6 +20,8 @@ export const CHOICE_INPUT = 'absolute inset-0 z-10 size-full cursor-pointer opac
 export interface SiteOffer {
   recipe: SiteRecipe;
   costOboles: number;
+  /** `costOboles` est le prix retenu avec la clé d'un essai resté sans réponse (#1113). */
+  retained?: boolean;
 }
 
 /**
@@ -157,6 +159,11 @@ export function SiteAcquire(props: {
                       {props.balance !== undefined &&
                         line(t('sites.acquire.after'), money(props.balance - offer.costOboles))}
                     </dl>
+                    {offer.retained && (
+                      <p className="rounded-lg bg-warning-subtle p-3 text-sm font-semibold text-warning">
+                        {t('sites.acquire.retained')}
+                      </p>
+                    )}
                     {props.warning && (
                       <p className="rounded-lg bg-warning-subtle p-3 text-sm font-semibold text-warning">
                         {props.warning}

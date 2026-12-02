@@ -160,8 +160,12 @@ describe('clés des commandes restées sans réponse', () => {
       { key: 'key-1', price: 30 },
       { key: 'key-2', price: 35 },
     ]);
-    // La dernière, restée sans réponse, attend avec son prix.
+    // La dernière, restée sans réponse, attend avec son prix : c'est lui que l'écran affiche (#1113).
     expect([...storage.store.values()]).toEqual([JSON.stringify({ key: 'key-2', input: 35 })]);
+    expect(pendingKeys('house-r', () => storage).inputOf(intent)).toBe(35);
+    // Lire le prix retenu ne crée aucune clé.
+    expect(keys.inputOf(restartIntent('site-2', '2026-11-15T03:00:00Z'))).toBeUndefined();
+    expect(storage.store.size).toBe(1);
   });
 
   it('un succès règle l’intention ; un nouvel arrêt est une autre intention', async () => {
