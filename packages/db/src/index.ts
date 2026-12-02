@@ -1624,6 +1624,25 @@ export interface GameDatabase {
     lift_proposed_by: ColumnType<string | null, never, string>;
     lift_proposed_at: ColumnType<Date | null, never, never>;
   };
+  /**
+   * Simulations d'Olympe (#761) : la demande, puis son état, son rapport ou son erreur. La base date le départ et la
+   * fin, n'admet que en attente → en cours → finie ou en échec, et une seule simulation en attente ou en cours.
+   */
+  'admin.simulations': {
+    id: ColumnType<string, never, never>;
+    requested_by: ColumnType<string, string, never>;
+    version_id: ColumnType<string | null, string | null, never>;
+    /** `jsonb` : lu désérialisé, écrit sous forme de texte JSON. */
+    candidate: ColumnType<unknown, string, never>;
+    days: ColumnType<number, number, never>;
+    seed: ColumnType<string, string, never>;
+    state: ColumnType<'queued' | 'running' | 'done' | 'failed', never, 'running' | 'done' | 'failed'>;
+    report: ColumnType<unknown, never, string>;
+    error: ColumnType<string | null, never, string>;
+    created_at: ColumnType<Date, never, never>;
+    started_at: ColumnType<Date | null, never, never>;
+    finished_at: ColumnType<Date | null, never, never>;
+  };
   'config.versions': {
     id: Generated<string>;
     number: GeneratedAlways<number>;
