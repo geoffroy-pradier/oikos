@@ -266,7 +266,7 @@ describe('règles des maisons PNJ de secours (#716)', () => {
     for (let attempt = 0; ; attempt += 1) {
       const { rows } = await sql<{
         n: number;
-      }>`select count(*)::int as n from pg_locks where not granted and database = (select oid from pg_database where datname = current_database())`.execute(
+      }>`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`.execute(
         owner,
       );
       if ((rows[0]?.n ?? 0) > 0) break;
