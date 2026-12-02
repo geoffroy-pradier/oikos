@@ -6,6 +6,7 @@ import { parseGamesResults, parseHouseNames, rankedHouseIds, type GamesRank } fr
 import { useRows } from '../data';
 import { useHouse } from '../house';
 import { useMoney } from '../money';
+import { CityGamesCurrent } from './CityGamesCurrent';
 import { HouseLink } from './HouseLink';
 import { LoadProblem, Loading } from './LoadProblem';
 import { PANEL_TITLE } from './city-section';
@@ -67,6 +68,7 @@ export function CityGames() {
         <Trophy aria-hidden="true" />
         {t('games.title')}
       </h2>
+      <CityGamesCurrent />
       {((read.rows === null && !read.failed) || loadingNames) && !failed && <Loading />}
       {failed && (
         <LoadProblem heading={title} onRetry={() => Promise.all([read.reload(), names.reload()])} />

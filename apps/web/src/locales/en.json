@@ -2308,6 +2308,16 @@
       "liturgy_spending": "Greatest liturgy spending",
       "festival_spending": "Greatest festival spending (cities)"
     },
-    "older": "Older Olympiads are not shown."
+    "older": "Older Olympiads are not shown.",
+    "current": {
+      "title": "Current Olympiad",
+      "olympiad": "Olympiad {{number}} in progress",
+      "left_one": "{{number}} day left before the Games.",
+      "left_other": "{{number}} days left before the Games.",
+      "firstDay": "It is the first day of the Olympiad: nothing is ranked yet, ranks will appear tomorrow.",
+      "provisional": "Provisional standing, computed on reading from the days gone by: it may change until the Games.",
+      "rank": "Provisional rank: {{rank}} of {{competitors}}",
+      "unranked": "Not ranked yet"
+    }
   }
 }
