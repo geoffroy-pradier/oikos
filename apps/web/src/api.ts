@@ -45,6 +45,8 @@ import {
   type MerchantSubmitDialogueOutput,
   type MerchantTradeInput,
   type MerchantTradeOutput,
+  type NotificationsSetPreferencesInput,
+  type NotificationsSetPreferencesOutput,
   type ModerationAppealOutput,
   type PropertyBuyInput,
   type PropertyBuyListedInput,
@@ -130,6 +132,16 @@ export async function sendCommand<T>(
   }
   return { ok: false, error: { code: 'INTERNAL', message: 'Unreachable or malformed response.' } };
 }
+
+export const setNotificationPreferences = (
+  input: NotificationsSetPreferencesInput,
+  accessToken: string,
+) =>
+  sendCommand<NotificationsSetPreferencesOutput>(
+    'notifications.setPreferences',
+    input,
+    accessToken,
+  );
 
 export const correctBirth = (input: AccountCorrectBirthInput, accessToken: string) =>
   sendCommand<AccountCorrectBirthOutput>('account.correctBirth', input, accessToken);

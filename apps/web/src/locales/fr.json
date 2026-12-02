@@ -645,6 +645,25 @@
       }
     }
   },
+  "notifications": {
+    "title": "Notifications",
+    "intro": "Une notification ne part que vers un appareil abonné. Chaque type se coupe ici, pour tous vos appareils.",
+    "typesLabel": "Types de notification",
+    "types": {
+      "order_executed": "Ordre exécuté",
+      "ship_arrived": "Navire arrivé",
+      "vote_opened": "Vote ouvert",
+      "liturgy_assigned": "Liturgie désignée",
+      "loan_due": "Échéance d'un prêt",
+      "omen": "Présage"
+    },
+    "devices_one": "{{count}} appareil est abonné à ce compte.",
+    "devices_other": "{{count}} appareils sont abonnés à ce compte.",
+    "noDevice": "Aucun appareil n'est abonné à ce compte : rien ne vous est envoyé.",
+    "loadFailed": "Impossible de lire vos réglages de notification pour le moment.",
+    "saved": "Réglage enregistré.",
+    "saveFailed": "Le réglage n'a pas pu être enregistré. Réessayez."
+  },
   "languages": {
     "fr": "Français",
     "en": "English"

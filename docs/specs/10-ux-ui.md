@@ -469,7 +469,9 @@ Les maquettes de référence sont dans l'artefact « OIKOS — nouvelle interfac
   Chaque envoi part vers chaque appareil du compte, chiffré pour lui (RFC 8291) et signé par la clé VAPID (RFC 8292), après une nouvelle lecture de la liste des services push admis : un point d'envoi hors liste n'est jamais joint.
   Un abonnement que le service dit expiré (404 ou 410) est retiré ; un service indisponible est retenté au plus `notifications.maxAttempts` fois, à intervalle doublé à chaque essai.
   Les textes, en français et en anglais, sont dans la langue du compte (le français s'il n'en a pas choisi) ; ils ne portent que des cités, des biens, des quantités et des jours, aucun nom de joueur ni donnée du compte.
-  Sans clé VAPID (`VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), la liste se remplit et rien n'est poussé ; l'écran des réglages vient avec #760, et aucune notification ne part par courriel.
+  Sans clé VAPID (`VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), la liste se remplit et rien n'est poussé, et aucune notification ne part par courriel.
+  Réglages (#760) : la section « Notifications » de la feuille Réglages porte un interrupteur par type (`notifications.setPreferences`, pour tous les appareils du compte ; un type jamais réglé est actif) et dit combien d'appareils sont abonnés au compte (`my_push_subscriptions`).
+  Un refus de l'API laisse l'interrupteur où il était et le dit ; une lecture en échec n'est jamais prise pour des réglages par défaut.
   Service worker (#760) : `apps/web/public/push-sw.js`, importé par le service worker que Workbox génère, montre chaque envoi tel que le moteur l'a composé, une notification par type à la fois (la nouvelle remplace la précédente du même type).
   Au clic, il ouvre l'écran du type : ordre exécuté, l'Agora ; navire arrivé, la Carte ; vote ouvert, la Cité ; liturgie désignée, l'écran de la liturgie ; échéance d'un prêt, les Finances ; présage, la Maison ; envoi regroupé, l'onglet Messages.
   Si une page du jeu est ouverte, elle reçoit l'écran à ouvrir et y passe sans se recharger ; sinon une fenêtre s'ouvre dessus.

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { BirthSettings } from './BirthSettings';
 import { useHouse } from './house';
 import { LanguageSelect } from './LanguageSelect';
+import { NotificationSettings } from './NotificationSettings';
 import { THEME_CHOICES, type ThemeChoice } from './preferences';
 
 const THEME_ICONS = {
@@ -20,7 +21,7 @@ interface Props {
 }
 
 /**
- * Réglages du joueur, en feuille : thème (clair, sombre, celui de l'appareil), langue, naissance déclarée et déconnexion.
+ * Réglages du joueur, en feuille : thème (clair, sombre, celui de l'appareil), langue, notifications, naissance déclarée et déconnexion.
  * Échap, Fermer ou le voile la referment et rendent le foyer au bouton Réglages (`Sheet`).
  */
 export function SettingsSheet({ open, onClose, theme, onTheme, onSignOut }: Props) {
@@ -55,6 +56,7 @@ export function SettingsSheet({ open, onClose, theme, onTheme, onSignOut }: Prop
           />
         </div>
         <LanguageSelect field accessToken={accessToken} />
+        <NotificationSettings accessToken={accessToken} />
         <BirthSettings accessToken={accessToken} />
       </div>
     </Sheet>
