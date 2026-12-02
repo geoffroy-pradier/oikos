@@ -8,7 +8,7 @@ import {
   signIn,
 } from './helpers';
 
-// Marchands de l'agora (#747) : la base de l'essai n'a aucune escale (la configuration initiale ferme leur tirage) ni
+// Marchands de l'agora (#747) : la base de l'essai n'a aucune escale (aucun moteur n'y planifie, même escales ouvertes depuis #765) ni
 // IA ouverte ; les lectures sont donc figées et les commandes répondent pour la maison de l'essai. Rien n'est écrit en
 // base hors la fondation de la maison. À 360 px comme à 1 440 px (projets de la configuration), au clavier.
 const OILS = '01900000-0000-7000-8000-0000000c0001';

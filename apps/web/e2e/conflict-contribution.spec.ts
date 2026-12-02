@@ -10,7 +10,7 @@ import {
 } from './helpers';
 
 // Contribution à un conflit en cours (#1297). Un conflit vivant dans la base partagée fermerait ou majorerait des
-// routes pour les autres scénarios, et la configuration initiale n'ouvre aucune contribution : comme `banks.spec.ts`,
+// routes pour les autres scénarios, et la configuration en vigueur ne doit pas décider des règles vues : comme `banks.spec.ts`,
 // les lectures du conflit, de ses camps, des règles, des galères et du stock sont donc figées, et la commande répond
 // pour la maison de l'essai. Seule la maison est écrite en base : elle y devient citoyenne de Kallistè.
 // À 360 px comme à 1 440 px (projets de la configuration).

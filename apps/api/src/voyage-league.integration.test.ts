@@ -9,11 +9,14 @@ import { appWithConfig, db, give, owner, pricedConfig, send } from './voyage.int
 // Kallistè et Elaia ; la ligue de Kallistè et d'Elaia est posée garde levée.
 afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
 
-/** 30 de provisions ; droit de port de 41 à ×1,25 à Elaia, moitié détruite ; remise entre membres `discountBps`. */
+/**
+ * 30 de provisions ; droit de port de 41 à ×1,25 à Elaia, moitié détruite ; remise entre membres `discountBps`, ou sans
+ * section `leagues` (la configuration initiale en a une depuis #765).
+ */
 const priced = (discountBps?: number) =>
   appWithConfig((config) => ({
     ...pricedConfig(30, 41, 12_500)(config),
-    ...(discountBps !== undefined && { leagues: { portDuesDiscountBps: discountBps } }),
+    leagues: discountBps === undefined ? undefined : { portDuesDiscountBps: discountBps },
   }));
 
 /** Ligue de Kallistè et d'Elaia, membres posés garde levée ; rend un moyen d'en faire sortir Elaia. */

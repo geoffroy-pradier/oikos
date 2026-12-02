@@ -35,6 +35,21 @@ const open = appWithConfig((config) => ({
     },
   },
 }));
+/** Les modèles des ligues retirés : fermés, comme dans une version qui ne les règle pas (ouverts au départ depuis #765). */
+const closed = appWithConfig((config) => ({
+  ...config,
+  decrees: {
+    ...DECREES,
+    models: {
+      ...DECREES.models,
+      league_found: undefined,
+      league_join: undefined,
+      league_admit: undefined,
+      league_leave: undefined,
+      league_contribution: undefined,
+    },
+  },
+}));
 const found = (name: string) => ({ model: 'league_found', params: { name } });
 const join = (leagueId: string) => ({ model: 'league_join', params: { leagueId } });
 const admit = (joinDecreeId: string) => ({ model: 'league_admit', params: { joinDecreeId } });
@@ -82,9 +97,11 @@ const codes = async (user: string, decrees: unknown[]) => {
 };
 
 describe('city.proposeDecree : décrets de ligue', () => {
-  it('fermés par la configuration initiale', async () => {
+  it('fermés par la configuration, ils ne se proposent pas', async () => {
     const { alice } = await newWorld();
-    expect(code(await propose(alice.user, found('Ligue de Délos')))).toBe('DECREE_MODEL_CLOSED');
+    expect(code(await propose(alice.user, found('Ligue de Délos'), undefined, closed))).toBe(
+      'DECREE_MODEL_CLOSED',
+    );
   });
 
   it('hors de toute ligue : fonder sous un nom libre et propre, demander une ligue en activité', async () => {
@@ -149,9 +166,9 @@ describe('city.proposeDecree : décrets de ligue', () => {
     await world.fund(4_000);
     const own = await pose(world, world.kalliste, 'Ligue de Délos', world.elaia);
     const other = await pose(world, world.elaia, 'Ligue de Paros', world.kalliste);
-    expect(code(await propose(world.alice.user, contribute(own.leagueId, 100)))).toBe(
-      'DECREE_MODEL_CLOSED',
-    );
+    expect(
+      code(await propose(world.alice.user, contribute(own.leagueId, 100), undefined, closed)),
+    ).toBe('DECREE_MODEL_CLOSED');
     expect(
       await codes(world.alice.user, [
         contribute(own.leagueId, 1_000),

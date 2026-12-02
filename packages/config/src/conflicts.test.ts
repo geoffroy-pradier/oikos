@@ -8,10 +8,24 @@ const fieldsOf = (conflicts: unknown) => {
 const valid = { supplyGoodIds: ['wheat', 'wine'], tributeShareBps: 1000, honorGain: 5 };
 
 describe('contributions aux conflits et tribut (6.5, 5.5 ; #742)', () => {
-  it('neutres au départ : la configuration initiale n’ouvre aucune contribution', () => {
+  it('ouverts depuis #765 : vivres de la table, tribut du dixième du trésor, Timè d’une liturgie accomplie', () => {
     const result = validateConfig(structuredClone(INITIAL_CONFIG));
     if (!result.ok) throw new Error(result.errors.join('\n'));
-    expect(result.config.conflicts).toBeUndefined();
+    const conflicts = result.config.conflicts;
+    expect(conflicts?.supplyGoodIds).toEqual([
+      'wheat',
+      'flour',
+      'bread',
+      'barley',
+      'barley_cakes',
+      'fish',
+      'salted_fish',
+      'salt',
+      'olive_oil',
+      'wine',
+    ]);
+    expect(conflicts?.tributeShareBps).toBe(1_000);
+    expect(conflicts?.honorGain).toBe(result.config.liturgies?.honorGain);
   });
 
   it('vivres du catalogue, chacun une fois ; tribut en points de base ; Timè positive ou nulle', () => {

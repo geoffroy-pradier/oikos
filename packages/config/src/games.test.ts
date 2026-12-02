@@ -9,13 +9,18 @@ const fieldsOf = (games: unknown) => {
 const rank = (rewardOboles: number, title: string | null = null) => ({ rewardOboles, title });
 
 describe('Jeux de l’Olympiade (6.6, #748)', () => {
-  it('la configuration initiale : une Olympiade de 112 jours, toute récompense nulle', () => {
+  it('la configuration initiale : une Olympiade de 112 jours, 3 000, 1 500 et 750 oboles aux trois rangs de chaque épreuve (#765)', () => {
     const result = validateConfig(INITIAL_CONFIG);
     if (!result.ok) throw new Error(result.errors.join('\n'));
     const games = result.config.games;
     expect(games?.olympiadDays).toBe(112);
+    expect(games?.events.map((event) => event.id).sort()).toEqual([...GAMES_EVENTS].sort());
     for (const event of games?.events ?? [])
-      for (const { rewardOboles } of event.ranks) expect(rewardOboles).toBe(0);
+      expect(event.ranks).toEqual([
+        rank(3_000, 'victor'),
+        rank(1_500, 'laureate'),
+        rank(750, 'laureate'),
+      ]);
   });
 
   it('une version publiée avant les Jeux reste lisible, sans section', () => {

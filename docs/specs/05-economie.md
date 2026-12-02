@@ -502,7 +502,7 @@ Comme pour les autres robinets et puits, la base ne lie pas ces comptes à leur 
 
 Robinet des Jeux de l'Olympiade (`faucet_games_rewards`, #748, 6.6) : il ne paie que les récompenses des rangs des Jeux, une écriture `games.reward` par rang récompensé, à la trésorerie de la maison ou au trésor de la cité classée.
 La base vérifie que chaque récompense est payée par sa propre écriture, de deux lignes exactement, du robinet au compte classé, du montant du rang (12).
-La configuration initiale tient toutes les récompenses à zéro : cette ligne ne bouge qu'une fois une récompense réglée.
+Depuis #765, la configuration initiale règle 3 000, 1 500 et 750 oboles aux trois rangs de chaque épreuve (« Calibrage de la phase 3 (2/2) » plus bas) ; avant, elle les tenait à zéro.
 Le banc franchit la bascule d'Olympiade du jour de jeu 20500 (#1188), entre ses deux fenêtres de dix jours, en commençant le lundi 19 janvier 2026 : le calendrier de ses événements, tiré sur le jour de jeu absolu, n'en compte plus que deux (la sécheresse d'Ampélos et la tempête Ampélos–Elaia) au lieu de sept.
 Tant que la configuration tient toutes les récompenses à zéro, le banc règle 200 oboles au premier rang de chaque épreuve pour faire payer le robinet.
 Il rapproche le net de ce robinet, sur les jours mesurés, du palmarès, et la masse et les trésors de cité de ce que les Jeux ont payé.
@@ -952,6 +952,41 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   Les maisons du banc n'investissent pas ce qu'elles empruntent : le principal reste en trésorerie, et la masse monétaire croît de ce qui reste dû.
   Le banc ne garantit pas une perte en mer réelle : il exige que les risques des voyages chargés en fassent attendre au moins une, si bien qu'environ une graine sur douze n'en joue aucune.
   L'extinction d'un prêt maritime sur une cargaison perdue n'est couverte que par les tests d'intégration (`bottomry-arrivals.integration.test.ts`), non par le banc.
+
+Calibrage de la phase 3 (2/2, #765, 7.2, 8.1, 6.3 à 6.6) : Timè, Hybris et Némésis, marchands, récompenses des Jeux, ostracisme, ligues et conflits entrent par la configuration initiale, et le banc à douze cités joue l'Hybris, Némésis, les marchands et les Jeux.
+
+- **Configuration.**
+  Timè : un mandat d'archonte mené à son terme rapporte 200 Timè, deux liturgies ; un prêt du temple en défaut en coûte 300, autant qu'une dérobade.
+  Hybris (7.2) : 200 points par jour et par part entière d'un marché au-delà de 35 %, 200 par médiane de fortune au-delà de trois, 500 par liturgie prélevée d'office ; 500 de moins par liturgie accomplie, un point de moins par obole offerte, 130 de déclin par clôture ; présage au-delà de 3 000.
+  Marchands (8.1, 7.4) : le phénicien (huile achetée, étain vendu) et le pontique (blé vendu de 90 à 110 % de la référence, vin acheté), chacun une chance sur quatre par jour.
+  Jeux (6.6) : 3 000, 1 500 et 750 oboles aux trois rangs de chaque épreuve.
+  Décrets (6.3 à 6.5) : ostracisme, quatre décrets de ligue et contribution, déclaration de conflit et paix ouverts ; remise de moitié du droit de port dans une ligue, hégémon élu comme un archonte, tribut du dixième du trésor, 100 Timè par contributeur.
+- **Le banc.**
+  Il ramène chaque échange à son jour de jeu, que la jauge d'Hybris lit entre deux instants de clôture, et date de l'heure de jeu les offrandes qu'il fait.
+  Une maison avertie offre au dieu de sa cité, le jour du présage ou le lendemain, de quoi ramener sa jauge sous le seuil, moins une dérobade : le banc joue la redistribution, et vérifie qu'aucune sanction ne frappe.
+  Il planifie les escales des marchands sur les tirages du jeu, leurs quantités divisées comme la population ; une maison vend à un marchand la moitié de son stock libre d'un bien qu'elle n'emploie pas, au plus son prix demandé du jour, achète ses intrants, et un armateur achète ce qu'il livre, au plus au prix de sa source.
+  Les Jeux sont ceux de la configuration : seule l'épreuve des heures de mer classe des maisons du banc, dont les autres flux sont datés de l'heure réelle.
+  Le banc ne propose ni ostracisme, ni décret de ligue, ni conflit : ces valeurs viennent des spécifications (saison et année de 6.4, mandat de l'archonte, bornes des grands travaux).
+- **Hybris.**
+  Le banc est bien plus concentré que le jeu : 22 maisons sur 27 à quatre cités, 65 sur 87 à douze, y vendent seules au moins un bien dans leur cité, 6 500 points au-delà du seuil par jour et par marché.
+  Décision : le déclin vaut le gain d'un marché tenu seul ; deux marchés tenus seuls montent la jauge de 130 points par jour, au seuil en 23 jours.
+  Un premier essai à 1 000 points par dérobade, l'offrande visant le seuil sans marge, a fait recevoir seize présages à six maisons du banc à quatre cités, dont cinq qui se dérobent toujours ; cinq sanctions ont frappé, dont une désertion qui a arrêté un atelier, ce qui fait échouer le banc.
+- **Mesure à quatre cités.**
+  Masse du monde à +17,5 % sur les 30 jours mesurés (737 127 oboles au dernier jour ; +16,9 % à `main` a5272e1) ; coût du panier inchangé dans chaque cité ; besoins vitaux couverts à 98,3 % au moins (hippeis de Kallistè, au 10e jour du banc) ; fortune de négoce des armateurs de +43 oboles par jour ; 13,5 minutes.
+  Six présages, à l'arboriculteur de Kallistè (olives et raisin, quatre) et à l'armateur de vin d'Elaia (deux), cinq évités par 5 212 oboles d'offrandes, le dernier encore en attente ; deux maisons au deuxième palier, quatre au premier.
+  Dix-huit escales, quatre ventes aux marchands (1 373 oboles) et quatre achats (3 645 oboles) ; Jeux : une Olympiade conclue, trois rangs payés, 5 250 oboles.
+- **Mesure à douze cités.**
+  Runs locaux du 2 décembre 2026, 40 jours dont 30 mesurés : 42,1 minutes seul, pour une limite de 45, et 45,9 minutes au premier passage, sous la charge de deux bancs à quatre cités ; mêmes mesures.
+  Masse du monde à +18,3 % sur les 30 jours mesurés (2 293 840 oboles au dernier jour ; +17,2 % avec #764), dans la borne de −5 % à +25 % ; création nette quotidienne de 33 196 oboles pour les dix premiers jours mesurés et de 5 275 pour les dix derniers.
+  Besoins vitaux couverts à 98,1 % au moins (hippeis d'Agrotera, au 38e jour du banc), coût du panier inchangé partout, aucun site ni navire arrêté, marges des ateliers de 437 à 1 218 oboles.
+  Dix-sept présages à six maisons, seize évités par 18 856 oboles d'offrandes (57 points de base de la monnaie détruite), le dernier en attente, aucune sanction ; six maisons au deuxième palier, neuf au premier.
+  Les avertis : l'armateur d'Agrotera (vin, poisson et sel, cinq présages), le bûcheron-argilier de Dikaia (quatre, qui se dérobe aussi), les armateurs d'Elaia et de Gamelia, le bûcheron-argilier de Halos et l'arboriculteur de Kallistè (deux chacun).
+  Fortune de négoce des armateurs : +3 oboles par jour en moyenne (+19 avec #764) ; l'armateur d'Agrotera, qui porte seul trois biens, en perd 214 par jour.
+  Dix-huit escales, trois ventes aux marchands (879 oboles) et cinq achats (3 645 oboles) ; Jeux : 5 250 oboles ; temple et banques comme avec #764 (87 prêts du temple, deux banques).
+- **Limites connues.**
+  Une liturgie accomplie n'est pas datée de l'heure de jeu dans le banc : sa baisse de la jauge n'y compte pas, et le banc surestime les jauges des maisons qui en accomplissent.
+  Le banc ne joue aucune sanction : une maison avertie qui ne peut pas payer son offrande laisserait frapper Némésis, ce que les tests d'intégration du moteur couvrent.
+  La redistribution coûte surtout aux armateurs qui portent seuls un bien rare dans une cité, un artefact d'un banc de sept ou huit maisons par cité ; dans le jeu, un marché tenu seul est l'exception.
 
 ## 5.6 Fiscalité
 
