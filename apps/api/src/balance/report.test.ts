@@ -1,6 +1,7 @@
+import { SIMULATION_INDICATOR_GROUPS } from '@oikos/contracts';
 import { describe, expect, it } from 'vitest';
 import type { DayMeasure } from './measures';
-import { compare, indicatorsOf, inflationBps, toMarkdown } from './report';
+import { compare, GROUPS, indicatorsOf, inflationBps, toMarkdown } from './report';
 
 const day = (n: number, basket: number | null, extra: Partial<DayMeasure> = {}): DayMeasure => ({
   day: n,
@@ -138,5 +139,11 @@ describe('toMarkdown', () => {
     expect(toMarkdown(report)).toContain('## Non simulé');
     expect(toMarkdown(report)).toContain('- `labor.lodging`');
     expect(toMarkdown(compare({}, {}, { seed: 's', days: 1 }))).not.toContain('Non simulé');
+  });
+});
+
+describe('groupes du rapport', () => {
+  it('sont ceux que lit le module Simulateur d’Olympe, dans le même ordre', () => {
+    expect([...GROUPS]).toEqual([...SIMULATION_INDICATOR_GROUPS]);
   });
 });
