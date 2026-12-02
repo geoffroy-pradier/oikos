@@ -16,15 +16,18 @@ const calls = vi.hoisted(() => ({
   tick: 0,
   cycleStartedAt: '2026-11-17T00:00:00Z',
   bounds: [] as string[],
+  /** Récolte retenue : sa réponse n'arrive qu'une fois cette promesse tenue. */
+  held: null as Promise<void> | null,
 }));
 vi.mock('../api', () => ({
   collectSite: () => {
     calls.cycleStartedAt = '2026-11-17T12:00:00Z';
-    return Promise.resolve({
+    const done = {
       ok: true,
       replayed: false,
       data: { cycles: 12, outputs: [{ goodId: 'wheat', quantity: 1 }] },
-    });
+    };
+    return (calls.held ?? Promise.resolve()).then(() => done);
   },
   acquireSite: vi.fn(),
   restartSite: vi.fn(),
@@ -68,6 +71,7 @@ afterEach(() => {
     syncs: 0,
     cycleStartedAt: '2026-11-17T00:00:00Z',
     bounds: [],
+    held: null,
   });
 });
 
@@ -114,6 +118,24 @@ describe('écran Sites : lectures bornées des événements (#417)', () => {
     await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
     expect(calls.reads.get('world_events')).toBe(6);
     expect(calls.bounds.slice(3)).toEqual(Array(3).fill('2026-11-17T12:00:00.000Z'));
+    unmount();
+  });
+
+  it('pendant une commande, la minute ne relit rien ; après sa relecture, la minute reprend (#1113)', async () => {
+    let release: () => void = () => undefined;
+    calls.held = new Promise<void>((resolve) => (release = resolve));
+    const { unmount } = await show();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(calls.reads.get('my_sites')).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: /^Récolter : / }));
+    // Trois minutes de commande en cours : aucune relecture des sites, ni de leurs règles.
+    await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
+    expect([calls.reads.get('my_sites'), calls.reads.get('site_rules')]).toEqual([1, 1]);
+    release();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(calls.reads.get('my_sites')).toBe(2);
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(calls.reads.get('my_sites')).toBe(3);
     unmount();
   });
 });

@@ -125,10 +125,12 @@
     "wageOfDay": "Wage of the day: {{cost}} per worker",
     "dailyCost": "Cost of a day: {{cost}} (upkeep, wages and lodging), the same as a restart",
     "halted": "Halted since {{date}}: upkeep unpaid. This site no longer produces.",
+    "deserted": "Halted: its craftsman has deserted (Nemesis). This workshop restarts at the daily close of {{date}}, if its upkeep is paid; until then, it cannot be restarted.",
     "retired": "Stopped: its production no longer exists. This site produces nothing; choose another production for it.",
     "retiredOption": "{{site}} (production withdrawn)",
     "productionTyped": "{{site}} ({{type}})",
     "haltedNow": "Halted while you were here, upkeep unpaid at the daily close: {{list}}.",
+    "desertedNow": "Craftsman gone during your visit (Nemesis), workshop halted until the next daily close: {{list}}.",
     "restart": "Restart ({{cost}})",
     "restartSite": "Restart: {{site}}, for {{cost}}",
     "restarted": "Site restarted: {{site}}, for {{cost}} of upkeep, wages and lodging.",
@@ -139,6 +141,7 @@
     "alert": {
       "retired": "stopped, production withdrawn",
       "halted": "stopped, upkeep not paid",
+      "deserted": "stopped, craftsman gone until the close",
       "short": "short of inputs",
       "full": "production cap reached"
     },

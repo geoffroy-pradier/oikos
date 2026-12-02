@@ -55,6 +55,30 @@ export function parseOmens(rows: unknown, houseId: string): Omen[] | null {
     .sort((a, b) => b.omen_day - a.omen_day || a.id.localeCompare(b.id));
 }
 
+const desertionRow = z.object({
+  house_id: id,
+  site_id: id.nullable(),
+  outcome: z.enum(['struck', 'averted']).nullable(),
+  resumes_at: omenRow.shape.resumes_at,
+});
+/** Colonnes de `my_omens` qui disent les ateliers désertés. */
+export const DESERTION_COLUMNS = 'id, house_id, site_id, outcome, resumes_at';
+
+/**
+ * Instant de reprise de chaque atelier que Némésis a fait déserter (7.2, #735), par site, en millisecondes : jusque-là,
+ * la base refuse sa relance (`SITE_DESERTED`). Seules les sanctions tombées qui nomment un site et un instant comptent ;
+ * `null` si une ligne est illisible.
+ */
+export function parseDesertions(rows: unknown, houseId: string): Map<string, number> | null {
+  const parsed = z.array(desertionRow).safeParse(rows);
+  if (!parsed.success) return null;
+  const resumes = new Map<string, number>();
+  for (const row of parsed.data)
+    if (row.house_id === houseId && row.outcome === 'struck' && row.site_id && row.resumes_at)
+      resumes.set(row.site_id, Math.max(row.resumes_at, resumes.get(row.site_id) ?? 0));
+  return resumes;
+}
+
 /** Présage en attente (sans issue) : au plus un par maison. */
 export const pendingOmen = (omens: readonly Omen[]) => omens.find((omen) => omen.outcome === null);
 

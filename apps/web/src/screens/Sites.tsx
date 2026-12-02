@@ -73,6 +73,7 @@ import { serverClock, syncServerClock } from '../server-clock';
 import { keepInView } from '../keep-in-view';
 import { describeWorldEvent, inForce, useCoveredEvents } from '../world-events';
 import { dateTimeFormat } from '../game-time';
+import { DESERTION_COLUMNS, parseDesertions } from '../hubris';
 
 interface Site {
   id: string;
@@ -94,7 +95,14 @@ export interface SitesSummary {
  * Résultat d'une action, affiché là où elle a été lancée : sous son site, ou sous le formulaire.
  * `unanswered` : l'avertissement d'une acquisition abandonnée, que le joueur dit avoir vérifiée.
  */
-type Notice = { target: string; kind: 'status' | 'alert'; text: string; unanswered?: true } | null;
+type Notice = {
+  target: string;
+  kind: 'status' | 'alert';
+  text: string;
+  unanswered?: true;
+  /** Sites arrêtés pendant la visite : le message, qui en dit la cause, est rédigé au rendu (`haltedText`). */
+  halts?: readonly string[];
+} | null;
 const ACQUIRE = 'acquire';
 const ALL = 'all';
 // Pendant une commande, les boutons restent atteignables (le focus ne retombe pas sur la page).
@@ -177,6 +185,14 @@ export function SitesCard({
     [workforceRows.rows],
   );
   const staffOf = useMemo(() => parseSiteStaff(workforceRows.rows), [workforceRows.rows]);
+  // Ateliers que Némésis a fait déserter (7.2, #735) et l'instant de leur reprise : jusque-là, l'API refuse leur
+  // relance (`SITE_DESERTED`). Tant que les présages ne sont pas lus, rien n'est dit déserté : l'API reste juge.
+  const omenRows = useRows<unknown>('my_omens', DESERTION_COLUMNS, 'id', { house_id: house.id });
+  const desertions = useMemo(
+    () => (omenRows.rows === null ? null : parseDesertions(omenRows.rows, house.id)),
+    [omenRows.rows, house.id],
+  );
+  const { reload: reloadOmens } = omenRows;
   // Intendants en poste et leurs règles (#278) ; leur section n'est montrée qu'une fois les deux vues lues.
   const stewardRows = useRows<unknown>(
     'my_stewards',
@@ -371,8 +387,9 @@ export function SitesCard({
       // Une clôture a pu fixer un autre salaire ; un bail, loger d'autres travailleurs.
       void reloadLaborDays();
       void reloadWorkforce();
-      // Un événement a pu commencer.
+      // Un événement a pu commencer ; la clôture, faire déserter un atelier.
       void reloadEvents();
+      void reloadOmens();
     };
     const timer = setInterval(() => {
       setNow(serverClock.now());
@@ -389,7 +406,15 @@ export function SitesCard({
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [reloadSites, reloadRules, reloadIdentities, reloadLaborDays, reloadWorkforce, reloadEvents]);
+  }, [
+    reloadSites,
+    reloadRules,
+    reloadIdentities,
+    reloadLaborDays,
+    reloadWorkforce,
+    reloadEvents,
+    reloadOmens,
+  ]);
   // Fiche demandée par l'adresse (`/sites#site-…`, « Détails » du tableau de bord) : une fois les sites lus,
   // elle vient dans la fenêtre et son titre prend le foyer.
   const reached = useRef(false);
@@ -440,9 +465,35 @@ export function SitesCard({
       setNotice({
         target: first.id,
         kind: 'alert',
-        text: t('home.haltedNow', { list: list(halted.map(siteName)) }),
+        text: '',
+        halts: halted.map((site) => site.id),
       });
   }, [sites.rows]);
+  /**
+   * Instant de reprise d'un atelier à l'arrêt que Némésis a fait déserter, encore à venir à l'heure du serveur (celle du
+   * navigateur tant qu'elle n'est pas lue) ; `null` sinon. Passé cet instant, la clôture l'a relancé s'il était payé.
+   */
+  const desertedUntil = (site: Site) => {
+    const resumes = site.halted_at ? desertions?.get(site.id) : undefined;
+    return resumes !== undefined && resumes > (now ?? serverClock.now()).getTime()
+      ? new Date(resumes)
+      : null;
+  };
+  /**
+   * Arrêts découverts pendant la visite, par cause : un atelier déserté n'est pas un impayé. Rédigé au rendu : les
+   * présages lus après les sites corrigent la cause d'un arrêt déjà annoncé.
+   */
+  const haltedText = (ids: readonly string[]) => {
+    const halted = rows.filter((site) => ids.includes(site.id));
+    const deserted = halted.filter((site) => desertedUntil(site));
+    const unpaid = halted.filter((site) => !desertedUntil(site));
+    return [
+      unpaid.length > 0 && t('home.haltedNow', { list: list(unpaid.map(siteName)) }),
+      deserted.length > 0 && t('home.desertedNow', { list: list(deserted.map(siteName)) }),
+    ]
+      .filter(Boolean)
+      .join(' ');
+  };
   /**
    * Ce qu'une récolte donnerait maintenant (`harvest`, `null` sans règles ni stock), la quantité estimée sous
    * les événements de rendement (`estimate`, `null` tant qu'ils ne sont pas lus), ceux en cours (`current`)
@@ -477,8 +528,14 @@ export function SitesCard({
     // Un site à l'arrêt a ses cycles gelés : l'événement en cours ne touche pas sa récolte, il n'est pas dit.
     return { halted, harvest, estimate, current: halted ? [] : inForce(mine, now), alerts };
   };
+  // Un atelier déserté n'est pas dit impayé : sa vraie cause est nommée.
   const watched = rows
-    .map((site) => ({ site, alerts: stateOf(site).alerts }))
+    .map((site) => ({
+      site,
+      alerts: stateOf(site).alerts.map((alert) =>
+        alert === 'halted' && desertedUntil(site) ? 'deserted' : alert,
+      ),
+    }))
     .filter(({ alerts }) => alerts.length > 0);
   /**
    * Prix retenu avec la clé en attente d'une intention (`null` sans elle) : celui que le prochain essai renverra, même
@@ -540,6 +597,7 @@ export function SitesCard({
       reloadLaborDays(),
       reloadWorkforce(),
       reloadEvents(),
+      reloadOmens(),
       onChanged(),
     ]);
     setNow(serverClock.now());
@@ -761,7 +819,7 @@ export function SitesCard({
             tabIndex={-1}
             className={kind === 'alert' ? 'font-semibold text-danger' : ''}
           >
-            {notice.text}
+            {notice.halts ? haltedText(notice.halts) : notice.text}
           </p>
         )}
       </div>
@@ -966,6 +1024,8 @@ export function SitesCard({
             rules && laborDays
               ? rules.restartCostOf(site.recipe_id, slug, day, unhousedOf?.get(site.id))
               : null;
+          // Atelier déserté : ni impayé, ni relance avant l'instant de sa reprise (7.2).
+          const deserted = desertedUntil(site);
           // Sous une clé en attente, le prix qui repartira est celui retenu avec elle (#1113).
           const retained = retainedPrice(restartIntent(site.id, site.halted_at ?? ''));
           return (
@@ -1022,10 +1082,12 @@ export function SitesCard({
               {halted && !retired && (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="min-w-0 flex-1 rounded-md bg-danger-subtle px-3 py-2 font-semibold text-danger">
-                    {t('home.halted', { date: date.format(halted) })}
+                    {deserted
+                      ? t('home.deserted', { date: date.format(deserted) })
+                      : t('home.halted', { date: date.format(halted) })}
                   </p>
                   {/* Sans les règles, le prix est inconnu : pas de bouton qui annoncerait « 0 obole ». */}
-                  {restartCost !== null && (
+                  {restartCost !== null && !deserted && (
                     <SiteRestart
                       siteName={name}
                       cost={retained ?? restartCost}

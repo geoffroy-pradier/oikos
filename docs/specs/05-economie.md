@@ -699,6 +699,8 @@ si la clôture vient d'arrêter le site pendant cette attente, la relance est re
 Une relance validée alors qu'une clôture est déjà commencée n'en dispense pas : si la trésorerie ne couvre plus le dû du site (entretien et salaires), le site est arrêté de nouveau par cette clôture, à l'instant où elle a commencé — le cycle repris y perd au plus la durée de la clôture.
 
 À l'écran : la fiche de chaque site annonce son entretien quotidien (lu dans les règles publiques des sites), et, s'il est à l'arrêt, depuis quand et pourquoi, avec un bouton de relance qui en dit le prix. Ce qu'elle annonce « à récolter » s'arrête à l'instant de l'arrêt, et un atelier à l'arrêt n'annonce rien ; l'API reste seule à décider. Un essai de relance refusé repart d'une demande neuve.
+Un atelier que Némésis a fait déserter (7.2) est dit tel, avec la clôture de sa reprise, et sans bouton de relance jusqu'à cet instant, lus dans ses présages (`my_omens`) ; les sites à surveiller le disent aussi (#1113).
+Tant que ses présages ne sont pas lus, ou si leur lecture échoue, la relance reste proposée, et l'API la refuse (`SITE_DESERTED`).
 
 Impayé volontaire : il est admis et ne coûte que l'arrêt du site (une mise en sommeil). Éviter le prélèvement de la clôture puis relancer coûte le même entretien : il n'y a aucun gain à l'esquiver.
 
