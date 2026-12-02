@@ -69,6 +69,28 @@ describe('réécriture d’un oracle par la passerelle (7.3, #270)', () => {
     }
   });
 
+  it('le bien de la caravane, que le texte de chaque langue doit nommer (#1104) : sinon le repli reste', async () => {
+    // Sans casse ni accent, en mot entier : « vin » le nomme, « Vins » ou « vinaigre » non.
+    expect(await rewrite({ ...valid, fr: 'Des voix réclameront le vin du levant.' })).toMatchObject(
+      {
+        source: 'ai',
+      },
+    );
+    for (const texts of [
+      { ...valid, fr: 'Des voix venues du levant réclameront la liqueur pourpre.' },
+      { ...valid, en: 'Voices from the east will call for the purple draught.' },
+      { ...valid, fr: 'Des voix réclameront les Vins du levant.' },
+      { ...valid, en: 'Voices will call for vinegar: Wines.' },
+      // Le nom de l'autre langue ne compte pas.
+      { ...valid, en: 'Voices from the east will call for Vin.' },
+    ])
+      expect(await rewrite(texts), JSON.stringify(texts)).toMatchObject({
+        value: draft,
+        source: 'fallback',
+        outcome: 'invalid',
+      });
+  });
+
   it('une réponse vide, trop longue, incomplète ou à champ inconnu : le repli reste', async () => {
     for (const texts of [
       { ...valid, fr: '   ' },

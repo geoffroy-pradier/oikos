@@ -3,7 +3,7 @@ import { DEFAULT_AI } from '@oikos/config';
 import { chronicleFacts } from '@oikos/sim';
 import { describe, expect, it } from 'vitest';
 import { composeChronicle } from './compose';
-import { chronicleRewriteRequest } from './rewrite';
+import { chronicleRewriteRequest, requiredNames } from './rewrite';
 
 const context = { citySlug: 'kalliste', cityNames: new Map([['nesos', 'Nèsos']]) };
 const facts = chronicleFacts({
@@ -48,8 +48,8 @@ describe('réécriture par la passerelle', () => {
 
   it('une réécriture qui ne cite que des nombres des faits est gardée, milliers de chaque langue compris', async () => {
     const texts = {
-      fr: 'Grande affluence : 1 500 mesures de Blé à 6 oboles ; un navire de Nèsos. La cité perd 12 âmes, il en reste 1 191.',
-      en: 'Busy agora: 1,500 measures of Wheat at 6 obols; one ship from Nèsos. The city loses 12 souls, 1,191 remain.',
+      fr: 'Grande affluence : 1 500 mesures de Blé à 6 oboles ; un navire de Nèsos ; les Alcméonides élus. La cité perd 12 âmes, il en reste 1 191.',
+      en: 'Busy agora: 1,500 measures of Wheat at 6 obols; one ship from Nèsos; the Alcméonides elected. The city loses 12 souls, 1,191 remain.',
     };
     expect(await rewrite(texts)).toMatchObject({ value: texts, source: 'ai', outcome: 'ok' });
   });
@@ -87,9 +87,55 @@ describe('réécriture par la passerelle', () => {
       source: 'fallback',
       outcome: 'invalid',
     });
-    expect(await rewrite({ fr: 'a'.repeat(200), en: 'Fine.' }, true, 200)).toMatchObject({
+    // 200 caractères exactement, la maison élue citée dans chaque langue.
+    const full = { fr: `Alcméonides ${'a'.repeat(188)}`, en: 'Alcméonides.' };
+    expect(await rewrite(full, true, 200)).toMatchObject({
       source: 'ai',
     });
+  });
+
+  it('une réécriture qui tait une maison que cite le brouillon, même dans une seule langue, est rejetée (#1104)', async () => {
+    const fr = 'Les Alcméonides sont élus avec 3 voix.';
+    expect(await rewrite({ fr, en: 'The alcmeonides are elected with 3 votes.' })).toMatchObject({
+      source: 'ai',
+    });
+    for (const texts of [
+      { fr: 'Une maison est élue avec 3 voix.', en: 'The Alcméonides are elected with 3 votes.' },
+      { fr, en: 'A house is elected with 3 votes.' },
+      { fr, en: 'The Alcméonidesses are elected with 3 votes.' },
+    ])
+      expect(await rewrite(texts), JSON.stringify(texts)).toMatchObject({
+        value: draft,
+        source: 'fallback',
+        outcome: 'invalid',
+      });
+  });
+
+  it('les noms exigés : maisons et ligues des faits, adverses comprises, que cite le brouillon de la langue', () => {
+    const named = chronicleFacts({
+      cityId: 'kalliste',
+      events: [
+        { type: 'election', cityId: 'kalliste', houseName: 'Alcméonides', votes: 3 },
+        { type: 'league', cityId: 'kalliste', leagueName: 'Ligue de Délos', change: 'founded' },
+        {
+          type: 'conflict',
+          cityId: 'kalliste',
+          kind: 'embargo',
+          change: 'declared',
+          opponentCityId: null,
+          opponentLeague: 'Amphictyonie',
+        },
+      ],
+      worldEvents: [],
+      population: null,
+      maxGoods: 3,
+    });
+    expect(requiredNames(named, composeChronicle(named, context))).toEqual({
+      fr: ['Alcméonides', 'Ligue de Délos', 'Amphictyonie'],
+      en: ['Alcméonides', 'Ligue de Délos', 'Amphictyonie'],
+    });
+    // Un nom que le brouillon tait n'est pas exigé.
+    expect(requiredNames(named, { fr: 'Rien.', en: 'Nothing.' })).toEqual({ fr: [], en: [] });
   });
 
   it('les noms des maisons, écrits par des joueurs, ne passent que dans le bloc de données', async () => {

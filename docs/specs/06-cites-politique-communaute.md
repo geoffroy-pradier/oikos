@@ -460,6 +460,8 @@ Les événements de domaine comptés sont ceux des cités du monde écrits entre
 Une nouvelle version de configuration est annoncée quand la clôture a lu une autre version que la clôture précédente : une programmation annulée (par Olympe ou par le moteur) n'est pas annoncée, et un monde sans clôture précédente n'annonce rien.
 Un archonte élu dont la maison est introuvable est annoncé sans nom.
 Depuis #748, la chronique de chaque cité du monde annonce aussi la fin des Jeux de l'Olympiade (6.6) : pour chaque épreuve, la maison ou la cité classée première, sans score ni récompense ; un premier dont la maison est introuvable n'est pas annoncé.
+Depuis #730, la chronique de la cité d'arrivée compte aussi les cargaisons perdues en mer dans la journée, par cité de départ, sans nommer de maison (4.6).
+Depuis #737, elle annonce les ligues que la cité fonde, rejoint ou quitte, et la dissolution de sa ligue (6.5) ; depuis #741, les conflits de la cité, déclarés ou finis, face à la cité ou à la ligue adverse.
 La chronique n'est écrite que `chronicle.settleSeconds` secondes après la fin de la clôture (60), pour qu'une commande commencée avant cette fin soit validée.
 Seule la dernière clôture d'un monde a sa chronique : comme une clôture manquée (3), une chronique manquée n'est pas rattrapée.
 Le moteur la compose d'abord par des gabarits `fr` et `en` (règle 6) : c'est la chronique que lit le joueur quand l'IA est coupée ou que sa réécriture est rejetée.
@@ -470,6 +472,7 @@ Cette liste compte les quantités (dizaine à centaine, huitaine, neuvaine, quin
 « Un », « une », « one » et « a », qui sont aussi des articles, restent permis.
 Les noms des cités et des biens de la configuration sont retirés du texte avant ce contrôle, comme tout nom retiré seulement là où il forme un mot entier (« Vin » ne cache pas « Vingt ») ; le nom d'une cité en base ou d'une maison élue ne l'est que s'il ne porte lui-même ni nombre écrit autrement qu'en chiffres latins, ni chiffre absent des faits, et ne mêle pas plusieurs écritures dans un mot : une réécriture qui cite une maison « Mille Oboles » ou « Deux Rives » est rejetée au profit des gabarits.
 Le texte et les noms sont normalisés avant le contrôle (NFKC, caractères de format comme l'espace sans largeur ou le trait d'union conditionnel retirés), les chiffres non latins et les fractions étant lus avant ce repliement ; un mot qui mêle des lettres latines et celles d'une autre écriture (« dеux » au е cyrillique) est rejeté.
+Depuis #1104, une réécriture est aussi rejetée si le texte d'une langue tait une maison (archonte élu, premier des Jeux) ou une ligue (de la cité, ou adverse d'un conflit) que les gabarits de cette langue citent ; la comparaison se fait sans casse ni accent, en mots entiers, et reste déterministe, sans modèle (règle 6).
 Les gabarits n'écrivent aucun nombre en lettres.
 La chronique de repli n'est pas soumise à ce contrôle : elle le passe, sauf quand un nom de maison ou de cité en base porte lui-même un nombre.
 Limites connues : un nombre cité est accepté s'il figure parmi les faits, même rattaché au mauvais fait (le prix d'un bien donné pour le nombre de navires, par exemple) ; un nombre écrit sous une forme absente de la liste, ou dans une autre langue que le français et l'anglais, n'est pas détecté.

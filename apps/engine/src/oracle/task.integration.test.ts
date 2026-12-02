@@ -181,10 +181,18 @@ describe('réécriture des oracles après la clôture (#270)', () => {
 
   it('deux moteurs ensemble n’appellent l’IA qu’une fois par oracle', async () => {
     const worldId = await newWorld();
-    const slow = () => new Promise<typeof GOOD>((resolve) => setTimeout(() => resolve(GOOD), 100));
+    // Une réécriture conforme nomme, dans chaque langue, le bien d'une caravane que porte la requête (#1104).
+    const answer = (data: string) => {
+      const good = /"good":\{"fr":"([^"]*)","en":"([^"]*)"\}/.exec(data);
+      return good
+        ? reply(`Le ciel se taira : ${good[1]}.`, `The sky will fall silent: ${good[2]}.`)
+        : GOOD;
+    };
+    const slow = (data: string) =>
+      new Promise<typeof GOOD>((resolve) => setTimeout(() => resolve(answer(data)), 100));
     const engines = [run(worldId, []), run(worldId, [])];
     for (const { provider } of engines)
-      provider.complete = (request) => (provider.requests.push(request), slow());
+      provider.complete = (request) => (provider.requests.push(request), slow(request.data));
     const results = await Promise.all(engines.map((engine) => engine.done));
     expect(results.reduce((sum, result) => sum + result.attempted, 0)).toBe(4);
     expect(engines.reduce((sum, engine) => sum + engine.provider.requests.length, 0)).toBe(4);

@@ -88,6 +88,16 @@ export function letters(text: string): string {
 }
 
 /**
+ * Le texte cite-t-il ce nom (#1104) ? Comparés par leurs lettres (`letters` : sans casse, sans diacritique, ponctuation
+ * comme espace), le nom en mots entiers et consécutifs : « Les Alcméonides » cite « Alcméonides », « Vins » ne cite pas
+ * « Vin ». Un nom sans lettre ne se vérifie pas : il est tenu pour cité.
+ */
+export function citesName(text: string, name: string): boolean {
+  const target = letters(name);
+  return target.length === 0 || ` ${letters(text)} `.includes(` ${target} `);
+}
+
+/**
  * Lettres de même allure ramenées à une seule forme : `l` en `i` (et avec lui, par `letters`, toutes les lettres
  * de `LOOKALIKES`), `m` en `rn`, `w` en `vv`. Chaque lettre est remplacée seule, sans regarder ses voisines : un
  * nom se retrouve donc dans un texte dont il est un morceau.
