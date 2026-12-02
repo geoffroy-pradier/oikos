@@ -156,12 +156,13 @@ describe('notifications.setPreferences (#758)', () => {
     for (const event of [
       { type: 'PushSubscribed', payload: { userId, subscriptionId } },
       { type: 'PushUnsubscribed', payload: { userId, subscriptionId, reason: 'evicted' } },
+      { type: 'PushUnsubscribed', payload: { userId, subscriptionId, reason: 'expired' } },
       { type: 'NotificationPreferencesSet', payload: { userId, preferences: { omen: false } } },
     ])
       expect(domainEventSchema.parse(event)).toEqual(event);
     for (const event of [
       { type: 'PushSubscribed', payload: { userId, subscriptionId, endpoint: 'https://x/y' } },
-      { type: 'PushUnsubscribed', payload: { userId, subscriptionId, reason: 'expired' } },
+      { type: 'PushUnsubscribed', payload: { userId, subscriptionId, reason: 'lost' } },
       { type: 'NotificationPreferencesSet', payload: { userId, preferences: {} } },
       { type: 'NotificationPreferencesSet', payload: { userId, preferences: { spam: true } } },
     ])
