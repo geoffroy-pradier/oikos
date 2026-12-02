@@ -71,6 +71,7 @@ import { propertyRenovate } from './commands/property-renovate';
 import { shipAcquire } from './commands/ship-acquire';
 import { shopCancelSubscription } from './commands/shop-cancel-subscription';
 import { shopCheckout } from './commands/shop-checkout';
+import { shopDonate } from './commands/shop-donate';
 import { siteAcquire } from './commands/site-acquire';
 import { siteRestart } from './commands/site-restart';
 import { voyageDepart } from './commands/voyage-depart';
@@ -165,6 +166,7 @@ export const COMMANDS = [
   moderationAppeal,
   accountCorrectBirth,
   profileSetCosmetic,
+  shopDonate,
   shopCheckout,
   shopCancelSubscription,
   marketPlaceOrder,

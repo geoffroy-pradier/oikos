@@ -586,7 +586,8 @@
       { "id": "blazon_lyre", "priceCents": 300, "grants": ["blazon_lyre"], "durationDays": null },
       { "id": "frame_laurel", "priceCents": 200, "grants": ["frame_laurel"], "durationDays": null },
       { "id": "frame_gilded", "priceCents": 200, "grants": ["frame_gilded"], "durationDays": null }
-    ]
+    ],
+    "donation": { "minCents": 100, "maxCents": 10000 }
   },
   "ships": {
     "classes": [

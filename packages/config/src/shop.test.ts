@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COSMETIC_IDS,
   COSMETIC_SLOT,
+  DONATION_OFFER_ID,
   INITIAL_CONFIG,
   SHOP_ENTITLEMENTS,
   validateConfig,
@@ -126,5 +127,39 @@ describe('Cosmétiques (9, #753)', () => {
     expect(fieldsOf({ offers: [offer({ grants: ['frame_golden'] })] })[0]).toMatch(
       /^shop\.offers\[0\]\.grants/,
     );
+  });
+});
+
+describe('Don à la cité (9, #753)', () => {
+  const offers = [offer()];
+  it('la configuration initiale : un don de 1 € à 100 €', () => {
+    const result = validateConfig(INITIAL_CONFIG);
+    if (!result.ok) throw new Error(result.errors.join('\n'));
+    expect(result.config.shop?.donation).toEqual({ minCents: 100, maxCents: 10_000 });
+    expect(fieldsOf({ offers })).toEqual([]);
+  });
+
+  it('bornes entières en centimes, la plus basse sous la plus haute ou égale', () => {
+    expect(fieldsOf({ offers, donation: { minCents: 1, maxCents: 100_000 } })).toEqual([]);
+    expect(fieldsOf({ offers, donation: { minCents: 500, maxCents: 500 } })).toEqual([]);
+    expect(fieldsOf({ offers, donation: { minCents: 501, maxCents: 500 } })).toEqual([
+      'shop.donation.maxCents',
+    ]);
+    for (const minCents of [0, 1.5, -100, '100'])
+      expect(fieldsOf({ offers, donation: { minCents, maxCents: 500 } })).toEqual([
+        'shop.donation.minCents',
+      ]);
+    expect(fieldsOf({ offers, donation: { minCents: 1, maxCents: 100_001 } })).toEqual([
+      'shop.donation.maxCents',
+    ]);
+    expect(fieldsOf({ offers, donation: { minCents: 1, maxCents: 2, reward: 1 } })).toEqual([
+      'shop.donation',
+    ]);
+  });
+
+  it('aucune offre ne prend l’identifiant des dons, réservé à leurs commandes', () => {
+    expect(DONATION_OFFER_ID).toBe('city_donation');
+    const named = offer({ id: DONATION_OFFER_ID, grants: ['frame_laurel'], durationDays: null });
+    expect(fieldsOf({ offers: [named] })).toEqual(['shop.offers[0].id']);
   });
 });
