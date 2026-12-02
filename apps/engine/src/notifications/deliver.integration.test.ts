@@ -233,9 +233,7 @@ describe('envoi aux appareils (#759)', () => {
     await planPushes(db, { now: new Date(), config: config({}) });
     await sql`insert into admin.sanctions (user_id, kind, reason, author_id, validated_by, starts_at, ends_at) values
       (${carole.id}, 'suspension', 'Spam', ${moderator.id}, null, now(), now() + interval '1 day'),
-      (${daphne.id}, 'ban', 'Fraude', ${moderator.id}, ${carole.id}, now(), null)`.execute(
-      owner,
-    );
+      (${daphne.id}, 'ban', 'Fraude', ${moderator.id}, ${carole.id}, now(), null)`.execute(owner);
     const before = service.received.length;
     expect(await run()).toMatchObject({ sent: 0, refused: 2 });
     expect(service.received.length).toBe(before);
