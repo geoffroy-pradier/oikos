@@ -16,7 +16,9 @@ import {
 } from './balance/measures';
 import {
   CARRIERS,
+  GAMES_REWARD_OBOLES,
   linkedCities,
+  paysGames,
   NPC_HELD,
   SCENARIO,
   SCENARIOS,
@@ -60,6 +62,7 @@ it(
       liturgies,
       finance,
       sea,
+      games,
       lostAt,
       days,
       measured,
@@ -318,6 +321,10 @@ it(
         0,
       ) / part.length;
     const [before, after] = [supplyBefore['world'] ?? 0, days.at(-1)?.supply['world'] ?? 0];
+    const gamesNet = days.reduce(
+      (sum, day) => sum + (day.flows['world']?.['faucet_games_rewards'] ?? 0),
+      0,
+    );
     const massBps = Math.round(((after - before) * 10_000) / before);
     await publish(days, margins, {
       basketDriftBps: drift,
@@ -336,6 +343,8 @@ it(
         temple: templeNet(days),
         policyRateBps: worldConfig.templeTreasury?.policyRateBps,
       },
+      // Jeux de l'Olympiade (#1188, 6.6) : Olympiades conclues, rangs classés, et net du robinet des récompenses sur les jours mesurés.
+      games: { olympiads: games.olympiads, ranks: games.ranks, net: gamesNet },
       stewards: stewards.length,
       stewardOperations: operations,
       events,
@@ -362,6 +371,18 @@ it(
       ),
       npcOperations: npc.operations,
     });
+
+    // Jeux (#1188) : le banc franchit la bascule d'Olympiade, l'étape la conclut, et ce que le robinet a créé sur les jours
+    // mesurés est ce que le palmarès a récompensé (le rapprochement du grand livre l'a déjà opposé à la masse et aux trésors).
+    // Tant que la configuration tient toutes les récompenses à zéro, le banc joue la sienne : le robinet paie, et au plus un rang par épreuve.
+    expect(games.olympiads, 'Jeux : Olympiades conclues').toBeGreaterThanOrEqual(1);
+    expect(gamesNet, 'Jeux : net du robinet des récompenses').toBe(games.total);
+    if (!paysGames(config.games)) {
+      expect(gamesNet, 'Jeux : net du robinet des récompenses').toBeGreaterThan(0);
+      expect(gamesNet, 'Jeux : net du robinet des récompenses').toBeLessThanOrEqual(
+        games.olympiads * (worldConfig.games?.events.length ?? 0) * GAMES_REWARD_OBOLES,
+      );
+    }
 
     // Le rôle d'armateur ne perd pas d'argent en moyenne (#1026) : sur les dix derniers jours mesurés, la fortune de négoce
     // d'un armateur (trésorerie et marchandise au prix de référence, hors récolte invendable de son site, liturgies

@@ -503,6 +503,9 @@ Comme pour les autres robinets et puits, la base ne lie pas ces comptes à leur 
 Robinet des Jeux de l'Olympiade (`faucet_games_rewards`, #748, 6.6) : il ne paie que les récompenses des rangs des Jeux, une écriture `games.reward` par rang récompensé, à la trésorerie de la maison ou au trésor de la cité classée.
 La base vérifie que chaque récompense est payée par sa propre écriture, de deux lignes exactement, du robinet au compte classé, du montant du rang (12).
 La configuration initiale tient toutes les récompenses à zéro : cette ligne ne bouge qu'une fois une récompense réglée.
+Le banc franchit la bascule d'Olympiade du jour de jeu 20500 (#1188), entre ses deux fenêtres de dix jours, en commençant le lundi 19 janvier 2026 : le calendrier de ses événements, tiré sur le jour de jeu absolu, n'en compte plus que deux (la sécheresse d'Ampélos et la tempête Ampélos–Elaia) au lieu de sept.
+Tant que la configuration tient toutes les récompenses à zéro, le banc règle 200 oboles au premier rang de chaque épreuve pour faire payer le robinet.
+Il rapproche le net de ce robinet, sur les jours mesurés, du palmarès, et la masse et les trésors de cité de ce que les Jeux ont payé.
 Une récompense est hors exploitation dans les comptes de la maison (4.1).
 
 Puits des contributions aux conflits (`sink_conflict_contributions`, #742, 6.5) : il détruit les oboles qu'une maison verse à un conflit, par une écriture `conflict.contribution` de deux lignes exactement, sa trésorerie et ce puits.
@@ -729,7 +732,10 @@ Calibrage à quatre cités (#283), éprouvé par le banc à quatre cités (`apps
 
 - **Configuration.** Le banc joue la configuration initiale, salaires, marché du travail, transport, entretien et vétusté des biens et événements du monde compris (#668) ; il n'en remplace que la population des cités (divisée par huit), la dotation des maisons de son scénario (15 000 oboles, de quoi acquérir leurs sites et un navire dès les premiers jours), le prix d'achat et de rénovation des logements (divisés par cinq, rénovation au blé), et le simulateur le dit.
   Kallistè y joue le terroir de la configuration initiale, sans laine depuis #669 : aucune de ses maisons scriptées n'en tondait, et les mesures ci-dessous n'ont pas bougé.
-- **Événements (#668).** Le banc planifie après chaque clôture les événements qu'elle aurait planifiés, sur sa graine fixe : sept en 40 jours, une bonne année à Elaia, deux tempêtes (Elaia–Halos, Elaia–Kallistè), deux sécheresses (Kallistè, pendant la mise en route ; Ampélos, qui n'a pas de champ) et deux caravanes (tissu à Elaia, vin à Halos).
+- **Événements (#668).** Le banc planifie après chaque clôture les événements qu'elle aurait planifiés, sur sa graine fixe.
+  Depuis #1188, qui décale le premier jour de deux semaines (voir les Jeux en 5.5), il en joue deux sur les jours mesurés : une sécheresse à Ampélos et une tempête Ampélos–Elaia.
+  Avant, il en jouait sept en 40 jours : une bonne année à Elaia, deux tempêtes (Elaia–Halos, Elaia–Kallistè), deux sécheresses (Kallistè, pendant la mise en route ; Ampélos, qui n'a pas de champ) et deux caravanes (tissu à Elaia, vin à Halos).
+  La bonne année et les caravanes ne sont plus jouées par un banc ; leur retour est suivi par #1310.
 - **Approvisionnement.** Kallistè et Elaia produisent pour elles et pour Ampélos et Halos, qui pêchent leur poisson ; trois armateurs par cité importatrice la ravitaillent par caboteur, un autre porte le vin de Kallistè à Elaia, un à Halos.
   Un armateur affiche ses prix : il vend les biens du panier à leur référence, le vin 52 oboles (ce qu'un tick du revenu des PNJ d'Ampélos ou d'Halos en paie), et n'achète jamais au-dessus de la référence.
   Chaque maison confie à un intendant ses récoltes, vendues à 90 % de la référence, et les biens du panier que font ses ateliers, vendus à leur référence.

@@ -1,4 +1,4 @@
-import type { NpcHouses } from '@oikos/config';
+import { GAMES_EVENTS, type GamesRules, type NpcHouses } from '@oikos/config';
 import { bottomryArrivals, cityProperties, npcDemand, voyageArrivals } from '@oikos/engine';
 import { config, type City, type Role } from './city';
 import type { Seller } from './strategy';
@@ -24,6 +24,37 @@ export const WARMUP = 10;
 export const MEASURED = 30;
 /** Jours d'une fenêtre de moyenne (début et fin de la période mesurée). */
 export const WINDOW = 10;
+
+/**
+ * Récompense, en oboles, du premier rang de chaque épreuve des Jeux que joue le banc tant que la configuration les tient
+ * toutes à zéro (#1188) : de quoi voir le robinet `faucet_games_rewards` payer, rapproché du palmarès. Un paramètre du
+ * banc : le calibrage des récompenses du jeu est celui de la phase 3, dans `packages/config`.
+ */
+export const GAMES_REWARD_OBOLES = 200;
+/** Une configuration des Jeux qui règle au moins une récompense non nulle. */
+export const paysGames = (games: GamesRules | undefined) =>
+  games?.events.some((event) => event.ranks.some((rank) => rank.rewardOboles > 0)) ?? false;
+/**
+ * Jeux joués par le banc : ceux de la configuration dès qu'elle règle une récompense ; sinon ses épreuves (toutes, à
+ * défaut), avec `GAMES_REWARD_OBOLES` au premier rang de chacune.
+ */
+export function benchGames(games: GamesRules | undefined): GamesRules {
+  if (!games) throw new Error('The played configuration has no games');
+  if (paysGames(games)) return games;
+  const events = games.events.length
+    ? games.events
+    : GAMES_EVENTS.map((id) => ({ id, ranks: [{ rewardOboles: 0, title: null }] }));
+  return {
+    olympiadDays: games.olympiadDays,
+    events: events.map((event) => ({
+      ...event,
+      ranks: event.ranks.map((rank, index) => ({
+        ...rank,
+        rewardOboles: index === 0 ? GAMES_REWARD_OBOLES : rank.rewardOboles,
+      })),
+    })),
+  };
+}
 
 /**
  * Logement du scénario (4.5) : l'hébergement, l'entretien et la vétusté sont ceux de la configuration initiale (#668).
@@ -108,6 +139,7 @@ const fourConfig = {
     },
   },
   starting: { ...config.starting, grantOboles: GRANT_OBOLES },
+  games: benchGames(config.games),
   npcHouses: ofScenario(benchNpcHouses(config.npcHouses)),
   properties: {
     ...config.properties,

@@ -1,7 +1,18 @@
 import { cityStartingRecipeId, shipRoute } from '@oikos/config';
 import { describe, expect, it } from 'vitest';
-import { config, recipeOf } from './city';
-import { linkedCities, SCENARIOS } from './world';
+import { eventDaySeed } from '@oikos/engine';
+import { olympiadOfGameDay, planWorldEvents } from '@oikos/sim';
+import { benchFirstDay, config, recipeOf } from './city';
+import {
+  benchGames,
+  GAMES_REWARD_OBOLES,
+  linkedCities,
+  MEASURED,
+  SCENARIOS,
+  WARMUP,
+  WINDOW,
+  WORLD_SEED,
+} from './world';
 
 /*
  * Scénarios du banc (#712) : chaque cité a ses maisons, que la configuration admet, et reçoit chaque bien du panier
@@ -143,5 +154,77 @@ describe('cités liées par une ligne d’armateurs (#764)', () => {
     ]);
     // Une cité qu'aucune ligne ne touche n'en lie aucune.
     expect(linkedCities(carriers, 'inconnue')).toEqual([]);
+  });
+});
+
+describe('Jeux du banc (#1188)', () => {
+  const rank = (rewardOboles: number) => ({ rewardOboles, title: null });
+  const rewards = (games: ReturnType<typeof benchGames>) =>
+    games.events.map((event) => event.ranks.map((each) => each.rewardOboles));
+
+  it('joue la configuration quand elle règle une récompense', () => {
+    const own = { olympiadDays: 56, events: [{ id: 'sea_hours' as const, ranks: [rank(5)] }] };
+    expect(benchGames(own)).toBe(own);
+  });
+
+  it('sinon règle le premier rang de chaque épreuve, ses autres rangs restant à zéro', () => {
+    const zero = {
+      olympiadDays: 56,
+      events: [
+        { id: 'sea_hours' as const, ranks: [rank(0), rank(0), rank(0)] },
+        { id: 'operating_result' as const, ranks: [rank(0)] },
+      ],
+    };
+    const played = benchGames(zero);
+    expect(played.olympiadDays).toBe(56);
+    expect(played.events.map((event) => event.id)).toEqual(['sea_hours', 'operating_result']);
+    expect(rewards(played)).toEqual([[GAMES_REWARD_OBOLES, 0, 0], [GAMES_REWARD_OBOLES]]);
+    // Sans épreuve ouverte, toutes le sont.
+    const none = benchGames({ olympiadDays: 56, events: [] });
+    expect(none.events.map((event) => event.id)).toEqual([
+      'operating_result',
+      'sea_hours',
+      'liturgy_spending',
+      'festival_spending',
+    ]);
+    expect(rewards(none)).toEqual(none.events.map(() => [GAMES_REWARD_OBOLES]));
+  });
+
+  it('refuse une configuration sans Jeux', () => {
+    expect(() => benchGames(undefined)).toThrow('no games');
+  });
+
+  it("les jours du banc franchissent une bascule d'Olympiade, entre ses deux fenêtres de moyenne", () => {
+    const olympiadDays = config.games?.olympiadDays ?? 0;
+    const first = benchFirstDay();
+    const days = WARMUP + MEASURED;
+    const switches = [...Array(days).keys()].filter(
+      (day) =>
+        olympiadOfGameDay(first + day, olympiadDays) >
+        olympiadOfGameDay(first + day - 1, olympiadDays),
+    );
+    expect(switches).toHaveLength(1);
+    expect(switches[0]).toBeGreaterThanOrEqual(WARMUP + WINDOW);
+    expect(switches[0]).toBeLessThan(days - WINDOW);
+    expect(first + (switches[0] ?? 0)).toBe(20500);
+  });
+
+  it('le calendrier des événements du monde est celui du premier jour du banc (#1188)', () => {
+    const rules = config.worldEvents;
+    const slugs = [...SCENARIOS.four.slugs];
+    const routes = config.ships.routes
+      .map((route) => route.cities)
+      .filter((pair) => pair.every((slug) => slugs.includes(slug)));
+    const calendar = [...Array(WARMUP + MEASURED).keys()].flatMap((day) => {
+      const startDay = benchFirstDay() + day + (rules?.planningLeadDays ?? 0);
+      return planWorldEvents({
+        daySeed: eventDaySeed(WORLD_SEED, startDay),
+        startDay,
+        models: rules?.models ?? {},
+        cities: slugs,
+        routes: routes as [string, string][],
+      }).map((event) => `${startDay - benchFirstDay()}:${event.model}`);
+    });
+    expect(calendar).toEqual(['19:drought', '33:storm']);
   });
 });
