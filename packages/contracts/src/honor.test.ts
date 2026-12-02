@@ -32,6 +32,7 @@ describe('Timè (#704)', () => {
       'liturgy_performed',
       'liturgy_evaded',
       'loan_defaulted',
+      'conflict_contribution',
     ]);
     for (const reason of HONOR_REASONS) expect(reason).toMatch(/^[a-z][a-z0-9_]{1,31}$/);
   });
