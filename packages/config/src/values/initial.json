@@ -37,6 +37,16 @@
     "triageSummaryMaxLength": 200
   },
   "chronicle": { "maxGoods": 3, "settleSeconds": 60, "maxTextLength": 2000 },
+  "notifications": {
+    "maxPerHour": 6,
+    "maxAttempts": 5,
+    "retrySeconds": 60,
+    "ttlSeconds": 86400,
+    "gapSeconds": 900,
+    "loanDueDays": 3,
+    "retentionDays": 30,
+    "batchSize": 500
+  },
   "ai": {
     "budgetMicroEurosPerActivePlayerMonth": 0,
     "expectedActivePlayers": 0,

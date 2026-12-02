@@ -86,6 +86,16 @@ const FIXTURE: GameConfig = {
     triageSummaryMaxLength: 150,
   },
   chronicle: { maxGoods: 5, settleSeconds: 120, maxTextLength: 1_500 },
+  notifications: {
+    maxPerHour: 4,
+    maxAttempts: 3,
+    retrySeconds: 30,
+    ttlSeconds: 3_600,
+    gapSeconds: 600,
+    loanDueDays: 2,
+    retentionDays: 14,
+    batchSize: 200,
+  },
   ai: {
     budgetMicroEurosPerActivePlayerMonth: 80_000,
     expectedActivePlayers: 200,
