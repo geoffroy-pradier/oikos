@@ -769,7 +769,8 @@
       "chronicle": "Chronique",
       "liturgies": "Liturgies",
       "ostracism": "Ostracisme",
-      "games": "Jeux"
+      "games": "Jeux",
+      "league": "Ligue"
     }
   },
   "npcClasses": {
@@ -2319,5 +2320,23 @@
       "rank": "Rang provisoire : {{rank}} sur {{competitors}}",
       "unranked": "Pas encore classée"
     }
+  },
+  "league": {
+    "title": "Ligue",
+    "none": "Votre cité n'est dans aucune ligue.",
+    "name": "Ligue « {{name}} »",
+    "hegemon": "Cité hégémon : {{city}}",
+    "hegemonOwn": "Cité hégémon : {{city}} (votre cité)",
+    "hegemonTag": "hégémon",
+    "members": "Cités membres",
+    "since": "membre depuis le {{date}}",
+    "figures": {
+      "treasury": "Trésor de la ligue",
+      "discount": "Droit de port entre membres",
+      "noDiscount": "Aucune remise"
+    },
+    "treasury": "Trésor de la ligue : {{amount}}",
+    "discount": "Droit de port réduit de {{rate}} entre les cités membres",
+    "noDiscount": "Aucune remise du droit de port entre les cités membres"
   }
 }

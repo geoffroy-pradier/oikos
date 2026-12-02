@@ -8,6 +8,7 @@ import {
   EmptyState,
   Gavel,
   GodEmblem,
+  Handshake,
   Hammer,
   House,
   Landmark,
@@ -40,6 +41,7 @@ import { CityLiturgies } from './CityLiturgies';
 import { CityOstracism } from './CityOstracism';
 import { CityChronicle } from './CityChronicle';
 import { CityEvents } from './CityEvents';
+import { CityLeague } from './CityLeague';
 import { CityGames } from './CityGames';
 import { CityPolitics } from './CityPolitics';
 import { CityTreasury } from './CityTreasury';
@@ -144,6 +146,7 @@ export function CityScreen() {
     ['liturgies', <PartyPopper key="liturgies" />, <CityLiturgies key="liturgies" />],
     ['ostracism', <UserMinus key="ostracism" />, <CityOstracism key="ostracism" />],
     ['treasury', <Coins key="treasury" />, <CityTreasury key="treasury" />],
+    ['league', <Handshake key="league" />, <CityLeague key="league" />],
     ['events', <Sparkles key="events" />, <CityEvents key="events" />],
     ['chronicle', <ScrollText key="chronicle" />, <CityChronicle key="chronicle" />],
     ['games', <Trophy key="games" />, <CityGames key="games" />],

@@ -769,7 +769,8 @@
       "chronicle": "Chronicle",
       "liturgies": "Liturgies",
       "ostracism": "Ostracism",
-      "games": "Games"
+      "games": "Games",
+      "league": "League"
     }
   },
   "npcClasses": {
@@ -2319,5 +2320,23 @@
       "rank": "Provisional rank: {{rank}} of {{competitors}}",
       "unranked": "Not ranked yet"
     }
+  },
+  "league": {
+    "title": "League",
+    "none": "Your city is in no league.",
+    "name": "League “{{name}}”",
+    "hegemon": "Hegemon city: {{city}}",
+    "hegemonOwn": "Hegemon city: {{city}} (your city)",
+    "hegemonTag": "hegemon",
+    "members": "Member cities",
+    "since": "member since {{date}}",
+    "figures": {
+      "treasury": "League treasury",
+      "discount": "Port dues between members",
+      "noDiscount": "No discount"
+    },
+    "treasury": "League treasury: {{amount}}",
+    "discount": "Port dues reduced by {{rate}} between member cities",
+    "noDiscount": "No port dues discount between member cities"
   }
 }
