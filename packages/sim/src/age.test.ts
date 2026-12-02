@@ -69,12 +69,20 @@ describe('âge déclaré (#750)', () => {
         const retained = completedYears(birth, on);
         expect(retained).toBeLessThanOrEqual(Math.min(...ages));
         expect(Math.max(...ages) - retained).toBeLessThanOrEqual(1);
-        // Né le dernier jour du mois, on a l'âge retenu, sauf au mois anniversaire, où l'âge réel le rattrape.
+        // Né le dernier jour du mois, on a l'âge retenu, sauf au mois anniversaire à partir de ce jour, où l'âge
+        // réel le rattrape : un 29 février compte aussi pour un né le 28 d'un février de 28 jours.
         expect(ages.at(-1)).toBe(
-          on.month === birth.month && on.day === ages.length ? retained + 1 : retained,
+          on.month === birth.month && on.day >= ages.length ? retained + 1 : retained,
         );
       }),
     );
+  });
+
+  it('né en février d’une année de 28 jours, le 29 février d’une année bissextile compte (contre-exemple de fast-check)', () => {
+    const birth = { year: 1900, month: 2 };
+    const on = { year: 2060, month: 2, day: 29 };
+    expect(completedYears(birth, on)).toBe(159);
+    expect(exactAge({ ...birth, day: 28 }, on)).toBe(160);
   });
 
   it('propriété : l’âge ne décroît pas avec le temps, et la majorité ne se perd pas', () => {
