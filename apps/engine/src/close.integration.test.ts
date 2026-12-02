@@ -5,7 +5,7 @@ import {
   ensureInitialConfig,
   INITIAL_CONFIG,
 } from '@oikos/config';
-import { createDb, serviceRoleUrl } from '@oikos/db';
+import { createDb, serviceRoleUrl, type Db } from '@oikos/db';
 import { dailyCloseAt, gameDayAt } from '@oikos/sim';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -221,6 +221,62 @@ describe('clôtures quotidiennes d’un monde', () => {
       { game_day: D, status: 'done', error: null },
       { game_day: D, status: 'skipped', error: null },
     ]);
+  });
+
+  it('l’erreur notée pour la Vigie est coupée à 500 caractères, comme celle des ticks', async () => {
+    const worldId = await newWorld();
+    const verbose: CloseStep = {
+      name: 'verbose',
+      run: () => Promise.reject(new Error('x'.repeat(2000))),
+    };
+    const request = {
+      worldId,
+      gameDay: D,
+      closeAt: dailyCloseAt(D, clock),
+      config,
+      now: during(D),
+    };
+    await expect(runDailyClose(db, { ...request, steps: [verbose] })).rejects.toThrow(
+      'x'.repeat(2000),
+    );
+    const [run] = await runsOf(worldId);
+    expect(run?.error).toBe(`Close step verbose failed: ${'x'.repeat(500)}`.slice(0, 500));
+  });
+
+  it('se joue en READ COMMITTED même quand la connexion en demande un autre par défaut', async () => {
+    const url = new URL(serviceRoleUrl(DATABASE_URL));
+    url.searchParams.set(
+      'options',
+      `${url.searchParams.get('options') ?? ''} -c default_transaction_isolation=serializable`,
+    );
+    const serializable = createDb(url.toString(), { max: 1 });
+    try {
+      const isolation = async (trx: Db) =>
+        (
+          await sql<{
+            level: string;
+          }>`select current_setting('transaction_isolation') as level`.execute(trx)
+        ).rows[0]?.level;
+      expect(await isolation(serializable)).toBe('serializable');
+      const witness: CloseStep = {
+        name: 'witness',
+        run: async ({ trx }) => ({ level: await isolation(trx) }),
+      };
+      const outcome = await runDailyClose(serializable, {
+        worldId: await newWorld(),
+        gameDay: D,
+        closeAt: dailyCloseAt(D, clock),
+        config,
+        now: during(D),
+        steps: [witness],
+      });
+      expect(outcome).toEqual({
+        status: 'done',
+        summary: { witness: { level: 'read committed' } },
+      });
+    } finally {
+      await serializable.destroy();
+    }
   });
 
   it('jamais en arrière, même pour un moteur en retard : après la clôture de D + 1, celle de D n’est plus jouée', async () => {

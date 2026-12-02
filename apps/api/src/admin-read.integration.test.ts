@@ -639,18 +639,32 @@ describe('Vigie', () => {
         .values({ world_id: worldId, ...run })
         .execute();
     }
-    // Une clôture en échec sur une maison : comptée, et sa dernière erreur affichée telle quelle.
+    // Clôtures : un échec d'il y a 25 heures, puis un échec sur une maison, compté et rendu avec son erreur, son monde
+    // et son jour de jeu, puis une réussite. Ni la réussite ni l'échec ancien ne sont comptés.
+    const closeWorld = randomUUID();
+    await sql`insert into game.worlds (id, slug, name) values (${closeWorld}, ${`v-${closeWorld.slice(0, 12)}`}, 'Vigie')`.execute(
+      owner,
+    );
     const closeError = `Close step siteUpkeep failed on house ${randomUUID()}: boom`;
-    await db
+    const closeRun = { world_id: closeWorld, game_day: 20_771, duration_ms: 5 };
+    await owner
       .insertInto('telemetry.close_runs')
       .values({
-        world_id: worldId,
-        game_day: 20_771,
+        ...closeRun,
+        game_day: 20_770,
         status: 'failed',
-        duration_ms: 5,
-        error: closeError,
+        error: 'ancienne',
+        created_at: sql<Date>`now() - interval '25 hours'`,
       })
       .execute();
+    for (const run of [
+      { status: 'failed', error: closeError },
+      { status: 'done', error: null },
+    ] as const)
+      await db
+        .insertInto('telemetry.close_runs')
+        .values({ ...closeRun, ...run })
+        .execute();
     // Une commande refusée d'un compte encore jamais vu : un compte actif et un refus de plus.
     await command(await newUser(), 'admin.scheduleConfig', { versionId: randomUUID() });
 
@@ -659,9 +673,14 @@ describe('Vigie', () => {
     expect(after.activeAccounts24h).toBeGreaterThanOrEqual(before.activeAccounts24h + 1);
     expect(after.ticks24h.failed).toBeGreaterThanOrEqual(before.ticks24h.failed + 1);
     expect(after.ticks24h.maxDurationMs).toBeGreaterThanOrEqual(9999);
-    expect(after.closes24h.failed).toBeGreaterThanOrEqual(before.closes24h.failed + 1);
-    // La plus récente, la nôtre sauf si une autre suite en écrit une au même moment.
-    expect(after.closes24h.lastError).toEqual(expect.stringMatching(/^Close step \S+ failed/));
+    // Les fichiers d'intégration passent l'un après l'autre : aucun autre n'écrit de clôture entre les deux lectures.
+    expect(after.closes24h).toEqual({
+      failed: before.closes24h.failed + 1,
+      lastError: closeError,
+      lastWorldId: closeWorld,
+      lastWorldSlug: `v-${closeWorld.slice(0, 12)}`,
+      lastGameDay: 20_771,
+    });
     expect(after.houses).toBe(
       Number(
         (await sql<{ n: string }>`select count(*) as n from game.houses`.execute(db)).rows[0]?.n,

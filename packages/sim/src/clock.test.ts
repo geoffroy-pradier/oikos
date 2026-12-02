@@ -347,6 +347,64 @@ describe('jour de jeu et instant de clôture', () => {
     ]);
   });
 
+  it('retour à l’heure d’hiver qui franchit l’heure de clôture : le jour recule sans clôture de plus (#1111)', () => {
+    // Pacific/Chatham, 5 avril 2026 : 03 h 45 locales (+13 h 45) redeviennent 02 h 45 (+12 h 45) à 14 h 00 UTC, la veille.
+    const chatham = { ...PARIS, dailyCloseHour: 3, timezone: 'Pacific/Chatham' };
+    const repeated = new Date('2026-04-04T14:05:00Z');
+    expect(gameDayAt(repeated, chatham)).toBe(gameDayAt(new Date('2026-04-04T13:05:00Z'), chatham));
+    expect(closesBetween('2026-04-04T00:00:00Z', '2026-04-06T00:00:00Z', chatham)).toEqual([
+      '2026-04-04T13:20:00.000Z',
+      '2026-04-05T14:20:00.000Z',
+    ]);
+    // Programmée pendant la répétition, l'échéance est la clôture suivante, pas celle déjà jouée.
+    expect(nextDailyClose(repeated, chatham).toISOString()).toBe('2026-04-05T14:15:00.000Z');
+    // Antarctica/Troll, 25 octobre 2026 : 03 h 00 locales (+2 h) redeviennent 01 h 00 (UTC) à 01 h 00 UTC.
+    const troll = { ...PARIS, dailyCloseHour: 2, timezone: 'Antarctica/Troll' };
+    expect(closesBetween('2026-10-24T12:00:00Z', '2026-10-26T12:00:00Z', troll)).toEqual([
+      '2026-10-25T00:00:00.000Z',
+      '2026-10-26T02:00:00.000Z',
+    ]);
+  });
+
+  it('propriété : une clôture par jour de jeu, dans l’ordre, au premier tick de son jour, retours d’heure compris', () => {
+    // Changements d'heure de 2026 : chaque tranche de 48 heures tirée en contient un.
+    const transitions = fc.constantFrom(
+      ['Pacific/Chatham', '2026-04-04T14:00:00Z'],
+      ['Pacific/Chatham', '2026-09-26T14:00:00Z'],
+      ['Antarctica/Troll', '2026-03-29T01:00:00Z'],
+      ['Antarctica/Troll', '2026-10-25T01:00:00Z'],
+      ['Europe/Paris', '2026-10-25T01:00:00Z'],
+      ['Australia/Lord_Howe', '2026-04-04T15:00:00Z'],
+    );
+    fc.assert(
+      fc.property(
+        transitions,
+        fc.integer({ min: 0, max: 23 }),
+        fc.constantFrom(5, 10, 15),
+        fc.integer({ min: 1, max: 47 }),
+        ([zone, transition], dailyCloseHour, tickMinutes, hoursBefore) => {
+          const from = new Date(new Date(transition).getTime() - hoursBefore * 3_600_000);
+          const clock = { ...PARIS, timezone: zone, dailyCloseHour, tickMinutes };
+          const first = tickIndexAt(from, tickMinutes);
+          const last = first + (48 * 60) / tickMinutes;
+          const closed: number[] = [];
+          for (let index = first; index < last; index++) {
+            if (!isDailyClose(index, clock)) continue;
+            const day = gameDayAt(tickStart(index, tickMinutes), clock);
+            const at = dailyCloseAt(day, clock).getTime();
+            expect(tickStart(index - 1, tickMinutes).getTime()).toBeLessThan(at);
+            expect(tickStart(index, tickMinutes).getTime()).toBeGreaterThanOrEqual(at);
+            closed.push(day);
+          }
+          // Jours strictement croissants, et au moins une clôture par tranche de 48 heures.
+          expect(closed.length).toBeGreaterThan(0);
+          closed.slice(1).forEach((day, rank) => expect(day).toBeGreaterThan(closed[rank] ?? day));
+        },
+      ),
+      { numRuns: 80 },
+    );
+  });
+
   it('propriété : la clôture est le premier instant de son jour de jeu, et les clôtures se suivent à un jour près', () => {
     const timezone = fc.constantFrom(
       'Europe/Paris',

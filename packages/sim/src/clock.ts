@@ -74,7 +74,12 @@ export function isDailyClose(index: number, clock: ClockSettings): boolean {
   // parcours de ticks), une seule lecture de l'heure locale par tick.
   // Le précédent d'abord : l'appel pour le tick suivant le retrouvera gardé.
   const before = tickGameDay(index - 1, clock);
-  return tickGameDay(index, clock) !== before;
+  const day = tickGameDay(index, clock);
+  // Un retour à l'heure d'hiver qui franchit l'heure de clôture (Pacific/Chatham à 3 h, Antarctica/Troll à 2 h)
+  // fait reculer le jour de jeu, puis le rend : ni le recul ni le retour ne sont une clôture, celle du jour rendu a
+  // eu lieu à sa première occurrence (`dailyCloseAt`). Calculée seulement quand le jour avance : une fois par jour.
+  if (day <= before) return false;
+  return dailyCloseAt(day, clock).getTime() > tickStart(index - 1, clock.tickMinutes).getTime();
 }
 
 /** Dernier jour de jeu calculé pour un tick, par horloge : la lecture de l'heure locale est coûteuse. */
@@ -154,5 +159,9 @@ export function isSeasonSwitch(index: number, clock: ClockSettings): boolean {
  * dépendre de la durée du tick.
  */
 export function nextDailyClose(after: Date, clock: DayClock): Date {
-  return dailyCloseAt(gameDayAt(after, clock) + 1, clock);
+  // Pendant un jour qui recule (`isDailyClose`), la clôture du jour suivant est déjà passée : la suivante.
+  let day = gameDayAt(after, clock) + 1;
+  let close = dailyCloseAt(day, clock);
+  while (close.getTime() <= after.getTime()) close = dailyCloseAt(++day, clock);
+  return close;
 }

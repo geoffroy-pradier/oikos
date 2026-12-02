@@ -18,6 +18,7 @@ import {
   StatGrid,
   Users,
 } from '@oikos/ui';
+import { gameDayDate } from '@oikos/sim';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoadError } from '../LoadError';
@@ -55,8 +56,17 @@ interface VigieData {
     name: string;
     reason: string;
   }[];
-  /** Absent d'une API antérieure à ce champ : rien n'est affiché à sa place. */
-  closes24h?: { failed: number; lastError: string | null };
+  /**
+   * Absent d'une API antérieure à ce champ : rien n'est affiché à sa place. Monde et jour de jeu du dernier échec,
+   * absents d'une API antérieure à eux : l'erreur seule est affichée.
+   */
+  closes24h?: {
+    failed: number;
+    lastError: string | null;
+    lastWorldId?: string | null;
+    lastWorldSlug?: string | null;
+    lastGameDay?: number | null;
+  };
   recentTicks: {
     worldId: string;
     /** Nom du monde ; absent d'une API antérieure, ou monde disparu : l'identifiant abrégé le remplace. */
@@ -129,6 +139,19 @@ export function Vigie({ accessToken }: { accessToken: string }) {
   const { data, error, reload } = useAdmin<VigieData>('vigie', accessToken);
   const number = new Intl.NumberFormat(i18n.language);
   const time = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'medium' });
+  // Date civile d'un jour de jeu, rendue à minuit UTC (`gameDayDate`).
+  const day = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' });
+  /** Dernier échec de clôture : son monde (nom, ou identifiant abrégé) et son jour de jeu, puis son erreur. */
+  const lastCloseError = (closes: VigieData['closes24h']) =>
+    closes?.lastError == null
+      ? null
+      : [
+          closes.lastWorldSlug ?? closes.lastWorldId?.slice(0, 8),
+          closes.lastGameDay == null ? undefined : day.format(gameDayDate(closes.lastGameDay)),
+          closes.lastError,
+        ]
+          .filter((part) => part !== undefined)
+          .join(' · ');
   const euros = new Intl.NumberFormat(i18n.language, {
     style: 'currency',
     currency: 'EUR',
@@ -271,7 +294,7 @@ export function Vigie({ accessToken }: { accessToken: string }) {
   const facts: Figure[] = data
     ? [
         ...some<Figure>(data.closes24h !== undefined, [
-          [t('vigie.closeLastError'), data.closes24h?.lastError ?? t('vigie.none')],
+          [t('vigie.closeLastError'), lastCloseError(data.closes24h) ?? t('vigie.none')],
         ]),
         [t('vigie.review'), t(`vigie.${review(data.selfReviewAllowed)}`)],
         ...some<Figure>(clock !== undefined, [

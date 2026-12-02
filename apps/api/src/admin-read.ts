@@ -181,7 +181,6 @@ export function registerAdminReads(
       ticks_failed: string;
       tick_max_ms: number | null;
       closes_failed: string;
-      close_last_error: string | null;
     }>`
       select (select count(*) from game.worlds) as worlds,
              (select count(*) from game.houses) as houses,
@@ -197,11 +196,19 @@ export function registerAdminReads(
              (select max(duration_ms) from telemetry.tick_runs
                where created_at > now() - interval '24 hours') as tick_max_ms,
              (select count(*) from telemetry.close_runs
-               where status = 'failed' and created_at > now() - interval '24 hours') as closes_failed,
-             (select error from telemetry.close_runs
-               where status = 'failed' and created_at > now() - interval '24 hours'
-               order by created_at desc, id desc limit 1) as close_last_error
+               where status = 'failed' and created_at > now() - interval '24 hours') as closes_failed
       from game.command_log l where l.created_at > now() - interval '24 hours'`.execute(db);
+    // Dernière clôture en échec des 24 heures, avec son monde et son jour de jeu.
+    const lastClose = await db
+      .selectFrom('telemetry.close_runs as r')
+      .leftJoin('game.worlds as w', 'w.id', 'r.world_id')
+      .select(['r.world_id', 'w.slug as world_slug', 'r.game_day', 'r.error'])
+      .where('r.status', '=', 'failed')
+      .where('r.created_at', '>', sql<Date>`now() - interval '24 hours'`)
+      .orderBy('r.created_at', 'desc')
+      .orderBy('r.id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
     const ticks = await db
       .selectFrom('telemetry.tick_runs as r')
       .leftJoin('game.worlds as w', 'w.id', 'r.world_id')
@@ -368,7 +375,11 @@ export function registerAdminReads(
         // dernière erreur, qui nomme l'étape et la maison, affichée.
         closes24h: {
           failed: Number(total?.closes_failed),
-          lastError: total?.close_last_error ?? null,
+          lastError: lastClose?.error ?? null,
+          // Champs ajoutés : l'Olympe précédent les ignore. Monde disparu : son nom est nul.
+          lastWorldId: lastClose?.world_id ?? null,
+          lastWorldSlug: lastClose?.world_slug ?? null,
+          lastGameDay: lastClose?.game_day ?? null,
         },
         recentTicks: ticks.map((tick) => ({
           worldId: tick.world_id,

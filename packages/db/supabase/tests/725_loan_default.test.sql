@@ -1,5 +1,5 @@
 begin;
-select plan(38);
+select plan(41);
 
 -- Jeu d'essai : un monde à lui. Alice (a) et Cimon (c), sans trésorerie, et Bob (b), doté de 1 000 oboles, y ont leur
 -- maison de joueur. Configuration en vigueur : l'horloge (clôture à 4 h, heure de Paris) et le Trésor du temple à 10 %.
@@ -208,6 +208,18 @@ select throws_ok($$select pg_temp.honor('a', -5, pg_temp.loan('a'))$$, '23001',
 -- Un joueur ne fait passer aucun prêt en défaut, pas même le sien.
 select throws_ok($$select pg_temp.as_player('b', 'update game.loans set status = ''defaulted'', defaulted_day = 0')$$,
   '42501', null, 'un joueur ne change aucun prêt');
+
+-- Fuseau en vigueur inconnu de la base (#1111) : plus de jour de jeu en base. Un emprunt et un remboursement de la maison
+-- sont refusés, avant toute autre garde, en nommant la cause.
+insert into config.versions (id, payload) values ('00000000-0000-7000-8000-00000000c1a1',
+  '{"clock": {"tickMinutes": 10, "dailyCloseHour": 4, "timezone": "Mars/Olympus", "seasonDays": 7}}');
+insert into config.activations (version_id, activate_at) values ('00000000-0000-7000-8000-00000000c1a1', now());
+select is(game.game_day_at(now()), null, 'fuseau inconnu de la base : jour de jeu nul');
+select throws_ok($$select pg_temp.borrow('c', p_borrowed => 20000, p_due_at => now())$$, '23001',
+  'game day unknown: no clock in force, or its time zone is unknown to the database', 'un emprunt est refusé, cause nommée');
+select throws_ok($$select pg_temp.collect('c', 1, 0, 20000, 'loan.repay', 'repay')$$, '23001',
+  'game day unknown: no clock in force, or its time zone is unknown to the database',
+  'un remboursement de la maison aussi');
 
 select * from finish();
 rollback;
