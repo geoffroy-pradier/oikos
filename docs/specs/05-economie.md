@@ -503,6 +503,8 @@ Comme pour les autres robinets et puits, la base ne lie pas ces comptes à leur 
 Robinet des Jeux de l'Olympiade (`faucet_games_rewards`, #748, 6.6) : il ne paie que les récompenses des rangs des Jeux, une écriture `games.reward` par rang récompensé, à la trésorerie de la maison ou au trésor de la cité classée.
 La base vérifie que chaque récompense est payée par sa propre écriture, de deux lignes exactement, du robinet au compte classé, du montant du rang (12).
 La configuration initiale tient toutes les récompenses à zéro : cette ligne ne bouge qu'une fois une récompense réglée.
+Le banc franchit la bascule d'Olympiade du jour de jeu 20500 (#1188), entre ses deux fenêtres de dix jours, et joue les Jeux de la configuration ; sans récompense réglée par elle, il en joue une par épreuve.
+Il rapproche le net de ce robinet, sur les jours mesurés, du palmarès, et la masse et les trésors de cité de ce que les Jeux ont payé.
 Une récompense est hors exploitation dans les comptes de la maison (4.1).
 
 Puits des contributions aux conflits (`sink_conflict_contributions`, #742, 6.5) : il détruit les oboles qu'une maison verse à un conflit, par une écriture `conflict.contribution` de deux lignes exactement, sa trésorerie et ce puits.

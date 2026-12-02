@@ -1,7 +1,9 @@
 import { cityStartingRecipeId, shipRoute } from '@oikos/config';
 import { describe, expect, it } from 'vitest';
 import { config, recipeOf } from './city';
-import { linkedCities, SCENARIOS } from './world';
+import { benchGames, GAMES_REWARD_OBOLES, linkedCities, SCENARIOS } from './world';
+import { benchFirstDay } from './city';
+import { olympiadOfGameDay } from '@oikos/sim';
 
 /*
  * Scénarios du banc (#712) : chaque cité a ses maisons, que la configuration admet, et reçoit chaque bien du panier
@@ -145,3 +147,34 @@ describe('cités liées par une ligne d’armateurs (#764)', () => {
     expect(linkedCities(carriers, 'inconnue')).toEqual([]);
   });
 });
+
+describe('Jeux du banc (#1188)', () => {
+  it('joue la configuration quand elle en fixe, sinon toutes les épreuves, récompensées', () => {
+    const own = {
+      olympiadDays: 56,
+      events: [{ id: 'sea_hours' as const, ranks: [{ rewardOboles: 0, title: null }] }],
+    };
+    expect(benchGames(own)).toBe(own);
+    const played = benchGames(undefined);
+    expect(played.events.map((event) => event.id)).toEqual([
+      'operating_result',
+      'sea_hours',
+      'liturgy_spending',
+      'festival_spending',
+    ]);
+    for (const event of played.events)
+      expect(event.ranks.map((rank) => rank.rewardOboles)).toEqual([GAMES_REWARD_OBOLES]);
+  });
+
+  it("les 40 jours du banc franchissent une bascule d'Olympiade, entre ses deux fenêtres de moyenne", () => {
+    const days = played().olympiadDays;
+    const [first, last] = [benchFirstDay(), benchFirstDay() + 39];
+    expect(olympiadOfGameDay(last, days)).toBeGreaterThan(olympiadOfGameDay(first, days));
+    const switchDay = [...Array(40).keys()].find(
+      (day) => olympiadOfGameDay(first + day, days) > olympiadOfGameDay(first + day - 1, days),
+    );
+    expect(switchDay).toBeGreaterThanOrEqual(20);
+    expect(switchDay).toBeLessThan(30);
+  });
+});
+const played = () => benchGames(config.games);

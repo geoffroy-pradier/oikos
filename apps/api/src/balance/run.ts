@@ -51,6 +51,7 @@ import {
   seaBalance,
   templeBalance,
 } from './finance';
+import { gamesBalance } from './games';
 import { planEvents } from './events';
 import { newNpcBench, npcAfterClose, npcAfterTick } from './npc';
 import { measureDay, netInputs, npcDailyDemand, type DayMeasure } from './measures';
@@ -315,6 +316,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
   // Robinets, puits et trésors des cités rapprochés des flux comptés ; puis la masse en circulation.
   const temple = await templeBalance(world);
   const sea = await seaBalance(world);
+  const games = await gamesBalance(world);
   const lostAt = await lostArrivals(world);
   const ledger = await reconcile(
     world,
@@ -344,6 +346,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     voyages.treasuries,
     npc.grant,
     temple.lent,
+    games,
   );
   return {
     world,
@@ -362,6 +365,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     liturgies,
     finance,
     sea,
+    games,
     lostAt,
     days,
     /** Net de chaque robinet et de chaque puits du monde, mise en route comprise. */

@@ -195,8 +195,10 @@ const SEED = 'banc-equilibrage-78';
  * Un lundi du passé, fixé : le premier jour de tout monde du banc (#663). Il ne vient pas de l'heure réelle du
  * lancement, qui ferait jouer à deux parties de part et d'autre de la clôture des jours, donc des saisons et des
  * changements d'heure, différents. Il reste antérieur à l'instant de la base, qui refuse une clôture datée après lui.
+ * Depuis #1188, les quarante jours du banc franchissent la bascule d'Olympiade du jour de jeu 20500, entre ses deux
+ * fenêtres de dix jours : l'étape des Jeux y est jouée, sans peser sur la création nette qu'elles comparent.
  */
-const FIRST_DAY_AT = new Date('2026-01-05T12:00:00Z');
+const FIRST_DAY_AT = new Date('2026-01-19T12:00:00Z');
 /** Jour de jeu du jour 0 d'un monde du banc : celui de `FIRST_DAY_AT` dans l'horloge de la configuration. */
 export const benchFirstDay = () => gameDayAt(FIRST_DAY_AT, config.clock);
 /** Cités d'un monde neuf, une par identifiant de la configuration ; les `days` jours de jeu sont passés. */
@@ -540,6 +542,11 @@ export async function reconcile(
   npcGrant = 0,
   /** Principal des prêts du temple encore dû (#764) : ce que le robinet `faucet_temple_loans` a créé et qui n'est pas revenu. */
   lent = 0,
+  /** Récompenses des Jeux payées (#1188), lues au palmarès : leur total et ce qu'en a reçu le trésor de chaque cité. */
+  games: { total: number; treasuries: ReadonlyMap<string, number> } = {
+    total: 0,
+    treasuries: new Map(),
+  },
 ) {
   const trades = await city.db
     .selectFrom('game.trades as t')
@@ -570,6 +577,10 @@ export async function reconcile(
     treasuries.set(cityId, (treasuries.get(cityId) ?? 0) + amount);
     flows.treasury += amount;
   }
+  for (const [cityId, amount] of games.treasuries) {
+    treasuries.set(cityId, (treasuries.get(cityId) ?? 0) + amount);
+    flows.treasury += amount;
+  }
   const { supply, system } = await accounts(city);
   const income = publicIncome.get(city.worldId) ?? 0;
   // Le prélèvement d'office des liturgies est un puits compté pour tous ; les liturgies accomplies, par le banc (`counted`).
@@ -583,12 +594,13 @@ export async function reconcile(
       faucet_npc_public_income: -income,
       faucet_npc_house_grant: -npcGrant,
       faucet_temple_loans: -lent,
+      faucet_games_rewards: -games.total,
       ...counted,
       ...flows,
       npc_purse: purses + income - npcPurchases,
     }),
     supply,
-    mass: grant + npcGrant + income + lent - sinks,
+    mass: grant + npcGrant + income + lent + games.total - sinks,
     npcPurchases,
     /** Trésor attendu de chaque cité (par identifiant) : le banc en compare les soldes à `treasuryOf`. */
     treasuries,

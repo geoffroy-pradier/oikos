@@ -1,4 +1,4 @@
-import type { NpcHouses } from '@oikos/config';
+import { GAMES_EVENTS, type GamesRules, type NpcHouses } from '@oikos/config';
 import { bottomryArrivals, cityProperties, npcDemand, voyageArrivals } from '@oikos/engine';
 import { config, type City, type Role } from './city';
 import type { Seller } from './strategy';
@@ -24,6 +24,22 @@ export const WARMUP = 10;
 export const MEASURED = 30;
 /** Jours d'une fenêtre de moyenne (début et fin de la période mesurée). */
 export const WINDOW = 10;
+
+/**
+ * Récompense, en oboles, du premier rang de chaque épreuve des Jeux que joue le banc quand la configuration n'en fixe
+ * pas (#1188) : de quoi voir le robinet `faucet_games_rewards` payer, rapproché du palmarès. Un paramètre du banc : le
+ * calibrage des récompenses du jeu est celui de la phase 3, dans `packages/config`.
+ */
+export const GAMES_REWARD_OBOLES = 200;
+/** Jeux joués par le banc : ceux de la configuration, sinon toutes les épreuves, un rang récompensé chacune. */
+export const benchGames = (games: GamesRules | undefined): GamesRules =>
+  games ?? {
+    olympiadDays: 112,
+    events: GAMES_EVENTS.map((id) => ({
+      id,
+      ranks: [{ rewardOboles: GAMES_REWARD_OBOLES, title: null }],
+    })),
+  };
 
 /**
  * Logement du scénario (4.5) : l'hébergement, l'entretien et la vétusté sont ceux de la configuration initiale (#668).
@@ -108,6 +124,7 @@ const fourConfig = {
     },
   },
   starting: { ...config.starting, grantOboles: GRANT_OBOLES },
+  games: benchGames(config.games),
   npcHouses: ofScenario(benchNpcHouses(config.npcHouses)),
   properties: {
     ...config.properties,
