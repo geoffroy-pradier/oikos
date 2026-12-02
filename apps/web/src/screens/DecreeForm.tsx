@@ -27,7 +27,12 @@ import {
 import { useHouse } from '../house';
 import { useMoney } from '../money';
 import { parseOffices } from '../politics';
-import { conflictParams, DecreeConflictFields } from './DecreeConflictFields';
+import {
+  conflictLineParams,
+  conflictParams,
+  DecreeConflictFields,
+  useOwnConflicts,
+} from './DecreeConflictFields';
 import { DecreeLeagueFields, useLeagueChoices } from './DecreeLeagueFields';
 import { LoadProblem } from './LoadProblem';
 
@@ -77,6 +82,7 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
     (office) => office.office === 'archon' && office.inOffice && office.houseId === house.id,
   );
   const leagues = useLeagueChoices();
+  const ownConflicts = useOwnConflicts();
   const [model, setModel] = useState<FormDecreeModel | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   // `null` : aucune case encore touchée.
@@ -97,11 +103,18 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
   // Une lecture en échec est dite : l'archonte ne perd pas son formulaire sans savoir pourquoi.
   const officesFailed = officeRows.failed || (officeRows.rows !== null && !offices);
   const rulesFailed = ruleRows.failed || (ruleRows.rows !== null && !rules);
-  if (officesFailed || (archon && (rulesFailed || leagues.failed)))
+  if (officesFailed || (archon && (rulesFailed || leagues.failed || ownConflicts.failed)))
     return (
       <LoadProblem
         heading={title}
-        onRetry={() => Promise.all([officeRows.reload(), ruleRows.reload(), leagues.reload()])}
+        onRetry={() =>
+          Promise.all([
+            officeRows.reload(),
+            ruleRows.reload(),
+            leagues.reload(),
+            ownConflicts.reload(),
+          ])
+        }
       />
     );
   if (!archon || !rules || rules.models.length === 0) return null;
@@ -129,8 +142,8 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
             ? { amountOboles: value('amount'), days: value('days'), goodIds: picked }
             : chosen === 'league_contribution'
               ? { leagueId: leagues.own ?? '', amountOboles: value('amount') }
-              : chosen === 'conflict_declare'
-                ? conflictParams(fields)
+              : chosen === 'conflict_declare' || chosen === 'conflict_peace'
+                ? conflictParams(chosen, fields)
                 : leagueParams(chosen, fields);
   // Le schéma de l'API juge tout ; chaque champ se juge seul : le message tombe sous le champ fautif.
   const { proposal, faulty } = checkDecreeParams(bounds, chosen, candidate);
@@ -214,7 +227,17 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
       ? t(`conflicts.kinds.${id}`)
       : param === 'targetCityId'
         ? (house.cityNames[id] ?? id)
-        : (leagues.leagues.find((l) => l.id === id)?.name ?? id);
+        : param === 'targetLeagueId'
+          ? (leagues.leagues.find((l) => l.id === id)?.name ?? id)
+          : t(
+              'decreeForm.conflictLine',
+              conflictLineParams(
+                ownConflicts.conflicts.find((c) => c.id === id),
+                t,
+                house.cityNames,
+                leagues.leagues,
+              ),
+            );
   const recap = proposal
     ? [
         [t('decreeForm.model'), t(`decreeForm.models.${proposal.model}`)],
@@ -222,7 +245,10 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
           t(`decreeForm.recap.${param}`),
           param === 'leagueId'
             ? (leagues.leagues.find((league) => league.id === value)?.name ?? '')
-            : param === 'kind' || param === 'targetCityId' || param === 'targetLeagueId'
+            : param === 'kind' ||
+                param === 'conflictId' ||
+                param === 'targetCityId' ||
+                param === 'targetLeagueId'
               ? conflictRecap(param, String(value))
               : param === 'joinDecreeId'
                 ? t('decreeForm.request', { city: requestCity(String(value)) })
@@ -241,6 +267,7 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
     league_leave: <Handshake />,
     league_contribution: <Coins />,
     conflict_declare: <Swords />,
+    conflict_peace: <Handshake />,
   };
   const modelStep = (
     <fieldset className="flex flex-col gap-2">
@@ -314,11 +341,13 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
           }
         />
       )}
-      {chosen === 'conflict_declare' && (
+      {(chosen === 'conflict_declare' || chosen === 'conflict_peace') && (
         <DecreeConflictFields
+          model={chosen}
           kinds={bounds.conflict_declare?.kinds ?? []}
           rules={bounds.conflict_declare}
           leagues={leagues}
+          conflicts={ownConflicts.conflicts}
           value={fields}
           onChange={(name, text) => setFields({ ...fields, [name]: text })}
         />
