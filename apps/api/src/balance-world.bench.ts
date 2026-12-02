@@ -276,8 +276,8 @@ it(
     expect(shares['sink_temple_interest'] ?? 0, 'part de sink_temple_interest').toBeGreaterThan(0);
     // Mer (#764, 4.6, 5.4) : des galères d'escorte ont armé et escorté des départs, des armateurs ont pris des prêts
     // maritimes à des banques, et, à douze cités, les voyages chargés ont couru les risques des routes de la
-    // configuration, de quoi perdre au moins une cargaison en moyenne ; les tirages viennent des identifiants des
-    // voyages, que le banc ne fixe pas, si bien qu'il rapporte les pertes réelles sans en exiger.
+    // configuration, de quoi perdre au moins une cargaison en moyenne. Les tirages suivent le rang des voyages, que la
+    // graine fixe (#1268) : le banc rapporte les pertes réelles sans en exiger, car une autre graine en joue d'autres.
     expect(finance.galleys, 'galères armées').toBeGreaterThan(0);
     expect(sea.escorts, 'voyages d’escorte').toBeGreaterThan(0);
     expect(sea.bottomry, 'prêts maritimes').toBeGreaterThan(0);

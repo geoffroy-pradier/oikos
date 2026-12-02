@@ -1,4 +1,4 @@
-import type { GameConfig, NpcHouses } from '@oikos/config';
+import type { NpcHouses } from '@oikos/config';
 import { bottomryArrivals, cityProperties, npcDemand, voyageArrivals } from '@oikos/engine';
 import { config, type City, type Role } from './city';
 import type { Seller } from './strategy';
@@ -99,18 +99,9 @@ const fourConfig = {
   staff: { ...config.staff, dailyWageOboles: ofScenario(config.staff.dailyWageOboles) },
   ships: {
     ...config.ships,
-    // Mer sans pertes jusqu'au tirage reproductible (#1268) : tirée de l'identifiant aléatoire du voyage, une perte
-    // rend le banc de la CI différent d'une exécution à l'autre. Le banc de nuit à douze cités garde les pertes ; #1268 les
-    // rend ici.
-    routes: config.ships.routes
-      .filter(({ cities }) => cities.every((id) => (FOUR_SLUGS as readonly string[]).includes(id)))
-      .map(
-        ({
-          lossRiskBps: _calm,
-          stormLossRiskBps: _storm,
-          ...route
-        }): GameConfig['ships']['routes'][number] => route,
-      ),
+    routes: config.ships.routes.filter(({ cities }) =>
+      cities.every((id) => (FOUR_SLUGS as readonly string[]).includes(id)),
+    ),
     portDues: {
       ...config.ships.portDues,
       cityCoefficientBps: ofScenario(config.ships.portDues.cityCoefficientBps),

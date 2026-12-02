@@ -911,7 +911,8 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   Aucune maison ne dépense ce qu'elle doit : la trésorerie de décision du banc déduit le reste dû de ses prêts, si bien que chaque échéance est prélevée et qu'aucun prêt ne passe en défaut.
   Les coffres des banques comptent dans la masse monétaire du rapprochement, le droit de fondation est un puits (`sink_bank_charter`), et le banc lit les intérêts et le principal du temple sur la table des prêts avant de les rapprocher du grand livre.
   Il rapporte le net de `faucet_temple_loans` (sur les jours mesurés : le principal dû à la fin de la fenêtre, moins celui dû à son début) et de `sink_temple_interest` (les intérêts détruits) sur les jours mesurés, et vérifie que des prêts du temple ont été pris et remboursés, qu'aucun n'est en défaut, qu'une banque est fondée, que des maisons y déposent et y empruntent, que des galères escortent, que des prêts maritimes sont pris et, à douze cités, que les risques des voyages chargés font attendre au moins une cargaison perdue en mer.
-  Il rapporte les pertes réelles sans en exiger : les tirages viennent des identifiants des voyages, que le banc ne fixe pas, et deux pertes pour 2,5 attendues sont une partie ordinaire.
+  Il rapporte les pertes réelles sans en exiger : deux pertes pour 2,5 attendues sont une partie ordinaire.
+  Depuis #1268, les tirages suivent le rang des voyages dans le monde (4.6), que la graine fixe : une graine donnée joue toujours les mêmes pertes, une autre graine en joue d'autres.
 - **Effet du taux directeur.**
   Banc à quatre cités, mêmes 27 prêts du temple (226 000 oboles prêtés en tout, 24 000 encore dus à la fin), taux directeur de 400, 800 puis 1 600 points de base : 161, 299 et 588 oboles d'intérêts détruits sur les 30 jours mesurés (2, 3 et 6 points de base de la monnaie détruite), masse monétaire à +16,35 %, +16,34 % et +16,31 %.
   Chaque tranche de 100 points ajoute environ 37 oboles d'intérêts détruits et ôte environ 23 oboles à la masse : le levier est linéaire, et trop faible pour peser sur la masse à cette échelle, où une maison emprunte 3 000 à 20 000 oboles pour une fortune de dizaines de milliers.
@@ -927,7 +928,7 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   Mer : 6 galères d'escorte armées pour 669 départs escortés, 2 voyages perdus en mer pour 2,5 attendus, aucun prêt maritime éteint.
   Fortune de négoce des armateurs : +19 oboles par jour en moyenne (+35,2 sur `main`), trésorerie +22.
 - **Pertes en mer et couverture.**
-  Les tirages des pertes viennent des identifiants des voyages, que le banc ne fixe pas : la partie n'est pas la même d'une exécution à l'autre.
+  Jusqu'à #1268, les tirages des pertes venaient des identifiants des voyages, que le banc ne fixait pas : la partie changeait d'une exécution à l'autre, et les mesures qui suivent sont celles de parties différentes.
   À 0,2 % de risque par heure, trois parties à quatre cités ont perdu de 3 à 6 voyages, et l'une a fait tomber la couverture de Halos à 97,4 % au quinzième jour ; la partie à douze cités, celle de Chalkeia à 95,5 %.
   À 0,1 % par heure, une partie à douze cités a perdu 12 voyages et fait tomber celle de Chalkeia à 95,9 % au vingt-troisième jour, quatre jours après une livraison perdue vers Myrrhine.
   À 0,03 % par heure, elle en a perdu deux, dont une livraison vers Myrrhine, et la couverture de Chalkeia est tombée à 97,0 % deux jours après : les armateurs de Myrrhine et de Chalkeia achètent à Phrourion les mêmes biens, et ceux de Myrrhine rachètent ce que la perte leur a ôté.
@@ -935,13 +936,15 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   Les approvisionnements du banc n'ont aucune marge (5.5, « Armateurs ») : une cargaison de 300 unités perdue vers Halos ou Chalkeia manque pendant le trajet suivant.
   Un joueur s'en couvre par un stock plus grand, une galère d'escorte, qui réduit le risque, ou un prêt maritime, qui reporte la perte sur la banque.
   En CI, le banc à quatre cités est ensuite tombé deux fois sous ce plancher de 90 % après une perte (Halos, 85,1 % au jour 22 puis 86,6 % au jour 15), une exécution sur deux environ.
-  Décision provisoire : jusqu'au tirage reproductible des pertes (#1268), le banc à quatre cités de la CI joue une mer sans pertes ; ses escortes et ses prêts maritimes restent exigés, et le banc de nuit à douze cités garde les pertes.
-  #1268 rend les pertes au banc à quatre cités.
+  Décision provisoire (#1272) : jusqu'au tirage reproductible des pertes (#1268), le banc à quatre cités de la CI a joué une mer sans pertes.
+  #1268 lui rend les risques de la configuration, et le simulateur aussi : à graine égale, une partie rejoue les mêmes pertes.
+  À la graine du banc (`banc-equilibrage-281`), 938 voyages, dont 187 d'escorte, font attendre 0,78 perte et n'en perdent aucune, à chaque exécution, si bien qu'aucun des 101 prêts maritimes ne s'éteint : la couverture la plus basse est celle des hippeis de Kallistè, 98,3 % au dixième jour, comme avant les pertes (#283).
+  La partie de la CI ne joue donc pas le cas où une perte fait tomber Halos sous 90 % ; une autre graine, ou un calibrage qui change l'ordre des départs, peut le jouer, et le fera alors à chaque exécution.
 - **Limites connues.**
   Le banc ne joue aucune demande de crédit : ses maisons empruntent quel que soit le taux, si bien qu'il mesure ce que le taux directeur coûte et détruit, et non ce qu'il retient d'emprunteurs (l'effet du taux sur l'inflation passe par cette demande, que seuls de vrais joueurs montrent).
   Aucune maison du banc ne se met en défaut : la saisie d'un gage, le défaut d'un prêt maritime et la ruée sur une banque restent couverts par les tests d'intégration, non par le banc.
   Les maisons du banc n'investissent pas ce qu'elles empruntent : le principal reste en trésorerie, et la masse monétaire croît de ce qui reste dû.
-  Le banc ne garantit pas une perte en mer réelle : il exige que les risques des voyages chargés en fassent attendre au moins une, si bien qu'environ une exécution sur douze n'en joue aucune.
+  Le banc ne garantit pas une perte en mer réelle : il exige que les risques des voyages chargés en fassent attendre au moins une, si bien qu'environ une graine sur douze n'en joue aucune.
   L'extinction d'un prêt maritime sur une cargaison perdue n'est couverte que par les tests d'intégration (`bottomry-arrivals.integration.test.ts`), non par le banc.
 
 ## 5.6 Fiscalité
