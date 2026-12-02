@@ -1,4 +1,4 @@
-import { GAMES_EVENTS, type GamesRules, type NpcHouses } from '@oikos/config';
+import { GAMES_EVENTS, type GamesRules, type Merchants, type NpcHouses } from '@oikos/config';
 import { bottomryArrivals, cityProperties, npcDemand, voyageArrivals } from '@oikos/engine';
 import { config, type City, type Role } from './city';
 import type { Seller } from './strategy';
@@ -112,6 +112,28 @@ export const benchNpcHouses = (npcHouses: NpcHouses): NpcHouses =>
     ]),
   );
 
+/**
+ * Marchands du scénario (#765, 8.1) : ceux de la configuration, les quantités de leurs offres divisées comme la population
+ * (`POPULATION_DIVISOR`, arrondies au-dessus) : la configuration les règle pour une cité entière. Un paramètre du banc.
+ */
+export const benchMerchants = (merchants: Merchants | undefined): Merchants | undefined =>
+  merchants && {
+    ...merchants,
+    models: Object.fromEntries(
+      Object.entries(merchants.models).map(([id, model]) => [
+        id,
+        {
+          ...model,
+          offers: model.offers.map((offer) => ({
+            ...offer,
+            minQuantity: Math.ceil(offer.minQuantity / POPULATION_DIVISOR),
+            maxQuantity: Math.ceil(offer.maxQuantity / POPULATION_DIVISOR),
+          })),
+        },
+      ]),
+    ),
+  };
+
 /** Garde, des tables par cité de la configuration, les entrées des quatre cités du scénario. */
 const ofScenario = <T>(byCity: Record<string, T>): Record<string, T> =>
   Object.fromEntries(
@@ -140,6 +162,7 @@ const fourConfig = {
   },
   starting: { ...config.starting, grantOboles: GRANT_OBOLES },
   games: benchGames(config.games),
+  merchants: benchMerchants(config.merchants),
   npcHouses: ofScenario(benchNpcHouses(config.npcHouses)),
   properties: {
     ...config.properties,

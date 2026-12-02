@@ -30,6 +30,7 @@ import {
   seaRoles,
   newVoyageCosts,
   liturgiesPaid,
+  resaleOf,
   shipUpkeepDue,
   tradeStockValue,
   type Carrier,
@@ -52,6 +53,7 @@ import {
   templeBalance,
 } from './finance';
 import { gamesBalance } from './games';
+import { merchantMorning, newMerchants, planMerchants } from './merchants';
 import { answerOmen, dateTrades, hubrisBalance, newHubris } from './hubris';
 import { planEvents } from './events';
 import { newNpcBench, npcAfterClose, npcAfterTick } from './npc';
@@ -178,6 +180,8 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
   const seenLiturgies = new Set<string>();
   // Hybris (#765) : présages vus et offrandes faites pour les éviter.
   const hubris = newHubris();
+  // Marchands (#765) : escales planifiées par le banc, et ce que ses maisons leur ont vendu et acheté.
+  const merchants = newMerchants();
   // Dépôts (#764) : les maisons qui ont déjà déposé ; leur rang parmi toutes les maisons du banc désigne leurs rôles de finance.
   const deposited = new Set<string>();
   const rankOf = new Map(residents.map(({ house }, rank) => [house.houseId, rank]));
@@ -225,6 +229,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     // Événements que cette clôture aurait planifiés si elle était jouée à son heure (7.3).
     for (const event of await planEvents(world, cities, day))
       events[event.model] = (events[event.model] ?? 0) + 1;
+    merchants.visits += await planMerchants(world, cities, day);
     await dateCitizens(world, closeOf(world, day));
     const now = new Date(closeOf(world, day).getTime() + MINUTE);
     for (const house of npc.houses.values()) await harvest(house.city, house, now);
@@ -237,9 +242,18 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     if (day >= FINANCE_FROM) await foundBanks(settlements, finance);
     for (const { city, houses: own } of settlements)
       for (const house of own)
-        acquisitions += await morning(city, house, now, () =>
-          financeMorning(city, house, rankOf.get(house.houseId) ?? 0, day, now, finance, deposited),
-        );
+        acquisitions += await morning(city, house, now, async () => {
+          await financeMorning(
+            city,
+            house,
+            rankOf.get(house.houseId) ?? 0,
+            day,
+            now,
+            finance,
+            deposited,
+          );
+          await merchantMorning(city, house, now, merchants);
+        });
     for (const { city, houses: own } of settlements)
       for (const house of own) {
         const hired = await hireSteward(city, house, day, now, stewards);
@@ -259,7 +273,10 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     for (const [rank, { city, house }] of residents.entries())
       if (evades(rank))
         liturgies.hiddenOboles += await hideFromLevy(city, house, closeOf(world, day + 1));
-    for (const carrier of carriers) ships += await carrierMorning(carrier, now, demandOf);
+    for (const carrier of carriers) {
+      await merchantMorning(carrier.home, carrier, now, merchants, resaleOf(carrier));
+      ships += await carrierMorning(carrier, now, demandOf);
+    }
     // Un tick d'une heure par heure du jour de jeu : 24, sauf au changement d'heure.
     const hours =
       (closeOf(world, day + 1).getTime() - closeOf(world, day).getTime()) / (60 * MINUTE);
@@ -350,6 +367,8 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
       // Hybris (#765) : offrandes faites pour éviter un présage, et amendes des procès de Némésis, lues sur les présages.
       sink_offerings: hubris.offeredOboles,
       sink_nemesis: nemesis.fines,
+      // Marchands (#765) : ce que les maisons leur ont acheté.
+      sink_merchant_sales: merchants.boughtOboles,
     },
     drawn,
     // Salaires (intendants compris) et hébergement vont aux bourses des PNJ (#632), sans rien détruire.
@@ -358,6 +377,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     npc.grant,
     temple.lent,
     games,
+    merchants.soldOboles,
   );
   return {
     world,
@@ -377,6 +397,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     finance,
     sea,
     games,
+    merchants,
     hubris: { ...nemesis, offerings: hubris.offerings, offeredOboles: hubris.offeredOboles },
     lostAt,
     days,

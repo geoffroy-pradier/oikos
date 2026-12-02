@@ -28,14 +28,9 @@ if (merchants.planningLeadDays === LEAD)
   throw new Error('LEAD must differ from the initial config');
 // Deux marchands certains : chaque jour planifié a ses deux escales. Sans événement du monde, pour lire seules les escales.
 const certainly = (planningLeadDays: number): GameConfig => {
-  const models = Object.fromEntries(
-    Object.entries(merchants.models).map(([id, model]) => [
-      id,
-      { ...model, probabilityBps: 10_000 },
-    ]),
-  );
   const { phoenician } = merchants.models;
   if (!phoenician) throw new Error('phoenician expected');
+  const models = { phoenician: { ...phoenician, probabilityBps: 10_000 } };
   const rest = structuredClone(initial);
   delete rest.worldEvents;
   return {
@@ -171,12 +166,22 @@ describe('planification des escales des marchands à la clôture (#744)', () => 
     ]);
   });
 
-  it('clôture en retard sur un jour déjà commencé, configuration initiale, ou sans section : rien', async () => {
+  it('clôture en retard sur un jour déjà commencé, probabilités nulles, ou sans section : rien', async () => {
     const worldId = await newWorld(randomUUID());
     const late = await close(worldId, certainly(1), [merchantPlanning], TODAY - 1);
     expect(late.summary['merchantPlanning']).toEqual({ startDay: TODAY, planned: 0, models: [] });
-    // Paramètres neutres : la configuration initiale ne fait venir personne.
-    expect((await close(worldId, initial)).summary['merchantPlanning']).toEqual({
+    // Probabilités nulles (paramètres neutres d'avant #765) : personne ne vient.
+    const neutral = structuredClone(initial);
+    neutral.merchants = {
+      ...merchants,
+      models: Object.fromEntries(
+        Object.entries(merchants.models).map(([id, model]) => [
+          id,
+          { ...model, probabilityBps: 0 },
+        ]),
+      ),
+    };
+    expect((await close(worldId, neutral)).summary['merchantPlanning']).toEqual({
       startDay: TODAY + merchants.planningLeadDays,
       planned: 0,
       models: [],

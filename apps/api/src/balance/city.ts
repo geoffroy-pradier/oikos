@@ -554,6 +554,8 @@ export async function reconcile(
     total: 0,
     treasuries: new Map(),
   },
+  /** Ce que les marchands PNJ ont payé aux maisons (#765) : leur robinet `faucet_merchant_purchases`. */
+  merchantPurchases = 0,
 ) {
   const trades = await city.db
     .selectFrom('game.trades as t')
@@ -602,12 +604,13 @@ export async function reconcile(
       faucet_npc_house_grant: -npcGrant,
       faucet_temple_loans: -lent,
       faucet_games_rewards: -games.total,
+      faucet_merchant_purchases: -merchantPurchases,
       ...counted,
       ...flows,
       npc_purse: purses + income - npcPurchases,
     }),
     supply,
-    mass: grant + npcGrant + income + lent + games.total - sinks,
+    mass: grant + npcGrant + income + lent + games.total + merchantPurchases - sinks,
     npcPurchases,
     /** Trésor attendu de chaque cité (par identifiant) : le banc en compare les soldes à `treasuryOf`. */
     treasuries,

@@ -64,6 +64,7 @@ it(
       sea,
       games,
       hubris,
+      merchants,
       lostAt,
       days,
       measured,
@@ -346,6 +347,8 @@ it(
       },
       // Jeux de l'Olympiade (#1188, 6.6) : Olympiades conclues, rangs classés, et net du robinet des récompenses sur les jours mesurés.
       games: { olympiads: games.olympiads, ranks: games.ranks, net: gamesNet },
+      // Marchands (#765, 8.1) : escales, et ventes et achats des maisons à leur prix affiché (robinet et puits des marchands).
+      merchants,
       // Hybris et Némésis (#765, 7.2) : maisons par palier le plus haut atteint, présages et offrandes qui les ont évités.
       hubris: {
         tiers: hubris.houses.reduce<Record<number, number>>(
@@ -397,6 +400,12 @@ it(
         games.olympiads * (worldConfig.games?.events.length ?? 0) * GAMES_REWARD_OBOLES,
       );
     }
+
+    // Marchands (#765, 8.1, 5.5) : la configuration les fait escaler ; des maisons leur vendent (robinet
+    // `faucet_merchant_purchases`) et leur achètent (puits `sink_merchant_sales`), que le rapprochement a comptés.
+    expect(merchants.visits, 'escales des marchands').toBeGreaterThan(0);
+    expect(merchants.soldOboles, 'ventes aux marchands').toBeGreaterThan(0);
+    expect(merchants.boughtOboles, 'achats aux marchands').toBeGreaterThan(0);
 
     // Hybris et Némésis (#765, 7.2) : la configuration fait monter la jauge des maisons qui dominent un marché ; l'une
     // d'elles atteint un palier et reçoit un présage. Le banc redistribue toujours (`answerOmen`) : aucune sanction ne frappe.
