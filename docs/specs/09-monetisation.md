@@ -57,3 +57,14 @@ Elle refuse un cosmétique dont le compte n'a pas le droit (`NOT_OWNED`), un nom
 Le blason d'apparat remplace le blason de la fondation, le cadre l'entoure, sur la fiche publique de la maison (#705) et dans l'en-tête ; tout joueur du monde les voit par `public.house_cosmetics`.
 Un cosmétique n'a aucun effet de jeu : ni solde, ni stock, ni Timè, ni Charis, ni Hybris (pgTAP 753_house_cosmetics, test d'intégration de `profile.setCosmetic`).
 Décision : rien n'empêche d'acheter deux fois le même cosmétique ; l'écran Boutique (#755) n'offre pas l'achat d'un cosmétique déjà possédé.
+
+## Don à la cité (#753)
+
+Décision : le don n'a aucun effet de jeu, ni Timè, ni Charis, ni Hybris, ni écriture au grand livre ; il finance un ornement de plus dans la cité, dessin de l'onglet Cité.
+`shop.donate` (montant, ornement, signé ou non) ouvre un don à la cité de la maison du compte : une commande de l'offre `city_donation`, au montant libre en centimes d'euro entre `shop.donation.minCents` et `shop.donation.maxCents` (1 € à 100 € dans la configuration initiale), sans droit ni durée ; aucune offre de la configuration ne prend cet identifiant.
+Elle refuse un montant hors des bornes (`AMOUNT_OUT_OF_BOUNDS`), une configuration sans bornes (`DONATION_CLOSED`), un compte sans maison (`HOUSE_NOT_FOUND`), et, comme `shop.checkout`, un compte qui n'est pas majeur (`ADULTS_ONLY`) et une boutique sans fournisseur (`SHOP_CLOSED`).
+Le don réserve dans la même transaction un ornement (`stele`, `statue` ou `fountain`), signé du nom de la maison ou anonyme au choix du donateur.
+L'avis du fournisseur qui paie le don pose l'ornement, une seule fois, même rejoué ou doublé en même temps ; un don refusé, ou un avis d'un autre montant, ne pose rien.
+Un don en échec que le fournisseur encaisse ensuite devient payé et pose son ornement, comme toute commande (#752) ; un second avis de paiement ou un avis de renouvellement sur un don sont gardés `ignored`.
+Tout joueur du monde voit les ornements posés de chaque cité et la maison qui les signe par `public.city_ornaments`, jamais le montant, que seul le donateur lit dans ses commandes.
+Décision : effacé avec le compte du donateur, le don laisse l'ornement posé à la cité ; la signature s'efface avec la maison.
