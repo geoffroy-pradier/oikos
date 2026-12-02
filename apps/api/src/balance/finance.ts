@@ -120,6 +120,7 @@ export async function syncLoans(city: City, house: Seller) {
     city.db,
   );
   setOwedToLoans(
+    city,
     house.houseId,
     loans.rows.reduce((sum, row) => sum + Number(row.outstanding), 0),
   );

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setOwedToLoans, type City } from './city';
 import { hasRole, pledgeOffer, templeAsk, TEMPLE_EVERY } from './finance';
 
 /*
@@ -54,5 +55,20 @@ describe('hasRole', () => {
       hasRole(rank, TEMPLE_EVERY, 1),
     );
     expect(ranks).toEqual([1, 5, 9]);
+  });
+});
+
+describe('reste dû des prêts (#1244)', () => {
+  // Deux cités d'un même monde partagent le reste dû ; un autre monde ne le voit pas.
+  const city = (owed: Map<string, number>) => ({ owed }) as City;
+
+  it('est tenu par le monde joué : ses cités le partagent, un autre monde ne le voit pas', () => {
+    const world = new Map<string, number>();
+    const [kalliste, elaia, other] = [city(world), city(world), city(new Map())];
+    setOwedToLoans(kalliste, 'maison', 3_000);
+    expect(elaia.owed.get('maison')).toBe(3_000);
+    expect(other.owed.has('maison')).toBe(false);
+    setOwedToLoans(elaia, 'maison', 0);
+    expect(kalliste.owed.get('maison')).toBe(0);
   });
 });

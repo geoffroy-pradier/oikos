@@ -423,10 +423,25 @@ export function templeNet(days: readonly DayMeasure[]) {
   return { faucet: sum('faucet_temple_loans'), interest: 0 - sum('sink_temple_interest') };
 }
 
+/**
+ * Borne, en points de base de la masse monétaire de fin de partie, du principal que le temple n'a pas encore récupéré
+ * (#1244, 5.5). Le temple prête sans gage : un défaut laisse en circulation ce que le prêt a créé, que le remboursement
+ * aurait détruit, si bien que le principal encore dû est ce que des défauts simultanés feraient perdre au plus à la monnaie.
+ */
+export const TEMPLE_EXPOSURE_MAX_BPS = 1_000;
+/** Exposition du temple à un défaut, en points de base de la masse : le principal encore dû sur la masse de fin de partie. */
+export const templeExposureBps = (outstandingOboles: number, massOboles: number) =>
+  massOboles > 0 ? Math.ceil((outstandingOboles * 10_000) / massOboles) : 0;
+
 /** Jours de grâce de la couverture d'une cité qu'une cargaison perdue en mer a privée de sa livraison (#764). */
 export const LOSS_GRACE_DAYS = 5;
 /** Plancher de couverture, en points de base, les jours de grâce : une perte en mer fait manquer une livraison, pas la cité. */
 export const LOSS_GRACE_COVERAGE_BPS = 9_000;
+/**
+ * Part maximale, en points de base, des jours-cités mesurés que `excusedByLoss` excuse (#1244) : au-delà, la borne de 98 %
+ * ne serait plus qu'un plancher de 95 % déguisé. Les pertes excusent au plus quelques jours de leurs cités.
+ */
+export const EXCUSED_SHARE_MAX_BPS = 1_000;
 /**
  * Vrai si la couverture de la cité `slug` le jour `day` du banc est dans la grâce d'une perte en mer (#764, 5.5) : une
  * cargaison perdue en mer, arrivée prévue ce jour-là ou l'un des `LOSS_GRACE_DAYS` précédents, n'est pas une pénurie que
@@ -441,6 +456,25 @@ export const excusedByLoss = (
   day: number,
 ) =>
   losses.some((loss) => loss.slug === slug && day >= loss.day && day <= loss.day + LOSS_GRACE_DAYS);
+
+/**
+ * Part, en points de base, des jours-cités du banc (`slugs` × `days`) que `excusedByLoss` excuse de la borne de 98 % :
+ * le banc la borne (`EXCUSED_SHARE_MAX_BPS`), si bien que la grâce d'une perte ne vide jamais la borne sans que rien ne le
+ * signale (#1244). Arrondie au point de base supérieur : une part non nulle ne s'arrondit jamais à zéro.
+ */
+export function excusedShareBps(
+  losses: readonly { slug: string; day: number }[],
+  slugs: readonly string[],
+  days: readonly number[],
+) {
+  const total = slugs.length * days.length;
+  if (total === 0) return 0;
+  const excused = slugs.reduce(
+    (sum, slug) => sum + days.filter((day) => excusedByLoss(losses, slug, day)).length,
+    0,
+  );
+  return Math.ceil((excused * 10_000) / total);
+}
 
 /**
  * Gini des fortunes au premier et au dernier jour mesurés (#718), par cité et pour le monde ; null sans maison ou
