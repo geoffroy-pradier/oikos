@@ -79,7 +79,8 @@ Le flux `.github/workflows/deploy.yml` s'exécute à chaque fusion sur `main`.
 
 **Une migration ajoutée vient après toutes les migrations publiées**, dans l'ordre des noms.
 Une base déployée applique les migrations dans l'ordre des fusions, une base neuve (`ci`, `db:reset`, rejeu) dans l'ordre des noms : une migration rangée avant une migration déjà publiée passerait au déploiement après elle, et partout ailleurs avant elle.
-`ci` refuse donc une demande de fusion qui ajoute une migration rangée avant la dernière de la branche de base (premier parent du commit de fusion testé), ou de même version qu'une migration publiée : on la renumérote avant la fusion.
+`ci` refuse donc une demande de fusion qui ajoute une migration rangée avant la dernière de la branche de base (premier parent du commit de fusion testé), ou de même version qu'une migration publiée ou qu'une autre migration ajoutée : on la renumérote avant la fusion.
+Une migration ajoutée est un fichier ordinaire, jamais un lien symbolique.
 Les 21 migrations déjà publiées hors de cet ordre ne sont pas contrôlées ; aucun écart d'empreinte du schéma n'en résulte aujourd'hui (#1111).
 Test du contrôle et de la liste d'adoption de `deploy.sh`, sur des dépôts git jetables : `bash infra/test-migration-checks.sh`, en `ci` (job `static`).
 
