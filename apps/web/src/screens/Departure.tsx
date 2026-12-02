@@ -232,6 +232,7 @@ export function Departure(props: {
                       t('departure.loan.sailed', {
                         principal: money(result.data.bottomryLoan.principal),
                         total: money(result.data.bottomryLoan.outstanding),
+                        date: time.format(new Date(result.data.bottomryLoan.dueAt)),
                       }),
                     ]
                   : []),
@@ -444,7 +445,7 @@ export function Departure(props: {
           />
           <SummaryLine
             term={t('departure.loan.due')}
-            text={t('banks.offers.days', { count: loan.termDays })}
+            text={t('departure.loan.dueIn', { count: loan.termDays })}
           />
         </dl>
       )}
