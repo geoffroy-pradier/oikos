@@ -473,6 +473,11 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   La base garantit qu'une escorte part avec son voyage de tête, écrit avant elle dans la même transaction et encore en mer (même maison, mêmes cités, même départ, même arrivée prévue), qu'elle n'escorte pas une autre escorte et qu'elle ne porte aucune cargaison.
   À chaque validation, `check_voyage_settled` vérifie qu'un voyage est en mer ou arrivé au même instant que le voyage qu'il escorte et que ses escortes, avant de traiter le voyage en mer : le convoi arrive ensemble, et une escorte en mer ne reste pas attachée à un voyage arrivé (pgTAP 740).
   Un joueur lit le voyage qu'escorte chacun des siens (même règle) ; un autre joueur ne le lit pas.
+  Rang dans le monde (#1268, migration 20261201002100) : `voyages.world_rank` numérote les voyages de chaque monde dans l'ordre des départs, à partir de 1, escortes comprises.
+  La base le pose à l'insertion (déclencheur `voyages_world_rank`, au nom du propriétaire), sous le verrou d'agora du monde que le départ tient déjà : un de plus que le plus grand rang du monde, unique (`voyages_world_rank_idx`).
+  Un rang donné à l'insertion est remplacé, et un rang posé ne change plus ; le service ne l'écrit pas, et aucun joueur ne le lit, car il compterait les départs de tout le monde (pgTAP 1268).
+  Les voyages antérieurs à la migration sont rangés par monde dans l'ordre de leur départ, puis de leur identifiant.
+  Le tirage d'une perte en mer en dépend (4.6) : à graine et déroulé égaux, deux parties ont les mêmes rangs.
 - Discussion (6.6, #273) : `channels` (le canal d'une cité, ou la conversation privée de deux maisons d'un même monde), `channel_members` (les deux maisons d'une conversation privée) et `messages` (canal, maison, texte, date, masquage).
   Le canal d'une cité naît avec elle (déclencheur exécuté au nom du propriétaire, comme son trésor) ; le service ne crée que des conversations privées, dont la base inscrit elle-même les deux membres.
   Les deux maisons d'une conversation sont rangées dans l'ordre (`house_low` < `house_high`) : une paire n'a qu'une conversation, quel que soit qui l'ouvre, et une maison ne converse pas avec elle-même.

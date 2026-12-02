@@ -1376,6 +1376,8 @@ export interface GameDatabase {
     loss_risk_bps: ColumnType<number, number | undefined, never>;
     /** Voyage de tête qu'escorte ce voyage d'une galère (#740), écrit au départ ; nul hors escorte. */
     escorted_voyage_id: ColumnType<string | null, string | null | undefined, never>;
+    /** Rang du voyage dans son monde (#1268), posé par la base au départ : il fixe le tirage d'une perte en mer. */
+    world_rank: ColumnType<number, never, never>;
   };
   /** Cargaison d'un voyage, écrite à son départ et jamais modifiée. */
   'game.voyage_cargo': {
