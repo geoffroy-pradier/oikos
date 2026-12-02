@@ -1,5 +1,5 @@
 import { BIRTH_YEAR_MIN, birthSchema } from '@oikos/contracts';
-import { Button, Select } from '@oikos/ui';
+import { Button, Check, Select } from '@oikos/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { correctBirth } from './api';
@@ -106,7 +106,12 @@ export function BirthSettings({ accessToken }: { accessToken: string }) {
           {field('month', MONTHS, monthName)}
           {field('year', years, String)}
         </div>
-        <Button type="submit" variant="secondary" loading={busy}>
+        <Button
+          type="submit"
+          variant="secondary"
+          icon={<Check aria-hidden="true" />}
+          loading={busy}
+        >
           {t('shell.birth.correct')}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">

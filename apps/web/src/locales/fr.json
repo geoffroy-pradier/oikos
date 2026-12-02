@@ -621,10 +621,10 @@
     },
     "birth": {
       "title": "Naissance déclarée",
-      "declared": "Déclarée : {{birth}}.",
+      "declared": "Déclarée : {{birth}}.",
       "none": "Aucune naissance n'est déclarée pour ce compte. Tant qu'elle manque, le compte n'est pas majeur et les achats restent fermés.",
       "loadFailed": "Impossible de lire votre déclaration pour le moment.",
-      "why": "Seul votre compte voit cette donnée : le mois et l'année, rien de plus. Vous pouvez la corriger vers un âge plus jeune ; la vieillir passe par l'équipe, sur votre demande écrite au support.",
+      "why": "Seul votre compte voit cette donnée : le mois et l'année, rien de plus. Vous pouvez la corriger vers un âge plus jeune ; la vieillir passe par l'équipe, sur votre demande écrite au support.",
       "month": "Mois de naissance",
       "year": "Année de naissance",
       "choose": "Choisir",
@@ -632,9 +632,9 @@
       "corrected": "Votre déclaration est corrigée.",
       "errors": {
         "BIRTH_REQUIRED": "Choisissez votre mois et votre année de naissance.",
-        "BIRTH_NOT_YOUNGER": "Cette naissance n'est pas plus tardive que celle déclarée. Seule l'équipe vieillit une déclaration : écrivez au support.",
-        "BIRTH_IN_FUTURE": "Ce mois n'est pas encore venu : choisissez votre mois et votre année de naissance.",
-        "BIRTH_NOT_DECLARED": "Aucune naissance n'est déclarée pour ce compte : il n'y a rien à corriger.",
+        "BIRTH_NOT_YOUNGER": "Cette naissance n'est pas plus tardive que celle déclarée. Seule l'équipe vieillit une déclaration : écrivez au support.",
+        "BIRTH_IN_FUTURE": "Ce mois n'est pas encore venu : choisissez votre mois et votre année de naissance.",
+        "BIRTH_NOT_DECLARED": "Aucune naissance n'est déclarée pour ce compte : il n'y a rien à corriger.",
         "INTERNAL": "La correction n'a pas pu être enregistrée. Réessayez."
       }
     }
