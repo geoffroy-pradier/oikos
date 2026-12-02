@@ -118,20 +118,26 @@ export async function answerOmen(city: City, house: House, now: Date, hubris: Hu
   hubris.offeredOboles += oboles;
 }
 
-/** Jauges, paliers et présages du monde à la fin du banc, lus dans la base. */
-export async function hubrisBalance(world: City) {
+/**
+ * Jauges, paliers et présages du monde à la fin du banc, lus dans la base.
+ * Le pic est le plus haut solde de fin de jour de jeu (7.2) : la jauge ne se lit qu'après la variation d'une clôture, et les
+ * lignes d'un même jour n'ont pas d'ordre (`id` est un UUID v7 aléatoire) ; on les somme donc avant de cumuler.
+ */
+export async function hubrisBalance(world: Pick<City, 'db' | 'worldId'>) {
   const tiers = config.hubris?.tiers ?? [];
   const { rows: gauges } = await sql<{
     house_id: string;
     peak: string;
     market: string;
     omens: number;
-  }>`select l.house_id, max(running)::text as peak,
-      coalesce(sum(l.amount) filter (where l.cause = 'market_share'), 0)::text as market,
-      (select count(*)::integer from game.nemesis_omens o where o.house_id = l.house_id) as omens
-    from (select house_id, cause, amount, sum(amount) over (partition by house_id order by game_day, id) as running
-      from game.hubris_ledger where world_id = ${world.worldId}) l
-    group by l.house_id`.execute(world.db);
+  }>`select d.house_id, max(d.running)::text as peak,
+      coalesce(sum(d.market), 0)::text as market,
+      (select count(*)::integer from game.nemesis_omens o where o.house_id = d.house_id) as omens
+    from (select house_id, game_day, sum(sum(amount)) over (partition by house_id order by game_day) as running,
+        sum(amount) filter (where cause = 'market_share') as market
+      from game.hubris_ledger where world_id = ${world.worldId}
+      group by house_id, game_day) d
+    group by d.house_id`.execute(world.db);
   const { rows: omens } = await sql<{ outcome: string | null; n: string; oboles: string }>`
     select outcome, count(*)::text as n, coalesce(sum(oboles), 0)::text as oboles from game.nemesis_omens
     where world_id = ${world.worldId} group by outcome`.execute(world.db);

@@ -129,6 +129,9 @@ Configuration initiale : seuil de 35 %, fenêtre de 7 jours, trois fois la médi
 Depuis #765 (calibrage, 5.5) : 200 points par jour et par part entière au-delà du seuil, 200 par médiane de fortune au-delà de trois, 500 par liturgie prélevée d'office, 500 de moins par liturgie accomplie, un point de moins par obole offerte (10 000 dix-millièmes), et un déclin de 130 par clôture.
 Un marché tenu seul (65 % au-delà du seuil, 130 points) ne monte donc pas la jauge, que le déclin efface ; deux marchés tenus seuls la montent de 130 points par jour, au deuxième palier en trois semaines et demie.
 Une liturgie accomplie efface une dérobade.
+Décision (#1429) : le pic de la jauge que mesure le banc (`hubris.peak`, `peakTier`) est le plus haut solde de fin de jour de jeu.
+Les lignes d'un même jour n'ont pas d'ordre (leur identifiant est un UUID v7 aléatoire) : on les somme par jour avant de cumuler, et le pic ne dépend plus de l'ordre d'écriture.
+Ce solde est le seul état que la clôture, Némésis et le joueur lisent (`public.my_hubris_tier` et l'étape `nemesis` lisent `game.hubris`, jamais le cumul d'un jour en cours) : la règle du jeu ne change pas.
 Une version publiée avant l'Hybris ne change aucune jauge, et tout palier y est nul.
 Décision : une clôture jouée sous une telle version ne compte pas non plus les actes de sa période (les liturgies prélevées à la clôture précédente, les offrandes et liturgies accomplies de la période d'avant) : ils restent ignorés, la période suivante commençant à la dernière clôture enregistrée.
 La médiane compte chaque maison de joueur du monde ; une maison absente de `game.house_wealth`, qui les rend pourtant toutes, y compterait pour une fortune nulle.
