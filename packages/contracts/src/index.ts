@@ -24,6 +24,7 @@ export * from './market';
 export * from './merchant';
 export * from './moderation';
 export * from './moderation-admin';
+export * from './notifications';
 export * from './ostracism';
 export * from './property';
 export * from './property-market';
