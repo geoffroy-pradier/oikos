@@ -77,6 +77,8 @@ const ADMIN_ROUTES = [
   '/api/admin/reports',
   '/api/admin/config/versions',
   '/api/admin/config/versions/:id',
+  '/api/admin/simulations',
+  '/api/admin/simulations/:id',
 ];
 
 /**

@@ -24,6 +24,7 @@ import {
   loanOfferWithdrawnSchema,
 } from './bank-loan';
 import { directChannelOpenedSchema, messagePostedSchema } from './chat';
+import { simulationRequestedSchema } from './simulation';
 import {
   archonElectedSchema,
   ballotCastSchema,
@@ -313,6 +314,7 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   configVersionPublishedSchema,
   configActivationScheduledSchema,
   configActivationCancelledSchema,
+  simulationRequestedSchema,
   adminRoleGrantedSchema,
   adminRoleRevokedSchema,
   goodBoughtBackSchema,

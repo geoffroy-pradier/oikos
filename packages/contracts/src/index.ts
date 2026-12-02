@@ -31,6 +31,7 @@ export * from './property-market';
 export * from './ship';
 export * from './cosmetics';
 export * from './shop';
+export * from './simulation';
 export * from './site';
 export * from './steward';
 export * from './temple';

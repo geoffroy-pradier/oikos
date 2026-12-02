@@ -5,7 +5,7 @@ import {
   type CommandError,
 } from '@oikos/contracts';
 import type { Db } from '@oikos/db';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { registerAdminReads } from './admin-read';
@@ -28,6 +28,7 @@ import {
   adminWithdrawExclusion,
 } from './commands/admin-moderation';
 import { adminGrantRole, adminRevokeRole } from './commands/admin-roles';
+import { adminRequestSimulation } from './commands/admin-simulation';
 import {
   bankDeposit,
   bankFound,
@@ -183,6 +184,7 @@ export const COMMANDS = [
   adminWithdrawExclusion,
   adminLiftSanction,
   adminCorrectBirth,
+  adminRequestSimulation,
 ] as readonly CommandDefinition[];
 
 const STATUS_BY_CODE: Record<string, ContentfulStatusCode> = {
@@ -213,11 +215,13 @@ const REFUSAL_BY_STATUS: Record<number, RefusalReason> = {
   429: 'rate_limited',
 };
 
+type AppEnv = { Variables: { identity: Identity; adminRole: AdminRole } };
+
 export function createApp(deps: AppDeps) {
   const { db, rateLimiter, loadConfig, telemetry, settings } = deps;
   // Commandes et lectures d'Olympe : le compte du jeton doit encore exister (#565).
   const verifyToken = existingAccountVerifier(db, deps.verifyToken);
-  const app = new Hono<{ Variables: { identity: Identity; adminRole: AdminRole } }>();
+  const app = new Hono<AppEnv>();
   const fail = (error: CommandError) =>
     Response.json({ ok: false, error }, { status: statusOf(error.code) });
 
@@ -273,9 +277,7 @@ export function createApp(deps: AppDeps) {
 
   // Toute commande passe par le registre : clé d'idempotence, transaction, journal, événements.
   const registry = new Map(COMMANDS.map((command) => [command.name, command]));
-  app.post('/api/commands/:name', async (c) => {
-    const command = registry.get(c.req.param('name'));
-    if (!command) return fail({ code: 'COMMAND_NOT_FOUND', message: 'Unknown command.' });
+  const run = async (c: Context<AppEnv>, command: CommandDefinition) => {
     // Compté après l'authentification et pour une commande connue seulement : le nombre de compteurs
     // est borné par comptes × commandes du registre.
     const quota = await rateLimiter.hit(`${c.get('identity').userId}:${command.name}`);
@@ -298,7 +300,15 @@ export function createApp(deps: AppDeps) {
     const { response, replayed } = await executeCommand(db, command, request, loadConfig, settings);
     c.header('Idempotent-Replay', String(replayed));
     return c.json(response, response.ok ? 200 : statusOf(response.error.code));
+  };
+  app.post('/api/commands/:name', async (c) => {
+    const command = registry.get(c.req.param('name'));
+    if (!command) return fail({ code: 'COMMAND_NOT_FOUND', message: 'Unknown command.' });
+    return run(c, command);
   });
+  // Simulateur d'Olympe (#761) : la même commande sous sa route d'administration, après le contrôle de session et de
+  // rôle des lectures ; le registre relit le rôle et journalise la demande comme toute commande `admin.`.
+  app.post('/api/admin/simulations', adminLimit, (c) => run(c, adminRequestSimulation));
 
   app.onError((error) => {
     console.error(error);
