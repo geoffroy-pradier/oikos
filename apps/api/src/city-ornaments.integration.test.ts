@@ -41,7 +41,7 @@ const ornamentOf = (orderId: string) =>
 const eventsOf = async (orderId: string) =>
   (
     await sql<{ type: string; payload: unknown }>`select type, payload from game.domain_events
-      where payload->>'orderId' = ${orderId} order by id`.execute(owner)
+      where payload->>'orderId' = ${orderId} order by type`.execute(owner)
   ).rows;
 /** L'ornement d'un don, tel qu'un joueur le lit par la vue publique (le don ne s'y lit pas : relu par le propriétaire). */
 const seenBy = async (user: string, orderId: string) => {
@@ -76,13 +76,14 @@ describe('pose de l’ornement d’un don (#753)', () => {
     ]);
     const elsewhere = await newHouse((await newCity()).cityId, 'Cypselides');
     expect(await seenBy(elsewhere.user, orderId)).toEqual([]);
+    // Par nature : les événements d'une même transaction n'ont pas d'ordre garanti par leur identifiant.
     expect(await eventsOf(orderId)).toEqual([
-      expect.objectContaining({ type: 'ShopOrderOpened' }),
-      { type: 'ShopOrderSettled', payload: { orderId, userId: alice.user, status: 'paid' } },
       {
         type: 'CityOrnamentPlaced',
         payload: { orderId, cityId, ornament: 'statue', donorHouseId: alice.houseId },
       },
+      expect.objectContaining({ type: 'ShopOrderOpened' }),
+      { type: 'ShopOrderSettled', payload: { orderId, userId: alice.user, status: 'paid' } },
     ]);
     const granted = await owner
       .selectFrom('game.entitlements')
