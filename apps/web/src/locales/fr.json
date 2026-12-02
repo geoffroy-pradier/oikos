@@ -745,6 +745,24 @@
       "chart_one": "Graphique en barres des entrées et des sorties de la trésorerie, sur le dernier jour où elle a bougé ; les montants sont dans le tableau qui suit.",
       "chart_other": "Graphique en barres des entrées et des sorties de la trésorerie, sur les {{count}} derniers jours où elle a bougé ; les montants sont dans le tableau qui suit.",
       "bar": "{{date}} — entrées {{in}}, sorties {{out}}, net {{net}}"
+    },
+    "export": {
+      "action": "Exporter les comptes (CSV)",
+      "busy": "Export en cours…",
+      "failed": "L'export n'a pas pu être lu. Réessayez.",
+      "hint": "Avantage Mécène : écritures, flux par nature et compte de résultat, en oboles.",
+      "file": "comptes-{{name}}.csv",
+      "entries": "Écritures",
+      "flows": "Flux par nature",
+      "income": "Compte de résultat",
+      "columns": {
+        "entry_id": "Écriture",
+        "created_at": "Date",
+        "kind": "Nature de l'écriture",
+        "account": "Compte",
+        "nature": "Nature",
+        "amount": "Montant (oboles)"
+      }
     }
   },
   "city": {
