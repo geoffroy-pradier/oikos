@@ -180,6 +180,9 @@ Elle paie son dû et son faste, les oboles qu'elle ajoute au-delà du dû, en un
 Le faste va de zéro à la borne `maxSplendorBps` en points de base du dû, arrondie à l'obole inférieure (`maxSplendor`) ; une version publiée avant #720 ne donne pas la borne et n'admet aucun faste.
 Décision (ambiguïté de « avec faste », la règle la plus simple) : la Timè et la Charis gagnées sont les gains de la configuration fois ce qui est payé rapporté au dû, ⌊gain × (dû + faste) ÷ dû⌋, arrondis vers le bas (`liturgyGain`) : sans faste, le gain ; avec un faste égal au dû, le double.
 La Timè est rognée aux bornes de la Timè (4.1) ; la Charis va au dieu protecteur de la cité de la liturgie, s'il est au catalogue de la configuration en vigueur, sinon nulle part.
+Décision (#1105, faste à la borne de la Timè, la règle la plus simple) : la commande fait payer le faste choisi même quand la Timè de la maison est à sa borne, sans le refuser ni le réduire.
+Ce faste accroît encore la Charis envers le dieu protecteur, s'il y en a un, et va au puits, ce que veut le frein à l'effet boule de neige ; la commande rend la Timè réellement gagnée (`honorGained`).
+L'écran annonce, avant la confirmation, la Timè que la maison gagnera, rognée à la borne haute de la Timè, et dit qu'un faste plus grand n'en rapporte pas plus.
 La commande est refusée sans rien payer pour une liturgie d'une autre maison (`LITURGY_NOT_FOUND`, comme une liturgie inconnue), déjà réglée (`LITURGY_SETTLED`), échue (`LITURGY_OVERDUE`), un dû autre que celui vu (`PRICE_CHANGED`), un faste hors borne (`SPLENDOR_OUT_OF_BOUNDS`) ou une trésorerie qui ne couvre pas dû et faste (`INSUFFICIENT_FUNDS`).
 Une liturgie est échue dès l'instant de sa clôture d'échéance, que cette clôture soit jouée ou non.
 Oboles, Timè et Charis passent dans une seule transaction, une fois, et la commande émet `LiturgyPerformed`, puis `HonorChanged` pour sa Timè.
@@ -211,6 +214,7 @@ Une maison dont le compte a été exclu depuis la désignation est prélevée co
 Les joueurs lisent l'état réglé de chaque liturgie (`city_liturgies`), jamais ce qu'une autre maison a payé, ni son faste, qui diraient une part de sa fortune (4.1).
 Tout joueur connecté lit les liturgies des cités de son monde, sans le dû ni la fortune (`city_liturgies`) ; une maison lit les siennes avec leur dû (`my_liturgies`, 12).
 Les gains, la perte de Timè et la borne du faste se lisent dans `liturgy_rules` (12) : l'écran n'en porte aucune valeur (#723).
+La borne haute de la Timè s'y lit aussi (`honorMax`, #1105), avec la Timè de la maison (`house_honor`) : l'écran en tire la Timè rognée.
 
 Ostracisme (ticket 722).
 Décision : l'ostracisme est un modèle de décret (`ostracism`), sans paramètre, que l'archonte en charge propose et que l'assemblée vote comme tout décret (6.3).

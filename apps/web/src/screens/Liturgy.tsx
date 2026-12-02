@@ -21,6 +21,7 @@ import { parseCityIdentities } from '../city-identity';
 import { useRows } from '../data';
 import { useGameTime } from '../game-time';
 import { useHouse } from '../house';
+import { parseHonor } from '../house-profile';
 import {
   liturgyHonor,
   liturgyState,
@@ -71,23 +72,31 @@ export function LiturgyScreen() {
       reason: ['liturgy_performed', 'liturgy_evaded'],
     },
   );
+  // Timè de la maison : le gain annoncé est rogné à la borne de la Timè, comme par l'API (#1105).
+  const houseHonorRows = useRows<unknown>('house_honor', 'honor', 'house_id', {
+    house_id: house.id,
+  });
   const identityRows = useRows<unknown>(
     'city_identity',
     'city_id, terroir, has_port, patron_god_id, starting_recipe_id',
     'city_id',
     { city_id: house.cityId },
   );
-  const reads = [mineRows, rulesRows, honorRows, identityRows];
+  const reads = [mineRows, rulesRows, honorRows, houseHonorRows, identityRows];
   const mine = mineRows.rows === null ? null : parseMyLiturgies(mineRows.rows);
   const liturgy = mine?.[0] ?? null;
   const rules = rulesRows.rows === null ? null : parseLiturgyRules(rulesRows.rows[0] ?? null);
   const identities = identityRows.rows === null ? null : parseCityIdentities(identityRows.rows);
+  const houseHonor = houseHonorRows.rows === null ? null : parseHonor(houseHonorRows.rows);
   const godId = liturgy ? (identities?.get(liturgy.cityId)?.patronGodId ?? null) : null;
   const loading = reads.some((read) => read.rows === null && !read.failed);
   const failed =
     reads.some((read) => read.failed) ||
     (!loading &&
-      (mine === null || identities === null || (Boolean(rulesRows.rows?.[0]) && !rules)));
+      (mine === null ||
+        identities === null ||
+        houseHonor === null ||
+        (Boolean(rulesRows.rows?.[0]) && !rules)));
   const reload = () => Promise.all(reads.map((read) => read.reload()));
   const [open, setOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
@@ -101,7 +110,8 @@ export function LiturgyScreen() {
   const GenreIcon = liturgy ? GENRE_ICONS[liturgy.genre] : null;
   const godName = godId ? t(`gods.${godId}`, { defaultValue: godId }) : null;
   const StateIcon = STATE[state ?? 'assigned'].icon;
-  const canPerform = state === 'assigned' && rules !== null;
+  // Sans la Timè de la maison, aucun gain rogné à annoncer : pas d'accomplissement avant de l'avoir relue.
+  const canPerform = state === 'assigned' && rules !== null && houseHonor !== null;
   // Perte de la dérobade : celle du journal une fois prélevée, celle de la configuration avant.
   const loss = honor === null ? null : honor < 0 ? -honor : (rules?.evasionHonorLoss ?? null);
 
@@ -185,6 +195,7 @@ export function LiturgyScreen() {
               <LiturgySheet
                 liturgy={liturgy}
                 rules={rules}
+                honor={houseHonor}
                 godName={godName}
                 open={open}
                 onClose={() => setOpen(false)}

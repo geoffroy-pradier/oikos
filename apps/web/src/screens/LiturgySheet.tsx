@@ -19,6 +19,8 @@ const amount = (typed: number | null | undefined) => (typed == null ? 0 : typed)
 export function LiturgySheet(props: {
   liturgy: MyLiturgy;
   rules: LiturgyRules;
+  /** Timè de la maison, qui rogne le gain annoncé à la borne de la Timè (#1105) ; `null` : inconnue. */
+  honor: number | null;
   /** Dieu protecteur de la cité, qui reçoit la Charis ; `null` : aucun. */
   godName: string | null;
   open: boolean;
@@ -41,7 +43,11 @@ export function LiturgySheet(props: {
   const running = useRef(false);
   const limit = splendorLimit(liturgy.due, rules);
   const splendor = amount(typed);
-  const quote = quoteLiturgy(liturgy.due, splendor, rules);
+  const quote = quoteLiturgy(liturgy.due, splendor, rules, props.honor);
+  // Timè rognée à sa borne : le dire, un faste plus grand n'en rapporte pas plus.
+  const capped = quote?.capped
+    ? ` ${t('liturgy.sheet.capped', { max: number.format(rules.honorMax ?? 0) })}`
+    : '';
   const genre = t(`liturgy.genres.${liturgy.genre}`);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -130,7 +136,7 @@ export function LiturgySheet(props: {
             honor: number.format(quote.honor),
             charis: number.format(quote.charis),
             god: props.godName,
-          })}
+          }) + capped}
       </p>
     </div>
   );
@@ -149,6 +155,7 @@ export function LiturgySheet(props: {
           `+${number.format(props.godName ? quote.charis : 0)}`,
         )}
       </dl>
+      {capped && <p className="text-sm">{capped.trim()}</p>}
       <p className="text-sm text-muted-foreground">{t('liturgy.sheet.recapNote')}</p>
       <StatusRegion role="alert" tone="danger">
         {refusal}
