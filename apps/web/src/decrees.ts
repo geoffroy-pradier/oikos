@@ -1,5 +1,6 @@
 import {
   boundedDecreeParamsSchemas,
+  CONFLICT_KINDS,
   decreeProposalSchema,
   type DecreeModel,
   type DecreeModelBounds,
@@ -126,6 +127,12 @@ const boundsSchemas = {
   league_join: z.object({}),
   league_admit: z.object({ maxCities: count }),
   league_leave: z.object({}),
+  conflict_declare: z.object({
+    kinds: z.array(z.enum(CONFLICT_KINDS)),
+    days: count,
+    embargoSurchargeBps: count,
+    privateeringDelayBps: count,
+  }),
   league_contribution: range('minOboles', 'maxOboles'),
   festival: z.object({
     minOboles: count,

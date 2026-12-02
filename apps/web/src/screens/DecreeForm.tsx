@@ -4,6 +4,7 @@ import {
   Field,
   Hammer,
   Handshake,
+  Swords,
   PartyPopper,
   Ship,
   ScrollText as Scroll,
@@ -26,6 +27,7 @@ import {
 import { useHouse } from '../house';
 import { useMoney } from '../money';
 import { parseOffices } from '../politics';
+import { conflictParams, DecreeConflictFields } from './DecreeConflictFields';
 import { DecreeLeagueFields, useLeagueChoices } from './DecreeLeagueFields';
 import { LoadProblem } from './LoadProblem';
 
@@ -127,7 +129,9 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
             ? { amountOboles: value('amount'), days: value('days'), goodIds: picked }
             : chosen === 'league_contribution'
               ? { leagueId: leagues.own ?? '', amountOboles: value('amount') }
-              : leagueParams(chosen, fields);
+              : chosen === 'conflict_declare'
+                ? conflictParams(fields)
+                : leagueParams(chosen, fields);
   // Le schéma de l'API juge tout ; chaque champ se juge seul : le message tombe sous le champ fautif.
   const { proposal, faulty } = checkDecreeParams(bounds, chosen, candidate);
   const spending =
@@ -205,6 +209,12 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
     const city = leagues.requests.find((request) => request.id === id)?.cityId ?? '';
     return house.cityNames[city] ?? city;
   };
+  const conflictRecap = (param: string, id: string) =>
+    param === 'kind'
+      ? t(`conflicts.kinds.${id}`)
+      : param === 'targetCityId'
+        ? (house.cityNames[id] ?? id)
+        : (leagues.leagues.find((l) => l.id === id)?.name ?? id);
   const recap = proposal
     ? [
         [t('decreeForm.model'), t(`decreeForm.models.${proposal.model}`)],
@@ -212,9 +222,11 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
           t(`decreeForm.recap.${param}`),
           param === 'leagueId'
             ? (leagues.leagues.find((league) => league.id === value)?.name ?? '')
-            : param === 'joinDecreeId'
-              ? t('decreeForm.request', { city: requestCity(String(value)) })
-              : shown(param, value),
+            : param === 'kind' || param === 'targetCityId' || param === 'targetLeagueId'
+              ? conflictRecap(param, String(value))
+              : param === 'joinDecreeId'
+                ? t('decreeForm.request', { city: requestCity(String(value)) })
+                : shown(param, value),
         ]),
       ]
     : [];
@@ -228,6 +240,7 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
     league_admit: <Handshake />,
     league_leave: <Handshake />,
     league_contribution: <Coins />,
+    conflict_declare: <Swords />,
   };
   const modelStep = (
     <fieldset className="flex flex-col gap-2">
@@ -299,6 +312,15 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
           nameError={
             faulty.has('name') && field('name') !== '' ? t('decreeForm.badName') : undefined
           }
+        />
+      )}
+      {chosen === 'conflict_declare' && (
+        <DecreeConflictFields
+          kinds={bounds.conflict_declare?.kinds ?? []}
+          rules={bounds.conflict_declare}
+          leagues={leagues}
+          value={fields}
+          onChange={(name, text) => setFields({ ...fields, [name]: text })}
         />
       )}
       {(chosen === 'public_works' || chosen === 'festival' || chosen === 'league_contribution') &&
