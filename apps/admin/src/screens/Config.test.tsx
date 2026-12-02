@@ -1466,3 +1466,21 @@ it.each([
     ]);
   },
 );
+
+it('sous chaque version, un lien vers ses simulations, pour les rôles du Simulateur seulement', async () => {
+  const onOpenSimulations = vi.fn();
+  render(<Config accessToken="token" role="game_designer" onOpenSimulations={onOpenSimulations} />);
+  await screen.findByRole('heading', { name: /^Version 3/ });
+  expect(screen.getAllByRole('button', { name: /^Simulations de la version/ })).toHaveLength(3);
+  fireEvent.click(within(item(2)).getByRole('button', { name: 'Simulations de la version 2' }));
+  expect(onOpenSimulations).toHaveBeenCalledWith('v2');
+  cleanup();
+  // Un rôle de lecture, ou une page sans le Simulateur, n'a pas le lien.
+  render(<Config accessToken="token" role="observer" onOpenSimulations={onOpenSimulations} />);
+  await screen.findByRole('heading', { name: /^Version 3/ });
+  expect(screen.queryByRole('button', { name: /^Simulations de la version/ })).toBeNull();
+  cleanup();
+  render(<Config accessToken="token" role="super_admin" />);
+  await screen.findByRole('heading', { name: /^Version 3/ });
+  expect(screen.queryByRole('button', { name: /^Simulations de la version/ })).toBeNull();
+});

@@ -771,7 +771,8 @@
         }
       }
     },
-    "subtitle": "Balance configuration versions: open and compare with the version in force, save, schedule for the next close."
+    "subtitle": "Balance configuration versions: open and compare with the version in force, save, schedule for the next close.",
+    "simulations": "Simulations of version {{number}}"
   },
   "simulator": {
     "title": "Simulator",

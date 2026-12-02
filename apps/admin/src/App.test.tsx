@@ -143,6 +143,54 @@ describe('accès au back-office', () => {
     expect(tabs()).toEqual(expected);
   });
 
+  it('le lien d’une version des Paramètres ouvre le Simulateur sur les simulations de cette version', async () => {
+    api({ ok: true, data: { role: 'game_designer' } });
+    const base = adminGet.getMockImplementation();
+    const versions = [
+      { id: 'v2', number: 2, note: '', createdBy: null, createdAt: '2026-11-12T10:00:00Z' },
+      { id: 'v1', number: 1, note: '', createdBy: null, createdAt: '2026-11-11T10:00:00Z' },
+    ];
+    const simulation = (id: string, versionId: string) => ({
+      id: `aaaaaaaa-0000-4000-8000-00000000000${id}`,
+      state: 'done',
+      requestedBy: 'bbbbbbbb-0000-4000-8000-00000000000b',
+      versionId,
+      days: 30,
+      seed: 'banc-equilibrage-281',
+      createdAt: '2026-12-01T10:00:00Z',
+      startedAt: null,
+      finishedAt: '2026-12-01T10:30:00Z',
+      error: null,
+    });
+    adminGet.mockImplementation((path: string, token: string) => {
+      if (path === 'config/versions')
+        return Promise.resolve({
+          ok: true,
+          data: { activeVersionId: 'v2', versions, activations: [] },
+        });
+      if (path === 'simulations')
+        return Promise.resolve({
+          ok: true,
+          data: { simulations: [simulation('2', 'v2'), simulation('1', 'v1')] },
+        });
+      return base?.(path, token);
+    });
+    signedIn();
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Paramètres' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Simulations de la version 1' }));
+    expect(await screen.findByRole('heading', { name: 'Simulateur', level: 1 })).toBeTruthy();
+    expect(
+      (await screen.findByLabelText('Filtrer par version')) as HTMLSelectElement,
+    ).toHaveProperty('value', 'v1');
+    expect(
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => row.firstElementChild?.textContent),
+    ).toEqual(['Version 1']);
+  });
+
   it('le responsable communauté n’a que l’Animation, qui s’ouvre sur le calendrier des événements', async () => {
     api({ ok: true, data: { role: 'community_manager' } });
     signedIn();
