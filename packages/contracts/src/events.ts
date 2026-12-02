@@ -66,6 +66,7 @@ import {
   entitlementGrantedSchema,
   shopOrderOpenedSchema,
   shopOrderSettledSchema,
+  subscriptionCancelledSchema,
   subscriptionRenewalFailedSchema,
 } from './shop';
 import {
@@ -314,6 +315,7 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   shopOrderSettledSchema,
   entitlementGrantedSchema,
   subscriptionRenewalFailedSchema,
+  subscriptionCancelledSchema,
 ]);
 export type DomainEvent = z.infer<typeof domainEventSchema>;
 export type DomainEventType = DomainEvent['type'];

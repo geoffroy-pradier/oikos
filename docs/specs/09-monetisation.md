@@ -34,4 +34,8 @@ Un renouvellement en échec (`renewal.failed`) n'accorde rien : le droit finit �
 Les périodes d'un même droit d'un compte se suivent sans se recouvrir : la base place chacune après la fin de celle qui court, même vendue par une autre commande, et même sous des avis simultanés.
 Décision : deux commandes payées pour la même offre cumulent donc leurs durées, au lieu de n'admettre qu'une commande ouverte par compte.
 Décision : une commande en échec que le fournisseur encaisse ensuite (`payment.failed` puis `payment.succeeded`) devient payée et accorde ses droits ; une commande payée ne change plus.
+`shop.cancelSubscription` résilie tous les abonnements payés et non résiliés du compte, en base puis chez le fournisseur, dans la même transaction : un refus du fournisseur annule tout.
+La résiliation est effective en fin de période : le droit court jusqu'à la fin de sa dernière période payée, que la commande rend, et aucun renouvellement ne le prolonge plus.
+Elle refuse un compte sans abonnement en cours (`NO_SUBSCRIPTION`) et une boutique sans fournisseur (`SHOP_CLOSED`) ; un compte suspendu ou exclu peut résilier (13).
+Résiliation et renouvellement d'une même commande s'ordonnent par son verrou : un renouvellement arrivé après la résiliation est ignoré.
 Un avis arrivé après l'effacement du compte, ou après la résiliation, reste gardé `ignored` : le remboursement de l'argent encaissé relève de #754.
