@@ -85,6 +85,7 @@ Dans un jeu à économie ouverte, la triche principale est le transfert de riche
   Elle compare les sanctions à l'heure de l'instruction (`statement_timestamp()`), comme sous le verrou d'agora (#528) : une sanction qui commence pendant que la commande attendait le verrou de sa clé la refuse déjà.
   L'appel (`moderation.appeal`) et les commandes d'administration n'y sont pas soumis ; les lectures non plus : un compte suspendu lit encore ses écrans.
   Le choix de la langue du compte (`account.setLocale`, #756) n'y est pas soumis non plus : un compte suspendu lit ses sanctions dans sa langue.
+  Les réglages des notifications (`notifications.subscribe`, `notifications.unsubscribe`, `notifications.setPreferences`, #758) non plus : un compte suspendu doit pouvoir couper ce qui arrive sur ses appareils.
   Le refus est un refus métier, journalisé, qui consomme la clé d'idempotence comme `FORBIDDEN` ; une commande déjà validée se rejoue toujours.
   Une sanction validée pendant qu'une commande s'exécute ne la refuse pas : elle agit dès la commande suivante.
   Une sanction levée (appel accueilli, #276) finit à l'instant de sa levée, et cesse d'agir dès la commande suivante.
