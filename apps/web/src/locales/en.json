@@ -1286,9 +1286,7 @@
     "noChoice": {
       "league_join": "No league is active in this world.",
       "league_admit": "No request to join your league."
-    },
-    "pickLeague": "League to join",
-    "noLeague": "No league is active in this world."
+    }
   },
   "chronicle": {
     "title": "City chronicle",
