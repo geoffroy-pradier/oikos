@@ -23,3 +23,15 @@ Elle refuse un compte qui n'est pas majeur au jour de la commande (`ADULTS_ONLY`
 Un compte sans déclaration de naissance, créé avant #750, reçoit aussi `ADULTS_ONLY` ; l'écran (#755) lit alors `public.my_birth`, vide, et l'invite à déclarer sa naissance dans les Réglages (#1227).
 La commande fige le prix, les droits et la durée de l'offre ; l'avis du fournisseur, signé, accorde ces droits une seule fois, même rejoué (ADR 0015).
 Chaque clé d'idempotence ouvre une commande ; deux clés en ouvrent deux, payables chacune.
+
+## Abonnement Mécène (#752)
+
+Décision : la phase 3 livre l'export des comptes, les quotas d'IA relevés et le blason animé ; les statistiques avancées et les modèles d'ordres attendent.
+L'abonnement est la commande payée d'une offre à durée qui accorde le droit `patron` ; il n'a pas de table à part.
+Il se renouvelle par l'avis mensuel du fournisseur (`renewal.succeeded`) : chaque avis appliqué accorde une période de plus, de la durée que la commande a vendue, une seule fois par avis, même rejoué.
+Un renouvellement n'est appliqué qu'à un abonnement payé et non résilié, au montant et dans la devise de la commande ; sinon il est gardé `ignored`, sans droit.
+Un renouvellement en échec (`renewal.failed`) n'accorde rien : le droit finit à la fin de la période payée ; si le fournisseur réussit ensuite un nouvel essai, son avis accorde la période suivante.
+Les périodes d'un même droit d'un compte se suivent sans se recouvrir : la base place chacune après la fin de celle qui court, même vendue par une autre commande, et même sous des avis simultanés.
+Décision : deux commandes payées pour la même offre cumulent donc leurs durées, au lieu de n'admettre qu'une commande ouverte par compte.
+Décision : une commande en échec que le fournisseur encaisse ensuite (`payment.failed` puis `payment.succeeded`) devient payée et accorde ses droits ; une commande payée ne change plus.
+Un avis arrivé après l'effacement du compte, ou après la résiliation, reste gardé `ignored` : le remboursement de l'argent encaissé relève de #754.

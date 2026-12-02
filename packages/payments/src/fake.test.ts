@@ -45,6 +45,20 @@ describe('fournisseur factice (ADR 0015, #751)', () => {
       expect(provider.verifyNotice(body, signature, at(seconds))).toEqual({ ok: true, notice });
   });
 
+  it('vérifie aussi les avis de renouvellement d’un abonnement (#752), et aucune autre nature', () => {
+    for (const kind of ['renewal.succeeded', 'renewal.failed'] as const) {
+      const renewal = { ...notice, kind };
+      const { body, signature } = provider.signNotice(renewal, now);
+      expect(provider.verifyNotice(body, signature, now)).toEqual({ ok: true, notice: renewal });
+    }
+    const refund = JSON.stringify({ ...notice, kind: 'payment.refunded' });
+    const { signature } = provider.signNotice(JSON.parse(refund) as PaymentNotice, now);
+    expect(provider.verifyNotice(refund, signature, now)).toEqual({
+      ok: false,
+      reason: 'malformed',
+    });
+  });
+
   it('refuse un avis périmé, sans signature, mal formée ou signée d’un autre secret', () => {
     const { body, signature } = provider.signNotice(notice, now);
     const refused = { ok: false, reason: 'bad_signature' };

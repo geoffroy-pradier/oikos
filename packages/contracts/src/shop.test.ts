@@ -63,6 +63,7 @@ describe('shop.checkout (#751)', () => {
           endsAt: null,
         },
       },
+      { type: 'SubscriptionRenewalFailed', payload: ids },
     ])
       expect(domainEventSchema.parse(event)).toEqual(event);
     expect(

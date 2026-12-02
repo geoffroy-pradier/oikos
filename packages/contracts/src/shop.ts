@@ -65,3 +65,9 @@ export const entitlementGrantedSchema = z.strictObject({
     endsAt: z.iso.datetime().nullable(),
   }),
 });
+
+/** Le renouvellement d'un abonnement a échoué (#752) : le droit finit à la fin de la période payée. */
+export const subscriptionRenewalFailedSchema = z.strictObject({
+  type: z.literal('SubscriptionRenewalFailed'),
+  payload: z.strictObject({ orderId: z.uuid(), userId: z.uuid() }),
+});
