@@ -25,7 +25,7 @@ export const SHOP_CHECKOUT_ERROR_CODES = [
   'SHOP_CLOSED',
   /**
    * Le compte n'a pas 18 ans révolus d'après sa déclaration, ou n'en a pas (compte d'avant #750) : l'écran lit alors
-   * `public.my_birth`, vide, et l'invite à déclarer sa naissance dans les Réglages (#1227).
+   * `public.my_birth`, vide, et dit d'écrire au support (la saisie d'une naissance manquante attend #1319).
    */
   'ADULTS_ONLY',
   /** Aucune offre de ce nom dans la configuration en vigueur. */
