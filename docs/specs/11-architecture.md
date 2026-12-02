@@ -13,7 +13,7 @@ Les lectures et le temps réel passent par Supabase, toute action de jeu par l'A
   Un abonnement est autorisé par une règle par ligne sur `realtime.messages`, et aucun client ne peut y écrire, donc diffuser.
   Quand Realtime ne répond pas, l'écran relit à intervalle régulier et le dit.
 - **Notifications push** (#758) : push web standard, sans service tiers autre que le service push du navigateur.
-  Le client abonne l'appareil par une commande de l'API, comme toute écriture ; le moteur seul enverra (#759), signé par la clé privée VAPID, vers les seuls services push admis (`@oikos/config/push`).
+  Le client abonne l'appareil par une commande de l'API, comme toute écriture ; le moteur seul envoie (#759), hors de toute transaction de jeu, signé par la clé privée VAPID, vers les seuls services push admis (`@oikos/config/push`), relus avant chaque envoi.
   Les clés VAPID sont des variables d'environnement documentées dans `.env.example` : la publique (`VITE_VAPID_PUBLIC_KEY`) est servie au client dans sa configuration, la privée (`VAPID_PRIVATE_KEY`) n'est lue que par le moteur.
   En local et en test, une paire neuve est générée par `pnpm --silent vapid:keys` ; la paire de production attend le serveur et un humain (#769).
 - **Écritures** : aucune table de jeu n'est modifiable depuis le client. Toute action passe par une commande de l'API de jeu, qui vérifie le jeton Supabase, valide, applique les règles dans une transaction et écrit.

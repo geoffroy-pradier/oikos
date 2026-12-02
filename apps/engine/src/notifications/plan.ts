@@ -7,7 +7,7 @@ export interface PlanSummary {
   /** Envois posés, dont regroupés. */
   pushes: number;
   grouped: number;
-  /** Notifications écartées : type coupé, aucun appareil, compte suspendu ou exclu. */
+  /** Notifications écartées : type coupé, aucun appareil, compte suspendu ou exclu, ou trop ancienne. */
   skipped: number;
 }
 
@@ -15,7 +15,8 @@ export interface PlanSummary {
  * Prépare les envois des notifications à pousser (#759), dans une transaction, sous un verrou propre à la tâche : deux
  * passages concurrents se suivent. Pour chaque compte, une notification est écartée, sans envoi et pour toujours, si
  * son type est coupé, si le compte n'a aucun appareil abonné, ou s'il est suspendu ou exclu (décision de #759 : il garde
- * sa liste, mais rien n'arrive sur ses appareils). Les autres partent, les plus anciennes d'abord, une par envoi, au
+ * sa liste, mais rien n'arrive sur ses appareils), ou si elle attend depuis plus de `notifications.ttlSeconds`, la durée
+ * où un service push garde un envoi : elle ne dirait plus rien d'actuel. Les autres partent, les plus anciennes d'abord, une par envoi, au
  * plus `notifications.maxPerHour` envois par compte sur l'heure glissante ; au-delà, le dernier envoi permis les
  * regroupe toutes, et sans envoi permis elles attendent. Chaque envoi part vers chaque appareil du compte.
  */
@@ -23,7 +24,7 @@ export async function planPushes(
   db: Db,
   { now, config }: { now: Date; config: Pick<ConfigLoader, 'at'> },
 ): Promise<PlanSummary> {
-  const { maxPerHour } = (await config.at(now)).config.notifications;
+  const { maxPerHour, ttlSeconds } = (await config.at(now)).config.notifications;
   return db.transaction().execute(async (trx) => {
     await sql`select pg_advisory_xact_lock(hashtextextended('notifications:plan', 0))`.execute(trx);
     const summary: PlanSummary = { pushes: 0, grouped: 0, skipped: 0 };
@@ -38,6 +39,7 @@ export async function planPushes(
       const pending = await trx
         .selectFrom('game.notifications')
         .select(['id', 'type'])
+        .select(sql<boolean>`created_at < now() - make_interval(secs => ${ttlSeconds})`.as('stale'))
         .where('user_id', '=', userId)
         .where('push_status', '=', 'pending')
         .orderBy('created_at')
@@ -60,8 +62,12 @@ export async function planPushes(
       );
       const reachable = devices.length > 0 && rows[0]?.free === true;
       const [kept, skipped] = [
-        pending.filter((row) => reachable && preferences[row.type as keyof typeof preferences]),
-        pending.filter((row) => !reachable || !preferences[row.type as keyof typeof preferences]),
+        pending.filter(
+          (row) => reachable && !row.stale && preferences[row.type as keyof typeof preferences],
+        ),
+        pending.filter(
+          (row) => !reachable || row.stale || !preferences[row.type as keyof typeof preferences],
+        ),
       ];
       if (skipped.length > 0) {
         await trx

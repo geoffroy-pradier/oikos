@@ -8,11 +8,13 @@ import { CLOSE_STEPS } from './close-steps';
 import { answerAllMerchantDialogues } from './merchant-dialogue/task';
 import { cancelClockChangingActivations, purgeTelemetry } from './maintenance';
 import { triageAllReports } from './moderation-triage/task';
+import { runNotifications } from './notifications/task';
 import { rewriteAllOracles } from './oracle/task';
 import { advanceAllWorlds, closeAllWorlds, databaseNow } from './scheduler';
 import { answerAllStewardInstructions } from './steward-instruction/task';
 import { purgeStewardOperations } from './steward-retention';
 import { runNextSimulation, stopSimulations } from './simulations';
+import { vapidFromEnv } from './push/vapid-env';
 import { runAllStewards } from './stewards';
 import { TICK_STEPS } from './tick-steps';
 
@@ -23,6 +25,7 @@ const STEWARD_INSTRUCTION_QUEUE = 'steward-instructions';
 const MERCHANT_DIALOGUE_QUEUE = 'merchant-dialogues';
 const REPORT_TRIAGE_QUEUE = 'report-triage';
 const SIMULATION_QUEUE = 'simulations';
+const NOTIFICATION_QUEUE = 'push-notifications';
 
 const databaseUrl = process.env['DATABASE_URL'];
 if (!databaseUrl) throw new Error('Missing environment variable DATABASE_URL');
@@ -171,6 +174,30 @@ await boss.schedule(SIMULATION_QUEUE, '* * * * *');
 await boss.work(SIMULATION_QUEUE, async () => {
   const run = await runNextSimulation(db, { simulatorUrl: process.env['SIMULATOR_DATABASE_URL'] });
   if (run) console.log(`Simulation ${run.id}: ${run.state}`, run.error ?? '');
+});
+// Notifications push (#759), dans leur propre file, hors de toute transaction de jeu : la liste se remplit des
+// événements de domaine, puis les envois partent vers les appareils. Sans clé VAPID, rien n'est poussé. Le journal ne
+// porte que des nombres : jamais un point d'envoi ni une clé.
+// Des clés absentes ou invalides n'arrêtent jamais le moteur.
+const { vapid, reason: vapidRefusal } = vapidFromEnv(process.env);
+if (vapidRefusal) console.warn(`${vapidRefusal}: notifications are listed, not pushed`);
+await boss.createQueue(NOTIFICATION_QUEUE);
+await boss.schedule(NOTIFICATION_QUEUE, '* * * * *');
+await boss.work(NOTIFICATION_QUEUE, async () => {
+  const now = await databaseNow(db);
+  const { filled, planned, delivered, purged } = await runNotifications(db, {
+    now,
+    config: loader,
+    vapid,
+  });
+  if (filled.created + filled.invalid + filled.passed + purged > 0 || filled.stuck)
+    console.log(
+      `Notifications: ${filled.created} new, ${filled.invalid} invalid events, cursor ${filled.cursor}${filled.stuck ? ' (waiting)' : ''}, ${filled.passed} missing event ranks passed, ${purged} purged`,
+    );
+  if (planned && delivered && planned.pushes + planned.skipped + delivered.retry > 0)
+    console.log(
+      `Pushes: ${planned.pushes} planned (${planned.grouped} grouped), ${planned.skipped} skipped, ${delivered.sent} sent, ${delivered.expired} expired, ${delivered.retry} to retry, ${delivered.rejected} rejected, ${delivered.refused} refused`,
+    );
 });
 console.log('OIKOS engine started');
 

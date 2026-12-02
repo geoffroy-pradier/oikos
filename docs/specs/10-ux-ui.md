@@ -457,7 +457,19 @@ Les maquettes de référence sont dans l'artefact « OIKOS — nouvelle interfac
   Un appareil n'appartient qu'au dernier compte qui l'abonne, et un compte garde au plus `maxSubscriptionsPerAccount` appareils (`@oikos/config/push`, 10 au départ), le plus ancien retiré au-delà.
   Seuls les services push des navigateurs (Chrome, Firefox, Safari, Edge) sont admis comme point d'envoi : le moteur, qui les joindra, ne joint jamais un serveur choisi par un joueur.
   Le client lit la clé publique VAPID dans sa configuration (`VITE_VAPID_PUBLIC_KEY`) ; sans elle, il ne propose aucun abonnement.
-  L'envoi (#759) et l'écran des réglages (#760) viennent ensuite ; aucune notification ne part par courriel.
+  Envoi (#759) : une tâche du moteur, hors de toute transaction de jeu, fait naître chaque notification d'un événement de domaine, une fois par événement et par compte, même rejouée.
+  Ordre exécuté : `TradeExecuted`, pour le vendeur et l'acheteur de joueur ; navire arrivé : `VoyageArrived` ; liturgie désignée : `LiturgyAssigned` ; présage : `OmenReceived`.
+  Vote ouvert : `DecreeProposed` et `OstracismOpened` pour les citoyens de la cité (sauf l'archonte qui propose le décret), `ElectionVotingOpened` pour les citoyens à l'élection de l'archonte et pour l'archonte de chaque cité membre à celle de l'hégémon.
+  Échéance d'un prêt : `LoanDueSoon`, que la clôture émet une fois par prêt en cours qui échoit dans `notifications.loanDueDays` jours (trois au départ) ; `ElectionVotingOpened` est émis de même, une fois par élection, à la première clôture qui atteint l'ouverture du vote.
+  La tâche garde son curseur sur les événements ; un rang manquant, d'une transaction encore ouverte, la retient jusqu'à sa validation, ou `notifications.gapSeconds` s'il a été annulé, après quoi tous les rangs qui manquaient déjà sont passés ensemble (13).
+  Le compte lit ses dernières notifications, lues ou non, par la vue privée `my_notifications` (type et variables, que le client compose ; #760) ; elles sont purgées après `notifications.retentionDays` jours.
+  Rien ne part pour un type coupé, pour un compte sans appareil abonné, ni pour une notification plus ancienne que `notifications.ttlSeconds`.
+  Décision (#759) : rien ne part non plus vers un compte suspendu ou exclu ; il garde sa liste, et peut toujours régler ou couper ses appareils.
+  Au plus `notifications.maxPerHour` envois par compte sur l'heure glissante (`packages/config`, six au départ) ; au-delà, le dernier envoi permis regroupe le reste en un seul (« 7 nouvelles notifications vous attendent. »), puis les suivantes attendent l'heure d'après.
+  Chaque envoi part vers chaque appareil du compte, chiffré pour lui (RFC 8291) et signé par la clé VAPID (RFC 8292), après une nouvelle lecture de la liste des services push admis : un point d'envoi hors liste n'est jamais joint.
+  Un abonnement que le service dit expiré (404 ou 410) est retiré ; un service indisponible est retenté au plus `notifications.maxAttempts` fois, à intervalle doublé à chaque essai.
+  Les textes, en français et en anglais, sont dans la langue du compte (le français s'il n'en a pas choisi) ; ils ne portent que des cités, des biens, des quantités et des jours, aucun nom de joueur ni donnée du compte.
+  Sans clé VAPID (`VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), la liste se remplit et rien n'est poussé ; l'écran des réglages vient avec #760, et aucune notification ne part par courriel.
 - Français et anglais dès la structure du code, aucun texte en dur.
   Les textes français portent une espace insécable avant « : », « ; », « ! » et « ? », vérifiée par un test sur `fr.json` (#869).
   Parité (#756) : les catalogues `fr` et `en` du jeu, d'Olympe, du site public et de chaque gabarit du moteur (tout dossier `locales` d'`apps/engine` : chronique, oracles de repli, présages) ont les mêmes clés, rang des listes compris, et les mêmes variables.
