@@ -26,6 +26,10 @@ Le client l'envoie au compte par `account.setLocale` au premier choix, c'est-à-
 Décision : un choix fait sur l'appareil que le compte n'a pas encore reçu (avant la connexion, ou envoi en échec) part à la session suivante et l'emporte sur la langue du compte ; une lecture partie avant un choix ne le défait pas, et les envois partent dans l'ordre des choix.
 Seule la réponse à l'envoi du dernier choix le retire des choix à envoyer : un envoi plus ancien qui réussit ne dit rien d'un choix fait depuis, même de la même langue.
 La fermeture d'une session oublie le choix en attente : il ne part pas au compte suivant sur le même appareil.
+Nombres, montants et dates suivent la langue du compte sur tous les écrans (#757) : `Intl` avec la langue de l'interface, jamais un format écrit en dur (« 1 234 » en français, « 1,234 » en anglais ; « 17/11/2026 » et « 11/17/26 » ; pluriels de la monnaie par `money.drachmas` et `money.oboles`).
+Un test par onglet (Maison, Carte, Agora, Cité, Messages) vérifie ces formats en anglais.
+Les tests de bout en bout de la tranche de départ et de l'Agora se rejouent dans un navigateur anglophone (`apps/web/e2e/english.spec.ts`) et cherchent les mots français les plus courants sur chaque écran visité : l'interface anglaise n'en porte aucun.
+Le courriel de connexion part dans la langue du compte (14.3) : l'écran de connexion joint sa langue à la demande de lien, et le client recopie celle du compte dans les métadonnées de Supabase Auth à chaque ouverture de session et à chaque changement.
 Le thème de l'appareil n'est pas mémorisé : il suit le réglage du système, même quand celui-ci change en cours de partie.
 L'onglet Maison a ses rubriques en pastilles, en tête de la vue d'ensemble et de l'écran Sites (#693) : Vue d'ensemble (le tableau de bord, `/`), Sites (`/sites`), Personnel, Immobilier, Comptes et Finances.
 Ce sont des liens, un par écran ; celui de l'écran ouvert est plein et marqué comme la page courante, et la gélule défile quand elle est plus large que l'écran.
