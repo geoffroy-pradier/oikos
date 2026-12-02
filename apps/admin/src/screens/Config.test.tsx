@@ -730,23 +730,28 @@ it('bien retiré encore détenu : le super-administrateur seul le rachète, apr�
     ],
   };
   const totals = { houses: 3, units: 1200, cancelledOrders: 2, oboles: 7200 };
-  const [v3, ...rest] = LISTING.versions;
+  const [v3, v2, v1] = LISTING.versions;
+  // La version 1, antérieure à celle en vigueur et sans programmation à venir, le retire aussi : pas de rachat
+  // sous elle (#1110), l'API le refuserait. La version 3, publiée après celle en vigueur, le propose.
   const withGood = {
     ...LISTING,
-    versions: [{ ...v3, retiredInUse }, ...rest],
+    versions: [{ ...v3, retiredInUse }, v2, { ...v1, retiredInUse }],
     buybacks: [{ goodId: 'wheat', unitPriceOboles: 6, totals }],
   };
   api.adminGet.mockResolvedValue({ ok: true, data: withGood });
   for (const role of ['game_designer', 'observer'] as const) {
     render(<Config accessToken="token" role={role} />);
-    await within(await screen.findByRole('list')).findByText(/wheat/);
+    await within(await screen.findByRole('list')).findAllByText(/wheat/);
     expect(screen.queryByRole('button', { name: 'Racheter le stock de wheat' })).toBeNull();
     cleanup();
   }
 
   render(<Config accessToken="token" role="super_admin" />);
   const name = 'Racheter le stock de wheat';
-  fireEvent.click(await screen.findByRole('button', { name }));
+  await within(await screen.findByRole('list')).findAllByText(/wheat/);
+  expect(within(item(1)).getByText(/encore détenus/)).toBeTruthy();
+  expect(within(item(1)).queryByRole('button', { name })).toBeNull();
+  fireEvent.click(within(item(3)).getByRole('button', { name }));
   // Foyer sur le geste sans effet ; les deux choix lisent les totaux montrés.
   const keep = screen.getByRole('button', { name: 'Ne pas racheter' });
   expect(document.activeElement).toBe(keep);
@@ -769,7 +774,7 @@ it('bien retiré encore détenu : le super-administrateur seul le rachète, apr�
   expect((await screen.findByRole('alert')).textContent).toMatch(/^Les avoirs ont changé/);
   expect(api.adminCommand.mock.calls[0]?.slice(0, 3)).toEqual([
     'admin.buyBackGood',
-    { goodId: 'wheat', expected: totals },
+    { goodId: 'wheat', versionId: 'v3', expected: totals },
     'token',
   ]);
   // Refus : du stock est gagé par un prêt de banque (#728), rien n'est racheté avant le solde.
@@ -785,6 +790,13 @@ it('bien retiré encore détenu : le super-administrateur seul le rachète, apr�
   fireEvent.click(button('Confirmer le rachat'));
   await waitFor(() =>
     expect(screen.getByRole('alert').textContent).toMatch(/^Du stock de ce bien est en mer/),
+  );
+  // Refus : la version n'est plus à venir (une clôture l'a dépassée entre-temps, #1110).
+  api.adminCommand.mockResolvedValueOnce({ ok: false, code: 'GOOD_NOT_RETIRED' });
+  fireEvent.click(button(name));
+  fireEvent.click(button('Confirmer le rachat'));
+  await waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toMatch(/^Ce bien n'est retiré ni/),
   );
 
   // Rachat fait : la lecture ne nomme plus le bien, le foyer va au titre.

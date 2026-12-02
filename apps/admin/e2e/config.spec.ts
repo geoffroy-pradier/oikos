@@ -190,15 +190,14 @@ test('paramètres : rachat d’un bien retiré encore détenu, au clavier, à 36
   await signIn(page, email);
   await grantSuperAdmin(email);
   await enroll(page);
-  // Un bien au nom long, retiré par la première version et encore détenu, ajouté à la lecture de
+  // Un bien au nom long, retiré par une version à venir et encore détenu, ajouté à la lecture de
   // l'API ; la configuration en vigueur ne le connaît pas : l'API refusera le rachat, sans rien faire.
   const good = `relic_${'tres_long'.repeat(3)}`.slice(0, 32);
   const totals = { houses: 12, units: 1234567, cancelledOrders: 3, oboles: 49382680 };
   await page.route('**/api/admin/config/versions', async (route) => {
     const response = await route.fetch();
-    const body = (await response.json()) as {
-      data: { versions: { retiredInUse: { goods: unknown[] } }[]; buybacks?: unknown[] };
-    };
+    type Version = { id: string; number: number; retiredInUse: { goods: unknown[] } };
+    const body = (await response.json()) as { data: { versions: Version[]; buybacks?: unknown[] } };
     const held = {
       goodId: good,
       houses: 12,
@@ -207,7 +206,15 @@ test('paramètres : rachat d’un bien retiré encore détenu, au clavier, à 36
       escrowOboles: 45,
       atSea: 0,
     };
-    body.data.versions[0]?.retiredInUse.goods.push(held);
+    // Sous une version à venir (#1110) : publiée après toutes les autres, donc après celle en vigueur.
+    const [newest] = body.data.versions;
+    if (!newest) throw new Error('No configuration version');
+    body.data.versions.unshift({
+      ...newest,
+      id: randomUUID(),
+      number: newest.number + 1,
+      retiredInUse: { ...newest.retiredInUse, goods: [held] },
+    });
     body.data.buybacks = [
       ...(body.data.buybacks ?? []),
       { goodId: good, unitPriceOboles: 40, totals },

@@ -630,6 +630,7 @@
       "BUYBACK_CHANGED": "Les avoirs ont changé depuis l'affichage (ordre, récolte ou rachat déjà fait) : rien n'a été racheté. Relisez les totaux sous la version, puis confirmez de nouveau.",
       "GOOD_PLEDGED": "Du stock de ce bien garantit des prêts de banque non remboursés : rien n'a été racheté. Le bien se rachète, et se retire, une fois ces prêts soldés.",
       "GOOD_AT_SEA": "Du stock de ce bien est en mer, sur des voyages pas encore arrivés : rien n'a été racheté. Le bien se rachète, et se retire, une fois ces voyages arrivés.",
+      "GOOD_NOT_RETIRED": "Ce bien n'est retiré ni par une version programmée, ni par une version publiée après celle en vigueur : rien n'a été racheté. Rachetez-le sous une version à venir qui le retire.",
       "GOOD_NOT_FOUND": "La configuration en vigueur ne connaît plus ce bien : sans prix de référence, il ne se rachète pas."
     },
     "diffPending": "Différences avec la version en vigueur : lecture en cours…",
