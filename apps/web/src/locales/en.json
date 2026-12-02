@@ -1008,7 +1008,21 @@
     "tabs": {
       "label": "Shop sections",
       "offers": "Offers",
-      "mine": "My purchases"
+      "mine": "My purchases",
+      "city": "City"
+    },
+    "city": {
+      "title": "Ornaments of {{city}}",
+      "hint": "Donations to the city fund ornaments everyone can see, signed by the donating house or anonymous. An ornament has no game effect, and the amount of a donation is never shown here.",
+      "none": "No ornament has been placed in this city yet.",
+      "ornaments": {
+        "stele": "Stele",
+        "statue": "Statue",
+        "fountain": "Fountain"
+      },
+      "signed": "Donated by {{house}}, placed on {{date}}",
+      "anonymous": "Anonymous donation, placed on {{date}}",
+      "unknownHouse": "Unknown house"
     }
   },
   "gods": {

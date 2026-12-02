@@ -1008,7 +1008,21 @@
     "tabs": {
       "label": "Sections de la boutique",
       "offers": "Offres",
-      "mine": "Mes achats"
+      "mine": "Mes achats",
+      "city": "Cité"
+    },
+    "city": {
+      "title": "Ornements de {{city}}",
+      "hint": "Les dons à la cité financent des ornements visibles de tous, signés de la maison donatrice ou anonymes. Un ornement n'a aucun effet de jeu, et le montant du don ne se lit jamais ici.",
+      "none": "Aucun ornement n'a encore été posé dans cette cité.",
+      "ornaments": {
+        "stele": "Stèle",
+        "statue": "Statue",
+        "fountain": "Fontaine"
+      },
+      "signed": "Don de {{house}}, posé le {{date}}",
+      "anonymous": "Don anonyme, posé le {{date}}",
+      "unknownHouse": "Maison inconnue"
     }
   },
   "gods": {

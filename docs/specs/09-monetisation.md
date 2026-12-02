@@ -27,7 +27,9 @@ Une boutique fermée ou un compte non majeur sont dits dans la feuille, qui rest
 La section Mes achats de l'écran liste les droits en cours, avec leur fin, et l'abonnement Mécène avec la fin de sa période payée ; sa résiliation demande une confirmation, passe par `shop.cancelSubscription` et laisse le droit courir jusqu'à cette fin.
 Un refus de la résiliation ferme la boîte de confirmation et se lit sur l'écran, jamais caché dessous.
 Il porte aussi l'export des comptes du Mécène (écran Comptes, #752) et, par emplacement, le choix du cosmétique porté parmi ceux dont le droit court (`profile.setCosmetic`), ou le dessin de la fondation.
-L'écran se partage en onglets (ADR 0011), panneaux gardés montés : Offres et Mes achats.
+L'écran se partage en onglets (ADR 0011), panneaux gardés montés : Offres, Mes achats et Cité.
+L'onglet Cité de l'écran liste les ornements posés dans la cité de la maison (`public.city_ornaments`), avec la maison qui les signe ou la mention « anonyme », jamais le montant d'un don.
+Le formulaire de don n'est pas dans l'écran de cette phase : les bornes du don sont lues (`shop_rules`) sans être encore proposées.
 Une offre dont le contrat est refusé (identifiant nul) fait échouer la lecture entière : l'écran propose de relire, il ne montre pas une boutique vide.
 L'écran Boutique (#755) lit les offres et les bornes du don dans `public.shop_rules` (#1398), qui ne rend rien d'autre de la configuration.
 Une offre est en vente tant que la version en vigueur de la configuration la porte.

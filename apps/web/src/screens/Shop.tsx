@@ -6,6 +6,7 @@ import { useShopRules } from '../data';
 import { ownedCosmetics, shopOffers } from '../shop';
 import { useBuyer, useEntitlements, useOrders } from '../shop-reads';
 import { LoadProblem, Loading } from './LoadProblem';
+import { ShopCity } from './ShopCity';
 import { ShopMine } from './ShopMine';
 import { ShopOffers } from './ShopOffers';
 import { ShopPurchaseSheet, useOfferName } from './ShopPurchaseSheet';
@@ -112,6 +113,7 @@ export function ShopScreen() {
               </div>
             ),
           },
+          { id: 'city', label: t('shop.tabs.city'), content: <ShopCity /> },
         ]}
       />
       {buyingOffer && (
