@@ -100,7 +100,8 @@ describe('curseur des notifications sur les événements (#759)', () => {
 });
 
 describe('groupExecutions (#1325)', () => {
-  const at = new Date('2026-12-01T10:00:00Z');
+  // L'instant d'une transaction tel que la base l'écrit en texte, à la microseconde.
+  const at = '2026-12-01 10:00:00.000001+00';
   const exec = (eventId: string, order: string, price: number, quantity: number, when = at) => ({
     eventId,
     at: when,
@@ -116,7 +117,8 @@ describe('groupExecutions (#1325)', () => {
   });
 
   it('sépare les ordres et les transactions', () => {
-    const later = new Date(at.getTime() + 1);
+    // Une microseconde plus tard : une autre transaction, même dans la même milliseconde.
+    const later = '2026-12-01 10:00:00.000002+00';
     expect(
       groupExecutions([
         exec('e1', 'o1', 5, 1),
