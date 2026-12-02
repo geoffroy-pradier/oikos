@@ -44,7 +44,8 @@ export type ShopOffer = z.infer<typeof shopOfferSchema>;
 /**
  * Boutique (9, #751) : les offres en vente, chacune une fois. `patronAiQuotaBps` (#752) relève, en points de base, les
  * quotas d'IA par maison et par jour d'un compte Mécène (8.4) ; jamais en dessous de 10 000, qui les laisse tels quels,
- * valeur d'une version publiée avant lui.
+ * valeur d'une version publiée avant lui. `donation` (#753) borne, en centimes d'euro, le montant libre d'un don à la
+ * cité ; absente, comme dans une version publiée avant lui, le don est fermé.
  */
 export const shopSchema = z.strictObject({
   patronAiQuotaBps: z.number().int().min(10_000).max(100_000).default(10_000),
@@ -55,5 +56,15 @@ export const shopSchema = z.strictObject({
       (offers) => new Set(offers.map((offer) => offer.id)).size === offers.length,
       'each offer appears once',
     ),
+  donation: z
+    .strictObject({
+      minCents: z.number().int().min(1).max(100_000),
+      maxCents: z.number().int().min(1).max(100_000),
+    })
+    .refine((bounds) => bounds.minCents <= bounds.maxCents, {
+      path: ['maxCents'],
+      message: 'the upper bound is not below the lower one',
+    })
+    .optional(),
 });
 export type ShopRules = z.infer<typeof shopSchema>;

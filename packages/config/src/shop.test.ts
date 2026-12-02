@@ -128,3 +128,31 @@ describe('Cosmétiques (9, #753)', () => {
     );
   });
 });
+
+describe('Don à la cité (9, #753)', () => {
+  const offers = [offer()];
+  it('la configuration initiale : un don de 1 € à 100 €', () => {
+    const result = validateConfig(INITIAL_CONFIG);
+    if (!result.ok) throw new Error(result.errors.join('\n'));
+    expect(result.config.shop?.donation).toEqual({ minCents: 100, maxCents: 10_000 });
+    expect(fieldsOf({ offers })).toEqual([]);
+  });
+
+  it('bornes entières en centimes, la plus basse sous la plus haute ou égale', () => {
+    expect(fieldsOf({ offers, donation: { minCents: 1, maxCents: 100_000 } })).toEqual([]);
+    expect(fieldsOf({ offers, donation: { minCents: 500, maxCents: 500 } })).toEqual([]);
+    expect(fieldsOf({ offers, donation: { minCents: 501, maxCents: 500 } })).toEqual([
+      'shop.donation.maxCents',
+    ]);
+    for (const minCents of [0, 1.5, -100, '100'])
+      expect(fieldsOf({ offers, donation: { minCents, maxCents: 500 } })).toEqual([
+        'shop.donation.minCents',
+      ]);
+    expect(fieldsOf({ offers, donation: { minCents: 1, maxCents: 100_001 } })).toEqual([
+      'shop.donation.maxCents',
+    ]);
+    expect(fieldsOf({ offers, donation: { minCents: 1, maxCents: 2, reward: 1 } })).toEqual([
+      'shop.donation',
+    ]);
+  });
+});
