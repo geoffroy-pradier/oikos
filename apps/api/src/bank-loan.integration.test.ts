@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ensureInitialConfig, INITIAL_CONFIG } from '@oikos/config';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  accept,
   codeOf,
   newBank,
   offer,
@@ -15,6 +16,7 @@ import {
   db,
   eventsOf,
   KALLISTE,
+  newOwner,
   newPlayer,
   newProperty,
   owner,
@@ -54,6 +56,40 @@ describe('bank.offerLoan', () => {
       })
     ).status;
     expect(property).toBe(200);
+  });
+
+  it('un logement se désigne sans rien apprendre : même réponse qu’il soit à l’emprunteur, à une autre maison ou à la cité (#1173)', async () => {
+    const bank = await newBank();
+    const borrower = await newOwner(KALLISTE);
+    const other = await newOwner(KALLISTE);
+    const homes = [borrower.propertyId, other.propertyId, await newProperty(KALLISTE)];
+    const offers: string[] = [];
+    for (const propertyId of homes) {
+      const collateral = { kind: 'property', propertyId };
+      const done = await offer(bank.user, borrower.houseId, { collateral });
+      expect(done.status).toBe(200);
+      const { offerId, ...data } = done.body.data as { offerId: string };
+      // Rien dans la réponse ne dit à qui est le logement : seule la garantie nommée change.
+      expect(data).toEqual({
+        bankId: bank.bankId,
+        borrowerHouseId: borrower.houseId,
+        ...terms({ collateral }),
+        interest: 20,
+      });
+      offers.push(offerId);
+    }
+    expect((await eventsOf(bank.houseId, 'LoanOffered')).length).toBe(3);
+    // Seule l'acceptation juge : ni le logement de la cité ni celui d'une autre maison ne se gagent, celui de
+    // l'emprunteur oui (essayé en dernier, le coffre ne prêtant qu'une fois 2 000 oboles).
+    const accepted = [];
+    for (const index of [2, 1, 0]) {
+      const collateral = { kind: 'property', propertyId: homes[index] };
+      accepted.push(
+        codeOf(await accept(borrower.user, offers[index] ?? '', { collateral })) ?? 'ok',
+      );
+    }
+    expect(accepted).toEqual(['COLLATERAL_NOT_FREE', 'COLLATERAL_NOT_FREE', 'ok']);
+    expect(await Promise.all(offers.map(statusOf))).toEqual(['accepted', 'open', 'open']);
   });
 
   it('refusée sans banques, sans banque, à sa maison, à une inconnue, hors des bornes ou sans garantie', async () => {
