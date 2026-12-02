@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:integration": "VITEST_INTEGRATION=1 vitest run",
     "dev": "tsx watch src/main.ts",
-    "local": "tsx --env-file=../../.env src/main.ts"
+    "local": "tsx --env-file=../../.env src/main.ts",
+    "vapid:keys": "tsx src/push/vapid-keys.ts"
   },
   "dependencies": {
     "@oikos/ai": "workspace:*",
