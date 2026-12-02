@@ -16,7 +16,7 @@ select id, world_id, city_id, office, '00000000-0000-7000-8000-0000007370a1', id
 from game.elections where id = '00000000-0000-7000-8000-00000073700a';
 alter table game.elections enable trigger elections_guard;
 alter table game.offices enable trigger offices_guard;
--- Deux ligues posées garde levée : D, fondée par Gamelia (122) et dissoute ; W, d'Érétrie, dans un autre monde.
+-- Deux ligues posées garde levée : D, fondée par Gamelia (122) et dissoute ; W, d'Érétrie, dans un autre monde, avec sa fondatrice pour membre.
 insert into game.worlds (id, slug, name) values ('01900000-0000-7000-8000-0000007370f2', 'monde-737', 'Autre monde');
 insert into game.cities (id, world_id, slug, name)
 values ('01900000-0000-7000-8000-0000007370c9', '01900000-0000-7000-8000-0000007370f2', 'eretria-737', 'Érétrie');
@@ -24,7 +24,7 @@ insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000007370af
 insert into game.houses (id, world_id, user_id, name, blazon) values ('00000000-0000-7000-8000-0000007370f1',
   '01900000-0000-7000-8000-0000007370f2', '00000000-0000-4000-8000-0000007370af', 'Zénonides', '{}');
 alter table game.decrees disable trigger decrees_guard;
-alter table game.leagues disable trigger leagues_guard, disable trigger leagues_hegemon_member;
+alter table game.leagues disable trigger leagues_guard;
 insert into game.decrees (id, world_id, city_id, model, params, office_id, proposed_by, proposed_at, voting_closes_at,
   quorum_bps, status, tallied_at, electorate, votes_for, votes_against, applied_at)
 select md5('decree-737-' || k)::uuid, w::uuid, c::uuid, 'league_found', '{}', '00000000-0000-7000-8000-00000073700a',
@@ -38,7 +38,13 @@ insert into game.leagues (id, world_id, name, hegemon_city_id, founding_decree_i
    md5('decree-737-fd')::uuid, now()),
   (md5('league-737-W')::uuid, '01900000-0000-7000-8000-0000007370f2', 'Ligue d''Eubée', '01900000-0000-7000-8000-0000007370c9',
    md5('decree-737-fw')::uuid, null);
-alter table game.leagues enable trigger leagues_guard, enable trigger leagues_hegemon_member;
+alter table game.league_members disable trigger league_members_guard;
+insert into game.league_members (league_id, world_id, city_id, entry_decree_id) values
+  (md5('league-737-W')::uuid, '01900000-0000-7000-8000-0000007370f2', '01900000-0000-7000-8000-0000007370c9', md5('decree-737-fw')::uuid);
+alter table game.league_members enable trigger league_members_guard;
+set constraints game.leagues_hegemon_member, game.league_members_hegemon_member immediate;
+alter table game.leagues enable trigger leagues_guard;
+set constraints game.leagues_hegemon_member, game.league_members_hegemon_member deferred;
 alter table game.decrees enable trigger decrees_guard;
 
 create function pg_temp.as_service(statement text) returns void language plpgsql as $$

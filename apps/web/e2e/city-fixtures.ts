@@ -23,9 +23,35 @@ export const closeCityDb = async () => {
   await closing?.destroy();
 };
 export const WORLD_ID = '01900000-0000-7000-8000-000000000001';
-const ARCHON_USER = '01900000-0000-7000-8000-00000000e264';
-const ARCHON = '01900000-0000-7000-8000-00000000e265';
-export const ARCHON_NAME = 'Acropole';
+/**
+ * Scène d'une cité : son élection ouverte, sa maison d'archonte en charge et son décret au vote. Kallistè a Acropole,
+ * dont la charge ne change jamais ; les scénarios « archonte » ont leur propre cité (Delphis), où la base n'admet
+ * qu'un archonte en charge (#1101) : le leur y remplace celui de la scène, sans toucher à Kallistè (#1415).
+ */
+interface Scene {
+  cityId: string;
+  user: string;
+  house: string;
+  email: string;
+  archonName: string;
+}
+const KALLISTE_SCENE: Scene = {
+  cityId: KALLISTE_ID,
+  user: '01900000-0000-7000-8000-00000000e264',
+  house: '01900000-0000-7000-8000-00000000e265',
+  email: 'e2e-acropole@example.test',
+  archonName: 'Acropole',
+};
+const ARCHON_SCENE: Scene = {
+  cityId: '01900000-0000-7000-8000-000000000123',
+  user: '01900000-0000-7000-8000-00000000e266',
+  house: '01900000-0000-7000-8000-00000000e267',
+  email: 'e2e-prytanis@example.test',
+  archonName: 'Prytanis',
+};
+export const ARCHON_NAME = KALLISTE_SCENE.archonName;
+/** Cité où la maison d'un scénario « archonte » se fonde, et nom de l'archonte de sa scène. */
+export const archonScenario = { cityId: ARCHON_SCENE.cityId, archonName: ARCHON_SCENE.archonName };
 type Trx = Transaction<GameDatabase>;
 export const inTransaction = <T>(run: (trx: Trx) => Promise<T>) =>
   (current ??= createDb(process.env['DATABASE_URL'] ?? '')).transaction().execute(run);
@@ -36,18 +62,18 @@ const naturalize = (trx: Trx, houseId: string) =>
     where house_id = ${houseId} and status = 'metic'`.execute(trx);
 
 /**
- * Charge d'archonte de Kallistè pour la maison, depuis `since` et jusqu'à `until` : une charge ne naît que
+ * Charge d'archonte de la cité pour la maison, depuis `since` et jusqu'à `until` : une charge ne naît que
  * d'un dépouillement, on pose donc une élection déjà dépouillée et sa charge, gardes levées le temps de la
  * transaction. Deux charges posées dans une transaction ont chacune leur `since` : une élection par mandat.
  * La base n'admet qu'un archonte en charge par cité (#1101) : celui qui l'est la quitte d'abord.
  */
-async function archon(trx: Trx, houseId: string, since: string, until: string) {
+async function archon(trx: Trx, cityId: string, houseId: string, since: string, until: string) {
   await sql`alter table game.elections disable trigger elections_guard`.execute(trx);
   await sql`alter table game.offices disable trigger offices_guard`.execute(trx);
-  await sql`update game.offices set vacated_at = now() where city_id = ${KALLISTE_ID} and office = 'archon'
+  await sql`update game.offices set vacated_at = now() where city_id = ${cityId} and office = 'archon'
     and vacated_at is null and starts_at <= now() and now() < ends_at`.execute(trx);
   await sql`with e as (insert into game.elections (world_id, city_id, office, candidacy_opens_at, voting_opens_at, voting_closes_at, term_ends_at, tallied_at)
-      values (${WORLD_ID}, ${KALLISTE_ID}, 'archon', now() - ${since}::interval - interval '2 days',
+      values (${WORLD_ID}, ${cityId}, 'archon', now() - ${since}::interval - interval '2 days',
         now() - ${since}::interval - interval '1 day', now() - ${since}::interval, now() + ${until}::interval, now())
       returning *)
     insert into game.offices (world_id, city_id, office, house_id, election_id, starts_at, ends_at)
@@ -58,33 +84,33 @@ async function archon(trx: Trx, houseId: string, since: string, until: string) {
   await sql`alter table game.offices enable trigger offices_guard`.execute(trx);
 }
 
-/** Élection ouverte et décret au vote de Kallistè, posés une fois et réutilisés ensuite. */
-async function scene(trx: Trx) {
-  await sql`select pg_advisory_xact_lock(hashtext('e2e:city-scene'))`.execute(trx);
+/** Élection ouverte et décret au vote de la cité, posés une fois et réutilisés ensuite. */
+async function scene(trx: Trx, { cityId, user, house, email, archonName }: Scene) {
+  await sql`select pg_advisory_xact_lock(hashtext(${`e2e:city-scene:${cityId}`}))`.execute(trx);
   // Une élection ouverte au dépôt des candidatures (la base n'en admet qu'une par cité).
   await sql`insert into game.elections (world_id, city_id, office, candidacy_opens_at, voting_opens_at, voting_closes_at, term_ends_at)
-    select ${WORLD_ID}, ${KALLISTE_ID}, 'archon', now() - interval '1 hour', now() + interval '1 year',
+    select ${WORLD_ID}, ${cityId}, 'archon', now() - interval '1 hour', now() + interval '1 year',
       now() + interval '1 year 1 day', now() + interval '1 year 30 days'
     where not exists (select 1 from game.elections
-      where city_id = ${KALLISTE_ID} and office = 'archon' and tallied_at is null)`.execute(trx);
-  // La maison Acropole : citoyenne de Kallistè, archonte en charge.
-  await sql`insert into auth.users (id, email) values (${ARCHON_USER}, 'e2e-acropole@example.test')
+      where city_id = ${cityId} and office = 'archon' and tallied_at is null)`.execute(trx);
+  // La maison de l'archonte de la scène : citoyenne de la cité, archonte en charge.
+  await sql`insert into auth.users (id, email) values (${user}, ${email})
     on conflict do nothing`.execute(trx);
   await sql`insert into game.houses (id, world_id, user_id, name, blazon)
-    values (${ARCHON}, ${WORLD_ID}, ${ARCHON_USER}, ${ARCHON_NAME},
+    values (${house}, ${WORLD_ID}, ${user}, ${archonName},
       '{"shape":"hoplon","tincture":"aegean","emblem":"owl"}') on conflict do nothing`.execute(trx);
-  await sql`insert into game.citizenships (house_id, city_id) values (${ARCHON}, ${KALLISTE_ID})
+  await sql`insert into game.citizenships (house_id, city_id) values (${house}, ${cityId})
     on conflict do nothing`.execute(trx);
-  await naturalize(trx, ARCHON);
-  // Acropole est archonte en charge, sauf pendant la charge d'un jour d'un scénario d'archonte (#1101).
-  const inCharge = (house?: string) =>
+  await naturalize(trx, house);
+  // Elle est archonte en charge, sauf pendant la charge d'un jour d'un scénario d'archonte (#1101, #1415).
+  const inCharge = (holder?: string) =>
     sql<{
       id: string;
-    }>`select id from game.offices where city_id = ${KALLISTE_ID} and office = 'archon'
+    }>`select id from game.offices where city_id = ${cityId} and office = 'archon'
       and vacated_at is null and starts_at <= now() and now() < ends_at
-      and (${house ?? null}::uuid is null or house_id = ${house ?? null})`.execute(trx);
-  if ((await inCharge()).rows.length === 0) await archon(trx, ARCHON, '1 minute', '2 years');
-  const office = async () => (await inCharge(ARCHON)).rows[0]?.id;
+      and (${holder ?? null}::uuid is null or house_id = ${holder ?? null})`.execute(trx);
+  if ((await inCharge()).rows.length === 0) await archon(trx, cityId, house, '1 minute', '2 years');
+  const office = async () => (await inCharge(house)).rows[0]?.id;
   // Un décret de taux au vote, dans les bornes et au quorum de la configuration en vigueur.
   const { config } = await createConfigLoader(trx).at(new Date());
   const decrees = config.decrees;
@@ -92,22 +118,25 @@ async function scene(trx: Trx) {
   if (!decrees || !tax)
     throw new Error('decrees.models.market_tax_rate attendu dans la configuration');
   await sql`insert into game.decrees (world_id, city_id, model, params, office_id, proposed_by, voting_closes_at, quorum_bps)
-    select ${WORLD_ID}, ${KALLISTE_ID}, 'market_tax_rate', ${JSON.stringify({ rateBps: tax.maxRateBps })}::jsonb,
-      ${await office()}, ${ARCHON}, now() + interval '1 year', ${decrees.quorumBps}
-    where not exists (select 1 from game.decrees where proposed_by = ${ARCHON}
+    select ${WORLD_ID}, ${cityId}, 'market_tax_rate', ${JSON.stringify({ rateBps: tax.maxRateBps })}::jsonb,
+      ${await office()}, ${house}, now() + interval '1 year', ${decrees.quorumBps}
+    where not exists (select 1 from game.decrees where proposed_by = ${house}
       and status = 'proposed' and voting_closes_at > now() + interval '1 day')`.execute(trx);
 }
 
-/** Pose la scène de Kallistè ; la maison nommée devient citoyenne, ou archonte en charge pour un jour. */
+/**
+ * Pose la scène de Kallistè ; la maison nommée devient citoyenne, ou, pour un scénario « archonte », archonte en charge
+ * pour un jour de la cité de `archonScenario`, où la maison est fondée : Kallistè et Acropole n'en sont pas touchés.
+ */
 export const setUpCity = (houseName: string, role: 'metic' | 'citizen' | 'archon') =>
   inTransaction(async (trx) => {
-    await scene(trx);
+    await scene(trx, role === 'archon' ? ARCHON_SCENE : KALLISTE_SCENE);
     const house = (
       await sql<{ id: string }>`select id from game.houses where name = ${houseName}`.execute(trx)
     ).rows[0];
     if (!house) throw new Error(`Maison ${houseName} introuvable`);
     if (role !== 'metic') await naturalize(trx, house.id);
-    if (role === 'archon') await archon(trx, house.id, '0 seconds', '1 day');
+    if (role === 'archon') await archon(trx, ARCHON_SCENE.cityId, house.id, '0 seconds', '1 day');
   });
 
 /**

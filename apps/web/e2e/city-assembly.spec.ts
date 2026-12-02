@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { closeCityDb, ARCHON_NAME, setUpCity } from './city-fixtures';
+import { ARCHON_NAME, archonScenario, closeCityDb, setUpCity } from './city-fixtures';
 import { citySection, expectNoHorizontalScroll, signIn, foundHouseForm } from './helpers';
 
 // Onglet Cité (#264) : vie politique, assemblée et trésor public de Kallistè, avec une élection en dépôt
@@ -8,11 +8,17 @@ import { citySection, expectNoHorizontalScroll, signIn, foundHouseForm } from '.
 // Chaque sous-section est une pastille (#697) : la vie politique s'ouvre d'abord.
 test.afterAll(closeCityDb);
 
+// Le scénario « archonte » a sa propre cité (#1415) : la base n'admet qu'un archonte en charge, et Acropole garde Kallistè.
 async function openCity(page: Page, role: Parameters<typeof setUpCity>[1]) {
   const id = randomUUID();
   const houseName = `Agora ${[...id.replace(/[^a-f]/g, '')].slice(0, 8).join('')}`;
   await signIn(page, `e2e-${id}@example.test`);
-  await foundHouseForm(page, houseName);
+  const archon = role === 'archon';
+  await foundHouseForm(
+    page,
+    houseName,
+    archon ? page.locator(`input[value="${archonScenario.cityId}"]`) : undefined,
+  );
   await expect(page.getByRole('heading', { name: `Maison ${houseName}` })).toBeVisible();
   await setUpCity(houseName, role);
   await page.getByRole('link', { name: 'Cité' }).click();
@@ -25,7 +31,11 @@ async function openCity(page: Page, role: Parameters<typeof setUpCity>[1]) {
   ).toBeVisible();
   await citySection(page, 'Assemblée');
   await expect(
-    assembly.getByText(new RegExp(`^Proposé par ${ARCHON_NAME}\\s; vote clos le `)),
+    assembly.getByText(
+      new RegExp(
+        `^Proposé par ${archon ? archonScenario.archonName : ARCHON_NAME}\\s; vote clos le `,
+      ),
+    ),
   ).toBeVisible();
   await citySection(page, 'Vie politique');
   return { houseName, politics, assembly, treasury: card('Trésor public') };

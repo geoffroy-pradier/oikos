@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { closeCityDb, FOREIGN_HOUSE_ID, setUpCity, setUpForeignHouse } from './city-fixtures';
+import {
+  ARCHON_NAME,
+  closeCityDb,
+  FOREIGN_HOUSE_ID,
+  setUpCity,
+  setUpForeignHouse,
+} from './city-fixtures';
 import { expectNoHorizontalScroll, foundHouseForm, settleAnimations, signIn } from './helpers';
 
 // Fiche publique d'une maison (#705) : on y arrive depuis un magistrat, un candidat et l'auteur d'un message ;
@@ -25,22 +31,16 @@ const noViolation = async (page: Page) => {
 test('du magistrat à sa fiche, au clavier, puis retour à la cité', async ({ page }) => {
   await found(page);
   await page.getByRole('link', { name: 'Cité' }).click();
-  // L'archonte en charge : Acropole, ou la maison d'un scénario d'archonte, la base n'en admettant qu'un (#1101).
-  const link = page
-    .getByText(/^Archonte en charge\s: /)
-    .locator('..')
-    .getByRole('link');
+  const link = page.getByRole('link', { name: `Voir la fiche de ${ARCHON_NAME}` });
   await link.focus();
   await expect(link).toBeFocused();
-  const archon = ((await link.textContent()) ?? '').replace(/^Voir la fiche de /, '');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1, name: archon })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: ARCHON_NAME })).toBeFocused();
   await expect(page.getByText('Citoyenne de Kallistè')).toBeVisible();
   await expect(page.getByText('Timè', { exact: true })).toBeVisible();
   const mandates = page.getByRole('heading', { level: 2, name: 'Mandats' }).locator('..');
   await expect(mandates.getByRole('listitem').first()).toContainText('Archonte');
-  // En cours, ou terminé si un scénario d'archonte vient de le remplacer.
-  await expect(mandates.getByText(/^(En cours|Terminé)$/).first()).toBeVisible();
+  await expect(mandates.getByText('En cours').first()).toBeVisible();
   await expectNoHorizontalScroll(page);
   await noViolation(page);
   await page.getByRole('button', { name: 'Retour' }).click();

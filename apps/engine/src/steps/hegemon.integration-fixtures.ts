@@ -80,8 +80,6 @@ export async function newLeague(
       await sql`alter table ${sql.table(`game.${table}`)} disable trigger ${sql.ref(`${table}_guard`)}`.execute(
         trx,
       );
-    // Contrôle différé de l'hégémon (#1101) : levé aussi, sans quoi la garde ne se relève pas sur la ligue écrite.
-    await sql`alter table game.leagues disable trigger leagues_hegemon_member`.execute(trx);
     await sql`insert into game.worlds (id, slug, name) values (${worldId}, ${`h-${worldId.slice(0, 12)}`}, 'Test')`.execute(
       trx,
     );
@@ -129,11 +127,15 @@ export async function newLeague(
         values (${electionId}, ${worldId}, ${cities[voter]}, ${officeId}, ${cities[candidate]}, ${at(TODAY - 1)})`.execute(
         trx,
       );
+    // Jeu d'essai, pas code du jeu : l'hégémon membre de sa ligue est contrôlé aussitôt, avant de relever les gardes.
+    // eslint-disable-next-line no-restricted-syntax
+    await sql`set constraints game.leagues_hegemon_member, game.league_members_hegemon_member immediate`.execute(
+      trx,
+    );
     for (const table of ['elections', 'offices', ...GUARDED])
       await sql`alter table ${sql.table(`game.${table}`)} enable trigger ${sql.ref(`${table}_guard`)}`.execute(
         trx,
       );
-    await sql`alter table game.leagues enable trigger leagues_hegemon_member`.execute(trx);
   });
   /** Départ de la cité, par un décret adopté que la clôture règle avant le dépouillement. */
   const leave = (city: number) =>
