@@ -64,6 +64,42 @@ Vérification du critère de la phase 2, le 19 novembre 2026 :
 Le critère est atteint par le code.
 Il reste à l'éprouver avec des joueurs réels, ce qui attend le serveur (#33), comme le fournisseur d'IA réel (#269).
 
+- **Phase 3** : critère retenu par délégation du propriétaire et écrit en tête de `docs/tickets/phase-3.md` (parcours de la bêta, IA coupée et en anglais ; économie à douze cités ; pilotage ; monnaie réelle sans avantage de puissance ; IA ; langues et notifications).
+
+Vérification du critère de la phase 3, le 2 décembre 2026 :
+
+- Point 1, parcours de la bêta : `apps/web/e2e/beta-journey.spec.ts` (#766, demande de fusion #1471 et ses deux suites), à 360 px, interface en anglais, IA coupée et aucun appel journalisé.
+  Il enchaîne dans un monde de douze cités : emprunt au Trésor du temple et remboursement (#724, #725), dépôt dans la banque d'une autre maison et prêt gagé (#726 à #729), départ en mer avec un prêt maritime (#731), liturgie (#720), vote d'un ostracisme et de l'entrée dans une ligue (#722, #737), contribution à un conflit (#742), palier d'Hybris et présage (#734, #735), marché avec un marchand PNJ par formulaire (#744, #745), palmarès des Jeux et fiche d'une maison (#705, #748), achat d'un cosmétique chez le fournisseur factice (#753) et notification d'ordre exécuté (#759).
+  Verdict : couvert ; la contribution au conflit n'engage que de la monnaie, car le joueur n'a ni vivres libres ni galère à ce moment du parcours.
+  Le clavier et le français sont vérifiés écran par écran par les tests de bout en bout de chaque écran (`loans`, `banks`, `liturgies`, `leagues`, `conflict-contribution`, `hybris`, `merchants`, `city-games`, `house-profile`, `shop`, `notifications-*`, `english`) ; le parcours lui-même est en anglais seulement.
+  Les finitions relevées par la relecture de #766 sont au ticket #1470.
+- Point 2, économie à douze cités : banc `apps/api/src/balance-world.bench.ts`, job `balance` de `ci`, 10 jours de mise en route et 30 mesurés (#712, #714, #721, #764, #765, suites de calibrage #1244).
+  Il joue soixante biens, terroirs resserrés et armateurs du banc (#714), liturgies, prêts, banques, risques en mer, Hybris, marchands et Jeux, et tient les bornes de la phase 1 dans chaque cité, la masse monétaire de −5 % à +25 %, les marges d'atelier entre la moitié et le double de la médiane des matières premières (#285) et les maisons PNJ de secours (#715 à #717 : elles tiennent la filière que nul ne tient et se retirent des autres).
+  Les tests de configuration initiale (`packages/config/src/initial.test.ts`) vérifient qu'aucune cité ne produit tous les biens vitaux du panier de ses PNJ (#706, #714) et que chaque bien a un usage (#713).
+  Verdict : couvert.
+  Restent ouverts des durcissements du banc, qui ne changent pas ce verdict : liturgies où les maisons réinvestissent (#1150), pic d'Hybris déterministe (#1429), diagnostic embarqué d'une garde de clôture (#1430).
+- Point 3, pilotage : le tableau de bord d'Olympe (`apps/admin/src/screens/Economy.test.tsx`) montre chaque robinet et chaque puits du catalogue des comptes système, en les comparant à `SYSTEM_ACCOUNT_KEYS` (#670), et le Gini du monde et de chaque cité (#718) ; la demande de fusion de #766 y nomme ceux de la phase 3.
+  Le module Simulateur (`Simulator.test.tsx`, `SimulationReport.test.tsx`) lance une simulation sur une base distincte de celle du jeu (#761, #762, ADR 0016) et montre son rapport.
+  Verdict : couvert.
+  Reste ouverte la garde de chaque robinet par nature d'écriture du grand livre (#1384).
+- Point 4, monnaie réelle sans avantage de puissance : avec le fournisseur factice (ADR 0015), un avis rejoué n'accorde rien de plus (`payments.integration.test.ts`, #751), un remboursement retire le droit (`payment-refund.integration.test.ts`, `fake-refund.integration.test.ts`, #754), un compte mineur ne peut rien acheter (`shop-checkout.integration.test.ts`, `ADULTS_ONLY`, #750) et la fondation de la maison est refusée avant 15 ans (`house-create-age.integration.test.ts`, `TOO_YOUNG`).
+  Aucun droit vendu n'écrit au grand livre ni au journal des stocks (`payments.integration.test.ts`), et le schéma refuse une offre qui toucherait une valeur du jeu (pgTAP `751_shop.test.sql`).
+  Verdict : couvert avec le fournisseur factice seulement ; le fournisseur réel attend un humain (#767).
+  Reste ouvert le refus d'un achat dont le droit est déjà possédé (#1317).
+- Point 5, IA : le dialogue des marchands (#746) et le pré-tri des signalements (#763) ont chacun leur repli, testé IA coupée (`merchant-dialogue-fallback.integration.test.ts`, `merchant-submit-dialogue.integration.test.ts`, `moderation-triage/task.integration.test.ts`).
+  Le quota par maison et par jour du dialogue est tenu et doublé pour un Mécène (`patron-ai-quota.integration.test.ts`, #752), et le plafond mensuel coupe l'usage sans rien écrire (`merchant-dialogue-fallback.integration.test.ts`).
+  Verdict : couvert avec le fournisseur d'IA factice ; le fournisseur réel attend un humain (#269).
+- Point 6, langues et notifications : un test par application vérifie la parité des catalogues `fr` et `en` (jeu, Olympe, site, gabarits du moteur), `translationGaps` de `@oikos/contracts` (#756, #757).
+  Les trois types ordre exécuté, navire arrivé et vote ouvert partent vers le service push factice dans la langue du compte, et rien ne part pour un type coupé (`fill.integration.test.ts`, `votes.integration.test.ts`, `deliver.integration.test.ts`, `plan.integration.test.ts`, #758 à #760).
+  Verdict : couvert.
+  Restent ouvertes des suites de la relecture : point d'envoi normalisé (#1295).
+
+Le critère est atteint par le code ; aucun point n'est partiel.
+Il reste à l'éprouver avec des joueurs réels, ce qui attend le serveur (#33).
+Quatre tickets attendent un humain : le fournisseur de paiement réel (#767), la relecture juridique des conditions (#768), les clés de production des notifications push (#769) et le fournisseur d'IA réel (#269).
+La phase 3 se ferme quand ses derniers tickets de suivi le sont ; le passage en phase 4 ne demande pas de serveur (exception ci-dessus).
+Les tickets de la phase 4 sont dans `docs/tickets/phase-4.md` (#1473 à #1498).
+
 ## Ce qui est volontairement hors de la 1.0
 
 Bourse des sociétés, tribunaux de joueurs, application native distincte, 3D, combat. Chacun de ces sujets doublerait un chantier ; ils attendent que l'économie de base soit stable.
