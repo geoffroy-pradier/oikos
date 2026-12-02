@@ -6,8 +6,9 @@ import {
 } from '@oikos/contracts';
 import { notSanctioned } from '@oikos/db';
 import { accountHouseId } from '@oikos/operations';
-import { dailyCloseAt, gameDayAt } from '@oikos/sim';
+import { aiDailyQuota, dailyCloseAt, gameDayAt } from '@oikos/sim';
 import { sql } from 'kysely';
+import { isPatron } from '../patron';
 import { defineCommand, type CommandResult } from '../registry';
 
 const refuse = (code: string, message: string): CommandResult<never> => ({
@@ -25,8 +26,8 @@ const PENDING = {
  * n'appelle jamais l'IA (11) et ne conclut rien : le joueur envoie ensuite `merchant.counterOffer`, que le moteur seul
  * décide. Refusée (`AI_UNAVAILABLE`) quand l'usage `merchant` est coupé, quand son plafond du mois est atteint selon la
  * règle de la passerelle (`isCapped`), ou quand la maison a écrit tous ses messages du jour de jeu
- * (`ai.merchantDailyQuotaPerHouse`) : le formulaire de contre-offre reste la voie du jeu. Un seul message en attente
- * par maison et par offre. Le texte n'entre pas au journal des commandes (ADR 0002).
+ * (`ai.merchantDailyQuotaPerHouse`, relevé pour un compte Mécène, #752) : le formulaire de contre-offre reste la voie
+ * du jeu. Un seul message en attente par maison et par offre. Le texte n'entre pas au journal des commandes (ADR 0002).
  */
 export const merchantSubmitDialogue = defineCommand({
   name: 'merchant.submitDialogue',
@@ -77,7 +78,13 @@ export const merchantSubmitDialogue = defineCommand({
       .where('house_id', '=', house.id)
       .where('created_at', '>=', dayStart)
       .executeTakeFirstOrThrow();
-    if (Number(given.count) >= ai.merchantDailyQuotaPerHouse) return unavailable;
+    // Quota relevé pour un compte Mécène (#752), sans changer le plafond mensuel de l'usage.
+    const quota = aiDailyQuota(
+      ai.merchantDailyQuotaPerHouse,
+      await isPatron(trx, userId),
+      config.shop?.patronAiQuotaBps,
+    );
+    if (Number(given.count) >= quota) return unavailable;
     const pending = await trx
       .selectFrom('game.merchant_dialogues')
       .select('id')

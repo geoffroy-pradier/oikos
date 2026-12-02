@@ -76,4 +76,17 @@ describe('Boutique (9, #751)', () => {
     expect(fieldsOf({ offers: [offer({ id: 'Patron' })] })).toEqual(['shop.offers[0].id']);
     expect(fieldsOf({ offers: [] })).toEqual([]);
   });
+
+  it('quotas d’IA d’un Mécène (#752) : relevés de 1 à 10 fois, jamais abaissés ; ×1 pour une version d’avant', () => {
+    const result = validateConfig(INITIAL_CONFIG);
+    if (!result.ok) throw new Error(result.errors.join('\n'));
+    expect(result.config.shop?.patronAiQuotaBps).toBe(20_000);
+    const older = validateConfig({ ...base(), shop: { offers: [offer()] } });
+    if (!older.ok) throw new Error(older.errors.join('\n'));
+    expect(older.config.shop?.patronAiQuotaBps).toBe(10_000);
+    for (const patronAiQuotaBps of [10_000, 100_000])
+      expect(fieldsOf({ patronAiQuotaBps, offers: [] })).toEqual([]);
+    for (const patronAiQuotaBps of [9_999, 0, 100_001, 15_000.5, '20000', null])
+      expect(fieldsOf({ patronAiQuotaBps, offers: [] })).toEqual(['shop.patronAiQuotaBps']);
+  });
 });
