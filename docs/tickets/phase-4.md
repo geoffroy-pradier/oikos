@@ -285,3 +285,319 @@ Charge sur le serveur réel (#1497).
 ### Dépendances
 
 #766
+
+## #1482 — Banc de charge (2/3) : moteur, ticks et clôture
+
+### Contexte
+
+La clôture de jour de jeu doit tenir pour toutes les maisons d'un monde (5.5, 13).
+Label : aucun.
+
+### Spécification liée
+
+`docs/specs/13-moteur-anti-triche.md`
+`docs/specs/05-economie.md (5.5)`
+
+### Critères d'acceptation
+
+- [ ] Monde de 5 000 maisons posé en base ; durée du tick et de la clôture mesurée.
+- [ ] Seuil de durée de la clôture, écrit à la main, bien en deçà de l'intervalle entre deux jours de jeu.
+- [ ] Si le seuil est dépassé, le rapport nomme l'étape lente (`close-steps.ts`).
+
+### Hors périmètre
+
+Optimisation du SQL (ticket de suivi par étape).
+
+### Dépendances
+
+#1481
+
+## #1483 — Banc de charge (3/3) : lectures, temps réel et index
+
+### Contexte
+
+Le client lit par des vues et Realtime (11) ; ce chemin doit tenir 5 000 joueurs.
+Label : aucun.
+
+### Spécification liée
+
+`docs/specs/11-architecture.md`
+`docs/specs/14-infrastructure.md`
+
+### Critères d'acceptation
+
+- [ ] Lecture simultanée des vues de chaque écran par des joueurs simulés ; seuil de durée par vue.
+- [ ] Plans d'exécution des vues les plus lues relevés ; index manquants ajoutés par migration (ADR 0017).
+- [ ] Nombre de canaux Realtime par client borné et vérifié.
+
+### Hors périmètre
+
+Réplique en lecture (14.5), qui attend le serveur.
+
+### Dépendances
+
+#1481
+
+## #1484 — Limites de débit de l'API de jeu
+
+### Contexte
+
+Une commande répétée en boucle coûte cher et ouvre des abus (18, risque d'exploitation).
+Label : `sensible`.
+
+### Spécification liée
+
+`docs/specs/11-architecture.md`
+`docs/specs/18-indicateurs-risques-conformite.md`
+
+### Critères d'acceptation
+
+- [ ] Limite par compte et par commande, dans la configuration, neutre au départ puis calibrée par #1481.
+- [ ] Refus `RATE_LIMITED` documenté, avec le délai d'attente ; aucune écriture au refus.
+- [ ] Tests : un compte ne gêne pas un autre ; la limite se relâche avec le temps ; rejeu idempotent non compté deux fois.
+- [ ] Paragraphe « Risques » dans la demande de fusion.
+
+### Hors périmètre
+
+Limites de débit de Supabase Auth (#1135).
+
+### Dépendances
+
+#1481
+
+## #1485 — Console de support dans Olympe
+
+### Contexte
+
+15 prévoit les outils du support ; le modérateur n'a aujourd'hui que la file des signalements.
+Label : `sensible`.
+
+### Spécification liée
+
+`docs/specs/15-back-office-olympe.md`
+`docs/specs/18-indicateurs-risques-conformite.md`
+
+### Critères d'acceptation
+
+- [ ] Recherche d'un compte par pseudonyme ou identifiant ; fiche avec maison, sanctions, commandes récentes, achats, sans naissance déclarée.
+- [ ] Chaque lecture et chaque action de support est écrite dans le journal d'audit, avec son auteur.
+- [ ] Règles par ligne testées en pgTAP : seuls les rôles de support lisent ; le joueur ne lit rien de cette fiche.
+- [ ] Paragraphe « Risques » dans la demande de fusion.
+
+### Hors périmètre
+
+Réponse aux joueurs par courriel.
+
+### Dépendances
+
+#1456
+
+## #1486 — Aide et contact dans le jeu
+
+### Contexte
+
+Un joueur bloqué n'a aucun moyen de demander de l'aide ; 18 nomme la charge de modération et de support.
+Label : aucun.
+
+### Spécification liée
+
+`docs/specs/18-indicateurs-risques-conformite.md`
+`docs/specs/10-ux-ui.md`
+
+### Critères d'acceptation
+
+- [ ] Écran Aide dans Réglages : questions fréquentes `fr` et `en`, et formulaire de demande (motif, texte borné) qui crée un dossier lu dans Olympe.
+- [ ] Rien n'est envoyé par courriel : sans serveur de courrier, le dossier reste dans Olympe.
+- [ ] Le texte du dossier reste hors du journal des commandes, comme celui d'un appel.
+
+### Hors périmètre
+
+Courriels transactionnels (#1495).
+
+### Dépendances
+
+#1485
+
+## #1487 — Export et effacement des données depuis Olympe
+
+### Contexte
+
+18 demande l'export et la suppression depuis le back-office ; le joueur exporte déjà ses comptes (#753).
+Label : `sensible`.
+
+### Spécification liée
+
+`docs/specs/18-indicateurs-risques-conformite.md (Conformité)`
+`docs/conformite/registre-des-traitements.md`
+
+### Critères d'acceptation
+
+- [ ] Export complet d'un compte (données personnelles, maison, achats, sanctions) par un rôle de support, journalisé.
+- [ ] Effacement qui anonymise le compte et garde le grand livre intact et rapproché.
+- [ ] Registre des traitements et politique de confidentialité mis à jour, durée de conservation comprise (#1421).
+- [ ] Tests : un compte effacé n'apparaît plus dans aucune vue ; le grand livre reste rapproché.
+
+### Hors périmètre
+
+Contrat de sous-traitance du fournisseur d'IA (#269).
+
+### Dépendances
+
+#1485, #1421
+
+## #1488 — Indicateurs de 18 dans Olympe
+
+### Contexte
+
+18 fixe huit indicateurs ; seule l'inflation se lit aujourd'hui.
+Label : aucun.
+
+### Spécification liée
+
+`docs/specs/18-indicateurs-risques-conformite.md`
+`docs/specs/15-back-office-olympe.md`
+
+### Critères d'acceptation
+
+- [ ] Rétention à 1, 7 et 30 jours, sessions par joueur actif, part de joueurs ayant voté ou écrit, contrats entre joueurs, part qui paient, coût IA par joueur actif.
+- [ ] Calculs écrits en SQL sur des événements existants, testés sur un jeu de données construit à la main, cibles lues dans la configuration.
+- [ ] Aucune donnée personnelle : agrégats seulement ; alerte écrite quand une cible n'est pas tenue.
+
+### Hors périmètre
+
+Mesure avec des joueurs réels (#1497).
+
+### Dépendances
+
+#766
+
+## #1489 — Sauvegardes et reprise après sinistre, testées en local
+
+### Contexte
+
+18 demande une sauvegarde continue testée ; 14.3 la laisse à la charge de l'exploitant.
+Label : aucun.
+
+### Spécification liée
+
+`docs/specs/14-infrastructure.md (14.3)`
+`docs/specs/18-indicateurs-risques-conformite.md`
+
+### Critères d'acceptation
+
+- [ ] Procédure de sauvegarde et de restauration écrite dans `docs/exploitation/`, sans secret.
+- [ ] Script qui restaure une sauvegarde sur une base vide ; test qui rapproche le grand livre avant et après.
+- [ ] Durée de reprise mesurée et écrite.
+
+### Hors périmètre
+
+Stockage objet des sauvegardes (compte tiers, #1496).
+
+### Dépendances
+
+#766
+
+## #1490 — Supervision et procédures d'exploitation
+
+### Contexte
+
+Une seule personne exploite le serveur (18) : il lui faut des alertes et des procédures écrites.
+Label : aucun.
+
+### Spécification liée
+
+`docs/specs/14-infrastructure.md`
+`docs/specs/18-indicateurs-risques-conformite.md`
+
+### Critères d'acceptation
+
+- [ ] Liste des alertes (clôture en retard, avis de paiement rejeté, file de notifications bloquée, plafond d'IA atteint) lues par la Vigie d'Olympe.
+- [ ] Procédures par incident dans `docs/exploitation/` : que lire, que faire, qui prévenir.
+- [ ] Test de la Vigie : chaque alerte se déclenche et se lève sur une base de test.
+
+### Hors périmètre
+
+Outils de supervision externes (#1496).
+
+### Dépendances
+
+#1489
+
+## #1491 — Revue de sécurité de fin de phase
+
+### Contexte
+
+Règle 4 : toute table exposée a ses règles par ligne testées ; la phase 3 en a ajouté beaucoup.
+Label : `sensible`.
+
+### Spécification liée
+
+`docs/specs/11-architecture.md`
+`docs/specs/12-modele-donnees.md`
+
+### Critères d'acceptation
+
+- [ ] Inventaire généré de chaque table et vue exposée, avec le test pgTAP qui la couvre ; un test échoue si une table exposée n'en a pas.
+- [ ] Revue des commandes de la phase 3 : schémas, idempotence, événements ; écarts corrigés ou en tickets.
+- [ ] Aucun secret dans le dépôt ; `.env.example` à jour.
+- [ ] Paragraphe « Risques » dans la demande de fusion.
+
+### Hors périmètre
+
+Test d'intrusion externe (humain).
+
+### Dépendances
+
+#1484, #1384, #1455
+
+## #1492 — Enveloppe de l'application pour les magasins
+
+### Contexte
+
+17 prévoit des versions pour les magasins ; l'application native distincte est hors de la 1.0.
+Label : aucun.
+
+### Spécification liée
+
+`docs/specs/17-feuille-de-route.md`
+`docs/specs/10-ux-ui.md (Exigences)`
+
+### Critères d'acceptation
+
+- [ ] ADR : enveloppe de la PWA pour les magasins (choix de l'outil, ce qu'elle ne fait pas), décision écrite.
+- [ ] Projet d'enveloppe dans le dépôt, construit en `ci` sans clé de signature.
+- [ ] Notifications push et achats : la version native n'ouvre aucun paiement hors du fournisseur de la boutique ; test de la règle de 9.
+
+### Hors périmètre
+
+Signature, soumission (#1494).
+
+### Dépendances
+
+#1479
+
+## #1493 — Fiches des magasins et site public
+
+### Contexte
+
+Les fiches de magasin et le site demandent des textes, des captures et des mentions, en deux langues.
+Label : aucun.
+
+### Spécification liée
+
+`docs/specs/11-architecture.md`
+`docs/specs/18-indicateurs-risques-conformite.md (Conformité)`
+
+### Critères d'acceptation
+
+- [ ] Textes des fiches (titre, description, mots-clés, classification d'âge à partir de 15 ans) en `fr` et `en`.
+- [ ] Captures générées par le contrôle visuel, aux tailles demandées.
+- [ ] Pages du site (`apps/site`) : conditions, confidentialité, mentions, liens depuis les fiches ; parité des catalogues testée.
+
+### Hors périmètre
+
+Publication (#1494, #1495).
+
+### Dépendances
+
+#1492, #768
