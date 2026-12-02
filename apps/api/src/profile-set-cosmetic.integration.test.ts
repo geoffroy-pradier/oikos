@@ -30,7 +30,7 @@ const chosenOf = (houseId: string) =>
 const eventsOf = async (houseId: string) =>
   (
     await sql<{ payload: unknown }>`select payload from game.domain_events
-      where type = 'CosmeticChosen' and payload->>'houseId' = ${houseId} order by id`.execute(owner)
+      where type = 'CosmeticChosen' and payload->>'houseId' = ${houseId} order by seq`.execute(owner)
   ).rows.map((row) => row.payload);
 
 describe('profile.setCosmetic (#753)', () => {
