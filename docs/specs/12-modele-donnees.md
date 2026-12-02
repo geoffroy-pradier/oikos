@@ -28,7 +28,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
 | Événements | `world_events`, `event_effects`, `quests`, `domain_events` |
 | IA | `npcs`, `npc_memories`, `ai_calls`, `prompts` |
 | Social | `channels`, `messages`, `reports`, `friendships`, `chronicle_articles` |
-| Commerce réel | `purchases`, `subscriptions`, `entitlements` |
+| Commerce réel | `shop_orders`, `entitlements`, `payment_notices` (#751), `subscriptions` |
 | Compte | `birth_declarations` |
 
 ## Règles de conception
@@ -521,3 +521,12 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   Le compte lit sa seule langue par `public.my_locale`, sous la règle par ligne `account_locales_read_own` ; un autre compte, un visiteur anonyme ou une autre vue ne la lisent pas, et aucune publication Realtime ne la porte (pgTAP 756_account_locales).
   Aucun client n'y écrit : le service la pose et la change (colonne `locale` seule), par la commande `account.setLocale`, sans jamais la supprimer ni la changer de compte ; il la lit pour les notifications et les courriels.
   Elle part avec le compte (`on delete cascade`).
+- Boutique (9, #751, migration 20261201001800) : `shop_orders` porte une commande ouverte par `shop.checkout` : son compte, son offre, son prix en centimes d'euro, les droits et la durée d'abonnement que l'offre vendait à l'ouverture, son fournisseur, son état (`open`, `paid`, `failed`) et ses dates.
+  La base garantit qu'une commande s'ouvre maintenant, qu'elle ne se règle qu'une fois, ouverte vers payée ou en échec, datée par elle, et que ses conditions ne changent plus (`shop_orders_settled_once`).
+  `entitlements` porte un droit accordé : compte, droit (liste fermée, `patron`), début, fin (exclue, nulle pour un droit sans fin) et origine, la commande qui l'accorde.
+  La base n'admet un droit que de la commande payée dans la même transaction, pour son compte, parmi ses droits et pour la durée vendue (`entitlements_from_paid_order`), une fois par commande et par droit (`entitlements_once_per_order`) ; un droit ne change plus.
+  `payment_notices` garde chaque avis reçu du fournisseur, un par identifiant d'avis (`payment_notices_once`), avec sa nature, sa commande et son issue (`applied` ou `ignored`) ; il ne se réécrit pas.
+  Aucune de ces tables ne touche le grand livre ni le journal des stocks : un achat ne change ni solde ni stock (pgTAP 751_shop).
+  Seul le service écrit ; un compte lit ses commandes par `public.my_shop_orders` et ses droits par `public.my_entitlements`, sous les règles par ligne `shop_orders_read_own` et `entitlements_read_own`, et aucun compte ne lit les avis.
+  Décision : la vue des commandes se nomme `my_shop_orders`, `public.my_orders` étant déjà celle des ordres de l'agora.
+  Commandes et droits partent avec le compte (`on delete cascade`) ; un avis reste, sans sa commande (`on delete set null`), pour qu'un avis rejoué après l'effacement ne s'applique pas.
