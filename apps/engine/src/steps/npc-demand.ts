@@ -16,7 +16,7 @@ import {
   nextBudgetCarry,
   npcGoodBudget,
   offeredNpcBudget,
-  purseBudget,
+  purseBudgets,
   tickIncome,
   vitalMeasure,
   type SystemAccountKey,
@@ -51,9 +51,10 @@ const CONSUMPTION = 'npc_consumption';
  * Pendant une caravane étrangère de la cité (7.4, #267), celle de son bien monte en plus de l'ampleur de la plus
  * forte caravane du bien : les deux hausses s'ajoutent, chacune bornée par sa propre règle.
  *
- * La bourse borne la dépense (#632) : si elle ne couvre pas le revenu du tick des classes (`tickIncome`), chaque
- * budget est réduit dans la même proportion (`purseBudget`) ; et la dépense du tick d'une cité, hausses comprises,
- * ne dépasse jamais ce qui reste dans sa bourse, si bien qu'aucun achat ne la rend débitrice.
+ * La bourse borne la dépense (#632) : si elle ne couvre pas le plus grand du revenu du tick des classes
+ * (`tickIncome`) et de la somme des budgets relevés par les fêtes et caravanes (#1096), chaque budget est réduit dans
+ * la même proportion (`purseBudgets`) ; et la dépense du tick d'une cité, hausses comprises, ne dépasse jamais ce qui
+ * reste dans sa bourse, si bien qu'aucun achat ne la rend débitrice.
  *
  * Ce qu'un tick ne dépense pas de son budget se reporte au suivant (#675), au plus `market.npcBudgetCarryUnits` unités
  * au prix de réserve du bien (`nextBudgetCarry`) : un budget de 13 oboles paie alors deux sels à 7 un tick sur deux,
@@ -183,15 +184,17 @@ export const npcDemand: TickStep = {
       // Budget du tick de chaque bien, réduit par la bourse et relevé par les fêtes et caravanes. Le report d'un bien
       // n'use que l'excédent de la bourse sur les budgets des biens qui restent à servir (#675) : une bourse courte
       // garde à chacun sa part, quel que soit l'ordre de service.
+      // Une fête ou une caravane relève la somme des budgets au-delà du revenu : la proportion se prend alors sur cette
+      // somme (#1096), pour que les biens servis les premiers ne prennent pas toute une bourse courte.
+      const bounded = purseBudgets(
+        basketGoods.map((goodId) =>
+          boostedBudget(npcGoodBudget(classes, goodId, referencePrice), boosts.get(goodId) ?? 0),
+        ),
+        purse.balance,
+        income,
+      );
       const tickBudgets = new Map(
-        basketGoods.map((goodId) => [
-          goodId,
-          purseBudget(
-            boostedBudget(npcGoodBudget(classes, goodId, referencePrice), boosts.get(goodId) ?? 0),
-            purse.balance,
-            income,
-          ),
-        ]),
+        basketGoods.map((goodId, index) => [goodId, bounded[index] ?? 0]),
       );
       let reserved = [...tickBudgets.values()].reduce((sum, budget) => sum + budget, 0);
       const carryUnits = npcBudgetCarryUnits(config.market);

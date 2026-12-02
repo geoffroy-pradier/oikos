@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { matchNpcDemand, npcGoodBudget } from './demand';
 import { applyEntry, buildEntry, type Balances, type LedgerLine } from './ledger';
-import { dailyPublicIncome, purseBudget, tickIncome } from './purse';
+import { dailyPublicIncome, purseBudget, purseBudgets, tickIncome } from './purse';
 import { marketTax } from './tax';
 import { settleUpkeep, siteDailyDue } from './upkeep';
 
@@ -176,6 +176,50 @@ describe('budget des PNJ borné par la bourse de leur cité (#632)', () => {
         });
         if (purse < income)
           expect(bounded.reduce((sum, budget) => sum + budget, 0)).toBeLessThanOrEqual(purse);
+      }),
+    );
+  });
+});
+
+describe('budgets relevés par une fête ou une caravane, bornés par la bourse (#1096)', () => {
+  it('exemples : la proportion se prend sur le plus grand du revenu et de la somme des budgets', () => {
+    // Revenu 300 couvert par la bourse ; une fête double le pain (332) : 465 en tout, chacun × 300 ÷ 465.
+    expect(purseBudgets([332, 133], 300, 300)).toEqual([214, 85]);
+    // Sans hausse, la somme ne dépasse pas le revenu : même résultat que bien par bien.
+    expect(purseBudgets([166, 133], 150, 300)).toEqual([
+      purseBudget(166, 150, 300),
+      purseBudget(133, 150, 300),
+    ]);
+    expect(purseBudgets([166, 133], 300, 300)).toEqual([166, 133]);
+    // Une bourse qui couvre la somme relevée ne réduit rien ; vide, plus rien ; aucun bien, aucun budget.
+    expect(purseBudgets([332, 133], 465, 300)).toEqual([332, 133]);
+    expect(purseBudgets([332, 133], 0, 300)).toEqual([0, 0]);
+    expect(purseBudgets([], 10, 0)).toEqual([]);
+    expect(purseBudgets([0, 0], 0, 0)).toEqual([0, 0]);
+    // Arrondi à l'obole inférieure, bien par bien : trois budgets d'une obole pour une bourse de deux, rien.
+    expect(purseBudgets([1, 1, 1], 2, 0)).toEqual([0, 0, 0]);
+    expect(() => purseBudgets([-1], 1, 1)).toThrow(RangeError);
+    expect(() => purseBudgets([Number.MAX_SAFE_INTEGER, 1], 1, 1)).toThrow(RangeError);
+  });
+
+  it('propriété : jamais plus que la bourse en tout, la même proportion pour chaque bien, rien de réduit sans besoin', () => {
+    const budgets = fc.array(fc.oneof(fc.constantFrom(0, 1), fc.nat(1_000_000)), { maxLength: 8 });
+    fc.assert(
+      fc.property(budgets, fc.nat(3_000_000), fc.nat(3_000_000), (raised, purse, income) => {
+        const bounded = purseBudgets(raised, purse, income);
+        const total = raised.reduce((sum, budget) => sum + budget, 0);
+        const covered = Math.max(income, total);
+        if (purse >= covered) {
+          expect(bounded).toEqual(raised);
+          return;
+        }
+        expect(bounded.reduce((sum, budget) => sum + budget, 0)).toBeLessThanOrEqual(purse);
+        bounded.forEach((budget, index) => {
+          const exact = BigInt(raised[index] ?? 0) * BigInt(purse);
+          // budget = ⌊brut × bourse ÷ couvert⌋ : au plus l'exact, à moins d'une obole de lui.
+          expect(BigInt(budget) * BigInt(covered) <= exact).toBe(true);
+          expect(BigInt(budget + 1) * BigInt(covered) > exact).toBe(true);
+        });
       }),
     );
   });

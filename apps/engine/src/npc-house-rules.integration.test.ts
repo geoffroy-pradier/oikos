@@ -250,6 +250,35 @@ describe('règles des maisons PNJ de secours (#716)', () => {
     expect(rows[0]?.n).toBe('0');
   });
 
+  it('un site fermé par le retrait pendant que l’opération attend sa trésorerie ne mène rien (#1096)', async () => {
+    const { worldId } = await founded(secours());
+    // Le retrait (#717), pas encore validé : la trésorerie de « Moissons » verrouillée, son champ fermé.
+    const retreat = await db.startTransaction().execute();
+    const moissons = sql`(select id from game.houses where world_id = ${worldId} and name = 'Moissons')`;
+    await sql`select id from game.accounts where house_id = ${moissons} and kind = 'house' for update`.execute(
+      retreat,
+    );
+    await sql`update game.sites set closed_at = now() where house_id = ${moissons}`.execute(
+      retreat,
+    );
+    // Le tick lit encore le champ ouvert, puis l'opération du champ attend la trésorerie.
+    const running = runNpcHouseRules(db, tickOf(worldId, secours()));
+    for (let attempt = 0; ; attempt += 1) {
+      const { rows } = await sql<{
+        n: number;
+      }>`select count(*)::int as n from pg_locks where not granted`.execute(owner);
+      if ((rows[0]?.n ?? 0) > 0) break;
+      if (attempt > 200) throw new Error('the NPC operation is not waiting');
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    await retreat.commit().execute();
+    // Relu sous le verrou, le champ fermé ne récolte rien et sa file reste vide ; le moulin mène son achat.
+    expect(await running).toEqual({ acted: 1, refused: 0, failed: 0 });
+    const state = await stateOf(worldId);
+    expect(state.stocks).toEqual([]);
+    expect(state.queues.map((queue) => queue.name)).toEqual(['Moulins']);
+  });
+
   it('le moteur les mène au pas des intendants, pour le dernier tick de chaque monde', async () => {
     const { worldId } = await founded(secours());
     await sql`insert into game.ticks (world_id, index, scheduled_at, seed, config_version_id, daily_close, season_switch)

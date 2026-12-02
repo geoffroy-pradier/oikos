@@ -675,6 +675,51 @@ describe('demande des PNJ au tick', () => {
     ]);
   });
 
+  it('bourse courte et fête (#1096) : la hausse d’un bien servi tôt ne prend pas la part des suivants', async () => {
+    // Pain (servi d'abord, ordre alphabétique) et blé : 166 et 133 oboles de budget pour 300 de revenu, que la bourse
+    // couvre tout juste. Une fête double le pain (332) : la somme des budgets (465) dépasse la bourse, chacun est
+    // réduit dans la proportion 300 ÷ 465, soit 214 et 85. Sans cela, le pain aurait pris les 300 oboles, et le blé rien.
+    const world = await newWorld('kalliste', 300);
+    const seller = await newSeller(world, 100, [[100, 6]]);
+    await offer({ ...world, houseId: seller.houseId }, 'bread', 100, [[100, 15]]);
+    const decrees = (INITIAL_CONFIG as GameConfig).decrees;
+    const model = decrees?.models.festival;
+    if (!decrees || !model) throw new Error('festival expected in the initial configuration');
+    const config: GameConfig = {
+      ...economy(),
+      npcClasses: [
+        {
+          id: 'thetes',
+          qualitySensitivity: 0.1,
+          incomePerThousand: 300,
+          publicIncomeBps: 0,
+          basket: [
+            { goodId: 'bread', need: 'vital', quantityPerThousand: 10 },
+            { goodId: 'wheat', need: 'vital', quantityPerThousand: 20 },
+          ],
+        },
+      ],
+      decrees: {
+        ...decrees,
+        models: { festival: { ...model, goodIds: ['bread'], demandBoostBps: 10_000 } },
+      },
+    };
+    const clock = active.config.clock;
+    const day = gameDayAt(tickStart(index, clock.tickMinutes), clock);
+    await festival(
+      world,
+      seller.houseId,
+      { amountOboles: model.maxOboles, days: 1, goodIds: ['bread'] },
+      day,
+    );
+    const outcome = await runTick(db, request(world.worldId, config));
+    // 14 pains à 15 (210 sur 214) et 14 blés à 6 (84 sur 85) : la bourse garde 6 oboles.
+    expect((outcome.summary['npcDemand'] as { markets: object[] }).markets).toEqual([
+      { city: 'kalliste', goodId: 'bread', units: 14, spent: 210 },
+      { city: 'kalliste', goodId: 'wheat', units: 14, spent: 84 },
+    ]);
+  });
+
   it('fête sur deux jours (#263) : demande et budget de ses biens relevés ces jours-là, besoin mesuré inchangé', async () => {
     const world = await newWorld();
     const seller = await newSeller(world, 1_000, [[1_000, 6]]);
