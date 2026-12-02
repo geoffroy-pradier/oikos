@@ -98,6 +98,29 @@ export const CITY_CAST_VOTE_ERROR_CODES = [
   'ALREADY_VOTED',
 ] as const;
 
+/**
+ * Le vote d'une élection est ouvert (#759) : celle de l'archonte d'une cité, où votent ses citoyens, ou celle de
+ * l'hégémon d'une ligue, où vote l'archonte de chaque cité membre. Émis une fois par élection, à la première clôture
+ * qui atteint l'ouverture du vote. Lu par le seul serveur.
+ */
+export const electionVotingOpenedSchema = z.strictObject({
+  type: z.literal('ElectionVotingOpened'),
+  payload: z.discriminatedUnion('office', [
+    z.strictObject({
+      office: z.literal('archon'),
+      electionId: z.uuid(),
+      cityId: z.uuid(),
+      votingClosesAt: z.iso.datetime(),
+    }),
+    z.strictObject({
+      office: z.literal('hegemon'),
+      electionId: z.uuid(),
+      leagueId: z.uuid(),
+      votingClosesAt: z.iso.datetime(),
+    }),
+  ]),
+});
+
 const candidacyPayload = z.strictObject({
   candidacyId: z.uuid(),
   electionId: z.uuid(),

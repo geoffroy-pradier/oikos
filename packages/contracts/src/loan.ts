@@ -109,6 +109,25 @@ export const loanCollectedSchema = z.strictObject({
 });
 
 /**
+ * Un prêt encore en cours échoit dans `notifications.loanDueDays` jours au plus (#759) : son emprunteur est prévenu,
+ * une fois par prêt. Reste dû, échéance (jour et instant) et jour de jeu de la clôture qui l'annonce. Lu par le seul
+ * serveur.
+ */
+export const loanDueSoonSchema = z.strictObject({
+  type: z.literal('LoanDueSoon'),
+  payload: z
+    .strictObject({
+      loanId: z.uuid(),
+      houseId: z.uuid(),
+      outstanding: oboles,
+      dueDay: day,
+      dueAt: z.iso.datetime(),
+      gameDay: day,
+    })
+    .refine((payload) => payload.dueDay > payload.gameDay, 'a loan falls due later'),
+});
+
+/**
  * Un prêt non soldé à son échéance est passé en défaut (#725) : ce qui reste dû, la Timè perdue (positive, nulle sans
  * perte) et le jour de jeu de la clôture. La maison porte une marque de déshonneur. Un prêt de banque (#729) ne passe en
  * défaut qu'avec la saisie de sa garantie (`CollateralSeized`), qui le solde aussitôt, sauf un prêt maritime (#731),

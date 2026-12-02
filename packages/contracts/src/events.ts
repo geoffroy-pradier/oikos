@@ -30,6 +30,7 @@ import {
   candidacyFiledSchema,
   candidacyWithdrawnSchema,
   citizenshipGrantedSchema,
+  electionVotingOpenedSchema,
 } from './city';
 import {
   conflictContributedSchema,
@@ -79,6 +80,7 @@ import {
   loanCollectedSchema,
   loanDefaultedSchema,
   loanDisbursedSchema,
+  loanDueSoonSchema,
   loanRepaidSchema,
 } from './loan';
 import { messageReportedSchema, sanctionAppealedSchema } from './moderation';
@@ -244,6 +246,7 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   candidacyFiledSchema,
   candidacyWithdrawnSchema,
   ballotCastSchema,
+  electionVotingOpenedSchema,
   decreeProposedSchema,
   decreeVoteCastSchema,
   decreeAdoptedSchema,
@@ -275,6 +278,7 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   loanRepaidSchema,
   loanCollectedSchema,
   loanDefaultedSchema,
+  loanDueSoonSchema,
   bankFoundedSchema,
   bankCapitalMovedSchema,
   bankDepositedSchema,

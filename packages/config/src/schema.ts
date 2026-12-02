@@ -12,6 +12,7 @@ import { liturgiesSchema } from './liturgies';
 import { merchantsIssues, merchantsSchema } from './merchants';
 import { filterForm } from './moderation';
 import { npcHousesIssues, npcHousesSchema, npcRetreatSchema } from './npc-houses';
+import { DEFAULT_NOTIFICATIONS, notificationsSchema } from './notifications';
 import { oracleIssues, oracleSchema } from './oracle';
 import { stewardsSchema } from './stewards';
 import { templeTreasurySchema } from './temple-treasury';
@@ -1084,6 +1085,8 @@ export const gameConfigSchema = z
     ai: aiSchema.default(DEFAULT_AI),
     /** Absent des versions publiées avant la chronique : valeurs de `DEFAULT_CHRONICLE`. */
     chronicle: chronicleSchema.default(DEFAULT_CHRONICLE),
+    /** Absent des versions publiées avant l'envoi des notifications (#759) : valeurs de `DEFAULT_NOTIFICATIONS`. */
+    notifications: notificationsSchema.default(DEFAULT_NOTIFICATIONS),
     /**
      * Absent des versions publiées avant la citoyenneté : une maison y reste métèque et aucune élection
      * ne s'ouvre ; une élection déjà ouverte est dépouillée à ses dates.
