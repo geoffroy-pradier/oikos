@@ -222,7 +222,8 @@ type Outcome = 'done' | 'acted' | 'refused' | 'idle' | 'failed';
  * Une opération d'un site d'une maison PNJ, au rang donné du tick, dans sa propre transaction : le cœur de la commande
  * du joueur (ADR 0009) pour la maison PNJ, sans intendant ni journal des commandes (une maison PNJ n'a pas de compte).
  * Ordre des verrous : celui du site (il tient sa file, comme la clé d'une opération d'intendant), puis l'agora du monde
- * et la trésorerie de la maison, avant ceux du cœur. La file du site, relue sous ce verrou, est la clé d'idempotence :
+ * et la trésorerie de la maison, avant ceux du cœur ; sous ce dernier, un site que le retrait a fermé ne mène rien.
+ * La file du site, relue sous ce verrou, est la clé d'idempotence :
  * un rang déjà mené est passé, et la garde de la base refuse qu'une opération ne suive pas la précédente.
  * Un refus n'a aucun effet que sa trace dans la file ; ses événements de domaine sont ceux de la commande, sans
  * commande (`command_id` nul), comme ceux de la clôture.
@@ -265,7 +266,15 @@ async function operate(
       .where('kind', '=', 'house')
       .forUpdate()
       .execute();
-    const chosen = await plan(trx, tick, site, rules, queue, now);
+    // Le retrait (#717) ferme un site sous le verrou de cette trésorerie : un site fermé depuis la liste du tick, relu
+    // sous ce verrou, ne mène plus rien (#1096).
+    const open = await trx
+      .selectFrom('game.sites')
+      .select('id')
+      .where('id', '=', site.site_id)
+      .where('closed_at', 'is', null)
+      .executeTakeFirst();
+    const chosen = open && (await plan(trx, tick, site, rules, queue, now));
     if (!chosen) {
       await trx.rollback().execute();
       return 'idle';

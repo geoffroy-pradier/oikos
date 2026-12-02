@@ -73,3 +73,22 @@ export function purseBudget(budget: number, purse: number, income: number): numb
   if (purse >= income) return budget;
   return Number((BigInt(budget) * BigInt(purse)) / BigInt(income));
 }
+
+/**
+ * Budgets du tick des biens d'une cité, bornés par sa bourse (5.2, #632, #1096) : `budgets` sont ceux du panier, déjà
+ * relevés par les fêtes et les caravanes. Inchangés si la bourse couvre le plus grand du revenu du tick des classes
+ * (`tickIncome`) et de la somme de ces budgets ; sinon chacun est réduit dans la proportion bourse ÷ ce plus grand,
+ * arrondi à l'obole inférieure (`purseBudget`). La somme ne dépasse alors jamais la bourse : un bien servi le premier
+ * ne prend pas la part des suivants. Sans hausse, la somme ne dépasse pas le revenu et rien ne change.
+ */
+export function purseBudgets(budgets: readonly number[], purse: number, income: number): number[] {
+  let total = 0;
+  for (const budget of budgets) {
+    if (!Number.isSafeInteger(budget) || budget < 0)
+      throw new RangeError('Budget, purse and income must be non-negative integers');
+    total += budget;
+  }
+  if (!Number.isSafeInteger(total)) throw new RangeError('Budgets exceed safe integers');
+  const covered = Math.max(income, total);
+  return budgets.map((budget) => purseBudget(budget, purse, covered));
+}

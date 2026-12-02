@@ -151,6 +151,8 @@ Trois précisions rendent cette formule applicable à un carnet d'ordres, et bor
   C'est le levier « revenu des classes PNJ » de la section 5.5.
   Depuis #632, ce revenu par tick est un plafond : les achats des PNJ d'une cité sont payés par sa bourse (5.5, 12), que remplissent les salaires et l'hébergement versés par les maisons et le revenu public.
   Si la bourse ne couvre pas le revenu du tick de toutes ses classes (somme des revenus × populations ÷ 1 000, arrondie à l'obole supérieure, `tickIncome`), le budget de chaque bien est réduit dans la proportion bourse ÷ revenu, arrondi à l'obole inférieure (`purseBudget`).
+  Une fête ou une caravane relève les budgets au-delà du revenu : la proportion se prend alors sur le plus grand du revenu et de la somme des budgets du tick relevés, bourse ÷ ce plus grand (`purseBudgets`, #1096).
+  Sans cela, une bourse qui couvre le revenu mais pas la hausse laisserait les biens servis les premiers, dans l'ordre alphabétique, la prendre en entier.
   La dépense d'un tick d'une cité, hausses des fêtes et des caravanes comprises, ne dépasse jamais ce qui reste dans sa bourse : aucun achat ne la rend débitrice, et une bourse vide n'achète rien.
   Ce qu'un tick ne dépense pas du budget d'un bien se reporte au tick suivant (#675), par cité et par bien (table `npc_demand_carry`).
   Sans ce report, l'arrondi aux unités entières perdrait de la demande : à Kallistè, un budget de 13 oboles par tick ne paie qu'un sel à 7 quand la demande (1,52 unité par tick) en veut deux un tick sur deux, et au plus 66 % du besoin vital en sel serait servi, quelle que soit l'offre.
@@ -471,10 +473,13 @@ La masse monétaire est pilotée. Le tableau de bord économique (section 15) su
 
 Salaires et hébergement versés aux PNJ (#632) : ni création ni destruction, mais un transfert des maisons à la bourse des PNJ de la cité, que la masse monétaire compte.
 Les achats des PNJ aux joueurs, payés par cette bourse, sont le transfert inverse : depuis #632, ils ne créent plus de monnaie, et le robinet `faucet_npc_purchases` reste au catalogue pour l'historique, sans mouvement nouveau.
+Décision (#1096) : la base admet encore ce robinet comme payeur du règlement d'un achat des PNJ (migration 1110), et seul le moteur, qui ne l'écrit plus, tient « sans mouvement nouveau ».
+L'en retirer du seul règlement ne fermerait rien : aucune garde ne lie encore un robinet aux natures d'écriture qui le débitent, et le service peut débiter celui-ci dans une écriture qui ne règle aucun échange.
+Le retrait viendra avec une garde de chaque robinet par nature d'écriture, pour tous les robinets à la fois (#1384).
 La base n'admet au crédit d'une bourse que ces natures d'écriture (#651) : les salaires des sites et des intendants (`upkeep.daily`, `upkeep.restart`), l'hébergement (`lodging.daily`, `lodging.restart`) et le revenu public de sa propre cité (`npc.public_income`) ; toute autre écriture qui la crédite, droit de port, revente ou taxe d'un échange, est refusée, quel que soit le rôle.
 Elle vérifie aussi qui paie (#655) : salaires et hébergement ne viennent que de la trésorerie d'une maison qui a un site dans la cité de la bourse, le revenu public que de son robinet.
 Une écriture de revenu public n'a que deux lignes, de son robinet à la bourse de sa cité (#1096) : il ne crédite rien d'autre.
-La boucle se ferme ainsi : sans robinet ni puits, la masse d'un monde ne change pas, quels que soient les ticks et les clôtures (propriété testée dans `packages/sim`).
+La boucle se ferme ainsi : sans robinet ni puits, la masse d'un monde ne change pas, quels que soient les ticks et les clôtures (propriété testée dans `packages/sim/src/ledger.test.ts`).
 
 Robinet des maisons PNJ de secours (`faucet_npc_house_grant`, #715) : il ne paie que la dotation d'une maison PNJ (8.3), une fois, à sa fondation par la clôture, au montant que la configuration fixe pour sa filière (`npcHouses`).
 Il reste à part de la dotation de départ des joueurs (`faucet_starting_grant`) : le tableau de bord suit les deux séparément.
