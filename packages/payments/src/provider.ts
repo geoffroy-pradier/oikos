@@ -56,7 +56,9 @@ export interface PaymentProvider {
   /**
    * Demande au fournisseur le remboursement entier d'une commande payée (#754), qui arrête aussi les renouvellements
    * d'un abonnement. Appelée dans la transaction de `admin.refundOrder`, qu'un échec annule ; le fournisseur envoie
-   * ensuite l'avis `payment.refunded`, qui seul retire les droits. Ne doit pas attendre cet avis.
+   * ensuite l'avis `payment.refunded`, qui seul retire les droits. Ne doit pas attendre cet avis. Idempotente, clé
+   * `orderId` : une demande répétée pour la même commande (transaction annulée puis rejouée) ne rembourse pas deux fois
+   * et ne doit pas échouer, comme `cancelSubscription`.
    */
   refundOrder(request: { orderId: string; amountCents: number }): Promise<void>;
 }

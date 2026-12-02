@@ -124,9 +124,11 @@ export const SHOP_ROLES = ['super_admin', 'support'] as const satisfies AdminRol
  * payée, avec un motif, tracé au journal d'audit. Rien ne change encore : l'avis de remboursement du fournisseur retire
  * les droits.
  */
+/** Longueur maximale du motif d'un remboursement, celle de la contrainte `shop_refunds_reason`. */
+export const REFUND_REASON_MAX_CHARS = 500;
 export const adminRefundOrderInputSchema = z.strictObject({
   orderId: z.uuid(),
-  reason: z.string().trim().min(1).max(500),
+  reason: z.string().trim().min(1).max(REFUND_REASON_MAX_CHARS),
 });
 export type AdminRefundOrderInput = z.infer<typeof adminRefundOrderInputSchema>;
 export const adminRefundOrderOutputSchema = z.object({
