@@ -1,4 +1,4 @@
-import type { AdminShopOrder } from '@oikos/contracts';
+import { REFUND_REASON_MAX_CHARS, type AdminShopOrder } from '@oikos/contracts';
 import { Button, Sheet, Undo2, X } from '@oikos/ui';
 import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,9 +6,6 @@ import { adminCommand } from '../api';
 import { ignoreHeldEnter } from '../keyboard';
 import { CONTROL } from '../ui';
 import { Notice } from './Moderation';
-
-/** Longueur maximale du motif, celle de la commande (`adminRefundOrderInputSchema`). */
-const REASON_MAX_CHARS = 500;
 
 /**
  * Demande de remboursement d'une commande payée (`admin.refundOrder`, #754), dans une feuille : la confirmation nomme la
@@ -94,7 +91,7 @@ export function ShopRefund({
           <textarea
             id="shop-refund-reason"
             className={`${CONTROL} min-h-28 py-2.5`}
-            maxLength={REASON_MAX_CHARS}
+            maxLength={REFUND_REASON_MAX_CHARS}
             aria-invalid={invalid ? true : undefined}
             aria-describedby="shop-refund-hint"
             value={reason}
