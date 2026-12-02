@@ -2483,6 +2483,31 @@
       "declarer": "the declaring camp",
       "target": "the targeted camp",
       "none": "none"
+    },
+    "contribute": {
+      "open": "Contribute",
+      "title": "Contribute to the conflict",
+      "steps": {
+        "money": "Money",
+        "recap": "Summary"
+      },
+      "money": {
+        "label": "Oboles to give",
+        "hint": "From 0 to {{max}} oboles, within your treasury.",
+        "note": "Oboles given are destroyed: they do not come back. Leaving it empty gives no money.",
+        "tooMuch": "This is more than your treasury: {{max}} oboles at most."
+      },
+      "recap": {
+        "intro": "Contribution to a conflict: {{kind}}",
+        "oboles": "Money",
+        "total": "Value for your camp",
+        "honor": "Timè when the conflict ends",
+        "note": "The camps' scores stay secret until the conflict is resolved. Once given, nothing is taken back, except the galleys at the end.",
+        "empty": "There is nothing to give: go back and pick money, supplies or a galley."
+      },
+      "confirm": "Give {{value}}",
+      "done": "Contribution given: {{value}} for your camp.",
+      "notNatural": "Enter a positive whole number, with no decimals or sign."
     }
   }
 }

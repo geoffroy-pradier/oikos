@@ -2483,6 +2483,31 @@
       "declarer": "le camp qui déclare",
       "target": "le camp visé",
       "none": "aucun"
+    },
+    "contribute": {
+      "open": "Contribuer",
+      "title": "Contribuer au conflit",
+      "steps": {
+        "money": "Monnaie",
+        "recap": "Récapitulatif"
+      },
+      "money": {
+        "label": "Oboles à verser",
+        "hint": "De 0 à {{max}} oboles, dans la limite de votre trésorerie.",
+        "note": "Les oboles versées sont détruites : elles ne reviennent pas. Laisser vide, c'est ne rien verser en monnaie.",
+        "tooMuch": "Cela dépasse votre trésorerie : {{max}} oboles au plus."
+      },
+      "recap": {
+        "intro": "Contribution à un conflit : {{kind}}",
+        "oboles": "Monnaie",
+        "total": "Valeur pour votre camp",
+        "honor": "Timè à la fin du conflit",
+        "note": "Le score des camps reste secret jusqu'à la résolution du conflit. Une fois versé, rien ne se reprend, sauf les galères à la fin.",
+        "empty": "Il n'y a rien à verser : revenez choisir de la monnaie, des vivres ou une galère."
+      },
+      "confirm": "Verser {{value}}",
+      "done": "Contribution versée : {{value}} pour votre camp.",
+      "notNatural": "Saisissez un nombre entier positif, sans décimale ni signe."
     }
   }
 }
