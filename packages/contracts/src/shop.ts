@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AdminRole } from './admin';
 
 /** Identifiant d'une offre de la boutique (`shop.offers`, configuration). */
 export const shopOfferIdSchema = z.string().regex(/^[a-z][a-z0-9_]{0,31}$/);
@@ -110,4 +111,44 @@ export const shopOrderRefundedSchema = z.strictObject({
     userId: z.uuid(),
     revoked: z.array(z.string().regex(/^[a-z][a-z_]{0,31}$/)),
   }),
+});
+
+/**
+ * Rôles du module Boutique d'Olympe (15.3, #754) : ses lectures et le remboursement. Le support tient la fiche joueur ;
+ * aucun autre rôle ne lit les achats d'un compte.
+ */
+export const SHOP_ROLES = ['super_admin', 'support'] as const satisfies AdminRole[];
+
+/**
+ * Commande d'Olympe `admin.refundOrder` (#754) : l'équipe demande au fournisseur le remboursement entier d'une commande
+ * payée, avec un motif, tracé au journal d'audit. Rien ne change encore : l'avis de remboursement du fournisseur retire
+ * les droits.
+ */
+export const adminRefundOrderInputSchema = z.strictObject({
+  orderId: z.uuid(),
+  reason: z.string().trim().min(1).max(500),
+});
+export type AdminRefundOrderInput = z.infer<typeof adminRefundOrderInputSchema>;
+export const adminRefundOrderOutputSchema = z.object({
+  orderId: z.uuid(),
+  requestedAt: z.iso.datetime(),
+});
+export type AdminRefundOrderOutput = z.infer<typeof adminRefundOrderOutputSchema>;
+export const ADMIN_REFUND_ORDER_ERROR_CODES = [
+  /** Aucun fournisseur de paiement n'est configuré : le remboursement ne peut pas lui être demandé. */
+  'SHOP_CLOSED',
+  'ORDER_NOT_FOUND',
+  /** La commande est ouverte ou en échec : rien n'a été encaissé. */
+  'ORDER_NOT_PAID',
+  'ALREADY_REFUNDED',
+  /** Un remboursement de cette commande est déjà demandé, en attente de l'avis du fournisseur. */
+  'REFUND_REQUESTED',
+  /** Un membre de l'équipe ne rembourse pas ses propres commandes. */
+  'SELF_REFUND',
+] as const;
+
+/** L'équipe a demandé au fournisseur le remboursement d'une commande payée (#754). */
+export const shopRefundRequestedSchema = z.strictObject({
+  type: z.literal('ShopRefundRequested'),
+  payload: z.strictObject({ orderId: z.uuid(), userId: z.uuid() }),
 });

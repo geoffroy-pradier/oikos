@@ -28,6 +28,7 @@ import {
   adminWithdrawExclusion,
 } from './commands/admin-moderation';
 import { adminGrantRole, adminRevokeRole } from './commands/admin-roles';
+import { adminRefundOrder } from './commands/admin-refund-order';
 import { adminRequestSimulation } from './commands/admin-simulation';
 import {
   bankDeposit,
@@ -186,6 +187,7 @@ export const COMMANDS = [
   adminWithdrawExclusion,
   adminLiftSanction,
   adminCorrectBirth,
+  adminRefundOrder,
   adminRequestSimulation,
 ] as readonly CommandDefinition[];
 
@@ -311,6 +313,8 @@ export function createApp(deps: AppDeps) {
   // Simulateur d'Olympe (#761) : la même commande sous sa route d'administration, après le contrôle de session et de
   // rôle des lectures ; le registre relit le rôle et journalise la demande comme toute commande `admin.`.
   app.post('/api/admin/simulations', adminLimit, (c) => run(c, adminRequestSimulation));
+  // Module Boutique (#754) : le remboursement sous sa route d'administration, comme le simulateur.
+  app.post('/api/admin/shop/refunds', adminLimit, (c) => run(c, adminRefundOrder));
 
   app.onError((error) => {
     console.error(error);

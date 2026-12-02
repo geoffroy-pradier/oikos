@@ -53,4 +53,10 @@ export interface PaymentProvider {
    * la transaction de `shop.cancelSubscription`, qu'un échec annule ; une résiliation répétée ne doit pas échouer.
    */
   cancelSubscription(orderId: string): Promise<void>;
+  /**
+   * Demande au fournisseur le remboursement entier d'une commande payée (#754), qui arrête aussi les renouvellements
+   * d'un abonnement. Appelée dans la transaction de `admin.refundOrder`, qu'un échec annule ; le fournisseur envoie
+   * ensuite l'avis `payment.refunded`, qui seul retire les droits. Ne doit pas attendre cet avis.
+   */
+  refundOrder(request: { orderId: string; amountCents: number }): Promise<void>;
 }
