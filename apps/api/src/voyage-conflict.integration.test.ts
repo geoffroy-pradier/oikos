@@ -62,7 +62,6 @@ async function league(world: Awaited<ReturnType<typeof newWorld>>) {
       await sql`alter table ${sql.table(`game.${table}`)} disable trigger ${sql.ref(`${table}_guard`)}`.execute(
         trx,
       );
-    await sql`alter table game.leagues disable trigger leagues_hegemon_member`.execute(trx);
     await sql`insert into game.decrees (id, world_id, city_id, model, params, office_id, proposed_by, proposed_at,
         voting_closes_at, quorum_bps, status, tallied_at, electorate, votes_for, votes_against, applied_at)
       select d.id, ${world.worldId}, d.city, d.model, d.params, o.id, o.house_id, now() - interval '3 days',
@@ -77,11 +76,13 @@ async function league(world: Awaited<ReturnType<typeof newWorld>>) {
     await sql`insert into game.league_members (league_id, world_id, city_id, entry_decree_id)
       values (${leagueId}, ${world.worldId}, ${world.elaia}, ${founding}),
         (${leagueId}, ${world.worldId}, ${world.kalliste}, ${entry})`.execute(trx);
+    await sql`set constraints game.leagues_hegemon_member, game.league_members_hegemon_member immediate`.execute(
+      trx,
+    );
     for (const table of ['decrees', 'leagues', 'league_members'])
       await sql`alter table ${sql.table(`game.${table}`)} enable trigger ${sql.ref(`${table}_guard`)}`.execute(
         trx,
       );
-    await sql`alter table game.leagues enable trigger leagues_hegemon_member`.execute(trx);
   });
 }
 

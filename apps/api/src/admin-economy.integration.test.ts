@@ -168,11 +168,10 @@ beforeAll(async () => {
   // Ligue de l'Agora (#738), posée garde levée, et son trésor de 25 oboles venu d'un robinet (garde des trésors de
   // ligue levée) : il compte dans la masse, à part (`other`), comme le service le lit par `game.league_vaults()`.
   await owner.transaction().execute(async (trx) => {
-    for (const table of ['elections', 'offices', 'decrees', 'leagues'])
+    for (const table of ['elections', 'offices', 'decrees', 'leagues', 'league_members'])
       await sql`alter table ${sql.table(`game.${table}`)} disable trigger ${sql.ref(`${table}_guard`)}`.execute(
         trx,
       );
-    await sql`alter table game.leagues disable trigger leagues_hegemon_member`.execute(trx);
     await sql`with e as (insert into game.elections (world_id, city_id, office, candidacy_opens_at, voting_opens_at,
           voting_closes_at, term_ends_at, tallied_at)
         values (${WORLD}, ${CITY}, 'archon', now() - interval '9 days', now() - interval '8 days', now() - interval '7 days',
@@ -186,11 +185,17 @@ beforeAll(async () => {
         returning *)
       insert into game.leagues (world_id, name, hegemon_city_id, founding_decree_id)
       select world_id, 'Ligue de l''Agora', city_id, id from d`.execute(trx);
-    for (const table of ['elections', 'offices', 'decrees', 'leagues'])
+    await sql`insert into game.league_members (league_id, world_id, city_id, entry_decree_id)
+      select id, world_id, hegemon_city_id, founding_decree_id from game.leagues where world_id = ${WORLD}`.execute(
+      trx,
+    );
+    await sql`set constraints game.leagues_hegemon_member, game.league_members_hegemon_member immediate`.execute(
+      trx,
+    );
+    for (const table of ['elections', 'offices', 'decrees', 'leagues', 'league_members'])
       await sql`alter table ${sql.table(`game.${table}`)} enable trigger ${sql.ref(`${table}_guard`)}`.execute(
         trx,
       );
-    await sql`alter table game.leagues enable trigger leagues_hegemon_member`.execute(trx);
     // Trésor de la ligue, au jour -1 : la garde des trésors de ligue levée le temps de cette transaction.
     await sql`alter table game.ledger_lines disable trigger ledger_lines_league_treasury`.execute(
       trx,

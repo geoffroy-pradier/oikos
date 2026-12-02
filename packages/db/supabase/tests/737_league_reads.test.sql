@@ -14,7 +14,7 @@ insert into game.houses (id, world_id, user_id, name, blazon) values
 alter table game.elections disable trigger elections_guard;
 alter table game.offices disable trigger offices_guard;
 alter table game.decrees disable trigger decrees_guard;
-alter table game.leagues disable trigger leagues_guard, disable trigger leagues_hegemon_member;
+alter table game.leagues disable trigger leagues_guard;
 alter table game.league_members disable trigger league_members_guard;
 insert into game.elections (id, world_id, city_id, office, candidacy_opens_at, voting_opens_at, voting_closes_at, term_ends_at, tallied_at)
 values ('00000000-0000-7000-8000-00000073700a', '01900000-0000-7000-8000-000000000001', '01900000-0000-7000-8000-000000000101', 'archon',
@@ -41,7 +41,9 @@ insert into game.league_members (league_id, world_id, city_id, entry_decree_id, 
 alter table game.elections enable trigger elections_guard;
 alter table game.offices enable trigger offices_guard;
 alter table game.decrees enable trigger decrees_guard;
-alter table game.leagues enable trigger leagues_guard, enable trigger leagues_hegemon_member;
+set constraints game.leagues_hegemon_member, game.league_members_hegemon_member immediate;
+alter table game.leagues enable trigger leagues_guard;
+set constraints game.leagues_hegemon_member, game.league_members_hegemon_member deferred;
 alter table game.league_members enable trigger league_members_guard;
 
 select is(
