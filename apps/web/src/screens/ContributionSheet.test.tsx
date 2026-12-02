@@ -196,6 +196,22 @@ describe('feuille de contribution (#1297)', () => {
     },
   );
 
+  it('une galère engagée disparaît de la liste proposée après l’envoi', async () => {
+    state.contribute.mockResolvedValue({
+      ok: true,
+      replayed: false,
+      data: { valueOboles: 600, galleyShipIds: [SHIP_A] },
+    });
+    const sheet = await show();
+    next();
+    next();
+    fireEvent.click(sheet.getByRole('checkbox'));
+    next();
+    fireEvent.click(sheet.getByRole('button', { name: /^Verser / }));
+    await waitFor(() => expect(callbacks.onContributed).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sheet.queryByRole('checkbox')).toBeNull());
+  });
+
   it('sans rien choisir, le récapitulatif le dit et la confirmation reste inactive', async () => {
     const sheet = await show();
     next();

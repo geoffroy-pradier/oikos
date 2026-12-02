@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { gameDayAt } from '@oikos/sim';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,14 +10,38 @@ import fr from '../locales/fr.json';
 
 // Conflits en cours (#743) : lectures simulées vue par vue.
 const CLOCK = { dailyCloseHour: 4, timezone: 'Europe/Athens' };
-const state = vi.hoisted(() => ({ views: {} as Record<string, unknown[] | null>, clock: true }));
-vi.mock('../data', () => ({
-  useRows: (view: string) => {
-    const rows = view in state.views ? (state.views[view] ?? null) : [];
-    return { rows, failed: rows === null, reload: () => Promise.resolve(rows) };
-  },
-  useClockRules: () => ({ rules: state.clock ? { clock: CLOCK } : null }),
+const state = vi.hoisted(() => ({
+  views: {} as Record<string, unknown[] | null>,
+  clock: true,
+  reloads: {} as Record<string, () => void>,
+  contribute: vi.fn(),
 }));
+vi.mock('../data', async () => {
+  const { useReducer } = await import('react');
+  return {
+    // Une relecture rend de nouveau l'écran qui l'a demandée, sur les lignes alors en vigueur.
+    useRows: (view: string) => {
+      const [, reread] = useReducer((n: number) => n + 1, 0);
+      const rows = view in state.views ? (state.views[view] ?? null) : [];
+      return {
+        rows,
+        failed: rows === null,
+        reload: () => {
+          state.reloads[view]?.();
+          reread();
+          return Promise.resolve(rows);
+        },
+      };
+    },
+    useClockRules: () => ({ rules: state.clock ? { clock: CLOCK } : null }),
+    useShipRules: () => ({
+      rules: { classes: [] },
+      failed: false,
+      reload: () => Promise.resolve(),
+    }),
+  };
+});
+vi.mock('../api', () => ({ contributeToConflict: state.contribute }));
 const { CityConflicts } = await import('./CityConflicts');
 
 const today = gameDayAt(new Date(), CLOCK);
@@ -39,7 +63,7 @@ const sides = (id: string, declarer: string[], target: string[]) => [
   ...declarer.map((city) => ({ conflict_id: id, city_id: city, side: 'declarer' })),
   ...target.map((city) => ({ conflict_id: id, city_id: city, side: 'target' })),
 ];
-async function show(language: 'fr' | 'en' = 'fr') {
+async function show(language: 'fr' | 'en' = 'fr', status: 'citizen' | 'metic' = 'citizen') {
   const instance = i18next.createInstance();
   await instance.use(initReactI18next).init({
     resources: { fr: { translation: fr }, en: { translation: en } },
@@ -53,7 +77,7 @@ async function show(language: 'fr' | 'en' = 'fr') {
         value={{
           ...house,
           cityNames: { c1: 'Kallistè', c2: 'Thalassa', c3: 'Oreia', c4: 'Elaia' },
-          citizenshipStatus: 'citizen',
+          citizenshipStatus: status,
         }}
       >
         <CityConflicts />
@@ -65,6 +89,8 @@ afterEach(() => {
   cleanup();
   state.views = {};
   state.clock = true;
+  state.reloads = {};
+  state.contribute.mockReset();
 });
 
 describe('conflits en cours (#743)', () => {
@@ -197,5 +223,169 @@ describe('conflits en cours (#743)', () => {
     expect(screen.getByText('3 days left.')).toBeTruthy();
     expect(screen.getByText('Declaring camp:')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Camp|restants|Embargo majoré/);
+  });
+});
+
+describe('contribution à un conflit en cours (#1297)', () => {
+  const RULES = [{ tribute_share_bps: 500, honor_gain: 40, supplies: [] }];
+  // k1 : la cité de la maison (c1) est dans un camp ; k2 : elle n'y est pas.
+  const open = (extra: Record<string, unknown[] | null> = {}) => {
+    state.views = {
+      conflicts: [conflict('k1', 'embargo'), conflict('k2', 'blockade')],
+      conflict_sides: [...sides('k1', ['c2'], ['c1']), ...sides('k2', ['c2'], ['c3'])],
+      conflict_rules: RULES,
+      my_treasury: [{ balance: 1000 }],
+      ...extra,
+    };
+  };
+  const give = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Contribuer' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Contribuer au conflit' }));
+    fireEvent.change(sheet.getByLabelText(/^Oboles à verser/), { target: { value: '120' } });
+    // Monnaie, vivres, galères : le récapitulatif est la quatrième étape.
+    for (let step = 0; step < 3; step++)
+      fireEvent.click(sheet.getByRole('button', { name: 'Continuer' }));
+    return sheet;
+  };
+
+  it('le bouton n’est que sur le conflit où la cité de la maison est engagée', async () => {
+    open();
+    await show();
+    const [first, second] = screen.getAllByRole('listitem') as [HTMLElement, HTMLElement];
+    expect(within(first).getByRole('button', { name: 'Contribuer' })).toBeTruthy();
+    expect(within(second).queryByRole('button')).toBeNull();
+  });
+
+  it('aucun bouton pour un métèque, sans règles ouvertes, ni sur un conflit fini', async () => {
+    open();
+    await show('fr', 'metic');
+    expect(screen.queryByRole('button', { name: 'Contribuer' })).toBeNull();
+    cleanup();
+    open({ conflict_rules: [] });
+    await show();
+    expect(screen.queryByRole('button', { name: 'Contribuer' })).toBeNull();
+    cleanup();
+    open({
+      conflicts: [
+        conflict('k1', 'embargo', { ended_at: '2026-11-30T00:00:00Z', outcome: 'expired' }),
+      ],
+    });
+    await show();
+    expect(screen.queryByRole('button', { name: 'Contribuer' })).toBeNull();
+  });
+
+  it('une règle illisible ou une lecture en échec ne retire que le bouton : les conflits restent lisibles', async () => {
+    open({ conflict_rules: [{ tribute_share_bps: 'x' }] });
+    await show();
+    expect(screen.queryByRole('button', { name: fr.app.retry })).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Contribuer' })).toBeNull();
+    cleanup();
+    open({ conflict_rules: null });
+    await show();
+    expect(screen.queryByRole('button', { name: fr.app.retry })).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Contribuer' })).toBeNull();
+  });
+
+  it('versée : la commande part pour ce conflit, la contribution est relue et annoncée, avec le foyer', async () => {
+    open();
+    const reread = vi.fn();
+    state.reloads['my_conflict_contributions'] = reread;
+    state.contribute.mockResolvedValue({
+      ok: true,
+      replayed: false,
+      data: { valueOboles: 120, galleyShipIds: [] },
+    });
+    await show();
+    const sheet = await give();
+    fireEvent.click(sheet.getByRole('button', { name: /^Verser / }));
+    await waitFor(() => expect(reread).toHaveBeenCalled());
+    expect(state.contribute.mock.calls[0]?.[0]).toMatchObject({
+      conflictId: 'k1',
+      oboles: 120,
+      expectedValueOboles: 120,
+    });
+    const done = await screen.findByText('Contribution versée : 20 drachmes pour votre camp.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(done));
+  });
+
+  it('les scores d’un conflit en cours ne paraissent ni dans la feuille ni après l’envoi', async () => {
+    // Un autre conflit, fini, a une résolution aux scores reconnaissables : ils se lisent pour lui seul.
+    open({
+      conflicts: [
+        conflict('k1', 'embargo'),
+        conflict('k3', 'blockade', { ended_at: '2026-11-30T00:00:00Z', outcome: 'expired' }),
+      ],
+      conflict_sides: [...sides('k1', ['c2'], ['c1']), ...sides('k3', ['c2'], ['c3'])],
+      conflict_resolutions: [
+        {
+          conflict_id: 'k3',
+          declarer_score: 777777,
+          target_score: 555555,
+          winner_side: 'declarer',
+          tribute_oboles: 0,
+        },
+      ],
+    });
+    state.contribute.mockResolvedValue({
+      ok: true,
+      replayed: false,
+      data: { valueOboles: 120, galleyShipIds: [] },
+    });
+    await show();
+    const [ongoing, finished] = screen.getAllByRole('listitem') as [HTMLElement, HTMLElement];
+    expect(finished.textContent).toMatch(/777\p{Zs}777/u);
+    const sheet = await give();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).not.toMatch(/777|555|Scores/);
+    fireEvent.click(sheet.getByRole('button', { name: /^Verser / }));
+    await screen.findByText(/^Contribution versée/);
+    expect(ongoing.textContent).not.toMatch(/777|555|Scores/);
+    expect(screen.getByText(fr.conflicts.scoresHidden)).toBeTruthy();
+  });
+
+  it('une relecture qui ferme les règles ne démonte pas la feuille : le refus reste visible', async () => {
+    open();
+    state.reloads['conflict_rules'] = () => {
+      state.views['conflict_rules'] = [];
+      state.views['conflicts'] = [];
+    };
+    state.contribute.mockResolvedValue({
+      ok: false,
+      error: { code: 'CONFLICT_NOT_FOUND', message: 'x' },
+    });
+    await show();
+    const sheet = await give();
+    fireEvent.click(sheet.getByRole('button', { name: /^Verser / }));
+    await waitFor(() => expect(screen.getByText(fr.conflicts.none)).toBeTruthy());
+    expect(sheet.getByRole('alert').textContent).toContain('Aucun conflit en cours');
+    expect(screen.getByRole('dialog', { name: 'Contribuer au conflit' })).toBeTruthy();
+  });
+
+  it('un refus de l’API s’affiche en mots et fait relire les règles', async () => {
+    open();
+    const reread = vi.fn();
+    state.reloads['conflict_rules'] = reread;
+    state.contribute.mockResolvedValue({
+      ok: false,
+      error: { code: 'CONFLICT_NOT_FOUND', message: 'x' },
+    });
+    await show();
+    const sheet = await give();
+    fireEvent.click(sheet.getByRole('button', { name: /^Verser / }));
+    await waitFor(() =>
+      expect(sheet.getByRole('alert').textContent).toContain('Aucun conflit en cours'),
+    );
+    expect(reread).toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Contribuer au conflit' })).toBeTruthy();
+  });
+
+  it('en anglais, le bouton et la feuille sont traduits', async () => {
+    open();
+    await show('en');
+    fireEvent.click(screen.getByRole('button', { name: 'Contribute' }));
+    expect(await screen.findByRole('dialog', { name: 'Contribute to the conflict' })).toBeTruthy();
   });
 });
