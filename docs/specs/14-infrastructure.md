@@ -61,6 +61,8 @@ GitHub Actions construit les images, les publie sur le registre GitHub et déplo
 Les migrations sont appliquées avant le basculement des conteneurs et doivent rester compatibles avec la version précédente du code.
 Seules les migrations absentes de `supabase_migrations.schema_migrations` (la table de la CLI Supabase) sont appliquées, chacune en une transaction avec son enregistrement ;
 une migration en échec arrête le déploiement sans être enregistrée.
+Une migration peut commencer par un contrôle préalable qui l'arrête, sans rien réécrire, quand une donnée écrite par le code précédent la rendrait dangereuse : le déploiement échoue, et un humain décide avant de le relancer (migration 0602, spécification 12).
+Un index sur une table existante se construit dans la transaction de sa migration, sans `concurrently` (ADR 0017).
 Realtime crée son schéma avant la première migration qui y pose des règles (ADR 0008) : la CLI le fait en local et en `ci`, et en production le service `realtime` doit être en bonne santé avant l'application des migrations.
 Une base déployée avant cette table est reconnue à ce qu'aucune migration n'y est enregistrée alors que le schéma `game` existe : les migrations de la version précédente y sont enregistrées sans être rejouées (`infra/README.md`).
 La suite entière reste rejouable, vérifiée en `ci`.

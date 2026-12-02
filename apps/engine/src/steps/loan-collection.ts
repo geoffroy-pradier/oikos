@@ -169,6 +169,19 @@ export const loanCollection: CloseStep = {
       if (!vault) throw new Error(`Bank ${bankId} has no vault`);
       vaults.set(bankId, vault.accountId);
     }
+    // Sites de l'emprunteur et de la maison de la banque d'un prêt gagé (#1100), avant tout stock ou logement que son
+    // solde libère ou que sa saisie remet, dans l'ordre de l'entretien, comme l'incendie d'entrepôt : une récolte, qui
+    // verrouille son site puis ses stocks, attendrait sinon le stock que tient la clôture pendant que l'entretien attend
+    // son site.
+    const pledged = loans.filter(
+      (loan) => loan.lender === 'bank' && loan.voyage_id === null && loan.status === 'active',
+    );
+    if (pledged.length > 0)
+      await sql`select s.id from game.sites s
+        where s.closed_at is null and (s.house_id = any(${pledged.map((loan) => loan.borrower_house_id)}::uuid[])
+          or s.house_id in (select b.house_id from game.banks b
+                            where b.id = any(${pledged.map((loan) => loan.bank_id)}::uuid[])))
+        order by s.house_id, s.created_at, s.id for update of s`.execute(trx);
     const system = new Map(
       (
         await trx

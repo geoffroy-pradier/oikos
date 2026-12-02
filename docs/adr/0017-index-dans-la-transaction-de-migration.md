@@ -1,0 +1,26 @@
+# ADR 0017 — Un index se construit dans la transaction de sa migration
+
+Date : 2026-12-02 · Statut : acceptée
+
+## Contexte
+
+L'ADR 0004 applique chaque migration en une transaction, qui contient son enregistrement.
+Postgres refuse `create index concurrently` dans une transaction : un index ajouté à une table existante s'y construit donc en verrouillant la table en écriture le temps de la construction.
+La migration 0601 (#729) a ainsi créé l'index unique `stock_ledger_trade_once` sur `game.stock_ledger`, le journal des stocks, qui grossit à chaque échange, récolte et voyage.
+La relecture du domaine D13 (#1100) demande de trancher avant que ce journal soit volumineux.
+
+## Décision
+
+- Une migration reste une transaction ; aucune migration ne s'applique hors transaction, et aucune n'utilise `concurrently`.
+- Un index sur une table existante se construit dans sa migration, sous `create index if not exists` pour le rejeu.
+- Avant d'en écrire un, l'auteur estime le nombre de lignes de la table en production ; il le note dans la demande de fusion.
+  Sous un million de lignes, la construction prend quelques secondes, pendant lesquelles les écritures de la table attendent : c'est admis, comme un déploiement.
+  Au-delà, la construction sort de la migration : un ticket `needs-human` ajoute à `infra/apply-migrations.sh` une étape hors transaction, enregistrée à part, avant que l'index soit écrit.
+- `stock_ledger_trade_once` ne change pas : la migration 0601 l'a déjà construit là où elle est passée, et son rejeu ne le reconstruit pas.
+
+## Conséquences
+
+- Le déploiement garde une seule façon d'appliquer une migration, et l'historique de l'ADR 0004 reste exact.
+- Une migration qui indexe une grosse table bloque ses écritures : le seuil d'un million de lignes est un repère d'exploitation, pas un paramètre de jeu, et se revoit avec les mesures de la préproduction (spécification 14).
+- Une contrainte d'unicité ajoutée à une table existante suit la même règle, puisqu'elle construit un index.
+- Le ticket #1403 ajoute un `lock_timeout` à `infra/apply-migrations.sh` : une migration qui attend un verrou échoue au lieu de bloquer les écritures qui attendent derrière elle.
