@@ -23,6 +23,7 @@ import {
   type CommandError,
   type HouseCreateInput,
   type HouseCreateOutput,
+  type LeagueVoteHegemonInput,
   type LiturgyPerformInput,
   type LiturgyPerformOutput,
   type LoanAcceptOfferInput,
@@ -259,6 +260,7 @@ export interface CityCommandInputs {
   'city.proposeDecree': CityProposeDecreeInput;
   'city.voteDecree': CityVoteDecreeInput;
   'city.castOstracon': CityCastOstraconInput;
+  'league.voteHegemon': LeagueVoteHegemonInput;
 }
 
 /**

@@ -12,6 +12,7 @@ import {
 } from '../leagues';
 import { useMoney } from '../money';
 import { LoadProblem, Loading } from './LoadProblem';
+import { LeagueElection } from './LeagueElection';
 import { PANEL_TITLE } from './city-section';
 
 const BPS = 10_000;
@@ -44,7 +45,12 @@ export function CityLeague() {
       {mine.rows === null && !mine.failed && <Loading />}
       {failed && <LoadProblem heading={title} onRetry={() => mine.reload()} />}
       {members && !membership && (
-        <EmptyState compact illustration="noEvent" title={t('league.none')} />
+        <EmptyState
+          compact
+          illustration="noEvent"
+          title={t('league.none')}
+          description={t('league.noneHint')}
+        />
       )}
       {membership && <LeagueDetail leagueId={membership.leagueId} />}
     </section>
@@ -152,6 +158,10 @@ function LeagueDetail({ leagueId }: { leagueId: string }) {
               <Anchor />,
             )}
           </div>
+          <LeagueElection
+            leagueId={leagueId}
+            cityIds={activeMembers(everyone).map((member) => member.cityId)}
+          />
         </>
       )}
     </>

@@ -83,3 +83,54 @@ export function parseLeagueDiscount(rows: unknown, cityId: string): number | nul
   if (!parsed.success) return null;
   return parsed.data.find((row) => row.city_id === cityId)?.port_dues_discount_bps ?? 0;
 }
+/** Élection de l'hégémon (vue `hegemon_elections`, 6.5). `outcome` : `elected`, `tie` ou `dissolved` une fois dépouillée. */
+export interface HegemonElection {
+  id: string;
+  votingOpensAt: number;
+  votingClosesAt: number;
+  termEndsAt: number;
+  talliedAt: number | null;
+  outcome: string | null;
+  hegemonCityId: string | null;
+}
+
+export type HegemonPhase = 'waiting' | 'voting' | 'counting';
+
+const electionRow = z.object({
+  id,
+  voting_opens_at: at,
+  voting_closes_at: at,
+  term_ends_at: at,
+  tallied_at: at.nullable(),
+  outcome: z.string().nullable(),
+  hegemon_city_id: id.nullable(),
+});
+
+/** Élections, les plus récentes d'abord (par fin de mandat) ; `null` si une ligne est illisible. */
+export function parseHegemonElections(rows: unknown): HegemonElection[] | null {
+  const parsed = z.array(electionRow).safeParse(rows);
+  if (!parsed.success) return null;
+  return parsed.data
+    .map((row) => ({
+      id: row.id,
+      votingOpensAt: row.voting_opens_at,
+      votingClosesAt: row.voting_closes_at,
+      termEndsAt: row.term_ends_at,
+      talliedAt: row.tallied_at,
+      outcome: row.outcome,
+      hegemonCityId: row.hegemon_city_id,
+    }))
+    .sort((a, b) => b.termEndsAt - a.termEndsAt);
+}
+
+export function hegemonPhase(election: HegemonElection, now: number): HegemonPhase {
+  if (now < election.votingOpensAt) return 'waiting';
+  return now < election.votingClosesAt ? 'voting' : 'counting';
+}
+
+/** Élections où la cité a voté (`my_city_hegemon_ballots`), jamais pour qui. */
+export function parseCityBallots(rows: unknown, cityId: string): Set<string> | null {
+  const parsed = z.array(z.object({ election_id: id, city_id: id })).safeParse(rows);
+  if (!parsed.success) return null;
+  return new Set(parsed.data.filter((row) => row.city_id === cityId).map((row) => row.election_id));
+}

@@ -65,6 +65,7 @@ describe('ligue de la cité (#743)', () => {
     state.views = { league_members: [] };
     await show();
     expect(screen.getByText(fr.league.none)).toBeTruthy();
+    expect(screen.getByText(fr.league.noneHint)).toBeTruthy();
   });
 
   it('ligue, hégémon, membres présents seuls (le plus ancien d’abord), trésor et tarif', async () => {
