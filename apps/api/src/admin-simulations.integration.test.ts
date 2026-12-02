@@ -12,7 +12,7 @@ import { createTelemetry } from './telemetry';
 import { newAccount, testConfig, testVerifier } from './test-config';
 
 // Simulateur d'Olympe (#761), côté API, contre Supabase local : demande, rôles, trace, refus avant toute simulation,
-// une seule à la fois. Le moteur, qui joue la demande, a ses propres tests (`simulations.integration.test.ts`).
+// une seule à la fois, lectures. Le moteur, qui joue la demande, a ses propres tests (`simulations.integration.test.ts`).
 const app = createApp({
   db,
   telemetry: createTelemetry(db),
@@ -200,5 +200,42 @@ describe('demande de simulation', () => {
       [409, 'SIMULATION_BUSY'],
     ]);
     expect(await active()).toBe(1);
+  });
+});
+
+describe('lectures du simulateur', () => {
+  it('la liste, les plus récentes d’abord, puis une simulation et son rapport', async () => {
+    const designer = `aal2:${await member('game_designer')}`;
+    const { simulationId } = (
+      await request(designer, { ...candidate(), seed: 'graine-de-lecture-761' })
+    ).body.data;
+    const list = await call(designer, '/api/admin/simulations');
+    expect(list.body.data.simulations[0]).toMatchObject({
+      id: simulationId,
+      state: 'queued',
+      seed: 'graine-de-lecture-761',
+      startedAt: null,
+      error: null,
+    });
+    expect(list.body.data.simulations[0]).not.toHaveProperty('report');
+    await sql`update admin.simulations set state = 'running' where id = ${simulationId}`.execute(
+      owner,
+    );
+    await sql`update admin.simulations set state = 'done', report = '{"deltas": {"supply/world": 0}}' where id = ${simulationId}`.execute(
+      owner,
+    );
+    const read = await call(designer, `/api/admin/simulations/${simulationId}`);
+    expect(read.body.data).toMatchObject({
+      state: 'done',
+      report: { deltas: { 'supply/world': 0 } },
+    });
+    expect(codeOf(await call(designer, `/api/admin/simulations/${randomUUID()}`))).toEqual([
+      404,
+      'SIMULATION_NOT_FOUND',
+    ]);
+    expect(codeOf(await call(designer, '/api/admin/simulations/pas-un-id'))).toEqual([
+      400,
+      'VALIDATION_FAILED',
+    ]);
   });
 });

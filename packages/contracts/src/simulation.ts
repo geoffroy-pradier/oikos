@@ -46,3 +46,25 @@ export const simulationRequestedSchema = z.strictObject({
     requestedBy: z.uuid(),
   }),
 });
+
+export const simulationStateSchema = z.enum(['queued', 'running', 'done', 'failed']);
+export const adminSimulationSchema = z.object({
+  id: z.uuid(),
+  state: simulationStateSchema,
+  requestedBy: z.uuid(),
+  versionId: z.uuid().nullable(),
+  days: z.int(),
+  seed: z.string(),
+  createdAt: z.iso.datetime(),
+  startedAt: z.iso.datetime().nullable(),
+  finishedAt: z.iso.datetime().nullable(),
+  error: z.string().nullable(),
+});
+export type AdminSimulation = z.infer<typeof adminSimulationSchema>;
+/** `GET /api/admin/simulations` : les plus récentes d'abord, sans rapport. */
+export const adminSimulationsSchema = z.object({ simulations: z.array(adminSimulationSchema) });
+/** `GET /api/admin/simulations/:id` : une simulation et son rapport, nul tant qu'elle n'est pas finie. */
+export const adminSimulationReportSchema = adminSimulationSchema.extend({
+  report: z.record(z.string(), z.unknown()).nullable(),
+});
+export type AdminSimulationReport = z.infer<typeof adminSimulationReportSchema>;
