@@ -30,6 +30,14 @@ export const siteSetRecipe = defineCommand({
   input: siteSetRecipeInputSchema,
   output: siteSetRecipeOutputSchema,
   errors: SITE_SET_RECIPE_ERROR_CODES,
+  // La relance sans frais d'un site sans recette, qui précède le changement, est refusée par la base pour un atelier
+  // déserté (#735) jusqu'à la clôture suivante : un refus métier, pas une erreur interne (#1104).
+  errorByConstraint: {
+    sites_nemesis_deserted: {
+      code: 'SITE_DESERTED',
+      message: 'This workshop waits for the next daily close.',
+    },
+  },
   async handler({ trx, userId, emit, config, now }, input) {
     // Le verrou du marché du travail de la cité, avant celui du site, que la clôture peut tenir : la cité
     // d'un site ne change jamais, elle se lit sans verrou.

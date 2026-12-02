@@ -155,6 +155,11 @@ Limites connues : une maison qui vide sa trésorerie ou son stock avant l'éché
 Une sanction réglée par le code nouveau suppose le moteur nouveau : revenu au moteur précédent, l'arrivée d'un voyage condamné serait refusée par la base, et le tick de son monde échouerait jusqu'au retour du code nouveau.
 Déploiement : ne jamais revenir à un moteur antérieur à #735 tant qu'un voyage condamné est encore en mer, c'est-à-dire tant que `select count(*) from game.nemesis_omens o join game.voyages v on v.id = o.voyage_id where v.arrived_at is null` n'est pas nul.
 Un même voyage n'est condamné qu'une fois (`nemesis_omens_voyage_once`) : la clôture choisit parmi les voyages qu'aucune sanction n'a condamnés.
+Décision (#1104) : un atelier est un site dont la recette est un atelier (`siteType` `workshop`) dans la version de configuration de la clôture ; un champ, un verger ou tout autre domaine ne déserte jamais, et une maison qui n'a que des domaines est frappée sans rien perdre.
+Le moteur applique la règle ; la base ne la vérifiera qu'une fois ce moteur déployé, pour que le moteur précédent reste servi (règle 9, #1444).
+Décision (#1104) : un voyage en mer est un voyage dont l'arrivée est postérieure à l'instant de la clôture ; un voyage échu que le tick n'a pas encore déchargé est à quai, et n'est pas condamné.
+Décision (#1104) : une clôture jouée avant l'instant de reprise d'un atelier déserté, quand l'heure de clôture a avancé entre deux versions, demande son entretien au site à l'arrêt sans le relancer ; la première clôture après cet instant le relance s'il est payé.
+Un site dont la recette a quitté la configuration (4.2), à l'arrêt et déserté, ne change pas non plus de recette avant cet instant : sa relance sans frais est refusée (`SITE_DESERTED`).
 Hors périmètre : présage réécrit par la Pythie et l'IA, procès devant un tribunal de joueurs.
 L'écran de l'Hybris et des présages est celui de l'onglet Temple (#736, 10).
 

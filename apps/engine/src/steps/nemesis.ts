@@ -1,4 +1,4 @@
-import { NEMESIS_MODELS, type NemesisModel } from '@oikos/config';
+import { isWorkshop, NEMESIS_MODELS, type NemesisModel } from '@oikos/config';
 import {
   nemesisAvertedSchema,
   nemesisStruckSchema,
@@ -52,6 +52,7 @@ export const nemesis: CloseStep = {
       );
       await lockUpkeepSinks(trx, worldId);
       await lockNpcPurses(trx, worldId);
+      const workshops = config.recipes.filter(isWorkshop).map((recipe) => recipe.id);
       const sink = await trx
         .selectFrom('game.accounts')
         .select('id')
@@ -97,6 +98,7 @@ export const nemesis: CloseStep = {
           sinkId: sink.id,
           closeAt,
           nextCloseAt: dailyCloseAt(gameDay + 1, config.clock),
+          workshops,
         });
         await trx
           .updateTable('game.nemesis_omens')

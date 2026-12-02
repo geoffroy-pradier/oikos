@@ -1,5 +1,5 @@
 begin;
-select plan(37);
+select plan(39);
 
 -- Jeu d'essai : un monde à lui, deux cités ; Alice (a) et Bob (b), maisons de joueur ; les Greniers (e), maison PNJ ;
 -- Dion (d) a une maison dans un second monde. Alice a un voyage en mer et un voyage arrivé, Bob un voyage en mer, tous
@@ -162,9 +162,12 @@ select lives_ok(pg_temp.settle('b', 'outcome = ''struck'', settled_day = 208, re
 -- Alice, frappée de nouveau, ne voit pas condamner deux fois le même voyage.
 select throws_ok(pg_temp.settle('a', 'outcome = ''struck'', settled_day = 208, relief = 1, '
     || 'voyage_id = ''00000000-0000-7000-8000-0000000735c1'''), '23505', null, 'un voyage n''est condamné qu''une fois');
+-- Sa jauge redescend, mais de 6 et non de sa baisse, 7 (#1104).
+select lives_ok(pg_temp.hubris('b', 10, 'market_share', 208), 'la jauge de Bob monte');
+select lives_ok(pg_temp.hubris('b', -6, 'nemesis', 208), 'puis redescend de 6');
 select pg_temp.close(208);
 select throws_ok('set constraints game.nemesis_omens_on_close immediate', '23001',
-  'a sanction lowers the Hybris gauge by its relief', '… mais sa jauge n''a pas redescendu : refusé à la validation');
+  'a sanction lowers the Hybris gauge by its relief', '… mais pas de sa baisse : refusé à la validation');
 
 select * from finish();
 rollback;

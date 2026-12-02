@@ -44,6 +44,8 @@ export interface SanctionTarget {
   /** Instant de jeu de la clôture, et celui de la clôture suivante, où un atelier déserté peut repartir. */
   closeAt: Date;
   nextCloseAt: Date;
+  /** Recettes d'atelier de la configuration de la clôture (`isWorkshop`) : seul un atelier déserte. */
+  workshops: readonly string[];
 }
 
 /**
@@ -54,6 +56,13 @@ export interface SanctionTarget {
 export const notDeserted = (gameDay: number) =>
   sql<boolean>`not exists (select 1 from game.nemesis_omens o where o.site_id = game.sites.id
     and o.outcome = 'struck' and o.settled_day = ${gameDay})`;
+
+/**
+ * Un site qu'un présage frappé a fait déserter et dont l'instant de reprise n'est pas encore atteint : la base refuse sa
+ * reprise (`sites_nemesis_deserted`). Pour une requête sur `game.sites`, sans alias.
+ */
+export const deserting = sql<boolean>`exists (select 1 from game.nemesis_omens o where o.site_id = game.sites.id
+  and o.outcome = 'struck' and o.resumes_at > now())`;
 
 /**
  * Procès (7.2, #735) : une amende, part de la trésorerie de la maison (hors séquestre) d'une ampleur comprise entre les
@@ -135,15 +144,19 @@ async function warehouseFire({ trx, worldId, omen, excess, rules }: SanctionTarg
 }
 
 /**
- * Artisan qui déserte (7.2, #735) : le plus ancien atelier en marche de la maison, ouvert avant l'instant de la clôture,
- * s'arrête ; il ne doit rien à l'entretien de cette clôture et ne repart pas avant l'instant de la suivante (garde de la
- * base), qui le relance s'il est payé. Rien sans atelier en marche.
+ * Artisan qui déserte (7.2, #735) : le plus ancien atelier en marche de la maison (un site dont la recette est un atelier
+ * de la configuration de la clôture, #1104), ouvert avant l'instant de la clôture, s'arrête ; il ne doit rien à
+ * l'entretien de cette clôture et ne repart pas avant l'instant de la suivante (garde de la base), qui le relance s'il
+ * est payé. Rien sans atelier en marche, même avec d'autres sites en marche. La base ne vérifie pas encore le type
+ * du site : ce contrôle attend que ce moteur soit déployé partout (#1444, règle 9).
  */
-async function artisanDesertion({ trx, omen, closeAt, nextCloseAt }: SanctionTarget) {
+async function artisanDesertion({ trx, omen, closeAt, nextCloseAt, workshops }: SanctionTarget) {
+  if (workshops.length === 0) return NOTHING;
   const site = await trx
     .selectFrom('game.sites')
     .select('id')
     .where('house_id', '=', omen.house_id)
+    .where('recipe_id', 'in', workshops)
     .where('created_at', '<', closeAt)
     .where('closed_at', 'is', null)
     .where('halted_at', 'is', null)
@@ -167,11 +180,12 @@ async function artisanDesertion({ trx, omen, closeAt, nextCloseAt }: SanctionTar
 /**
  * Navire perdu (7.2, #735) : le voyage en mer de la maison qui porte le plus de marchandises (le plus ancien à égalité),
  * et qu'aucune sanction n'a déjà condamné (la base n'en condamne qu'une fois, `nemesis_omens_voyage_once`), est condamné ; à son arrivée, toute sa cargaison part à l'extrémité `nemesis`, comme une perte en mer (4.6, #730), et
- * le navire accoste à vide (`voyageArrivals`). Rien sans voyage chargé en mer.
+ * le navire accoste à vide (`voyageArrivals`). En mer : son arrivée est postérieure à l'instant de la clôture ; un voyage
+ * échu que le tick n'a pas encore déchargé est à quai (#1104). Rien sans voyage chargé en mer.
  */
-async function shipLost({ trx, omen }: SanctionTarget) {
+async function shipLost({ trx, omen, closeAt }: SanctionTarget) {
   const { rows } = await sql<{ id: string }>`select v.id from game.voyages v
-    where v.house_id = ${omen.house_id} and v.arrived_at is null
+    where v.house_id = ${omen.house_id} and v.arrived_at is null and v.arrives_at > ${closeAt}
       and exists (select 1 from game.voyage_cargo c where c.voyage_id = v.id)
       and not exists (select 1 from game.nemesis_omens o where o.voyage_id = v.id and o.outcome = 'struck')
     order by (select sum(c.quantity) from game.voyage_cargo c where c.voyage_id = v.id) desc, v.departed_at, v.id

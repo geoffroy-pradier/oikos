@@ -293,6 +293,24 @@ describe('site dont la recette a quitté la configuration', () => {
     expect((await eventsOf(player))[0]?.payload).toMatchObject({ upkeepOboles: 0 });
   });
 
+  it('à l’arrêt, son artisan ayant déserté : ne repart pas avant la clôture suivante, refus métier (#1104)', async () => {
+    const player = await siteOfRetiredRecipe(5, 2);
+    // Présage frappé de désertion, repris dans une heure, posé gardes levées.
+    await owner.transaction().execute(async (trx) => {
+      await sql`set local session_replication_role = replica`.execute(trx);
+      await sql`insert into game.nemesis_omens (world_id, house_id, model, text_fr, text_en, omen_day, due_day,
+          outcome, settled_day, settled_at, relief, site_id, resumes_at)
+        select world_id, id, 'artisan_desertion', 'Outils', 'Tools', 1, 4, 'struck', 4, now(), 1, ${player.siteId},
+          now() + interval '1 hour'
+        from game.houses where id = ${player.houseId}`.execute(trx);
+    });
+    expect(await setRecipe(player.user, player.siteId, REPLACEMENT.id)).toMatchObject({
+      status: 409,
+      body: { error: { code: 'SITE_DESERTED' } },
+    });
+    expect(await stateOf(player)).toMatchObject({ recipeId: RETIRED, halted: true, entries: [] });
+  });
+
   it('arrêté par une clôture commencée après la commande : conflit à rejouer, pas une erreur interne', async () => {
     // L'arrêt est postérieur à l'instant de la commande (ici, dans un cycle) : le lever ferait reculer
     // le cycle, ce que la garde de la base refuse.

@@ -214,37 +214,53 @@ describe('présages et Némésis à la clôture (#735)', () => {
     ]);
   });
 
-  it('désertion : le plus ancien atelier en marche s’arrête, sans rien devoir, jusqu’à la clôture suivante', async () => {
+  /** Sites de la maison, `[recette, jour de création]`, ouverts gardes levées pour les dater. */
+  const openSites = (worldId: string, city: string, house: string, sites: [string, number][]) =>
+    owner.transaction().execute(async (trx) => {
+      await sql`set local session_replication_role = replica`.execute(trx);
+      for (const [recipe, day] of sites)
+        await sql`insert into game.sites (world_id, house_id, city_id, recipe_id, created_at, cycle_started_at)
+          values (${worldId}, ${house}, ${city}, ${recipe}, ${at(day)}, ${at(day)})`.execute(trx);
+    });
+  /** À l'arrêt ou non, chaque site de la maison, du plus ancien au plus récent. */
+  const haltedOf = async (house: string) =>
+    (
+      await sql<{ site: string }>`select (halted_at is not null)::text as site from game.sites
+        where house_id = ${house} order by created_at`.execute(db)
+    ).rows.map((row) => row.site);
+  /** Instant de reprise de l'atelier déserté du monde, posé gardes levées. */
+  const resumeIn = (worldId: string, seconds: number) =>
+    owner.transaction().execute(async (trx) => {
+      await sql`set local session_replication_role = replica`.execute(trx);
+      await sql`update game.nemesis_omens set resumes_at = now() + ${`${seconds} seconds`}::interval
+        where world_id = ${worldId} and site_id is not null`.execute(trx);
+    });
+  const upkeep = [...steps, siteUpkeep];
+
+  it('désertion : le plus ancien atelier en marche s’arrête, pas un champ, sans rien devoir, jusqu’à la clôture suivante', async () => {
     const world = await newWorld([90_000, 1_000, 1_000]);
     const bare = await newWorld([90_000, 1_000, 1_000]);
     const [a = ''] = world.ids;
-    // Deux champs de a, ouverts avant la première clôture, gardes levées pour les dater.
-    await owner.transaction().execute(async (trx) => {
-      await sql`set local session_replication_role = replica`.execute(trx);
-      await sql`insert into game.sites (world_id, house_id, city_id, recipe_id, created_at, cycle_started_at)
-        select ${world.worldId}, ${a}, ${world.city}, 'grow_wheat', t, t
-        from unnest(array[${at(DAY - 2)}::timestamptz, ${at(DAY - 1)}::timestamptz]) t`.execute(
-        trx,
-      );
-    });
-    const sitesOf = async () =>
-      (
-        await sql<{ site: string }>`select (halted_at is not null)::text as site from game.sites
-          where house_id = ${a} order by created_at`.execute(db)
-      ).rows.map((row) => row.site);
-    const upkeep = [...steps, siteUpkeep];
+    // a : un champ, puis un moulin (atelier), puis un champ, ouverts avant la première clôture (#1104).
+    await openSites(world.worldId, world.city, a, [
+      ['grow_wheat', DAY - 3],
+      ['mill_flour', DAY - 2],
+      ['grow_wheat', DAY - 1],
+    ]);
+    // L'autre maison n'a qu'un champ : aucun atelier.
+    await openSites(bare.worldId, bare.city, bare.ids[0] ?? '', [['grow_wheat', DAY - 2]]);
     for (const { worldId } of [world, bare]) await close(worldId, DAY, hubris(DESERTION), upkeep);
     for (const day of [DAY + 1, DAY + 2]) await close(world.worldId, day, quiet(DESERTION), upkeep);
     const struck = await close(world.worldId, DAY + 3, quiet(DESERTION), upkeep);
     expect(await omensOf(world)).toEqual(['0:artisan_desertion:0→3:struck@3:-:69960:-:-']);
-    // Le plus ancien s'arrête ; l'entretien du jour ne paie que l'autre, et ne relance pas le déserté.
-    expect(await sitesOf()).toEqual(['true', 'false']);
-    expect(struck.summary['siteUpkeep']).toMatchObject({ sitesPaid: 1, halted: 0, resumed: 0 });
+    // Le moulin s'arrête, pas le champ plus ancien ; l'entretien du jour ne paie que les champs, et ne relance pas le déserté.
+    expect(await haltedOf(a)).toEqual(['false', 'true', 'false']);
+    expect(struck.summary['siteUpkeep']).toMatchObject({ sitesPaid: 2, halted: 0, resumed: 0 });
     // La clôture suivante, instant de reprise atteint, le paie et le relance.
     const next = await close(world.worldId, DAY + 4, quiet(DESERTION), upkeep);
-    expect(next.summary['siteUpkeep']).toMatchObject({ sitesPaid: 2, resumed: 1 });
-    expect(await sitesOf()).toEqual(['false', 'false']);
-    // Sans atelier : la sanction frappe sans rien arrêter.
+    expect(next.summary['siteUpkeep']).toMatchObject({ sitesPaid: 3, resumed: 1 });
+    expect(await haltedOf(a)).toEqual(['false', 'false', 'false']);
+    // Sans atelier : la sanction frappe sans rien arrêter, et le champ tourne.
     for (const day of [DAY + 1, DAY + 2, DAY + 3])
       await close(bare.worldId, day, quiet(DESERTION), upkeep);
     const { rows } = await sql<{
@@ -252,6 +268,29 @@ describe('présages et Némésis à la clôture (#735)', () => {
     }>`select site_id as site from game.nemesis_omens
       where world_id = ${bare.worldId} and outcome = 'struck'`.execute(db);
     expect(rows).toEqual([{ site: null }]);
+    expect(await haltedOf(bare.ids[0] ?? '')).toEqual(['false']);
+  });
+
+  it('désertion, clôture suivante avant l’instant de reprise (changement d’heure) : payé, relancé une clôture plus tard', async () => {
+    const world = await newWorld([90_000, 1_000, 1_000]);
+    const [a = ''] = world.ids;
+    await openSites(world.worldId, world.city, a, [['mill_flour', DAY - 2]]);
+    await close(world.worldId, DAY, hubris(DESERTION), upkeep);
+    for (const day of [DAY + 1, DAY + 2, DAY + 3])
+      await close(world.worldId, day, quiet(DESERTION), upkeep);
+    expect(await haltedOf(a)).toEqual(['true']);
+    // Une heure de clôture avancée fait jouer la clôture suivante avant l'instant de reprise : la base refuserait la
+    // reprise, et la clôture échouerait à chaque essai. Elle le paie et le laisse à l'arrêt (#1104).
+    await resumeIn(world.worldId, 3_600);
+    const early = await close(world.worldId, DAY + 4, quiet(DESERTION), upkeep);
+    expect(early.status).toBe('done');
+    expect(early.summary['siteUpkeep']).toMatchObject({ sitesPaid: 1, halted: 0, resumed: 0 });
+    expect(await haltedOf(a)).toEqual(['true']);
+    // L'instant atteint, la clôture d'après le relance.
+    await resumeIn(world.worldId, -1);
+    const later = await close(world.worldId, DAY + 5, quiet(DESERTION), upkeep);
+    expect(later.summary['siteUpkeep']).toMatchObject({ sitesPaid: 1, resumed: 1 });
+    expect(await haltedOf(a)).toEqual(['false']);
   });
 
   it('navire perdu : le voyage le plus chargé, puis l’autre ; à l’arrivée, leur cargaison part à nemesis', async () => {
@@ -339,5 +378,52 @@ describe('présages et Némésis à la clôture (#735)', () => {
     ).toBe(0);
     // Sans voyage en mer : la sanction frappe sans rien condamner.
     expect(await omensOf(bare)).toEqual(['0:ship_lost:0→3:struck@3:-:69960:-:-']);
+  });
+
+  it('navire perdu : un voyage échu avant l’instant de la clôture, pas encore déchargé, est à quai et n’est pas condamné', async () => {
+    const world = await newWorld([90_000, 1_000, 1_000]);
+    const [a = ''] = world.ids;
+    // Deux voyages de a : 50 blés et 10 blés. Le premier, gardes levées, est parti et arrivé avant l'échéance, et le tick
+    // ne l'a pas déchargé ; l'autre est encore en mer.
+    const port = randomUUID();
+    await owner.transaction().execute(async (trx) => {
+      await sql`insert into game.cities (id, world_id, slug, name) values (${port}, ${world.worldId}, 'c1', 'Port')`.execute(
+        trx,
+      );
+      await sql`insert into game.stock_ledger (world_id, good_id, quantity, from_system, to_inventory_id, kind)
+        select ${world.worldId}, 'wheat', 60, 'production', id, 'test.seed' from game.inventories where house_id = ${a}`.execute(
+        trx,
+      );
+      for (const quantity of [50, 10]) {
+        const { rows } = await sql<{ id: string; ship: string }>`with s as (
+            insert into game.ships (world_id, house_id, class_id, docked_city_id)
+            values (${world.worldId}, ${a}, 'coaster', ${world.city}) returning id)
+          insert into game.voyages (world_id, house_id, ship_id, from_city_id, to_city_id, arrives_at)
+          select ${world.worldId}, ${a}, s.id, ${world.city}, ${port}, now() + interval '1 hour' from s
+          returning id, ship_id as ship`.execute(trx);
+        await sql`insert into game.voyage_cargo (voyage_id, world_id, good_id, quantity)
+          values (${rows[0]?.id}, ${world.worldId}, 'wheat', ${quantity})`.execute(trx);
+        await sql`insert into game.stock_ledger (world_id, good_id, quantity, from_inventory_id, to_system, kind, voyage_id)
+          select ${world.worldId}, 'wheat', ${quantity}, id, 'in_transit', 'voyage.departure', ${rows[0]?.id}
+          from game.inventories where house_id = ${a}`.execute(trx);
+        await sql`update game.ships set docked_city_id = null where id = ${rows[0]?.ship}`.execute(
+          trx,
+        );
+      }
+    });
+    await owner.transaction().execute(async (trx) => {
+      await sql`set local session_replication_role = replica`.execute(trx);
+      await sql`update game.voyages v set departed_at = ${at(DAY - 1)}, arrives_at = ${at(DAY + 2)}
+        from game.voyage_cargo c where c.voyage_id = v.id and c.quantity = 50 and v.house_id = ${a}`.execute(
+        trx,
+      );
+    });
+    await close(world.worldId, DAY, hubris(SHIP), steps);
+    for (const day of [DAY + 1, DAY + 2, DAY + 3])
+      await close(world.worldId, day, quiet(SHIP), steps);
+    const { rows } = await sql<{ quantity: number }>`select c.quantity::integer as quantity
+      from game.nemesis_omens o join game.voyage_cargo c on c.voyage_id = o.voyage_id
+      where o.world_id = ${world.worldId} and o.outcome = 'struck'`.execute(db);
+    expect(rows).toEqual([{ quantity: 10 }]);
   });
 });
