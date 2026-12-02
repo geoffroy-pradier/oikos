@@ -3,6 +3,7 @@ import {
   Coins,
   Field,
   Hammer,
+  Handshake,
   PartyPopper,
   Ship,
   ScrollText as Scroll,
@@ -14,6 +15,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cityCommand } from '../api';
 import { useRows } from '../data';
+import { leagueParams } from '../decree-leagues';
 import {
   checkDecreeParams,
   parseDecreeRules,
@@ -24,6 +26,7 @@ import {
 import { useHouse } from '../house';
 import { useMoney } from '../money';
 import { parseOffices } from '../politics';
+import { DecreeLeagueFields, useLeagueChoices } from './DecreeLeagueFields';
 import { LoadProblem } from './LoadProblem';
 
 type Notice = { kind: 'status' | 'alert'; text: string } | null;
@@ -71,6 +74,7 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
   const archon = offices?.some(
     (office) => office.office === 'archon' && office.inOffice && office.houseId === house.id,
   );
+  const leagues = useLeagueChoices();
   const [model, setModel] = useState<FormDecreeModel | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   // `null` : aucune case encore touchée.
@@ -91,11 +95,11 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
   // Une lecture en échec est dite : l'archonte ne perd pas son formulaire sans savoir pourquoi.
   const officesFailed = officeRows.failed || (officeRows.rows !== null && !offices);
   const rulesFailed = ruleRows.failed || (ruleRows.rows !== null && !rules);
-  if (officesFailed || (archon && rulesFailed))
+  if (officesFailed || (archon && (rulesFailed || leagues.failed)))
     return (
       <LoadProblem
         heading={title}
-        onRetry={() => Promise.all([officeRows.reload(), ruleRows.reload()])}
+        onRetry={() => Promise.all([officeRows.reload(), ruleRows.reload(), leagues.reload()])}
       />
     );
   if (!archon || !rules || rules.models.length === 0) return null;
@@ -119,7 +123,9 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
         ? { coefficientBps: Math.round(value('factor') * BPS) }
         : chosen === 'public_works'
           ? { amountOboles: value('amount') }
-          : { amountOboles: value('amount'), days: value('days'), goodIds: picked };
+          : chosen === 'festival'
+            ? { amountOboles: value('amount'), days: value('days'), goodIds: picked }
+            : leagueParams(chosen, fields);
   // Le schéma de l'API juge tout ; chaque champ se juge seul : le message tombe sous le champ fautif.
   const { proposal, faulty } = checkDecreeParams(bounds, chosen, candidate);
   const spending = chosen === 'festival' ? bounds.festival : bounds.public_works;
@@ -181,19 +187,23 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
   const named = (good: string) => t(`goods.${good}`, { defaultValue: good });
   // Récapitulatif chiffré : le modèle, puis chaque paramètre tel qu'il partira.
   const shown = (param: string, value: unknown) =>
-    Array.isArray(value)
-      ? new Intl.ListFormat(i18n.language).format(value.map((good) => named(String(good))))
-      : param === 'rateBps' || param === 'coefficientBps'
-        ? (param === 'rateBps' ? percent : factor).format(Number(value) / BPS)
-        : param === 'amountOboles'
-          ? money(Number(value))
-          : number.format(Number(value));
+    typeof value === 'string'
+      ? value
+      : Array.isArray(value)
+        ? new Intl.ListFormat(i18n.language).format(value.map((good) => named(String(good))))
+        : param === 'rateBps' || param === 'coefficientBps'
+          ? (param === 'rateBps' ? percent : factor).format(Number(value) / BPS)
+          : param === 'amountOboles'
+            ? money(Number(value))
+            : number.format(Number(value));
   const recap = proposal
     ? [
         [t('decreeForm.model'), t(`decreeForm.models.${proposal.model}`)],
         ...Object.entries(proposal.params).map(([param, value]) => [
           t(`decreeForm.recap.${param}`),
-          shown(param, value),
+          param === 'leagueId'
+            ? (leagues.leagues.find((league) => league.id === value)?.name ?? '')
+            : shown(param, value),
         ]),
       ]
     : [];
@@ -202,6 +212,9 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
     port_dues: <Ship />,
     public_works: <Hammer />,
     festival: <PartyPopper />,
+    league_found: <Handshake />,
+    league_join: <Handshake />,
+    league_leave: <Handshake />,
   };
   const modelStep = (
     <fieldset className="flex flex-col gap-2">
@@ -258,6 +271,17 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
           inputMode="decimal"
           value={field('factor')}
           onChange={set('factor')}
+        />
+      )}
+      {(chosen === 'league_found' || chosen === 'league_join' || chosen === 'league_leave') && (
+        <DecreeLeagueFields
+          model={chosen}
+          choices={leagues}
+          value={fields}
+          onChange={(name, text) => setFields({ ...fields, [name]: text })}
+          nameError={
+            faulty.has('name') && field('name') !== '' ? t('decreeForm.badName') : undefined
+          }
         />
       )}
       {(chosen === 'public_works' || chosen === 'festival') && spending && (
