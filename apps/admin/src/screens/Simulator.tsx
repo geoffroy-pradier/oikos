@@ -7,6 +7,7 @@ import {
 import {
   Badge,
   Button,
+  ChartColumn,
   EmptyState,
   Field,
   FlaskConical,
@@ -23,14 +24,13 @@ import { TABLE } from '../table';
 import { CONTROL } from '../ui';
 import { useAdmin } from '../useAdmin';
 import { Notice } from './Moderation';
+import { POLL_MS, SimulationDetail } from './SimulationDetail';
 
 interface Versions {
   activeVersionId: string | null;
   versions: { id: string; number: number; note: string }[];
 }
 
-/** Rythme de la relecture tant qu'une simulation attend ou tourne : le moteur la joue en tâche de fond. */
-export const POLL_MS = 5000;
 const TONES = {
   queued: 'neutral',
   running: 'info',
@@ -61,6 +61,13 @@ export function Simulator({
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'short', timeStyle: 'short' });
   const [filter, setFilter] = useState<string | null>(versionId);
   useEffect(() => setFilter(versionId), [versionId]);
+  /** Simulation dont le rapport est ouvert, et celle dont le bouton reprend le foyer au retour. */
+  const [opened, setOpened] = useState<string | null>(null);
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  useEffect(() => {
+    if (returnTo && opened === null)
+      document.getElementById(`simulation-open-${returnTo}`)?.focus();
+  }, [returnTo, opened]);
   const [launching, setLaunching] = useState(false);
   const [version, setVersion] = useState('');
   const [days, setDays] = useState(String(SIMULATION_MAX_DAYS));
@@ -154,13 +161,29 @@ export function Simulator({
     }
   }
 
-  const label = (row: AdminSimulation) =>
+  const label = (row: Pick<AdminSimulation, 'versionId'>) =>
     row.versionId === null
       ? t('simulator.freeConfig')
       : numbers.has(row.versionId)
         ? t('config.version', { number: numbers.get(row.versionId) })
         : t('simulator.versionUnknown');
   const sorted = versions.data?.versions.toSorted((a, b) => b.number - a.number) ?? [];
+
+  if (opened !== null)
+    return (
+      <>
+        <PageHeader title={t('simulator.title')} titleRef={title} />
+        <SimulationDetail
+          accessToken={accessToken}
+          id={opened}
+          candidate={label(simulations?.find((row) => row.id === opened) ?? { versionId: null })}
+          onBack={() => {
+            setReturnTo(opened);
+            setOpened(null);
+          }}
+        />
+      </>
+    );
 
   return (
     <>
@@ -228,6 +251,7 @@ export function Simulator({
                   <th scope="col">{t('simulator.seed')}</th>
                   <th scope="col">{t('simulator.requestedAt')}</th>
                   <th scope="col">{t('simulator.finishedAt')}</th>
+                  <th scope="col">{t('simulator.report.title')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -252,6 +276,18 @@ export function Simulator({
                     </td>
                     <td>{date.format(new Date(row.createdAt))}</td>
                     <td>{row.finishedAt ? date.format(new Date(row.finishedAt)) : '—'}</td>
+                    <td>
+                      {row.state === 'done' && (
+                        <Button
+                          id={`simulation-open-${row.id}`}
+                          icon={<ChartColumn aria-hidden="true" />}
+                          variant="secondary"
+                          onClick={() => setOpened(row.id)}
+                        >
+                          {t('simulator.open', { candidate: label(row) })}
+                        </Button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -1,11 +1,15 @@
 import type { SimulationIndicatorGroup, SimulationReport } from '@oikos/contracts';
 import {
   Card,
+  ChevronRight,
   Coins,
+  DataTable,
   Percent,
   Scale,
   ShieldCheck,
   type Icon,
+  type SortDirection,
+  Table2,
   TriangleAlert,
   TrendingUp,
   Users,
@@ -35,26 +39,40 @@ const ICONS: Record<SimulationIndicatorGroup, Icon> = {
 /** Chiffres d'un rapport dans la langue de l'écran : entiers, parts (points de base) et rapport de Gini. */
 function useFormats() {
   const { i18n } = useTranslation();
-  const formats = {
-    count: new Intl.NumberFormat(i18n.language),
-    percent: new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 2 }),
+  const make = (sign: Intl.NumberFormatOptions) => ({
+    count: new Intl.NumberFormat(i18n.language, sign),
+    percent: new Intl.NumberFormat(i18n.language, {
+      ...sign,
+      style: 'percent',
+      maximumFractionDigits: 2,
+    }),
     ratio: new Intl.NumberFormat(i18n.language, {
+      ...sign,
       minimumFractionDigits: 3,
       maximumFractionDigits: 3,
     }),
-  };
+  });
+  const [plain, signed] = [make({}), make({ signDisplay: 'exceptZero' })];
+  const relative = new Intl.NumberFormat(i18n.language, {
+    signDisplay: 'exceptZero',
+    style: 'percent',
+    maximumFractionDigits: 1,
+  });
   return {
-    read: (unit: IndicatorUnit, value: number) =>
-      formats[unit].format(unit === 'count' ? value : value / 10_000),
+    read: (unit: IndicatorUnit, value: number, withSign = false) =>
+      (withSign ? signed : plain)[unit].format(unit === 'count' ? value : value / 10_000),
+    /** Écart relatif du banc, en pourcents de la référence (12,5 pour 12,5 %). */
+    relative: (value: number) => relative.format(value / 100),
   };
 }
 
 /**
  * Rapport d'une simulation terminée (15.1) : pour chaque groupe d'indicateurs, un graphique qui met la référence et
- * la candidate côte à côte. Le dessin est décoratif pour un lecteur d'écran : il lit le résumé.
+ * la candidate côte à côte, doublé de son tableau (toutes les lignes, avec l'écart). Le dessin est décoratif pour un
+ * lecteur d'écran : il lit le résumé, puis le tableau.
  */
 export function SimulationReportView({ report }: { report: SimulationReport }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const groups = reportGroups(report);
   return (
     <div className="flex flex-col gap-6">
@@ -79,21 +97,22 @@ export function SimulationReportView({ report }: { report: SimulationReport }) {
       )}
       {groups.length === 0 && <p>{t('simulator.report.empty')}</p>}
       {groups.map((entry) => (
-        <GroupCard key={entry.group} entry={entry} />
+        <GroupCard key={entry.group} entry={entry} locale={i18n.language} />
       ))}
     </div>
   );
 }
 
-function GroupCard({ entry }: { entry: IndicatorGroup }) {
+function GroupCard({ entry, locale }: { entry: IndicatorGroup; locale: string }) {
   const { t } = useTranslation();
-  const { read } = useFormats();
+  const { read, relative } = useFormats();
   const unit = GROUP_UNITS[entry.group];
   const title = t(`simulator.report.groups.${entry.group}`);
   const GroupIcon = ICONS[entry.group];
   const scale = barScale(entry.charted);
-  const shown = (value: number | null) =>
-    value === null ? t('simulator.report.none') : read(unit, value);
+  const none = t('simulator.report.none');
+  const shown = (value: number | null, sign = false) =>
+    value === null ? none : read(unit, value, sign);
   const label = (row: IndicatorRow) => {
     const scope = row.scope === 'world' ? t('simulator.report.world') : row.scope;
     if (!row.key) return scope;
@@ -105,6 +124,8 @@ function GroupCard({ entry }: { entry: IndicatorGroup }) {
           : row.key;
     return `${scope} · ${key}`;
   };
+  const sorted = (header: string, direction: SortDirection) =>
+    t('app.sorted', { column: header, direction: t(`app.${direction}`) });
 
   return (
     <Card className="flex flex-col gap-4 lg:p-5">
@@ -167,6 +188,52 @@ function GroupCard({ entry }: { entry: IndicatorGroup }) {
           ))}
         </div>
       )}
+      <details className="group">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg text-sm font-medium text-accent">
+          <Table2 aria-hidden="true" className="size-4" />
+          {t('simulator.report.values', { count: entry.rows.length })}
+          <ChevronRight
+            aria-hidden="true"
+            className="size-4 transition-transform duration-(--motion-fast) group-open:rotate-90"
+          />
+        </summary>
+        <DataTable
+          caption={title}
+          rows={entry.rows}
+          rowKey={(row) => row.name}
+          locale={locale}
+          sortAnnouncement={sorted}
+          columns={[
+            {
+              id: 'indicator',
+              header: t('simulator.report.indicator'),
+              cell: label,
+              sortValue: label,
+            },
+            ...(['reference', 'candidate'] as const).map((side) => ({
+              id: side,
+              header: t(`simulator.report.${side}`),
+              numeric: true,
+              cell: (row: IndicatorRow) => shown(row[side]),
+              sortValue: (row: IndicatorRow) => row[side],
+            })),
+            {
+              id: 'delta',
+              header: t('simulator.report.delta'),
+              numeric: true,
+              cell: (row) => shown(row.delta, true),
+              sortValue: (row) => row.delta,
+            },
+            {
+              id: 'deltaPercent',
+              header: t('simulator.report.deltaPercent'),
+              numeric: true,
+              cell: (row) => (row.deltaPercent === null ? none : relative(row.deltaPercent)),
+              sortValue: (row) => row.deltaPercent,
+            },
+          ]}
+        />
+      </details>
     </Card>
   );
 }

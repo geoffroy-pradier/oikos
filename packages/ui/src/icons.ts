@@ -46,6 +46,7 @@ export {
   Bell,
   Bird,
   CalendarClock,
+  ChartColumn,
   Check,
   ChevronDown,
   ChevronRight,
