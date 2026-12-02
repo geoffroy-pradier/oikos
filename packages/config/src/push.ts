@@ -20,6 +20,12 @@ export const PUSH_SETTINGS = Object.freeze({
     'web.push.apple.com',
     '*.notify.windows.com',
   ]),
+  /** Attente au plus de la réponse d'un service push, en millisecondes ; au-delà, l'envoi est retenté (#759). */
+  requestTimeoutMs: 10_000,
+  /** Validité du jeton VAPID d'un envoi, en secondes : moins de 24 heures (RFC 8292). */
+  vapidTokenSeconds: 43_200,
+  /** Charge d'un envoi au plus, en octets avant chiffrement : sous les 4 096 octets qu'admettent les services push. */
+  maxPayloadBytes: 3_000,
 });
 
 /** Vrai si le point d'envoi est une adresse `https`, sans port ni compte, d'un service push admis. */
