@@ -1,5 +1,5 @@
 begin;
-select plan(31);
+select plan(36);
 
 -- Qui paie chaque crédit d'une bourse des PNJ (migration 1300 ; ticket 655). Contrôle différé de l'écriture entière :
 -- chaque essai est joué sous le rôle de service, comme le moteur et l'API, ou au nom du propriétaire, puis les
@@ -139,14 +139,38 @@ select throws_like('select pg_temp.extend()',
 
 -- Revenu public : son seul robinet le paie, quoi qu'il crédite.
 select throws_like($$select pg_temp.post('npc.public_income', pg_temp.income('101', 20772), array['faucet_starting_grant', 'purse:101'],
-  array[-100, 100])$$, 'NPC public income entry % is paid only by the NPC public income faucet', 'pas un autre robinet');
+  array[-100, 100])$$, 'NPC public income entry % moves its amount from its faucet to the NPC purse of its city, in two lines', 'pas un autre robinet');
 select throws_like($$select pg_temp.post('npc.public_income', pg_temp.income('101', 20773), array['bob', 'purse:101'], array[-100, 100])$$,
-  'NPC public income entry % is paid only by the NPC public income faucet', 'ni la trésorerie d''une maison');
+  'NPC public income entry % moves its amount from its faucet to the NPC purse of its city, in two lines', 'ni la trésorerie d''une maison');
 select throws_like($$select pg_temp.post('npc.public_income', pg_temp.income('101', 20774),
   array['faucet_npc_public_income', 'bob', 'purse:101'], array[-50, -50, 100])$$,
-  'NPC public income entry % is paid only by the NPC public income faucet', 'ni son robinet complété par une maison');
+  'NPC public income entry % moves its amount from its faucet to the NPC purse of its city, in two lines', 'ni son robinet complété par une maison');
 select throws_like($$select pg_temp.post('npc.public_income', pg_temp.income('101', 20775), array['bob', 'cleo'], array[-1, 1])$$,
-  'NPC public income entry % is paid only by the NPC public income faucet', 'ni une écriture qui ne crédite aucune bourse');
+  'NPC public income entry % moves its amount from its faucet to the NPC purse of its city, in two lines', 'ni une écriture qui ne crédite aucune bourse');
+-- Écriture entière (#1096) : le robinet ne crédite que la bourse de la cité de l'écriture, en deux lignes.
+select throws_like($$select pg_temp.post('npc.public_income', pg_temp.income('101', 20783), array['faucet_npc_public_income', 'bob'],
+  array[-100, 100])$$, 'NPC public income entry % moves its amount from its faucet to the NPC purse of its city, in two lines', 'son robinet ne crédite pas la trésorerie d''une maison');
+select throws_like($$select pg_temp.post('npc.public_income', pg_temp.income('101', 20784),
+  array['faucet_npc_public_income', 'purse:101', 'bob'], array[-100, 60, 40])$$, 'NPC public income entry % moves its amount from its faucet to the NPC purse of its city, in two lines', 'ni une maison à côté de la bourse');
+select throws_like($$select pg_temp.post('npc.public_income', pg_temp.income('101', 20785),
+  array['faucet_npc_public_income', 'faucet_npc_public_income', 'purse:101'], array[-60, -40, 100])$$, 'NPC public income entry % moves its amount from its faucet to the NPC purse of its city, in two lines',
+  'ni plus de deux lignes, même du seul robinet à la seule bourse');
+-- Contrôle forcé, puis lignes ajoutées dans la même transaction : leur ligne de crédit relance le contrôle entier.
+create function pg_temp.income_then_extend() returns void language plpgsql as $f$
+declare
+  entry uuid;
+begin
+  entry := pg_temp.post('npc.public_income', pg_temp.income('101', 20786), array['faucet_npc_public_income', 'purse:101'],
+    array[-100, 100]);
+  perform set_config('role', 'oikos_service', true);
+  insert into game.ledger_lines (entry_id, account_id, amount) values
+    (entry, pg_temp.acc('faucet_npc_public_income'), -5), (entry, pg_temp.acc('bob'), 5);
+  set constraints all immediate;
+  set constraints all deferred;
+  perform set_config('role', 'none', true);
+end $f$;
+select throws_like('select pg_temp.income_then_extend()', 'NPC public income entry % moves its amount from its faucet to the NPC purse of its city, in two lines',
+  'forcer le contrôle avant d''ajouter des lignes ne les y soustrait pas');
 
 -- Au nom du propriétaire, chaque contournement est refusé de même.
 select throws_like($$select pg_temp.post_as_owner('upkeep.daily', pg_temp.house('cleo', 20782), array['cleo', 'purse:101'], array[-5, 5])$$,
@@ -156,8 +180,10 @@ select throws_like($$select pg_temp.post_as_owner('lodging.restart', pg_temp.hou
   'the NPC purse of city 01900000-0000-7000-8000-000000000101 is paid wages and lodging only by the treasury of a house with a site there',
   'propriétaire : ni d''un robinet');
 select throws_like($$select pg_temp.post_as_owner('npc.public_income', pg_temp.income('101', 20776), array['bob', 'purse:101'],
-  array[-100, 100])$$, 'NPC public income entry % is paid only by the NPC public income faucet',
+  array[-100, 100])$$, 'NPC public income entry % moves its amount from its faucet to the NPC purse of its city, in two lines',
   'propriétaire : ni un revenu public payé par une maison');
+select throws_like($$select pg_temp.post_as_owner('npc.public_income', pg_temp.income('101', 20787),
+  array['faucet_npc_public_income', 'bob'], array[-100, 100])$$, 'NPC public income entry % moves its amount from its faucet to the NPC purse of its city, in two lines', 'propriétaire : ni un revenu public versé à une maison');
 
 -- Une écriture validée est close (#1099) : le revenu public du jour, validé par une transaction antérieure (sa
 -- transaction de création reculée, gardes levées), ne prend plus de ligne, même de son seul robinet à sa bourse.

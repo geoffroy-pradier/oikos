@@ -473,6 +473,7 @@ Salaires et hébergement versés aux PNJ (#632) : ni création ni destruction, m
 Les achats des PNJ aux joueurs, payés par cette bourse, sont le transfert inverse : depuis #632, ils ne créent plus de monnaie, et le robinet `faucet_npc_purchases` reste au catalogue pour l'historique, sans mouvement nouveau.
 La base n'admet au crédit d'une bourse que ces natures d'écriture (#651) : les salaires des sites et des intendants (`upkeep.daily`, `upkeep.restart`), l'hébergement (`lodging.daily`, `lodging.restart`) et le revenu public de sa propre cité (`npc.public_income`) ; toute autre écriture qui la crédite, droit de port, revente ou taxe d'un échange, est refusée, quel que soit le rôle.
 Elle vérifie aussi qui paie (#655) : salaires et hébergement ne viennent que de la trésorerie d'une maison qui a un site dans la cité de la bourse, le revenu public que de son robinet.
+Une écriture de revenu public n'a que deux lignes, de son robinet à la bourse de sa cité (#1096) : il ne crédite rien d'autre.
 La boucle se ferme ainsi : sans robinet ni puits, la masse d'un monde ne change pas, quels que soient les ticks et les clôtures (propriété testée dans `packages/sim`).
 
 Robinet des maisons PNJ de secours (`faucet_npc_house_grant`, #715) : il ne paie que la dotation d'une maison PNJ (8.3), une fois, à sa fondation par la clôture, au montant que la configuration fixe pour sa filière (`npcHouses`).

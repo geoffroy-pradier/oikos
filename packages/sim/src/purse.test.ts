@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { matchNpcDemand, npcGoodBudget } from './demand';
-import { applyEntry, buildEntry, moneySupply, type Balances, type LedgerLine } from './ledger';
+import { applyEntry, buildEntry, type Balances, type LedgerLine } from './ledger';
 import { dailyPublicIncome, purseBudget, tickIncome } from './purse';
 import { marketTax } from './tax';
 import { settleUpkeep, siteDailyDue } from './upkeep';
@@ -182,11 +182,13 @@ describe('budget des PNJ borné par la bourse de leur cité (#632)', () => {
 });
 
 describe('boucle monétaire fermée (#632)', () => {
-  it('propriété : sans robinet ni puits, la masse monétaire d’un monde reste constante sur N ticks et clôtures', () => {
+  it('propriété : sur N ticks et clôtures, une bourse ne paie jamais plus qu’elle n’a, net + taxe = brut, aucun solde négatif', () => {
     // Deux cités, chacune une bourse et un trésor ; trois maisons qui vendent du blé et emploient des travailleurs.
     // Ticks : les PNJ de chaque cité achètent au prorata de leur bourse, le vendeur reçoit le net, le trésor la taxe
     // (aucune part détruite). Clôtures : chaque maison paie ses salaires (sans entretien) à la bourse de la cité de
-    // ses sites, en entier ou pas du tout. Ni robinet ni puits : la masse ne bouge pas, aucun solde n'est négatif.
+    // ses sites, en entier ou pas du tout. Chaque mouvement est une écriture que le grand livre applique sans découvert.
+    // Que la masse ne bouge pas découle de l'équilibre de chaque écriture, que `ledger.test.ts` vérifie : ce test ne
+    // le revérifie pas (#1096), il vérifie ce que la bourse, la taxe et l'entretien laissent payer.
     const world = fc.record({
       purses: fc.tuple(fc.nat(5_000), fc.nat(5_000)),
       houses: fc.array(
@@ -221,7 +223,6 @@ describe('boucle monétaire fermée (#632)', () => {
           ...houses.map((house, index) => [`house:${index}`, house.cash] as const),
         ]);
         const stock = houses.map((house) => house.stock);
-        const supply = moneySupply(balances, () => false);
         const post = (lines: LedgerLine[]) => {
           const moving = lines.filter((line) => line.amount !== 0);
           if (moving.length === 0) return;
@@ -252,9 +253,12 @@ describe('boucle monétaire fermée (#632)', () => {
                 budget,
                 carry: 0,
               });
+              // Le budget, borné par la bourse, ne lui fait jamais payer plus qu'elle n'a.
+              expect(purchase.spent).toBeLessThanOrEqual(purse);
               for (const fill of purchase.fills) {
                 const gross = fill.price * fill.quantity;
                 const tax = marketTax(gross, { rateBps, burnShareBps: 0 });
+                expect(tax.net + tax.treasury).toBe(gross);
                 stock[Number(fill.orderId)] = (stock[Number(fill.orderId)] ?? 0) - fill.quantity;
                 post([
                   { accountId: `purse:${city}`, amount: -gross },
@@ -275,12 +279,12 @@ describe('boucle monétaire fermée (#632)', () => {
                 { siteId: 'site', ...due },
               ]);
               const wages = paid.reduce((sum, row) => sum + row.wagesOboles, 0);
+              expect(wages).toBeLessThanOrEqual(balances.get(`house:${index}`) ?? 0);
               post([
                 { accountId: `house:${index}`, amount: -wages },
                 { accountId: `purse:${house.city}`, amount: wages },
               ]);
             });
-          expect(moneySupply(balances, () => false)).toBe(supply);
           for (const balance of balances.values()) expect(balance).toBeGreaterThanOrEqual(0);
         }
       }),
