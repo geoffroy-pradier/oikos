@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { COSMETIC_IDS } from './cosmetics';
+import { COSMETIC_IDS, isCosmetic } from './cosmetics';
 
 /**
  * Droits que la boutique accorde (docs/specs/09-monetisation.md ; #751), liste fermée que la base reprend
@@ -33,7 +33,12 @@ export const shopOfferSchema = z
       offer.durationDays !== null ||
       !offer.grants.some((grant) => SHOP_SUBSCRIPTION_ENTITLEMENTS.includes(grant)),
     { path: ['durationDays'], message: 'a subscription has a duration' },
-  );
+  )
+  // Un cosmétique est sans fin (#753) : son droit ne s'éteint pas sous un dessin choisi.
+  .refine((offer) => offer.durationDays === null || !offer.grants.some(isCosmetic), {
+    path: ['durationDays'],
+    message: 'a cosmetic has no duration',
+  });
 export type ShopOffer = z.infer<typeof shopOfferSchema>;
 
 /**

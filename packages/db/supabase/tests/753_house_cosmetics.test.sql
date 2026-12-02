@@ -1,5 +1,5 @@
 begin;
-select plan(29);
+select plan(32);
 
 -- Cosmétiques (#753) : deux mondes, une cité chacun. Alice et Bob ont une maison dans le premier, Carole dans le second.
 -- Seule Alice achète des cosmétiques : le blason à l'étoile et le cadre de laurier, sans fin.
@@ -125,6 +125,27 @@ select lives_ok($$select * from pg_temp.as_service($s$update game.house_cosmetic
   where house_id = '00000000-0000-7000-8000-0000000753a1' returning house_id::text$s$)$$, 'Alice retire son cadre');
 select is((select string_agg(x, ' ') from pg_temp.as_user('b',
   'select blazon || '':'' || coalesce(frame, ''-'') from public.house_cosmetics') x), 'blazon_star:-', 'son blason reste');
+
+-- Un droit ne compte que pendant sa période : ni expiré, ni pas encore commencé. Les droits de Bob sont posés à la main
+-- sur une commande ouverte, garde levée le temps de l'écriture.
+insert into game.shop_orders (user_id, offer_id, price_cents, grants, provider)
+values ('00000000-0000-4000-8000-0000000753ab', 'periods', 600, array['frame_gilded', 'blazon_lyre', 'frame_laurel'], 'fake');
+alter table game.entitlements disable trigger entitlements_guard;
+insert into game.entitlements (user_id, entitlement, starts_at, ends_at, order_id)
+select '00000000-0000-4000-8000-0000000753ab', e, s, f, (select id from game.shop_orders where offer_id = 'periods')
+from (values ('frame_gilded', now() - interval '2 days', now() - interval '1 day'),
+             ('blazon_lyre', now() + interval '1 day', null::timestamptz),
+             ('frame_laurel', now() - interval '1 day', now() + interval '1 day')) v (e, s, f);
+alter table game.entitlements enable trigger entitlements_guard;
+select throws_ok($$select * from pg_temp.as_service($s$insert into game.house_cosmetics (house_id, frame)
+  values ('00000000-0000-7000-8000-0000000753b1', 'frame_gilded') returning house_id::text$s$)$$,
+  '23514', 'a cosmetic is chosen among the current entitlements of the account', 'pas un droit expiré');
+select throws_ok($$select * from pg_temp.as_service($s$insert into game.house_cosmetics (house_id, blazon)
+  values ('00000000-0000-7000-8000-0000000753b1', 'blazon_lyre') returning house_id::text$s$)$$,
+  '23514', 'a cosmetic is chosen among the current entitlements of the account', 'ni un droit pas encore commencé');
+select lives_ok($$select * from pg_temp.as_service($s$insert into game.house_cosmetics (house_id, frame)
+  values ('00000000-0000-7000-8000-0000000753b1', 'frame_laurel') returning house_id::text$s$)$$,
+  'mais un droit en cours, qui finira');
 
 -- Aucun achat ni choix ne change une valeur du jeu.
 select is(pg_temp.game_values(), (select v from values_before),

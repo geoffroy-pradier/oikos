@@ -112,10 +112,17 @@ describe('Cosmétiques (9, #753)', () => {
       expect(COSMETIC_SLOT[cosmetic]).toBe(cosmetic.startsWith('frame_') ? 'frame' : 'blazon');
   });
 
-  it('une offre de cosmétique accorde un droit sans fin, ou se joint à l’abonnement', () => {
+  it('une offre de cosmétique accorde un droit sans fin, jamais pour une durée', () => {
     const cosmetic = offer({ id: 'frame_laurel', grants: ['frame_laurel'], durationDays: null });
     expect(fieldsOf({ offers: [cosmetic] })).toEqual([]);
-    expect(fieldsOf({ offers: [offer({ grants: ['patron', 'blazon_lyre'] })] })).toEqual([]);
+    for (const grants of [['frame_laurel'], ['patron', 'blazon_lyre']])
+      expect(fieldsOf({ offers: [offer({ grants, durationDays: 30 })] })).toEqual([
+        'shop.offers[0].durationDays',
+      ]);
+    // Avec l'abonnement, qui exige une durée, un cosmétique ne se vend donc pas dans la même offre.
+    expect(
+      fieldsOf({ offers: [offer({ grants: ['patron', 'blazon_lyre'], durationDays: null })] }),
+    ).toEqual(['shop.offers[0].durationDays']);
     expect(fieldsOf({ offers: [offer({ grants: ['frame_golden'] })] })[0]).toMatch(
       /^shop\.offers\[0\]\.grants/,
     );

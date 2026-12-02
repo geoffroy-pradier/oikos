@@ -77,7 +77,7 @@ grant insert (house_id, blazon, frame) on game.house_cosmetics to oikos_service;
 grant update (blazon, frame) on game.house_cosmetics to oikos_service;
 drop policy if exists house_cosmetics_same_world on game.house_cosmetics;
 create policy house_cosmetics_same_world on game.house_cosmetics for select to authenticated
-  using (exists (select 1 from game.houses h where h.id = house_id));
+  using (exists (select 1 from game.houses h where h.id = house_cosmetics.house_id));
 drop policy if exists service_all on game.house_cosmetics;
 create policy service_all on game.house_cosmetics for all to oikos_service using (true) with check (true);
 
