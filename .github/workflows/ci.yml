@@ -215,6 +215,8 @@ jobs:
   # monde neuf (`openBench`) et ne lit rien de l'autre. Un banc ajouté sans morceau de plus tourne quand même, dans
   # un morceau existant ; on ajoute alors un morceau. Un échec rend `ci` rouge. La durée de chaque banc est bornée
   # par son test (`MAX_MINUTES`) et par ce délai, et notée dans le résumé du job.
+  # La matrice compte autant de morceaux que de fichiers `.bench.ts` (trois : quatre cités, événements, simulateur) : dès qu'un
+  # quatrième fichier arrive, il faut l'agrandir (`shard` et `shards`), sans quoi un morceau reste vide et vitest échoue.
   balance:
     name: balance (${{ matrix.shard }}/${{ matrix.shards }})
     needs: changes

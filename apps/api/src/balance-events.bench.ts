@@ -1,12 +1,28 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { sql } from 'kysely';
 import { benchFirstDay, openBench, treasuryOf } from './balance/city';
-import { caravanLifts, caravanRange, yieldGainBps, type CaravanSpan } from './balance/event-bounds';
+import {
+  caravanLifts,
+  caravanRange,
+  STOCK_SETTLING_DAYS,
+  yieldGainBps,
+  type CaravanSpan,
+} from './balance/event-bounds';
 import { yieldTally } from './balance/events';
-import { basketDriftBps } from './balance/measures';
+import {
+  BASKET_DRIFT_MAX_BPS,
+  basketDriftBps,
+  EXCUSED_SHARE_MAX_BPS,
+  excusedByLoss,
+  excusedShareBps,
+  LOSS_GRACE_COVERAGE_BPS,
+  VITAL_COVERAGE_BPS,
+} from './balance/measures';
 import { playWorld } from './balance/run';
 import {
+  CARRIERS,
   eventsConfig,
+  linkedCities,
   MEASURED,
   SCENARIO,
   SCENARIOS,
@@ -69,7 +85,7 @@ it.skipIf(SCENARIO !== SCENARIOS.four)(
     // Bonne année (7.4) : le rendement des vergers des cités qui l'ont connue passe au-dessus de ce que leurs récoltes auraient
     // rendu sans elle, de moins que l'ampleur la plus forte de la configuration ; aucune cité ne gagne rien là où aucun événement
     // ne touche (ni les champs, sans sécheresse, ni une cité sans bonne année).
-    const tally = yieldTally(world.worldId);
+    const tally = yieldTally(world);
     const goodYears = planned.rows.filter((row) => row.model === 'good_year');
     const maxGainBps = Math.max(...goodYears.map((row) => row.magnitude_bps));
     const orchards = new Set<string>();
@@ -101,7 +117,7 @@ it.skipIf(SCENARIO !== SCENARIOS.four)(
         endDay: row.end_day - first,
         magnitudeBps: row.magnitude_bps,
       }));
-    const lifts = caravanLifts(days.slice(WINDOW), spans);
+    const lifts = caravanLifts(days.slice(STOCK_SETTLING_DAYS), spans);
     console.table(
       lifts
         .map((lift) => ({ ...lift, ...caravanRange(lift) }))
@@ -133,18 +149,39 @@ it.skipIf(SCENARIO !== SCENARIOS.four)(
     }
 
     // Les bornes de cohérence du banc des quatre cités tiennent aussi sous ces événements : besoins vitaux couverts à 98 % au
-    // moins chaque jour mesuré, population qui ne baisse pas, coût du panier de 0 à 2 %, aucun site ni navire arrêté.
+    // moins chaque jour mesuré, sauf, à 95 % au moins, les jours qu'une cargaison perdue en mer excuse (ce banc joue la perte
+    // d'essai de `LOSS_TRIAL`, comme le banc à quatre cités), population qui ne baisse pas, coût du panier de 0 à 2 %, aucun site
+    // ni navire arrêté.
+    const excused = run.lostAt.flatMap(({ from, slug, day }) =>
+      [slug, ...linkedCities(CARRIERS, from)].map((each) => ({ slug: each, day })),
+    );
+    expect(
+      excusedShareBps(
+        excused,
+        SLUGS,
+        days.map((day) => day.day),
+      ),
+      'part des jours-cités excusés par une perte en mer',
+    ).toBeLessThanOrEqual(EXCUSED_SHARE_MAX_BPS);
     for (const slug of SLUGS) {
       const drift = basketDriftBps(days, slug, WINDOW);
       expect(drift, `${slug} : coût du panier`).not.toBeNull();
       expect(drift, `${slug} : coût du panier`).toBeGreaterThanOrEqual(0);
-      expect(drift, `${slug} : coût du panier`).toBeLessThanOrEqual(200);
-      for (const day of days)
+      expect(drift, `${slug} : coût du panier`).toBeLessThanOrEqual(BASKET_DRIFT_MAX_BPS);
+      for (const day of days) {
+        expect(
+          Object.keys(day.coverage[slug] ?? {}),
+          `${slug} : couverture mesurée, jour ${day.day}`,
+        ).not.toHaveLength(0);
+        const floor = excusedByLoss(excused, slug, day.day)
+          ? LOSS_GRACE_COVERAGE_BPS
+          : VITAL_COVERAGE_BPS;
         for (const [classId, coverage] of Object.entries(day.coverage[slug] ?? {}))
           expect(
             coverage,
             `${slug} : couverture de ${classId}, jour ${day.day}`,
-          ).toBeGreaterThanOrEqual(9_800);
+          ).toBeGreaterThanOrEqual(floor);
+      }
       expect(days.at(-1)?.population[slug], `${slug} : population`).toBeGreaterThanOrEqual(
         days[0]?.population[slug] ?? Infinity,
       );

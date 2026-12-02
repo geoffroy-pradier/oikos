@@ -762,7 +762,7 @@ Calibrage à quatre cités (#283), éprouvé par le banc à quatre cités (`apps
   Il borne en plus ce que les deux événements changent.
   Bonne année : le rendement des vergers d'une cité qui l'a connue dépasse ce que ses récoltes auraient rendu sans elle, sans dépasser l'ampleur la plus forte tirée, et celui d'une cité qui ne l'a pas connue, comme celui des champs, n'en change pas (mesuré : +2,85 % à Kallistè, +2,56 % à Ampélos, +1,03 % à Élaia).
   Caravane : sur les jours mesurés après la fenêtre de mise en place des stocks, les PNJ d'une cité achètent du bien demandé, en moyenne pendant la caravane, au moins la moitié de son ampleur de plus que hors caravane, et au plus une fois et demie la demande relevée de la plus forte ampleur (mesuré : de +32 % à +44 %, pour des ampleurs de 27 % à 44 %).
-  Durée du banc des événements : 10,8 minutes en local, pour une limite de 15.
+  Durée du banc des événements : de 10,8 à 12,4 minutes en local, pour une limite de 15.
 - **Approvisionnement.** Kallistè et Elaia produisent pour elles et pour Ampélos et Halos, qui pêchent leur poisson ; trois armateurs par cité importatrice la ravitaillent par caboteur, un autre porte le vin de Kallistè à Elaia, un à Halos.
   Un armateur affiche ses prix : il vend les biens du panier à leur référence, le vin 52 oboles (ce qu'un tick du revenu des PNJ d'Ampélos ou d'Halos en paie), et n'achète jamais au-dessus de la référence.
   Chaque maison confie à un intendant ses récoltes, vendues à 90 % de la référence, et les biens du panier que font ses ateliers, vendus à leur référence.

@@ -10,7 +10,9 @@ import {
   publish,
   recipeMargins,
   EXCUSED_SHARE_MAX_BPS,
+  BASKET_DRIFT_MAX_BPS,
   BASKET_DRIFT_MIN_BPS,
+  VITAL_COVERAGE_BPS,
   excusedByLoss,
   excusedShareBps,
   lostCargoPerCarrier,
@@ -489,13 +491,15 @@ it(
     for (const slug of SLUGS) {
       expect(drift[slug], `${slug} : coût du panier`).not.toBeNull();
       expect(drift[slug], `${slug} : coût du panier`).toBeGreaterThanOrEqual(driftMin);
-      expect(drift[slug], `${slug} : coût du panier`).toBeLessThanOrEqual(200);
+      expect(drift[slug], `${slug} : coût du panier`).toBeLessThanOrEqual(BASKET_DRIFT_MAX_BPS);
       for (const day of days) {
         expect(
           Object.keys(day.coverage[slug] ?? {}),
           `${slug} : couverture mesurée, jour ${day.day}`,
         ).not.toHaveLength(0);
-        const floor = excusedByLoss(excused, slug, day.day) ? LOSS_GRACE_COVERAGE_BPS : 9_800;
+        const floor = excusedByLoss(excused, slug, day.day)
+          ? LOSS_GRACE_COVERAGE_BPS
+          : VITAL_COVERAGE_BPS;
         for (const [classId, coverage] of Object.entries(day.coverage[slug] ?? {}))
           expect(
             coverage,
