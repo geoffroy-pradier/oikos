@@ -69,6 +69,18 @@ export const adminSimulationReportSchema = adminSimulationSchema.extend({
 });
 export type AdminSimulationReport = z.infer<typeof adminSimulationReportSchema>;
 
+/** Groupes d'indicateurs du rapport, dans l'ordre du banc (`GROUPS` de `apps/api/src/balance/report.ts`, que son test garde égal). */
+export const SIMULATION_INDICATOR_GROUPS = [
+  'inflation',
+  'supply',
+  'flow',
+  'coverage',
+  'population',
+  'margin',
+  'gini',
+] as const;
+export type SimulationIndicatorGroup = (typeof SIMULATION_INDICATOR_GROUPS)[number];
+
 /** Indicateurs d'une partie, à plat : `groupe/clé` vers un entier, ou nul quand il n'existe pas (rapport du banc). */
 const indicatorsSchema = z.record(z.string(), z.number().nullable());
 /**
