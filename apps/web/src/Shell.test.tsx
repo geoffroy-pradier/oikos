@@ -136,6 +136,34 @@ describe('coquille : navigation', () => {
   });
 });
 
+describe('coquille : clic sur une notification (#760)', () => {
+  it('ouvre l’écran que le service worker indique, sans recharger, et rien d’autre', async () => {
+    const listeners = new Set<(event: MessageEvent) => void>();
+    Object.defineProperty(window.navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        addEventListener: (_: string, listener: (event: MessageEvent) => void) =>
+          listeners.add(listener),
+        removeEventListener: (_: string, listener: (event: MessageEvent) => void) =>
+          listeners.delete(listener),
+      },
+    });
+    try {
+      await mount('/');
+      const send = (data: unknown) =>
+        listeners.forEach((listener) => listener({ data } as MessageEvent));
+      send({ type: 'oikos:open-screen', path: '/agora' });
+      send({ type: 'oikos:open-screen', path: 'https://evil.test/' });
+      expect(vi.mocked(router.navigate).mock.calls).toEqual([[{ to: '/agora' }]]);
+      cleanup();
+      expect(listeners.size).toBe(0);
+    } finally {
+      Reflect.deleteProperty(window.navigator, 'serviceWorker');
+      vi.mocked(router.navigate).mockClear();
+    }
+  });
+});
+
 describe('coquille : non lus', () => {
   it('l’onglet Messages porte le nombre de non lus, dit en clair, sans rien marquer lu', async () => {
     const at = '2026-11-20T10:00:00Z';

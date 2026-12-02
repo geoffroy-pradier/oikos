@@ -13,6 +13,7 @@ import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUnreadTotal } from './chat-unread';
+import { listenForOpenScreen } from './open-screen';
 import { chooseTheme, storedThemeChoice, type ThemeChoice } from './preferences';
 import { SanctionNotice } from './screens/SanctionNotice';
 import { router, TABS, tabOf, type TabId } from './router';
@@ -43,6 +44,9 @@ export function Shell() {
   const [theme, setTheme] = useState<ThemeChoice>(storedThemeChoice);
   const [settings, setSettings] = useState(false);
   const unread = useUnreadTotal(pathname);
+
+  // Clic sur une notification du système alors que le jeu est ouvert : l'écran visé s'ouvre sans recharger la page.
+  useEffect(() => listenForOpenScreen((path) => void router.navigate({ to: path as '/' })), []);
 
   // Thème de l'appareil : suivi en direct tant que c'est le choix du joueur.
   useEffect(() => {
