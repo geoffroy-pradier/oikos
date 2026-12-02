@@ -1,5 +1,5 @@
 begin;
-select plan(35);
+select plan(40);
 
 -- Jeu d'essai : un monde à lui, deux cités ; Alice et Bob citoyens de Kallistè, dotés de 1 000 oboles, Alice avec
 -- 10 blés. Événements planifiés par le service au jour 100 (clôture enregistrée ensuite) : une sécheresse à
@@ -193,6 +193,30 @@ select throws_ok(pg_temp.svc(pg_temp.consult('''{}''', goods => 2)), '23001', 'a
   'une consultation ne se paie pas en biens');
 select throws_ok(pg_temp.svc(pg_temp.consult('''{}''', house => 'a', payer => 'b')), '23001',
   'a consultation is paid by an offering of its house, now', 'ni par l''offrande d''une autre maison');
+select throws_ok(pg_temp.svc(replace(pg_temp.consult('''{}'''), '''01900000-0000-7000-8000-0000000200f1'', o,',
+    '''01900000-0000-7000-8000-0000000200f2'', o,')), '23001',
+  'a consultation is paid by an offering of its house, now', 'ni par une offrande faite dans une autre cité (#1104)');
+-- Une offrande de 61 oboles à Apollon, sans consultation, puis reculée d'une heure : elle ne paie plus de consultation.
+select lives_ok(pg_temp.svc(pg_temp.consult('''{}''', oboles => 61, kind => 'temple.offering', consulted => false)),
+  'Alice offre 61 oboles à Apollon sans consulter');
+set local session_replication_role = replica;
+update game.offerings set created_at = now() - interval '1 hour' where oboles = 61;
+set local session_replication_role = origin;
+select throws_ok(pg_temp.svc('select id into o from game.offerings where oboles = 61;
+    insert into game.oracle_consultations (world_id, house_id, city_id, offering_id, oracle_ids) values
+    (''01900000-0000-7000-8000-0000000200f0'', ''00000000-0000-7000-8000-0000000200a1'', ''01900000-0000-7000-8000-0000000200f1'', o, ''{}'');'),
+  '23001', 'a consultation is paid by an offering of its house, now', 'ni par l''offrande d''une autre transaction (#1104)');
+-- Contrôles différés joués en avance, une consultation ne prend aucun bien, ni après elle, ni avant (#1104).
+create function pg_temp.give(quantity integer) returns text language sql as $$
+  select format($g$insert into game.stock_ledger (world_id, good_id, quantity, from_inventory_id, to_system, kind, offering_id)
+    values ('01900000-0000-7000-8000-0000000200f0', 'wheat', %s, '00000000-0000-7000-8000-0000000200a3', 'offering',
+      'temple.offering', o);$g$, quantity)
+$$;
+select throws_ok(pg_temp.svc(pg_temp.consult('''{}''') || 'set constraints all immediate;' || pg_temp.give(2)), '23001',
+  'a consultation is paid in money only', 'des biens ajoutés après la consultation');
+select throws_ok(pg_temp.svc(replace(pg_temp.consult('''{}''', kind => 'temple.offering'), 'insert into game.oracle_consultations',
+    'set constraints all immediate; ' || pg_temp.give(2) || ' insert into game.oracle_consultations')), '23001',
+  'a consultation is paid in money only', 'des biens ajoutés avant elle, à une offrande déjà contrôlée');
 select throws_ok(pg_temp.svc(replace(replace(pg_temp.consult('''{}'''), 'oracle_ids)', 'oracle_ids, created_at)'),
     'o, ''{}'');', 'o, ''{}'', now());')), '42501', null, 'le service ne date pas une consultation');
 select throws_ok(pg_temp.svc($$update game.oracle_consultations set oracle_ids = '{}';$$), '42501', null,

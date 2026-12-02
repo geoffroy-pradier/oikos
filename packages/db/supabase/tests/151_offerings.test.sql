@@ -1,5 +1,5 @@
 begin;
-select plan(32);
+select plan(34);
 
 -- Jeu d'essai : un monde à lui, deux cités, Alice et Bob citoyens de la première, dotés de 1 000 oboles ;
 -- Alice a 50 blés dans sa cité et 10 dans l'autre, Bob 5. Chaque offrande est écrite sous le rôle de
@@ -167,6 +167,19 @@ select throws_like(pg_temp.svc(format('insert into game.ledger_lines (entry_id, 
     (select ledger_entry_id from game.offerings where oboles = 30),
     (select id from game.accounts where world_id = '01900000-0000-7000-8000-0000000151f0' and system_key = 'sink_offerings'), '00000000-0000-7000-8000-0000000151b2')),
   'ledger entry % is closed: a line joins only an entry of its own transaction', 'l''écriture `temple.offering` validée ne se reprend pas');
+
+-- Gardes de #1104. L'écriture d'une offrande a deux lignes : une paire de plus, même équilibrée et hors de la trésorerie
+-- d'Alice et du puits des offrandes, est refusée.
+select throws_ok(pg_temp.svc(pg_temp.pay(30) || format('insert into game.ledger_lines (entry_id, account_id, amount) values
+    (e, %L, -5), (e, %L, 5);', '00000000-0000-7000-8000-0000000151b2', pg_temp.sys('sink_upkeep'))
+  || pg_temp.make(30, 90) || pg_temp.favor(90)), '23001', 'an offering pays its oboles to sink_offerings',
+  'l''écriture d''une offrande n''a que ses deux lignes');
+-- Des biens ne s'ajoutent pas à une offrande d'une autre transaction : celle de 10 oboles, reculée d'une heure.
+set local session_replication_role = replica;
+update game.offerings set created_at = now() - interval '1 hour' where oboles = 10;
+set local session_replication_role = origin;
+select throws_ok(pg_temp.svc('select id into o from game.offerings where oboles = 10;' || pg_temp.give(1)), '23001',
+  'an offering takes goods from its house stock in its city, when it is made', 'ni à une offrande d''une autre transaction');
 
 -- Une offrande ne se modifie ni ne se supprime ; le journal n'admet sa Charis que par elle.
 select throws_ok($$update game.offerings set charis = 1$$, '23001', null, 'une offrande ne se modifie pas');

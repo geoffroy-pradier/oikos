@@ -1,5 +1,5 @@
 begin;
-select plan(36);
+select plan(40);
 
 -- Jeu d'essai : un monde à lui (graine fixée), deux cités, deux maisons ; un site d'Alice à Kallistè. Les
 -- événements sont planifiés sous le rôle de service, comme par le moteur ; ceux qui ont déjà commencé sont posés
@@ -148,6 +148,43 @@ reset role;
 set local role anon;
 select throws_ok($$select * from public.world_events$$, '42501', null, 'un visiteur anonyme ne lit rien');
 reset role;
+
+-- Gardes des effets (#1104). Une récolte d'un site d'Alice à Elaia ne prend rien d'une sécheresse de Kallistè.
+insert into game.sites (id, world_id, house_id, city_id, recipe_id) values
+  ('00000000-0000-7000-8000-0000000160a4', '01900000-0000-7000-8000-0000000160f0', '00000000-0000-7000-8000-0000000160a1', '01900000-0000-7000-8000-0000000160f2', 'grow_wheat');
+select throws_ok(replace(pg_temp.yield((select id from game.world_events where start_day = 90), -12), '0160a3', '0160a4'),
+  '23001', 'an event effect follows its event', 'une sécheresse ne touche que les récoltes de sa cité');
+-- Une tempête en cours entre Kallistè et Elaia, posée par le propriétaire, garde levée ; trois départs d'Alice sur la
+-- route : pendant la tempête, une heure avant son début et une heure après sa fin (gardes levées pour les dater).
+set constraints all immediate;
+set constraints all deferred;
+alter table game.world_events disable trigger world_events_guard;
+select pg_temp.as_service(pg_temp.plan('storm', 91, now() - interval '1 hour', now() + interval '1 hour',
+  '01900000-0000-7000-8000-0000000160f2', null, 70));
+set constraints game.world_events_played_close immediate;
+alter table game.world_events enable trigger world_events_guard;
+set constraints game.world_events_played_close deferred;
+insert into game.ships (id, world_id, house_id, class_id, docked_city_id)
+select ('00000000-0000-7000-8000-0000000160d' || n)::uuid, '01900000-0000-7000-8000-0000000160f0',
+       '00000000-0000-7000-8000-0000000160a1', 'coaster', '01900000-0000-7000-8000-0000000160f1'
+from generate_series(1, 3) n;
+insert into game.voyages (id, world_id, house_id, ship_id, from_city_id, to_city_id, arrives_at)
+select ('00000000-0000-7000-8000-0000000160e' || n)::uuid, '01900000-0000-7000-8000-0000000160f0',
+       '00000000-0000-7000-8000-0000000160a1', ('00000000-0000-7000-8000-0000000160d' || n)::uuid,
+       '01900000-0000-7000-8000-0000000160f1', '01900000-0000-7000-8000-0000000160f2', now() + interval '1 day'
+from generate_series(1, 3) n;
+set local session_replication_role = replica;
+update game.voyages set departed_at = now() + case id when '00000000-0000-7000-8000-0000000160e2' then interval '-2 hours'
+  else interval '2 hours' end where id in ('00000000-0000-7000-8000-0000000160e2', '00000000-0000-7000-8000-0000000160e3');
+set local session_replication_role = origin;
+create function pg_temp.delay(voyage text) returns text language sql as $$
+  select pg_temp.svc(format($s$insert into game.event_effects (world_id, event_id, kind, voyage_id, delay_seconds)
+    values ('01900000-0000-7000-8000-0000000160f0', %L, 'voyage_delay', '00000000-0000-7000-8000-0000000160%s', 60)$s$,
+    (select id from game.world_events where model = 'storm' and start_day = 91), voyage))
+$$;
+select lives_ok(pg_temp.delay('e1'), 'la tempête retarde un départ sur sa route, pendant elle');
+select throws_ok(pg_temp.delay('e2'), '23001', 'an event effect follows its event', 'pas un départ d''avant son début');
+select throws_ok(pg_temp.delay('e3'), '23001', 'an event effect follows its event', 'ni un départ d''après sa fin');
 
 select * from finish();
 rollback;
