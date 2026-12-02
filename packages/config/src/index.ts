@@ -17,6 +17,7 @@ export * from './notifications';
 export * from './npc-houses';
 export * from './oracle';
 export * from './schema';
+export * from './cosmetics';
 export * from './shop';
 export * from './stewards';
 export * from './store';

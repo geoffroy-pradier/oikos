@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { COSMETIC_IDS } from './cosmetics';
 
 /**
  * Droits que la boutique accorde (docs/specs/09-monetisation.md ; #751), liste fermée que la base reprend
  * (`entitlements_entitlement`) : aucun ne touche le grand livre, le journal des stocks ni une valeur d'équilibrage.
- * `patron` : l'abonnement Mécène, dont #752 livre le contenu. Les cosmétiques (#753) l'allongeront.
+ * `patron` : l'abonnement Mécène, dont #752 livre le contenu ; puis les cosmétiques (`COSMETIC_IDS`, #753).
  */
-export const SHOP_ENTITLEMENTS = ['patron'] as const;
+export const SHOP_ENTITLEMENTS = ['patron', ...COSMETIC_IDS] as const;
 export type ShopEntitlement = (typeof SHOP_ENTITLEMENTS)[number];
 
 /** Droits qui ne s'accordent que pour une durée : une offre qui en accorde un a une durée d'abonnement. */

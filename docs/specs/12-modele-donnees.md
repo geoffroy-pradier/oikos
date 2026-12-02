@@ -562,3 +562,8 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   Le compte lit sa liste par `public.my_notifications` (identifiant, type, variables, date, lecture), sous la règle par ligne `notifications_read_own` ; il ne lit ni l'événement source, ni l'état de la poussée, ni les envois, ni le curseur (pgTAP 759_notification_queue).
   Aucun client n'y écrit : le service pose une notification, un envoi et ses envois par appareil sans en choisir l'identifiant ni la date, n'en change que l'état, avance le curseur posé par la migration, et ne retire rien en direct : la purge passe par `game.purge_notifications`, jamais sur le dernier jour.
   Un envoi par appareil part avec l'abonnement, une notification avec le compte (`on delete cascade`).
+- Cosmétiques (9, #753, migration 20261201002600) : la liste fermée des droits (`entitlements_entitlement`, `shop_orders_grants`) admet, après `patron`, les blasons d'apparat `blazon_star` et `blazon_lyre` et les cadres de profil `frame_laurel` et `frame_gilded`.
+  `house_cosmetics` porte, par maison, le blason et le cadre qu'elle a choisis, nuls pour le dessin de la fondation, et la date du choix.
+  La base n'admet un cosmétique qu'à son emplacement (`house_cosmetics_blazon`, `house_cosmetics_frame`) et parmi les droits en cours du compte de la maison (`house_cosmetics_owned`) ; un emplacement inchangé n'est pas relu, et un choix ne change pas de maison.
+  Tout joueur connecté lit le choix des maisons de son monde par `public.house_cosmetics`, sous la règle par ligne `house_cosmetics_same_world`, sans la date ; un autre monde ou un visiteur anonyme n'en lisent rien (pgTAP 753_house_cosmetics).
+  Seul le service écrit, sans rien supprimer ; le choix part avec la maison (`on delete cascade`).

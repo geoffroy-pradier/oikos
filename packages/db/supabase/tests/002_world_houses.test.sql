@@ -58,7 +58,7 @@ select is(
     || 'favor(charis,god_id,house_id) games_results(city_id,concluded_day,created_at,event,first_day,house_id,id,last_day,olympiad,rank,reward,world_id) graces_used(charis_spent,consumed_at,effect,god_id,grace_id,house_id,id,invoked_at,magnitude_bps,ready_at) '
     || 'hegemon_ballots(cast_at,city_id,election_id) '
     || 'hegemon_elections(ballots,hegemon_city_id,id,league_id,outcome,tallied_at,term_ends_at,voting_closes_at,voting_opens_at,world_id) '
-    || 'honor(honor,house_id) honor_ledger(amount,created_at,game_day,house_id,id,reason,reference) '
+    || 'honor(honor,house_id) honor_ledger(amount,created_at,game_day,house_id,id,reason,reference) house_cosmetics(blazon,frame,house_id) '
     || 'houses(blazon,created_at,id,name,world_id) '
     || 'inventories(city_id,good_id,house_id,id,quantity,reserved) '
     || 'labor_market(city_id,employed,game_day,lodging_oboles,supply,unhoused,wage_oboles) '

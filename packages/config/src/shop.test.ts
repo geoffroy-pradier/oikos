@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_CONFIG, SHOP_ENTITLEMENTS, validateConfig } from './index';
+import {
+  COSMETIC_IDS,
+  COSMETIC_SLOT,
+  INITIAL_CONFIG,
+  SHOP_ENTITLEMENTS,
+  validateConfig,
+} from './index';
 
 const base = () => structuredClone(INITIAL_CONFIG) as Record<string, unknown>;
 const fieldsOf = (shop: unknown) => {
@@ -37,7 +43,7 @@ describe('Boutique (9, #751)', () => {
   });
 
   it('refuse un droit hors de la liste fermée, un droit en double ou aucun droit', () => {
-    expect(SHOP_ENTITLEMENTS).toEqual(['patron']);
+    expect(SHOP_ENTITLEMENTS).toEqual(['patron', ...COSMETIC_IDS]);
     for (const grants of [['drachmas'], ['charis'], ['patron', 'speed_up']])
       expect(fieldsOf({ offers: [offer({ grants })] })[0]).toMatch(/^shop\.offers\[0\]\.grants/);
     expect(fieldsOf({ offers: [offer({ grants: ['patron', 'patron'] })] })).toEqual([
@@ -88,5 +94,22 @@ describe('Boutique (9, #751)', () => {
       expect(fieldsOf({ patronAiQuotaBps, offers: [] })).toEqual([]);
     for (const patronAiQuotaBps of [9_999, 0, 100_001, 15_000.5, '20000', null])
       expect(fieldsOf({ patronAiQuotaBps, offers: [] })).toEqual(['shop.patronAiQuotaBps']);
+  });
+});
+
+describe('Cosmétiques (9, #753)', () => {
+  it('des blasons et des cadres, chacun à un emplacement, droits de la liste fermée', () => {
+    expect(COSMETIC_IDS).toEqual(['blazon_star', 'blazon_lyre', 'frame_laurel', 'frame_gilded']);
+    for (const cosmetic of COSMETIC_IDS)
+      expect(COSMETIC_SLOT[cosmetic]).toBe(cosmetic.startsWith('frame_') ? 'frame' : 'blazon');
+  });
+
+  it('une offre de cosmétique accorde un droit sans fin, ou se joint à l’abonnement', () => {
+    const cosmetic = offer({ id: 'frame_laurel', grants: ['frame_laurel'], durationDays: null });
+    expect(fieldsOf({ offers: [cosmetic] })).toEqual([]);
+    expect(fieldsOf({ offers: [offer({ grants: ['patron', 'blazon_lyre'] })] })).toEqual([]);
+    expect(fieldsOf({ offers: [offer({ grants: ['frame_golden'] })] })[0]).toMatch(
+      /^shop\.offers\[0\]\.grants/,
+    );
   });
 });
