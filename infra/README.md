@@ -10,6 +10,7 @@ toutes les valeurs sensibles vivent dans le fichier `.env` du serveur, créé et
 | `docker/static.sh`, `docker/Dockerfile.static` | Construction du client joueur et du back-office, image de transport `oikos-static` |
 | `install-static.sh` | Sur le serveur : copie les fichiers de l'image dans `static/releases/`, bascule par lien symbolique |
 | `test-static.sh` | Contrôle lancé par `ci` : construction, installation, service par Caddy, en-têtes de sécurité |
+| `test-auth-rate-limit.sh` | Contrôle lancé par `ci` : limites de débit de Supabase Auth par adresse, derrière le `Caddyfile` (voir plus bas) |
 | `backup/pgbackrest.conf`, `backup/backup.sh` | Archivage continu et sauvegardes vers un stockage objet |
 | `.env.example` | Variables OIKOS à ajouter au `.env` de Supabase |
 
@@ -62,6 +63,7 @@ Les étapes marquées 👤 exigent un humain (commande de serveur, domaine, secr
    Après une restauration logique (`pg_dump` rechargé), et non physique, vider `game.ledger_entries.created_xact` (`update game.ledger_entries set created_xact = null`, sous le propriétaire, gardes levées le temps de la commande) : le compteur de transactions repart de zéro (ADR 0014).
 10. **Accès d'administration** : Studio et les outils de supervision ne sont joignables que par VPN (WireGuard ou Tailscale) ; aucun n'est relayé par le `Caddyfile`. Le premier super-administrateur d'Olympe est inscrit en base par un humain : voir `docs/exploitation/acces-olympe.md`.
 11. 👤 **Cloudflare** en façade (cache, pare-feu applicatif), une fois le domaine vérifié.
+    Avant d'activer son proxy, déclarer ses plages d'adresses dans le `Caddyfile` (option globale `servers`, `trusted_proxies static <plages publiées par Cloudflare>` et `client_ip_headers CF-Connecting-IP`), sinon toutes les limites de Supabase Auth par adresse s'appliquent aux quelques relais de Cloudflare (voir « Limites de débit de Supabase Auth »).
 
 ## Déploiement automatique
 
@@ -105,6 +107,28 @@ En-têtes de sécurité : Caddy ajoute aux deux clients une politique de contenu
 Retour arrière manuel : relancer, depuis l'interface de GitHub, l'exécution du flux `deploy` d'un commit antérieur ; ou, sur le serveur, `bash /opt/oikos/oikos/infra/deploy.sh <empreinte du commit précédent>`. Les migrations de ce commit sont déjà enregistrées : aucune n'est rejouée ni annulée. Un commit antérieur au ticket 218 porte l'ancien `deploy.sh`, qui rejoue toute sa suite : sur le serveur, préférer la seconde forme.
 
 Limites : le script n'a encore tourné sur aucun serveur réel ; le contrôle de santé ne porte que sur l'API (une réplique suffit à le valider, le moteur n'est pas contrôlé) ; un retour arrière automatique ne concerne que les conteneurs (les clients statiques, remplacés en dernier, ne le sont qu'après un contrôle de santé réussi) ; la production (étiquette de version, validation humaine) aura son propre flux.
+
+## Limites de débit de Supabase Auth
+
+GoTrue limite par adresse du client les demandes de lien et inscriptions (`/otp`, `/magiclink`, `/signup`, `/recover`, `/resend`), les ouvertures de lien (`/verify`) et les jetons (`/token`).
+Il ne le fait que s'il lit cette adresse dans l'en-tête nommé par `GOTRUE_RATE_LIMIT_HEADER` : sans cet en-tête, il ne limite rien (`internal/api/middleware.go`, même code de v2.197.0 à v2.199.0 ; constaté par l'essai ci-dessous).
+La surcouche nomme cet en-tête `X-Oikos-Client-Ip` ; Caddy y pose l'adresse du client (`{client_ip}`), en écrasant toute valeur envoyée par le client, et retire `Sb-Forwarded-For`, que GoTrue sait lire aussi.
+GoTrue ne lit que la première valeur de l'en-tête : `X-Forwarded-For` ne convient pas, car sa première valeur vient du client dès qu'un relais de confiance (Cloudflare) ajoute la sienne à la suite.
+Valeurs : `OIKOS_AUTH_RATE_LIMIT_OTP`, `OIKOS_AUTH_RATE_LIMIT_VERIFY` et `OIKOS_AUTH_RATE_LIMIT_TOKEN_REFRESH` (`.env.example`), en requêtes par tranche de 5 minutes et par adresse, après une rafale de 30 que GoTrue accorde toujours.
+Au-delà, GoTrue répond 429 (`over_request_rate_limit`), que l'écran de connexion explique (#953).
+Le Supabase local et la CI n'en appliquent aucune (spécification 11.5), et c'est voulu.
+
+Mise en service 👤 : `deploy.sh` recrée Caddy quand le `Caddyfile` change, mais pas le service `auth` ; un humain applique ses réglages par `docker compose -f … -f … up -d auth`.
+L'ordre est indifférent : un GoTrue réglé qui ne reçoit pas l'en-tête ne limite rien et l'écrit dans son journal (« request does not have a value for the rate limiting header »), et un en-tête que GoTrue ne lit pas est sans effet.
+Vérification, depuis un poste : 31 envois coup sur coup d'un code faux à `POST https://supabase.<domaine>/auth/v1/verify` (en-tête `apikey`, corps `{"type":"email","email":"…","token":"000000"}`) ; les 30 premiers répondent 403, le suivant 429, et une autre adresse reçoit aussitôt 403.
+
+Caddy doit voir l'adresse publique du client, sinon des joueurs sans lien entre eux partagent une même limite :
+- derrière Cloudflare, seulement une fois ses plages déclarées (étape 11) ;
+- en IPv6, Docker relaie les ports publiés par son relais en espace utilisateur quand le réseau du compose n'a pas d'IPv6 : Caddy voit alors l'adresse de la passerelle Docker pour tous ces clients. À vérifier en préproduction depuis une adresse IPv6, par l'essai ci-dessus ; sinon, donner l'IPv6 au réseau du compose ou ne publier Caddy qu'en IPv4.
+
+Test : `bash infra/test-auth-rate-limit.sh`, en `ci` (job `build`), sur une pile jetable (Postgres, GoTrue réglé comme par la surcouche, une passerelle, Caddy avec ce `Caddyfile`).
+Il montre que GoTrue ne limite rien sans les réglages de la surcouche, puis qu'avec eux la 31e requête d'une même adresse sur `/otp`, `/verify` et `/token` est refusée (429), y compris avec `X-Oikos-Client-Ip`, `X-Forwarded-For`, `Sb-Forwarded-For`, `X-Real-Ip` ou `Forwarded` forgés, et qu'une autre adresse ne l'est pas.
+La passerelle est un substitut, sauf avec `SUPABASE_DOCKER_DIR=/opt/oikos/supabase/docker` : l'Envoy de la version épinglée, avec ses fichiers ; `GOTRUE_IMAGE` choisit la version de GoTrue.
 
 ## Réglages de la base
 

@@ -41,6 +41,9 @@ Les services Supabase inutiles au jeu (analytique Logflare, transformation d'ima
   Dans l'API, une annulation impossible sur une connexion morte est ignorée (la base a déjà tout annulé) ;
   dans le moteur, elle fait échouer le passage, qui sera rejoué.
 - **Sécurité** : pare-feu limité aux ports 80, 443 et SSH par clé, Studio et Grafana accessibles uniquement par VPN (WireGuard ou Tailscale), secrets hors dépôt, rotation des clés, fail2ban.
+- **Limites de débit de Supabase Auth** : GoTrue ne limite par adresse les demandes de lien, inscriptions, ouvertures de lien et jetons que s'il lit l'adresse du client dans un en-tête (#1135).
+  Caddy la pose dans `X-Oikos-Client-Ip`, en écrasant toute valeur venue du client, et la surcouche du compose fait lire cet en-tête à GoTrue ; au-delà de la limite, réponse 429.
+  Valeurs, mise en service et adresse réelle derrière Cloudflare ou en IPv6 : `infra/README.md`.
 - **En-têtes de sécurité** : Caddy sert le client joueur et Olympe avec une politique de contenu stricte (fichiers du domaine, API de jeu sous ce même domaine, Supabase sous `supabase.<domaine>` ;
   aucun script ni style en ligne hors empreinte déclarée, aucune inclusion dans une autre page), sans détection du type de contenu, en HTTPS seul.
   Olympe ne transmet aucune adresse aux autres sites. Ces en-têtes accompagnent toute réponse, erreurs produites par Caddy comprises (fichier absent, API injoignable) ;

@@ -77,6 +77,7 @@ L'attente écoulée, il passe d'un coup tous les rangs qui manquaient déjà à 
 Dans un jeu à économie ouverte, la triche principale est le transfert de richesse entre comptes d'un même joueur.
 
 - Limitation de débit par commande et par compte, tenue en base pour que toutes les répliques de l'API comptent ensemble ; si la base ne répond pas, chaque réplique compte en mémoire, et la limite devient au pire la limite multipliée par le nombre de répliques ; délai de 7 jours avant les transferts importants pour un nouveau compte.
+- Limitation de débit de Supabase Auth par adresse du client, en production : demandes de lien et inscriptions en série, ouvertures de lien et jetons (14.3, #1135).
 - Fourchette de prix sur les contrats de gré à gré : un écart de plus de 30 % au prix de référence est bloqué ou signalé.
   Décision (#1097) : le loyer d'un bail entre maisons (4.5) est un contrat de gré à gré, que la clôture vire chaque jour sans taxe ; un compte secondaire qui louait un bien à un milliard d'oboles par jour en faisait un canal de transfert libre.
   Son loyer quotidien est donc plafonné à une part du prix d'achat de la taille du bien (`properties.maxDailyRentBps`, en points de base, arrondi à l'obole inférieure) : l'offre de location et le bail au-dessus sont refusés par la commande (`RENT_TOO_HIGH`) et par la base, dans la version de la configuration en vigueur.

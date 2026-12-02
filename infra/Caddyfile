@@ -53,10 +53,17 @@
 
 # Supabase : seules les API utiles au client sont publiées. Le reste de la passerelle
 # (Studio, pg-meta, MCP) n'est jamais relayé : accès par VPN uniquement (14.3).
+# Supabase Auth ne limite ses connexions, liens et jetons par adresse que s'il lit l'adresse du client dans
+# l'en-tête nommé par `GOTRUE_RATE_LIMIT_HEADER` (docker-compose.oikos.yml, #1135). Caddy l'y pose et écrase
+# toute valeur venue du client ; il retire `Sb-Forwarded-For`, l'autre en-tête que GoTrue sait lire.
+# Test : `infra/test-auth-rate-limit.sh`.
 supabase.{$OIKOS_DOMAIN} {
 	@api path /auth/v1/* /rest/v1/* /realtime/v1/* /storage/v1/*
 	handle @api {
-		reverse_proxy api-gw:8000
+		reverse_proxy api-gw:8000 {
+			header_up X-Oikos-Client-Ip {client_ip}
+			header_up -Sb-Forwarded-For
+		}
 	}
 	handle {
 		respond 404
