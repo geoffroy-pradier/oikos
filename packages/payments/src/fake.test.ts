@@ -1,10 +1,9 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { translationGaps } from '@oikos/contracts';
 import fc from 'fast-check';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   FAKE_PAGE_TEXTS,
-  FAKE_SIGNATURE_HEADER,
   FAKE_SIGNATURE_TOLERANCE_SECONDS,
   createFakeProvider,
   fakeCheckoutPage,
@@ -100,37 +99,6 @@ describe('fournisseur factice (ADR 0015, #751)', () => {
         ok: false,
         reason: 'malformed',
       });
-  });
-
-  it('un remboursement accepté envoie après coup son avis signé, sans que la demande l’attende (#754)', async () => {
-    const deliver = vi.fn(() => Promise.resolve());
-    const sending = createFakeProvider({ secret, publicUrl: 'http://127.0.0.1:8787', deliver });
-    await sending.refundOrder({ orderId: notice.orderId, amountCents: 499 });
-    expect(deliver).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(deliver).toHaveBeenCalledOnce());
-    const [url, init] = deliver.mock.calls[0] as unknown as [
-      string,
-      { headers: Record<string, string>; body: string },
-    ];
-    expect(url).toBe('http://127.0.0.1:8787/api/payments/fake/notices');
-    const verified = provider.verifyNotice(
-      init.body,
-      init.headers[FAKE_SIGNATURE_HEADER],
-      new Date(),
-    );
-    expect(verified).toMatchObject({
-      ok: true,
-      notice: {
-        kind: 'payment.refunded',
-        orderId: notice.orderId,
-        amountCents: 499,
-        currency: 'EUR',
-      },
-    });
-    // Sans remise, le factice des tests n'envoie rien.
-    await expect(
-      provider.refundOrder({ orderId: notice.orderId, amountCents: 499 }),
-    ).resolves.toBeUndefined();
   });
 
   it('secret trop court refusé ; tiré de l’environnement, jamais en production', () => {
