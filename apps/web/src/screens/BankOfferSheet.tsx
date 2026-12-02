@@ -12,6 +12,7 @@ import { useMoney } from '../money';
 import { useStepperLabels } from '../stepper-labels';
 import { supabase } from '../supabase';
 import { SummaryLine } from './SummaryLine';
+import { VoyageCollateral, voyageReady, type VoyagePick } from './VoyageCollateral';
 
 /** Biens proposés : ceux qui ont un nom ; l'API fait foi pour un bien absent de la configuration en vigueur. */
 const GOOD_IDS = Object.keys(fr.goods);
@@ -32,9 +33,10 @@ async function findBorrower(name: string): Promise<Borrower> {
 /**
  * Feuille d'offre de prêt de la banque de la maison (5.4, ADR 0011), en quatre étapes : l'emprunteur, nommé ; le
  * principal (borné par ce que le coffre prête au-delà de la réserve exigée), le taux dans les bornes du monde et la durée ;
- * la garantie, un stock de l'emprunteur (cité, bien, quantité) ; puis le récapitulatif chiffré, intérêt compris.
- * L'offre ne juge pas la garantie, que seule l'acceptation vérifie : le banquier ne lit ni le stock ni les logements de
- * l'emprunteur.
+ * la garantie, un stock de l'emprunteur (cité, bien, quantité) ou, pour un prêt maritime (#1147), le voyage de l'un de
+ * ses navires à quai vers une cité reliée ; puis le récapitulatif chiffré, intérêt compris. L'offre ne juge pas la
+ * garantie, que seule l'acceptation ou le départ vérifie : le banquier ne lit ni le stock ni les logements de
+ * l'emprunteur, seulement ses navires à quai.
  */
 export function BankOfferSheet(props: {
   bank: MyBank;
@@ -62,6 +64,8 @@ export function BankOfferSheet(props: {
   const [cityId, setCityId] = useState(house.cityId);
   const [goodId, setGoodId] = useState('wheat');
   const [quantity, setQuantity] = useState<number | null>(null);
+  const [kind, setKind] = useState<'stock' | 'voyage'>('stock');
+  const [voyage, setVoyage] = useState<VoyagePick | null>(null);
   const lendable = Number(bankLendable(BigInt(bank.vault), BigInt(bank.requiredReserve)));
   const clean = normalizeHouseName(name);
   const nameOk = HOUSE_NAME_PATTERN.test(clean);
@@ -92,7 +96,8 @@ export function BankOfferSheet(props: {
     days >= 1 &&
     days <= 366;
   const units = quantity ?? 0;
-  const collateralOk = Number.isSafeInteger(units) && units >= 1;
+  const collateralOk =
+    kind === 'voyage' ? voyageReady(voyage, target?.id) : Number.isSafeInteger(units) && units >= 1;
   const interest = termsOk ? Number(loanInterest(BigInt(amount), rate, days)) : null;
   const city = (id: string) => house.cityNames[id] ?? id;
 
@@ -103,7 +108,15 @@ export function BankOfferSheet(props: {
       principal: amount,
       rateBps: rate,
       termDays: days,
-      collateral: { kind: 'stock' as const, cityId, goodId, quantity: units },
+      collateral:
+        kind === 'voyage' && voyageReady(voyage, target.id)
+          ? {
+              kind: 'voyage' as const,
+              shipId: voyage.shipId,
+              fromCityId: voyage.fromCityId,
+              toCityId: voyage.toCityId,
+            }
+          : { kind: 'stock' as const, cityId, goodId, quantity: units },
     };
     const result = await run(input, (key) => offerBankLoan(input, house.accessToken, key));
     if (!result) return;
@@ -188,7 +201,30 @@ export function BankOfferSheet(props: {
       </p>
     </div>
   );
-  const collateralStep = (
+  const kinds = (
+    <fieldset className="flex min-w-0 flex-col gap-1.5">
+      <legend className="mb-1 font-semibold">{t('banks.offer.kind')}</legend>
+      {(['stock', 'voyage'] as const).map((option) => (
+        <label
+          key={option}
+          className="flex min-h-11 items-center gap-2 rounded-lg border border-border-subtle bg-surface-raised px-3 py-2.5"
+        >
+          <input
+            type="radio"
+            className="size-4 shrink-0 accent-primary"
+            name="collateral-kind"
+            checked={kind === option}
+            onChange={() => {
+              setKind(option);
+              clearRefusal();
+            }}
+          />
+          <span className="min-w-0">{t(`banks.offer.kinds.${option}`)}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+  const stockStep = (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">{t('banks.offer.collateralHint')}</p>
       <Select
@@ -224,6 +260,20 @@ export function BankOfferSheet(props: {
       />
     </div>
   );
+  const collateralStep = (
+    <div className="flex flex-col gap-4">
+      {kinds}
+      {target && kind === 'voyage' ? (
+        <VoyageCollateral
+          borrowerId={target.id}
+          value={voyage?.houseId === target.id ? voyage : null}
+          onChange={setVoyage}
+        />
+      ) : (
+        stockStep
+      )}
+    </div>
+  );
   const recapStep = (
     <div className="flex flex-col gap-3">
       {target && interest !== null && collateralOk && (
@@ -243,16 +293,26 @@ export function BankOfferSheet(props: {
             <SummaryLine term={t('banks.offers.total')} text={money(amount + interest)} strong />
             <SummaryLine
               term={t('banks.offers.collateralLabel')}
-              text={t('banks.offers.collateral.stockOf', {
-                quantity: number.format(units),
-                good: t(`goods.${goodId}`),
-                city: city(cityId),
-              })}
+              text={
+                kind === 'voyage' && voyageReady(voyage, target.id)
+                  ? t('banks.offers.collateral.voyageOf', {
+                      ship: voyage.ship,
+                      to: city(voyage.toCityId),
+                    })
+                  : t('banks.offers.collateral.stockOf', {
+                      quantity: number.format(units),
+                      good: t(`goods.${goodId}`),
+                      city: city(cityId),
+                    })
+              }
             />
           </dl>
-          <p className="text-sm text-muted-foreground">{t('banks.offer.recapNote')}</p>
+          <p className="text-sm text-muted-foreground">
+            {t(kind === 'voyage' ? 'banks.offer.recapNoteVoyage' : 'banks.offer.recapNote')}
+          </p>
         </>
       )}
+      {kind === 'voyage' && !collateralOk && <p role="status">{t('banks.offer.shipGone')}</p>}
       <StatusRegion role="alert" tone="danger">
         {refusal}
       </StatusRegion>
@@ -288,7 +348,12 @@ export function BankOfferSheet(props: {
             content: collateralStep,
             valid: collateralOk,
           },
-          { id: 'recap', title: t('banks.offer.stepRecap'), content: recapStep },
+          {
+            id: 'recap',
+            title: t('banks.offer.stepRecap'),
+            content: recapStep,
+            valid: collateralOk,
+          },
         ]}
       />
     </Sheet>

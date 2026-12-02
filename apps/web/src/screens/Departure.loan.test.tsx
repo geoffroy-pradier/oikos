@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-// Prêt maritime au départ (#733) : offre de voyage lue pour ce navire et cette route.
+// Prêt maritime au départ (#733, #1147) : offre de voyage lue pour ce navire et cette route ; principal, prime et
+// échéance au récapitulatif.
 import { INITIAL_CONFIG, type GameConfig } from '@oikos/config';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import i18next from 'i18next';
@@ -136,7 +137,10 @@ describe('prêt maritime au départ (#733)', () => {
   it('propose l’offre de cette route, la montre au récapitulatif et l’envoie aux conditions vues', async () => {
     sent.answers.push({
       ...ok,
-      data: { ...ok.data, bottomryLoan: { principal: 600, outstanding: 614 } },
+      data: {
+        ...ok.data,
+        bottomryLoan: { principal: 600, outstanding: 614, dueAt: '2026-11-26T03:00:00Z' },
+      },
     });
     await mount();
     // Route sans offre (Halos) : rien n'est proposé.
@@ -153,13 +157,23 @@ describe('prêt maritime au départ (#733)', () => {
     expect(screen.getByRole('radio', { name: 'Partir sans prêt' })).toHaveProperty('checked', true);
     fireEvent.click(screen.getByRole('radio', { name: /^Trapeza/ }));
     expect(screen.getByText('À rembourser')).toBeTruthy();
+    // Principal, prime et échéance (#1147) : la clôture, `termDays` jours de jeu après le départ.
+    const line = (term: string) =>
+      screen
+        .getByText(term, { selector: 'dt' })
+        .nextElementSibling?.textContent?.replace(/\p{Zs}/gu, ' ');
+    expect(line('Principal versé au départ')).toBe('100 drachmes');
+    expect(line('Prime (intérêts fixés)')).toBe('2 drachmes 2 oboles');
+    expect(line('Échéance')).toBe('À la clôture, 10 jours de jeu après le départ');
     fireEvent.click(screen.getByRole('button', { name: /^Partir vers Elaia/ }));
     await waitFor(() => expect(done).toHaveBeenCalled());
     expect(sent.calls[0]?.input).toMatchObject({
       toCityId: 'e',
       bottomryLoan: { offerId: 'o1', principal: 600, rateBps: 800, termDays: 10 },
     });
-    expect((done.mock.calls[0]?.[0] as { text: string }).text).toMatch(/Prêt maritime accepté/);
+    expect((done.mock.calls[0]?.[0] as { text: string }).text).toMatch(
+      /Prêt maritime accepté\s: 100 drachmes versés, 102 drachmes 2 oboles à rembourser, échéance le 26\/11\/2026/,
+    );
   });
 
   it('part sans prêt par défaut : aucune offre n’est envoyée', async () => {

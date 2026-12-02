@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { GameConfig } from '@oikos/config';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,10 +8,12 @@ import type { BankRules, MyBank } from '../banks';
 import { HouseProvider } from '../house';
 import fr from '../locales/fr.json';
 
-// Feuille d'offre de prêt (#733) : maisons lues par une base simulée, commande espionnée.
+// Feuille d'offre de prêt (#733) : maisons lues par une base simulée, commande espionnée ; navires à quai de
+// l'emprunteur et règles du transport simulés pour la garantie en voyage (#1147).
 const db = vi.hoisted(() => ({
   houses: [] as { id: string; name: string }[],
   npcs: [] as string[],
+  ships: [] as { id: string; house_id: string; class_id: string; docked_city_id: string }[],
 }));
 const api = vi.hoisted(() => ({ offerBankLoan: vi.fn() }));
 vi.mock('../api', () => api);
@@ -36,6 +39,20 @@ vi.mock('../supabase', () => ({
     }),
   },
 }));
+vi.mock('../data', async () => {
+  const { parseShipRules } = await import('../ship-rules');
+  const { INITIAL_CONFIG } = await import('@oikos/config');
+  const rules = parseShipRules({ ships: (INITIAL_CONFIG as GameConfig).ships });
+  const { useReducer } = await import('react');
+  const ships = () => Promise.resolve(db.ships);
+  return {
+    useRows: () => {
+      const [, reread] = useReducer((n: number) => n + 1, 0);
+      return { rows: db.ships, failed: false, reload: () => (reread(), ships()) };
+    },
+    useShipRules: () => ({ rules, failed: false, reload: ships }),
+  };
+});
 const { BankOfferSheet } = await import('./BankOfferSheet');
 
 const RULES: BankRules = {
@@ -83,6 +100,7 @@ async function show(bank: MyBank = BANK) {
         value={{
           ...house,
           cityNames: { c1: 'Kallistè', c2: 'Théra' },
+          citySlugs: { c1: 'kalliste', c2: 'elaia' },
           citizenshipStatus: 'citizen',
         }}
       >
@@ -107,6 +125,10 @@ beforeEach(() => {
     { id: 'h3', name: 'Pnj' },
   ];
   db.npcs = ['h3'];
+  db.ships = [
+    { id: 's1', house_id: 'h2', class_id: 'coaster', docked_city_id: 'c1' },
+    { id: 's2', house_id: 'h2', class_id: 'round_ship', docked_city_id: 'c1' },
+  ];
 });
 afterEach(cleanup);
 
@@ -202,5 +224,72 @@ describe('feuille d’offre de prêt (#733)', () => {
     await waitFor(() => expect(dry.getByText('Maison trouvée : Alpha.')).toBeTruthy());
     next();
     expect(dry.getByText(/ne peut rien prêter pour l'instant/)).toBeTruthy();
+  });
+  it('offre un prêt maritime : navire du port, destination, et envoi bloqué si le navire part (#1147)', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    api.offerBankLoan.mockResolvedValue({ ok: true, replayed: false, data: {} });
+    const sheet = await show();
+    typeName(sheet, 'Alpha');
+    await waitFor(() => expect(sheet.getByText('Maison trouvée : Alpha.')).toBeTruthy());
+    next();
+    fireEvent.change(sheet.getByLabelText(/^Principal offert/), { target: { value: '600' } });
+    next();
+    fireEvent.click(sheet.getByRole('radio', { name: /^Le voyage d'un de ses navires/ }));
+    const forward = sheet.getByRole('button', { name: 'Continuer' }) as HTMLButtonElement;
+    expect(forward.disabled).toBe(true);
+    fireEvent.click(sheet.getByRole('radio', { name: 'Navire rond à quai à Kallistè' }));
+    expect(forward.disabled).toBe(true);
+    fireEvent.change(sheet.getByLabelText('Destination'), { target: { value: 'c2' } });
+    next();
+    expect(plain(sheet.getByText('Garantie', { selector: 'dt' }).closest('div'))).toContain(
+      'Navire rond à quai à Kallistè, voyage vers Théra',
+    );
+    const send = sheet.getByRole('button', { name: 'Offrir 100 drachmes' }) as HTMLButtonElement;
+    // Relu une minute plus tard, le navire a quitté la liste : le choix est effacé, l'envoi bloqué.
+    db.ships = db.ships.filter((ship) => ship.id !== 's2');
+    act(() => vi.advanceTimersByTime(60_000));
+    vi.useRealTimers();
+    expect(sheet.getByRole('status').textContent).toMatch(/n'est plus prêt à partir de votre port/);
+    expect(send.disabled).toBe(true);
+    fireEvent.click(sheet.getByRole('button', { name: 'Retour' }));
+    fireEvent.click(sheet.getByRole('radio', { name: 'Caboteur à quai à Kallistè' }));
+    fireEvent.change(sheet.getByLabelText('Destination'), { target: { value: 'c2' } });
+    next();
+    fireEvent.click(send);
+    await waitFor(() =>
+      expect(api.offerBankLoan.mock.calls[0]?.[0]).toMatchObject({
+        borrowerHouseId: 'h2',
+        collateral: { kind: 'voyage', shipId: 's1', fromCityId: 'c1', toCityId: 'c2' },
+      }),
+    );
+    expect(api.offerBankLoan).toHaveBeenCalledTimes(1);
+  });
+
+  it('un autre emprunteur n’hérite pas du navire choisi pour le premier (#1147)', async () => {
+    db.houses.push({ id: 'h4', name: 'Beta' });
+    const sheet = await show();
+    typeName(sheet, 'Alpha');
+    await waitFor(() => expect(sheet.getByText('Maison trouvée : Alpha.')).toBeTruthy());
+    next();
+    fireEvent.change(sheet.getByLabelText(/^Principal offert/), { target: { value: '600' } });
+    next();
+    fireEvent.click(sheet.getByRole('radio', { name: /^Le voyage d'un de ses navires/ }));
+    fireEvent.click(sheet.getByRole('radio', { name: 'Caboteur à quai à Kallistè' }));
+    fireEvent.change(sheet.getByLabelText('Destination'), { target: { value: 'c2' } });
+    const forward = sheet.getByRole('button', { name: 'Continuer' }) as HTMLButtonElement;
+    expect(forward.disabled).toBe(false);
+    fireEvent.click(sheet.getByRole('button', { name: 'Retour' }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Retour' }));
+    // Beta a les mêmes navires dans la base simulée : aucun n'est choisi pour elle.
+    db.ships = db.ships.map((ship) => ({ ...ship, house_id: 'h4' }));
+    typeName(sheet, 'Beta');
+    await waitFor(() => expect(sheet.getByText('Maison trouvée : Beta.')).toBeTruthy());
+    next();
+    next();
+    expect(sheet.getByRole('radio', { name: 'Caboteur à quai à Kallistè' })).toHaveProperty(
+      'checked',
+      false,
+    );
+    expect(forward.disabled).toBe(true);
   });
 });

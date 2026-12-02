@@ -1163,9 +1163,11 @@
       "principal": "Principal paid at departure",
       "premium": "Premium (fixed interest)",
       "total": "To repay",
-      "due": "Term",
+      "due": "Due",
+      "dueIn_one": "At the closing {{count}} game day after departure",
+      "dueIn_other": "At the closing {{count}} game days after departure",
       "note": "The loan is taken from your treasury when the ship arrives, interest first. If the voyage runs past the due date, the closing does not collect it while the ship is at sea.",
-      "sailed": "Maritime loan accepted: {{principal}} paid out, {{total}} to repay."
+      "sailed": "Maritime loan accepted: {{principal}} paid out, {{total}} to repay, due {{date}}."
     },
     "title": "Send the ship out",
     "destination": "Destination",

@@ -1163,9 +1163,11 @@
       "principal": "Principal versé au départ",
       "premium": "Prime (intérêts fixés)",
       "total": "À rembourser",
-      "due": "Durée",
+      "due": "Échéance",
+      "dueIn_one": "À la clôture, {{count}} jour de jeu après le départ",
+      "dueIn_other": "À la clôture, {{count}} jours de jeu après le départ",
       "note": "Le prêt est prélevé sur votre trésorerie à l'arrivée du navire, intérêts d'abord. Si le voyage s'éternise au-delà de l'échéance, la clôture ne le prélève pas tant que le navire est en mer.",
-      "sailed": "Prêt maritime accepté : {{principal}} versés, {{total}} à rembourser."
+      "sailed": "Prêt maritime accepté : {{principal}} versés, {{total}} à rembourser, échéance le {{date}}."
     },
     "title": "Faire partir le navire",
     "destination": "Destination",
