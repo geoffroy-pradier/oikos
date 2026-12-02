@@ -1,5 +1,5 @@
 begin;
-select plan(45);
+select plan(46);
 
 -- Jeu d'essai : Alice (aa) et Bob (ab), de Kallistè, auteurs d'un message que l'autre a signalé ; Dion (ad), Eudore (ae) et
 -- Phédon (af), de l'équipe. Une seule transaction : `now()` y est un même instant ; une sanction se désigne par son motif.
@@ -111,7 +111,13 @@ select throws_ok($$select pg_temp.as_service($s$update admin.sanctions set lifte
 
 -- Trancher un appel : une fois, par une autre personne que l'auteur et que le sanctionné.
 select pg_temp.as_service($$update admin.sanctions set appeal_body = 'Je conteste.'
-  where reason in ('Silence', 'Ban-propose', 'Ban-ancien', 'A-venir', 'Appel-rejete', 'Appel-accueilli') returning 1$$);
+  where reason in ('Silence', 'Ban-ancien', 'A-venir', 'Appel-rejete', 'Appel-accueilli') returning 1$$);
+-- Une exclusion à valider ne s'appelle plus (#1102) ; l'appel d'une ligne d'avant, posé garde coupée, ne la lève pas.
+select throws_ok($$select pg_temp.as_service($s$update admin.sanctions set appeal_body = 'Je conteste.' where reason = 'Ban-propose'$s$)$$,
+  '23514', 'an exclusion is appealed once confirmed', 'une exclusion à valider ne s''appelle pas');
+alter table admin.sanctions disable trigger sanctions_guard_appeal;
+update admin.sanctions set appeal_body = 'Je conteste.' where reason = 'Ban-propose';
+alter table admin.sanctions enable trigger sanctions_guard_appeal;
 select throws_ok($$select pg_temp.as_service($s$update admin.sanctions set appeal_decision = 'rejected', appeal_decided_by = '00000000-0000-4000-8000-0000000220ae'
   where reason = 'Sans-appel'$s$)$$, '23001', 'an appeal is decided once', 'pas de décision sans appel');
 select throws_ok($$select pg_temp.as_service($s$update admin.sanctions set appeal_decision = 'rejected', appeal_decided_by = '00000000-0000-4000-8000-0000000220ad'

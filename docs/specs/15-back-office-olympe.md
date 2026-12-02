@@ -64,9 +64,22 @@ La base tient les mêmes règles (migrations 260, 390 et 700) : elle date chaque
 Avec une décision sur l'appel, elle n'admet une levée qu'avec l'appel accueilli, dans la même écriture et par le même compte, et l'exige quand la sanction n'est pas finie.
 Sans décision, elle admet le retrait d'une exclusion proposée, la levée seule d'une autre sanction que l'exclusion, et celle d'une exclusion validée par une autre personne que celle qui l'a proposée ; jamais pendant qu'un appel attend, ni d'une sanction finie.
 Une sanction levée ou retirée est finie, même quand sa levée est datée après le début de la transaction qui écrit (deux commandes simultanées) : elle ne s'appelle plus (`SANCTION_ENDED`), sa levée ne se propose ni ne se refait (`SANCTION_ENDED`), et un appel accueilli ne la lève pas de nouveau (#616).
+Une exclusion proposée et pas encore validée ne s'appelle pas : `moderation.appeal` la tient pour inconnue (`SANCTION_NOT_FOUND`), et la base refuse son appel à tout appelant (`sanctions_appeal_confirmed`, #1102).
+Sans cette garde, un appel écrit sous le service et accueilli avant la validation laissait, une fois l'exclusion validée, une exclusion en vigueur dont l'appel était déjà accueilli.
+Décision (#1102, relecture Fable D9) : l'historique des sanctions et des signalements est en ajout seul, comme les canaux de la discussion et leurs membres.
+Le service n'a sur ces tables ni suppression ni vidage (pgTAP 012 et 1102), et aucune garde de suppression n'y est ajoutée : seul le propriétaire de la base peut en retirer une ligne, et ce geste, une suppression de données, demande un humain.
+Ce que l'effacement d'un compte (18, RGPD) garde, anonymise ou supprime de ces lignes reste à décider (#1421, décision d'architecture sur la conservation et l'effacement avec le compte).
+Une garde de suppression ne changerait d'ailleurs pas grand-chose aujourd'hui : les clés de `admin.sanctions` vers `auth.users` (compte sanctionné, auteur, validateur, décision, levée) empêchent déjà de supprimer un compte qui y figure.
+Les messages, que le moteur purge (6.6), gardent leur garde de suppression, qui n'admet que cette purge.
+Décision déléguée (#1102 ; le propriétaire a délégué ses décisions, celle-ci reste à lui confirmer) : un appel accueilli lève une exclusion validée par la seule personne qui le tranche, sans proposition ni seconde confirmation.
+L'exclusion a déjà demandé deux personnes pour être prononcée (15.4), et l'appel est tranché par un compte autre que son auteur et que le compte exclu ; accueilli, il la lève, comme le promet le recours du joueur (18).
+Conséquence : un exclu fait presque toujours appel, si bien qu'une seule personne peut presque toujours lever une exclusion validée, y compris celle qui l'a validée, que rien n'empêche de trancher l'appel.
+C'est l'option la plus simple compatible avec 01 : une seconde confirmation ajouterait une commande et une file pour un adoucissement, alors que la double validation de 15.4 vaut pour prononcer une exclusion définitive.
+La levée sans appel d'une exclusion validée garde ses deux personnes (#531) : elle vient de la modération seule, sans la demande du joueur.
+Le propriétaire confirmera ou changera cette décision dans #1420 (`needs-human`) ; d'ici là, le comportement reste celui-ci.
 Traiter un signalement ne masque ni ne sanctionne rien : ce sont deux commandes de plus, au choix de la modération.
 Décision (ambiguïté du ticket) : une exclusion proposée qui n'est pas validée n'agit jamais ; elle se retire par `admin.withdrawExclusion` (#531).
-Décision (ambiguïté de #531) : retirer une exclusion proposée, ou lever sans appel une autre sanction que l'exclusion, est un adoucissement et ne demande pas de seconde personne, comme l'annulation d'une programmation (15.4) ; la double validation de 15.4 ne vaut que pour lever une exclusion validée.
+Décision (ambiguïté de #531) : retirer une exclusion proposée, ou lever sans appel une autre sanction que l'exclusion, est un adoucissement et ne demande pas de seconde personne, comme l'annulation d'une programmation (15.4) ; la double validation de 15.4 ne vaut que pour lever une exclusion validée, sauf par un appel accueilli, que tranche une seule personne (décision déléguée de #1102, ci-dessus).
 Décision (ambiguïté de #531) : la levée d'une exclusion validée se propose et se confirme par la même commande ; deux propositions simultanées de deux personnes la lèvent donc, l'une proposant, l'autre confirmant.
 Une proposition de levée ne se retire ni n'expire : elle reste sans effet jusqu'à sa confirmation, ou jusqu'à la levée de l'exclusion par son appel accueilli.
 Décision (#616) : elle n'expire pas, car une exclusion validée est définitive et sa levée n'a pas d'échéance naturelle ; elle ne se retire pas, car la seconde personne reste libre de ne pas la confirmer, et un retrait serait une commande de plus sans effet sur le compte exclu.
@@ -108,6 +121,7 @@ Sans elle, `GET /api/admin/reports` rend le seuil par défaut de la configuratio
 La Vigie affiche ce nombre, y compris à zéro, et passe en alerte dès qu'il dépasse zéro ; elle le montre à tous les rôles qui la lisent, sans lire la file (`GET /api/admin/reports` reste fermé à ces rôles).
 Hors périmètre : toute notification hors d'Olympe.
 Décision (relecture de #275) : un nom de maison, texte public, ne passe encore ni par le filtre de vocabulaire ni par le silence à sa fondation ou à son changement ; un ticket de suite les y soumettra.
+Ce ticket de suite est #527 : un nom de maison passe par le filtre et par le silence (15.4), comme depuis #1102 un nom de banque (5.4).
 Décision (relecture de #275, tranchée par #528) : un compte suspendu ou exclu peut toujours annuler ses ordres, et la validation d'une exclusion les annule tous (15.4).
 
 Boutique (#754), ouverte au super-administrateur et au support (`SHOP_ROLES`) : `GET /api/admin/shop` rend les commandes les plus récentes (au plus 200), filtrables par compte (`?userId=`), avec leur état, leurs dates, leur résiliation et leur demande de remboursement (auteur, motif, instant).

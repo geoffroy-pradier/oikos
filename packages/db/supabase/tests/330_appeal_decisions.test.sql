@@ -23,7 +23,11 @@ insert into admin.sanctions (id, user_id, kind, starts_at, ends_at, reason, auth
 update admin.sanctions set appeal_body = 'Je conteste.'
 where id in ('00000000-0000-7000-8000-000000033051', '00000000-0000-7000-8000-000000033052',
              '00000000-0000-7000-8000-000000033053', '00000000-0000-7000-8000-000000033055',
-             '00000000-0000-7000-8000-000000033056', '00000000-0000-7000-8000-000000033057');
+             '00000000-0000-7000-8000-000000033057');
+-- L'appel de l'exclusion de Bob, pas encore validée, vient d'une ligne d'avant #1102 : posé garde coupée.
+alter table admin.sanctions disable trigger sanctions_guard_appeal;
+update admin.sanctions set appeal_body = 'Je conteste.' where id = '00000000-0000-7000-8000-000000033056';
+alter table admin.sanctions enable trigger sanctions_guard_appeal;
 update admin.sanctions set appeal_decision = 'rejected', appeal_decided_by = '00000000-0000-4000-8000-0000000330ae'
 where id in ('00000000-0000-7000-8000-000000033051', '00000000-0000-7000-8000-000000033056');
 update admin.sanctions set appeal_decision = 'granted', appeal_decided_by = '00000000-0000-4000-8000-0000000330ae',
