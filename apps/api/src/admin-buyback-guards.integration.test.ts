@@ -5,13 +5,14 @@ import { createDb, serviceRoleUrl } from '@oikos/db';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app';
+import { blockedBy, heldOpen, waitUntil } from './locks.integration-fixtures';
 import { unlimited } from './rate-limit';
 import type { ConfigSource } from './registry';
 import { createTelemetry } from './telemetry';
 import { farCloseClock, TEST_CONFIG, testVerifier } from './test-config';
 
 // Suites de la relecture du rachat (#1110), contre Supabase local : prix lu dans la transaction, version qui retire
-// le bien. Le bien est propre à cette exécution ; ce qu'il en reste est racheté.
+// le bien, nombre d'instructions et durée bornés. Le bien est propre à cette exécution ; ce qu'il en reste est racheté.
 const DATABASE_URL =
   process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const db = createDb(serviceRoleUrl(DATABASE_URL));
@@ -32,8 +33,17 @@ const loadConfig: ConfigSource = async (_at, executor) => ({
   ...TEST_CONFIG,
   config: executor ? loaded.within : loaded.before,
 });
+// Instructions envoyées par l'API, comptées (`statements`).
+let statements = 0;
+const counted = db.withPlugin({
+  transformQuery: ({ node }) => {
+    statements += 1;
+    return node;
+  },
+  transformResult: async ({ result }) => result,
+});
 const app = createApp({
-  db,
+  db: counted,
   telemetry: createTelemetry(db),
   verifyToken: testVerifier,
   rateLimiter: unlimited,
@@ -218,4 +228,49 @@ describe('admin.buyBackGood : suites de la relecture (#1110)', () => {
     }
     expect(await held()).toBe(0);
   });
+
+  it('le nombre d’instructions ne dépend pas du nombre de maisons : les verrous d’agora sont tenus moins longtemps', async () => {
+    const count = async (houses: number) => {
+      for (let n = 0; n < houses; n++) {
+        const { user } = await house(2);
+        const order = { cityId: city, goodId: RELIC, side: 'buy', price: 3, quantity: 1 };
+        expect((await send(user, 'market.placeOrder', order)).status).toBe(200);
+      }
+      const totals = {
+        houses,
+        units: 2 * houses,
+        cancelledOrders: houses,
+        oboles: 2 * houses * PRICE,
+      };
+      statements = 0;
+      expect((await buyBack(totals)).status).toBe(200);
+      return statements;
+    };
+    expect(await count(4)).toBe(await count(1));
+  });
+
+  it('une instruction bloquée est abandonnée au bout de dix secondes : rien n’est racheté, l’agora est rendue', async () => {
+    const { houseId } = await house(4);
+    const totals = { houses: 1, units: 4, cancelledOrders: 0, oboles: 4 * PRICE };
+    // Une transaction tient la trésorerie de la maison : le rachat, qui tient déjà l'agora, l'attend.
+    const holder = await heldOpen(owner);
+    try {
+      await sql`select 1 from game.accounts where house_id = ${houseId} and kind = 'house' for update`.execute(
+        holder.trx,
+      );
+      const pending = buyBack(totals);
+      expect(await waitUntil(async () => (await blockedBy(owner, holder.pid)).length === 1)).toBe(
+        true,
+      );
+      const timeout = new Promise((resolve) => setTimeout(() => resolve('pending'), 15_000));
+      expect(await Promise.race([pending, timeout])).toMatchObject({ status: 500 });
+      // L'agora est libre : une autre maison du monde y place un ordre sans attendre la transaction.
+      const other = await house(1);
+      const order = { cityId: city, goodId: RELIC, side: 'sell', price: 90, quantity: 1 };
+      expect((await send(other.user, 'market.placeOrder', order)).status).toBe(200);
+      expect(await held()).toBe(5);
+    } finally {
+      await holder.release();
+    }
+  }, 40_000);
 });
