@@ -955,6 +955,10 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   #1268 lui rend les risques de la configuration, et le simulateur aussi : à graine égale, une partie rejoue les mêmes pertes.
   À la graine du banc (`banc-equilibrage-281`), 938 voyages, dont 187 d'escorte, font attendre 0,78 perte et n'en perdent aucune, à chaque exécution, si bien qu'aucun des 101 prêts maritimes ne s'éteint : la couverture la plus basse est celle des hippeis de Kallistè, 98,3 % au dixième jour, comme avant les pertes (#283).
   La partie de la CI ne joue donc pas le cas où une perte fait tomber Halos sous 90 % ; une autre graine, ou un calibrage qui change l'ordre des départs, peut le jouer, et le fera alors à chaque exécution.
+- **Suites de la relecture (#1244).**
+  L'état du banc n'est plus celui du module : le reste dû des prêts de chaque maison est tenu par le monde joué (`City.owed`), si bien que deux mondes d'un même processus ne se voient pas.
+  Le banc borne la part des jours-cités qu'une perte en mer excuse de la borne de 98 % à 10 % (`EXCUSED_SHARE_MAX_BPS`), pour que la grâce ne vide pas la borne sans que rien ne le signale.
+  Il borne aussi à 10 % de la masse de fin de partie le principal du temple encore dû (`TEMPLE_EXPOSURE_MAX_BPS`, voir « Défaut sans perte de Timè » plus bas).
 - **Limites connues.**
   Le banc ne joue aucune demande de crédit : ses maisons empruntent quel que soit le taux, si bien qu'il mesure ce que le taux directeur coûte et détruit, et non ce qu'il retient d'emprunteurs (l'effet du taux sur l'inflation passe par cette demande, que seuls de vrais joueurs montrent).
   Aucune maison du banc ne se met en défaut : la saisie d'un gage, le défaut d'un prêt maritime et la ruée sur une banque restent couverts par les tests d'intégration, non par le banc.
