@@ -113,12 +113,8 @@ export function registerPaymentNotices<E extends Env>(
     const { payments } = deps;
     if (!payments || c.req.param('provider') !== payments.name)
       return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'No such provider.' } }, 404);
-    const body = await c.req.text();
-    const verified = payments.verifyNotice(
-      body,
-      c.req.header(payments.signatureHeader),
-      new Date(),
-    );
+    const [body, signature] = [await c.req.text(), c.req.header(payments.signatureHeader)];
+    const verified = payments.verifyNotice(body, signature, new Date());
     if (!verified.ok) {
       if (verified.reason === 'bad_signature')
         deps.telemetry.refusal('payment_notice', 'bad_signature');

@@ -134,8 +134,7 @@ describe('avis du fournisseur de paiement (#751)', () => {
       'EntitlementGranted',
     ]);
     expect(await books()).toBe(before);
-    // Plus tard, dans une autre transaction, la commande payée n'accorde plus rien, même au service : la base refuse
-    // avant la contrainte d'unicité (23505), sur la date de règlement (`entitlements_from_paid_order`).
+    // Dans une autre transaction, la commande payée n'accorde plus rien, même au service (refus avant l'unicité).
     const late = db
       .insertInto('game.entitlements')
       .values({
