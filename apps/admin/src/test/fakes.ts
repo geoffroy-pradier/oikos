@@ -143,7 +143,13 @@ export const VIGIE = {
   ticks24h: { failed: 2, maxDurationMs: 850 },
   voyagesOverdue: 4,
   staleReports: { afterHours: 24, count: 0, oldestHours: null },
-  closes24h: { failed: 1, lastError: 'Close step siteUpkeep failed on house h1: boom' },
+  closes24h: {
+    failed: 1,
+    lastError: 'Close step siteUpkeep failed on house h1: boom',
+    lastWorldId: '01900000-0000-7000-8000-000000000001',
+    lastWorldSlug: 'archipel',
+    lastGameDay: 20_771,
+  },
   recentTicks: [
     {
       worldId: '01900000-0000-7000-8000-000000000001',

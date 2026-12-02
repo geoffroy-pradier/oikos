@@ -23,12 +23,18 @@ Le jeu tourne en temps réel persistant : une saison de jeu dure 7 jours réels,
   Le seul refus effectif est celui de la configuration initiale, publiée sans version en vigueur au démarrage sur une base vide (`ensureInitialConfig`, `publishVersion`) : le démarrage échoue alors (`ConfigError`).
   La programmation ne contrôle pas le fuseau, puisqu'elle refuse déjà tout changement d'horloge.
   Les comptes d'un monde dont le fuseau en vigueur a quitté la liste de la base restent sans jour de jeu ni saison (12) tant qu'un humain n'a pas traité son fuseau.
+  Le jour de jeu de la base (`game.game_day_at`) ne sert pas qu'à la lecture : des gardes d'écriture le comparent au jour écrit par l'API (#1111).
+  Nul tant que le fuseau est inconnu, il fait refuser un emprunt, un remboursement de la maison, l'accomplissement d'une liturgie et la contre-offre d'un marchand ; un emprunt et un remboursement sont refusés en nommant la cause (`game day unknown`).
+  Un dépôt ou un retrait reste permis, sans jour de jeu (colonne nulle, que rien ne lit) : la clôture puise dans les dépôts pour les liturgies (6.4), et elle doit continuer.
+  Les prélèvements et l'intérêt de la clôture portent le jour de la clôture, que le moteur calcule.
   Il l'apprend par la Vigie (15), qui nomme le fuseau en vigueur et dit s'il est inconnu de la base (même contrôle qu'à la publication).
   La configuration étant globale, ce fuseau est celui de tous les mondes : « par monde », la Vigie dit donc une seule fois qu'il vaut pour tous, avec leur nombre, et l'alerte les concerne tous.
   Ce qu'il doit faire : rendre ce nom à la base des fuseaux de PostgreSQL, sur le serveur (données tzdata de PostgreSQL qui le connaissent encore, ou lien de ce nom vers la zone qui l'a remplacé), ce qui demande un humain (`needs-human`) ;
   changer de fuseau n'est pas une issue, puisque c'est un changement d'horloge, refusé.
-  L'alerte disparaît à la lecture suivante de la Vigie, et rien n'est à réparer : jour de jeu et saison des comptes sont calculés à la lecture, et aucun flux n'a disparu entre-temps.
+  L'alerte disparaît à la lecture suivante de la Vigie, et rien n'est à réparer dans les comptes : jour de jeu et saison des comptes sont calculés à la lecture, et aucun flux n'a disparu entre-temps.
+  Les écritures refusées entre-temps sont à refaire par les joueurs.
   Le moteur, lui, compte ses jours avec `Intl` : ticks et clôtures continuent.
+  Sous un même nom, les règles d'un fuseau peuvent aussi différer entre la base et `Intl` (America/Havana : une heure d'écart pendant deux mois entre PostgreSQL 17.11 et Node) : dans l'heure où les deux jours de jeu diffèrent, les écritures ci-dessus sont refusées, sans alerte de la Vigie.
   Sans configuration en vigueur, la Vigie le dit au lieu du fuseau ;
   si la version en vigueur ne respecte plus le schéma (l'API et le moteur ne la chargent pas), elle le dit aussi, et lit son fuseau tel qu'enregistré, comme `game.clock_rules()`, pour le signaler s'il est inconnu.
   Sans aucun monde, l'alerte dit que tout monde créé serait touché ;
@@ -38,7 +44,11 @@ Le jeu tourne en temps réel persistant : une saison de jeu dure 7 jours réels,
   Un monde dont l'horloge recule derrière son dernier tick joué ne joue rien, et chaque passage inscrit un échec à la télémétrie des ticks, que la Vigie compte.
   Une activation programmée avant ce refus, dont la version changerait l'horloge en vigueur, est annulée au déploiement et à chaque démarrage du moteur (`config.cancel_clock_changing_activations`, annulation portée par l'identifiant nul, qui n'est pas un compte) et signalée dans le journal du moteur ;
   à moins d'une minute de son échéance, elle ne peut plus être annulée et le journal dit qu'elle s'appliquera (#213).
-  Le tick de clôture se reconnaît au changement de jour de jeu entre son début et celui du tick précédent, sans hypothèse sur l'ampleur d'un saut d'heure : un saut de trois heures (Antarctica/Casey, octobre 2009) ou d'un jour (Pacific/Apia, décembre 2011) porte sa clôture comme un autre.
+  Le tick de clôture se reconnaît à la hausse du jour de jeu entre son début et celui du tick précédent, sans hypothèse sur l'ampleur d'un saut d'heure : un saut de trois heures (Antarctica/Casey, octobre 2009) ou d'un jour (Pacific/Apia, décembre 2011) porte sa clôture comme un autre.
+  Un retour à l'heure d'hiver qui franchit l'heure de clôture (Pacific/Chatham à 3 h, Antarctica/Troll à 2 h) fait reculer le jour de jeu pendant l'heure répétée, puis le rend (#1111).
+  La clôture du jour rendu a lieu à sa première occurrence, et le tick qui la porte est le premier, depuis cet instant, à être de ce jour : ni le recul ni le retour ne portent de clôture de plus.
+  Un tick plus long que l'heure répétée peut tomber dans la veille dès l'instant de la clôture (Pacific/Chatham, clôture à 3 h, ticks d'une heure) : c'est alors le tick du retour qui porte la clôture, et chaque jour garde la sienne.
+  Une écriture faite pendant l'heure répétée porte le jour précédent, en base comme dans l'API ; une programmation « à la prochaine clôture » faite alors échoit à la clôture suivante, jamais à une clôture passée.
   Si l'heure de clôture est sautée par le passage à l'heure d'été, la clôture a lieu au premier instant qui suit ;
   si elle se répète au retour à l'heure d'hiver, à sa première occurrence.
   Une clôture n'est jouée qu'une fois par monde et par jour de jeu, quel que soit le nombre de moteurs : ses effets et sa ligne (`daily_closes`) sont validés ensemble, et une clôture en échec n'a rien écrit.
@@ -50,7 +60,7 @@ Le jeu tourne en temps réel persistant : une saison de jeu dure 7 jours réels,
   Un monde neuf commence à la clôture du jour en cours si une configuration était en vigueur à cet instant, sinon à la suivante.
   La clôture d'un monde est une seule transaction, au niveau d'isolation READ COMMITTED fixé par le moteur (chaque instruction voit ce que les commandes ont validé avant elle, et un verrou de ligne attend au lieu d'échouer) : une maison en erreur la fait donc échouer entière, et elle est reprise au passage suivant.
   Chaque tentative est notée avec sa durée (`telemetry.close_runs`) ;
-  un échec y porte son erreur, qui nomme l'étape et la maison en cause, et la Vigie (15) compte les échecs des dernières 24 heures et affiche le dernier.
+  un échec y porte son erreur, qui nomme l'étape et la maison en cause, coupée à 500 caractères comme celle des ticks, et la Vigie (15) compte les échecs des dernières 24 heures et affiche le dernier, avec son monde et son jour de jeu (#1111).
   Les passages de tick et de clôture plus anciens que la rétention de la configuration (`telemetry.retentionDays`, 90 jours au départ, au moins 2) sont supprimés par le moteur à chaque passage, par une fonction du propriétaire qui garde toujours le dernier jour : `close_runs` reste en ajout seul pour le service.
 - **Heure de référence** : le moteur lit l'instant présent à l'horloge de la base de données, jamais à celle de son processus. Plusieurs moteurs voient donc la même heure, celle qui date aussi les écritures du jeu.
 - **Bascule de saison** le lundi : météo, récoltes, fête du calendrier, ouverture des votes.

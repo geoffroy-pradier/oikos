@@ -150,7 +150,7 @@ describe('Vigie', () => {
     expect(await figure("Voyages en retard de déchargement (plus d'un tick)")).toBe('4');
     expect(await figure('Clôtures en échec (24 h)')).toBe('1');
     expect(await figure('Dernier échec de clôture')).toBe(
-      'Close step siteUpkeep failed on house h1: boom',
+      'archipel · 14 nov. 2026 · Close step siteUpkeep failed on house h1: boom',
     );
     expect(await figure('Tâches en attente')).toBe('3');
     expect(await figure('Requêtes sans jeton valide (24 h)')).toBe('91');
@@ -161,6 +161,25 @@ describe('Vigie', () => {
     expect(await figure('Lectures du back-office (24 h)')).toBe('58');
     expect(await figure('Double validation des paramètres')).toBe('Exigée');
     expect(screen.queryByText(/^Double validation levée/)).toBeNull();
+  });
+
+  it('dernier échec de clôture : identifiant abrégé d’un monde disparu ; l’erreur seule d’une API antérieure', async () => {
+    const closes = { failed: 1, lastError: 'boom' };
+    for (const [extra, shown] of [
+      [
+        { lastWorldId: '01900000-0000-7000', lastWorldSlug: null, lastGameDay: 20_771 },
+        '01900000 · 14 nov. 2026 · boom',
+      ],
+      [{}, 'boom'],
+    ] as const) {
+      adminGet.mockResolvedValue({
+        ok: true,
+        data: { ...VIGIE, closes24h: { ...closes, ...extra } },
+      });
+      const { unmount } = render(<Vigie accessToken="token" />);
+      expect(await figure('Dernier échec de clôture')).toBe(shown);
+      unmount();
+    }
   });
 
   it('le tableau des ticks a son nom et sa durée', async () => {
@@ -227,7 +246,8 @@ describe('Vigie', () => {
     const unknown = { timezone: 'US/Pacific-New', knownToDatabase: false, worlds: 1234 };
     const unknownFr =
       'Fuseau en vigueur inconnu de la base : US/Pacific-New. Il vaut pour tous les mondes (1 234) : ' +
-      "les comptes des maisons n'y ont plus ni jour de jeu ni saison. Il faut rendre ce fuseau à " +
+      "les comptes des maisons n'y ont plus ni jour de jeu ni saison, et la base refuse emprunts, " +
+      'remboursements, liturgies accomplies et contre-offres des marchands. Il faut rendre ce fuseau à ' +
       'PostgreSQL, sur le serveur (spécification 03).';
     const invalidFr =
       "La configuration en vigueur ne respecte plus le schéma : l'API et le moteur ne peuvent pas la " +
@@ -249,7 +269,9 @@ describe('Vigie', () => {
       await show({ ...unknown, worlds: 0 });
       expect(alerts()).toEqual([
         "Fuseau en vigueur inconnu de la base : US/Pacific-New. Aucun monde n'existe encore, mais les " +
-          "comptes des maisons de tout monde créé n'auraient ni jour de jeu ni saison. Il faut rendre ce " +
+          "comptes des maisons de tout monde créé n'auraient ni jour de jeu ni saison, et la base y " +
+          'refuserait emprunts, remboursements, liturgies accomplies et contre-offres des marchands. ' +
+          'Il faut rendre ce ' +
           'fuseau à PostgreSQL, sur le serveur (spécification 03).',
       ]);
     });
@@ -282,13 +304,15 @@ describe('Vigie', () => {
         expect(tileOf(tileEn)).toBe('US/Pacific-New (unknown to the database)');
         expect(alerts()).toEqual([
           'Time zone in force unknown to the database: US/Pacific-New. It applies to every world ' +
-            '(1,234): house accounts there no longer have a game day or season. This time zone must ' +
+            '(1,234): house accounts there no longer have a game day or season, and the database ' +
+            'refuses loans, repayments, performed liturgies and merchant counter-offers. This time zone must ' +
             'be given back to PostgreSQL, on the server (specification 03).',
         ]);
         await show({ ...unknown, worlds: 0 });
         expect(alerts()).toEqual([
           'Time zone in force unknown to the database: US/Pacific-New. No world exists yet, but house ' +
-            'accounts in any world created would have no game day or season. This time zone must be ' +
+            'accounts in any world created would have no game day or season, and the database would ' +
+            'refuse loans, repayments, performed liturgies and merchant counter-offers there. This time zone must be ' +
             'given back to PostgreSQL, on the server (specification 03).',
         ]);
         await show({ timezone: null, knownToDatabase: null, worlds: 2, invalidConfig: true });

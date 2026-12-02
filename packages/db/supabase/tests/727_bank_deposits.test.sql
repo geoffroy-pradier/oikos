@@ -1,5 +1,5 @@
 begin;
-select plan(59);
+select plan(61);
 
 -- Jeu d'essai : un monde à lui, une cité. Alice (a) fonde la banque, taux de dépôt de 10 % l'an, 1 000 oboles de capital ;
 -- Bob (b) et Chloé (c) déposent ; les Greniers (e) sont une maison PNJ. Trésoreries : 50 000 chacune. Configuration en
@@ -266,6 +266,15 @@ select lives_ok($$select pg_temp.deposit('b', 10)$$, 'Bob dépose de nouveau');
 select is((select string_agg(amount || ':' || rate_bps, ' ' order by amount) from game.bank_deposit_movements
            where house_id = pg_temp.house('b') and kind = 'deposit'),
   '10:1500 7000:1000 10000:1000', 'chaque dépôt au taux affiché à son instant');
+
+-- Fuseau en vigueur inconnu de la base (#1111) : un dépôt reste permis, sans jour de jeu ; la clôture puise dans les dépôts
+-- pour les liturgies, et elle doit continuer.
+insert into config.versions (id, payload) values ('00000000-0000-7000-8000-00000000c1a1',
+  '{"clock": {"tickMinutes": 10, "dailyCloseHour": 4, "timezone": "Mars/Olympus", "seasonDays": 7}}');
+insert into config.activations (version_id, activate_at) values ('00000000-0000-7000-8000-00000000c1a1', now());
+select lives_ok($$select pg_temp.deposit('c', 3)$$, 'fuseau inconnu : Chloé dépose encore');
+select is((select count(*) from game.bank_deposit_movements where house_id = pg_temp.house('c') and amount = 3
+           and game_day is null), 1::bigint, 'son dépôt est sans jour de jeu');
 
 select * from finish();
 rollback;

@@ -78,7 +78,8 @@ export async function runDailyClose(db: Db, request: CloseRequest): Promise<Clos
   try {
     outcome = await closeOnce(db, request);
   } catch (error) {
-    await record('failed', error instanceof Error ? error.message : String(error));
+    // Coupée comme celle des ticks : une erreur de la base peut citer une longue requête.
+    await record('failed', String(error instanceof Error ? error.message : error).slice(0, 500));
     throw error;
   }
   await record(outcome.status);
