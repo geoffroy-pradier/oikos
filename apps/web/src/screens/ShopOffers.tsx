@@ -1,6 +1,7 @@
 import { Badge, Card, Check, Crown, CosmeticEmblem, CosmeticFrame } from '@oikos/ui';
 import { useTranslation } from 'react-i18next';
-import { formatEuros, offerCosmetic, type ShopOffer } from '../shop';
+import { formatEuros, givesKey, offerCosmetic, type ShopOffer } from '../shop';
+import { useOfferName } from './ShopPurchaseSheet';
 
 /** Pastille d'une offre : l'emblème ou le cadre qu'elle vend, la couronne pour l'abonnement Mécène. Décorative. */
 function OfferArt({ offer }: { offer: ShopOffer }) {
@@ -31,13 +32,12 @@ export function ShopOffers(props: {
   action?: ((offer: ShopOffer) => React.ReactNode) | undefined;
 }) {
   const { t, i18n } = useTranslation();
+  const nameOf = useOfferName();
   return (
     <ul className="grid gap-3 sm:grid-cols-2" aria-label={t('shop.offers.label')}>
       {props.offers.map((offer) => {
         const cosmetic = offerCosmetic(offer);
-        const name = t(`shop.offers.${offer.id}.name`, {
-          defaultValue: t(`cosmetics.${offer.grants[0] ?? ''}`, { defaultValue: offer.id }),
-        });
+        const name = nameOf(offer);
         const owned = cosmetic !== null && props.owned?.has(cosmetic.id) === true;
         const price = formatEuros(offer.priceCents, i18n.language);
         return (
@@ -48,9 +48,7 @@ export function ShopOffers(props: {
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <h3 className="text-lg font-semibold">{name}</h3>
                   <p className="text-sm text-muted-foreground">
-                    {t(
-                      `shop.gives.${offer.kind === 'subscription' ? 'patron' : (cosmetic?.slot ?? 'other')}`,
-                    )}
+                    {t(`shop.gives.${givesKey(offer)}`)}
                   </p>
                 </div>
               </div>

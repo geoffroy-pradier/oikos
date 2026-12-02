@@ -1,18 +1,22 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HouseProvider } from '../house';
 import en from '../locales/en.json';
 import fr from '../locales/fr.json';
 
-// Écran Boutique (9, #755) : offres de `shop_rules`, achat fermé au mineur, droits déjà possédés.
+// Écran Boutique (9, #755) : offres de `shop_rules`, achat fermé au mineur, achat en feuille, droits déjà possédés.
 const state = vi.hoisted(() => ({
   rules: null as unknown,
   failed: false,
   buyer: 'adult' as string | null,
   periods: [] as unknown[],
+  order: [] as unknown[],
+  checkout: vi.fn(),
 }));
+vi.mock('../api', () => ({ checkoutShop: state.checkout }));
 vi.mock('../data', () => ({
   useShopRules: () => ({
     rules: state.rules,
@@ -20,6 +24,7 @@ vi.mock('../data', () => ({
     reload: () => Promise.resolve(),
   }),
   useClockRules: () => ({ rules: null, failed: false, reload: () => Promise.resolve() }),
+  useRows: () => ({ rows: state.order, failed: false, reload: () => Promise.resolve([]) }),
 }));
 vi.mock('../shop-reads', () => ({
   useBuyer: () => ({
@@ -46,19 +51,29 @@ async function show(language: 'fr' | 'en' = 'fr') {
     lng: language,
     interpolation: { escapeValue: false },
   });
+  const house = { id: 'h1', name: 'Test', cityId: 'c1', accessToken: 'jeton', cityName: 'K' };
   return render(
     <I18nextProvider i18n={instance}>
-      <ShopScreen />
+      <HouseProvider value={{ ...house, cityNames: { c1: 'K' }, citizenshipStatus: 'metic' }}>
+        <ShopScreen />
+      </HouseProvider>
     </I18nextProvider>,
   );
 }
 afterEach(() => {
   cleanup();
-  Object.assign(state, { rules: null, failed: false, buyer: 'adult', periods: [] });
+  state.checkout.mockReset();
+  Object.assign(state, { rules: null, failed: false, buyer: 'adult', periods: [], order: [] });
 });
 const stocked = () => {
   state.rules = { offers, donation_min_cents: 100, donation_max_cents: 10_000 };
 };
+const buy = (name: string) => {
+  const button = buyButton(name);
+  if (!button) throw new Error(`pas de bouton d'achat pour ${name}`);
+  fireEvent.click(button);
+};
+const buyButton = (name: string) => screen.queryByRole('button', { name: `Acheter : ${name}` });
 
 describe('écran Boutique (#755)', () => {
   it('montre les offres lues dans shop_rules, avec le prix en euros et la mention sans avantage de jeu', async () => {
@@ -94,6 +109,7 @@ describe('écran Boutique (#755)', () => {
       await show();
       expect(screen.getByText(text)).toBeTruthy();
       expect(screen.getAllByRole('listitem')).toHaveLength(2);
+      expect(screen.queryByRole('button', { name: /^Acheter/ })).toBeNull();
     },
   );
 
@@ -102,7 +118,7 @@ describe('écran Boutique (#755)', () => {
     expect(en.shop.closed.undeclared).toContain('support');
   });
 
-  it('un cosmétique déjà possédé le dit', async () => {
+  it('un cosmétique déjà possédé n’offre pas l’achat ; l’abonnement reste offert', async () => {
     stocked();
     state.periods = [
       {
@@ -114,5 +130,24 @@ describe('écran Boutique (#755)', () => {
     ];
     await show();
     expect(screen.getByText(fr.shop.owned)).toBeTruthy();
+    expect(buyButton(fr.shop.offers.patron_month.name)).not.toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Acheter/ })).toHaveLength(1);
+  });
+
+  it('le bouton d’achat ouvre la feuille de cette offre', async () => {
+    stocked();
+    await show();
+    buy(fr.shop.offers.patron_month.name);
+    expect(
+      await screen.findByRole('dialog', { name: `Acheter : ${fr.shop.offers.patron_month.name}` }),
+    ).toBeTruthy();
+  });
+
+  it('une majorité illisible propose de relire et n’offre aucun achat', async () => {
+    stocked();
+    state.buyer = null;
+    await show();
+    expect(screen.getByRole('button', { name: fr.app.retry })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Acheter/ })).toBeNull();
   });
 });
