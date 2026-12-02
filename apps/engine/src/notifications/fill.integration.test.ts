@@ -333,10 +333,11 @@ describe('file des notifications (#759)', () => {
       line('olive_oil', 30, 4),
     ]);
     const { rows } = await sql<{ event_id: string }>`select event_id from game.notifications
-      where user_id = ${w.alice} and params ->> 'good' = 'olive_oil' order by created_at, id limit 1`.execute(
+      where user_id = ${w.alice} and params ->> 'good' = 'olive_oil' and params ->> 'quantity' = '60'`.execute(
       owner,
     );
-    expect(rows.map((row) => row.event_id)).toContain(first);
+    // Désignée par son contenu : les trois notifications ont le même `created_at` et des `id` de la même milliseconde.
+    expect(rows.map((row) => row.event_id)).toEqual([first]);
     // Rejoué depuis le début : aucune notification de plus.
     await sql`update game.event_cursors set seq = seq - 8 where consumer = 'notifications'`.execute(
       owner,
