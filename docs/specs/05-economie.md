@@ -711,6 +711,7 @@ Calibrage de la cité prototype (ticket #78), décidé pour la phase 1 et éprou
   À ce seuil, la population se règle sur l'offre au prix de référence, au lieu de s'installer sur une pénurie qui ferait monter les prix.
   Croissance de 0,2 % par jour au plus, émigration de 1 % par jour au plus, bornes de 50 % à 200 % de la population initiale : la cité suit l'offre lentement, sans à-coup de prix.
 - **Mesure.** Avec 28 maisons scriptées, dont l'offre couvre d'environ 100 à 110 % de la demande de référence de chaque bien vital (un peu moins pour le pain, que la farine limite), le banc tient sur 30 jours une hausse du coût du panier de 0 à 2 % entre les dix premiers et les dix derniers jours, et des besoins vitaux couverts à 98 % au moins pour chaque classe.
+  Depuis #1244, le plancher de 0 est de −5 points de base à douze cités (voir « Suites de la relecture »).
 - **Limite connue.** La masse monétaire croît d'environ 60 000 oboles par jour et par cité (mesure du banc, à une cité ; un monde de quatre cités en crée donc à peu près quatre fois plus) : les achats des PNJ créent plus de monnaie que l'entretien, la taxe et l'acquisition de sites n'en détruisent.
   Depuis #632, ils n'en créent plus : la monnaie vient du revenu public, versé en entier chaque jour, dépensé ou non.
   Mesure historique de #283, avant les puits de #668 et les liturgies de #721 (21 novembre 2026), non remesurable depuis :
@@ -759,6 +760,7 @@ Calibrage à quatre cités (#283), éprouvé par le banc à quatre cités (`apps
 - **Mesure.** Le coût du panier ne bouge dans aucune cité, les besoins vitaux sont couverts à 98 % au moins chaque jour (98,3 % au plus bas, au dixième jour, chez les hippeis de Kallistè ; 100 % dans les trois autres cités), la population croît de 2,4 % dans chaque cité (de 2,35 à 2,36 %), aucun site ne s'arrête, et les marges des ateliers restent dans leur borne (#285 ; de 445 à 1 120 oboles, voir plus haut).
   Mesure du run `ci` 46606162520 (`main` au commit a5272e1, 1er décembre 2026).
   Les prix du panier sont donc ceux qu'affichent armateurs et intendants : la borne de 0 à 2 % vérifie que l'approvisionnement les tient et que chaque bien s'échange dans chaque cité à chaque fenêtre ; elle ne mesure pas l'inflation que produirait un marché sans prix affichés.
+  Depuis #1244, le plancher de cette borne est de −5 points de base à douze cités.
 - **Masse.** Une borne contre l'emballement : moins de +200 % sur les 30 jours mesurés, ce que ferait le seul revenu public sans aucun puits (+201 % mesuré à l'origine), et une création nette quotidienne des dix derniers jours d'au plus 110 % de celle des dix premiers.
   Mesure historique de #283 et #668, avant les liturgies de #721 (21 novembre 2026) : 99 % de création nette, masse en hausse de 178 % (le revenu public créait environ 52 700 oboles par jour, les puits en détruisaient environ 6 600).
   Mesure actuelle : voir « Calibrage des liturgies » plus bas (+16,9 %, 18 %).
@@ -968,6 +970,7 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   L'état du banc n'est plus celui du module : le reste dû des prêts de chaque maison est tenu par le monde joué (`City.owed`), si bien que deux mondes d'un même processus ne se voient pas.
   Le banc borne la part des jours-cités qu'une perte en mer excuse de la borne de 98 % à 10 % (`EXCUSED_SHARE_MAX_BPS`), pour que la grâce ne vide pas la borne sans que rien ne le signale.
   Il borne aussi à 10 % de la masse de fin de partie le principal du temple encore dû (`TEMPLE_EXPOSURE_MAX_BPS`, voir « Défaut sans perte de Timè » plus bas).
+  Les 938 voyages de #1268 sont ceux d'avant #765 ; depuis, la partie à quatre cités en compte 945 sur les jours mesurés, et le commentaire de `LOSS_TRIAL` donne ce nombre.
   Perte jouée à quatre cités : le banc relève de 24 à 48 points de base le risque de la route d'Elaia à Halos (`LOSS_TRIAL`) ; la configuration du jeu ne change pas.
   À la graine du banc, le voyage de rang 523, d'Elaia à Halos, est tiré à 46 sur 10 000 : il perd sa cargaison au 23e jour, seule perte de la partie (1,23 attendue).
   Le banc exige désormais une perte jouée à quatre cités : un calibrage qui change le rang des voyages le dit, et le risque d'essai se choisit alors de nouveau sur les tirages de la graine.
@@ -981,12 +984,13 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   Part des jours excusés : 10,0 % à quatre cités (une perte excuse Halos et Kallistè six jours chacun, sur 120 jours-cités) et 6,7 % à douze cités (deux pertes) ; une seconde perte à quatre cités dépasse la borne, et le banc échoue plutôt que de la laisser vider.
   Fortune de négoce des armateurs : la cargaison perdue dans les dix derniers jours est rendue à la variation de leur fortune (`lostCargoPerCarrier`).
   À douze cités, la perte de Gamelia vers Emporion (2 346 oboles au prix de référence, au 31e jour) coûte 8,1 oboles par jour en moyenne aux 29 armateurs : la variation est de −3,7 oboles par jour avec la perte et de +4,4 sans elle ; la borne de 0 la refuserait, pour un risque du métier que les routes chiffrent et que le prêt maritime reporte sur la banque.
+  La correction compte un peu deux fois quand un prêt maritime est éteint : la cargaison est rendue en entier alors que l'emprunteur est quitte de sa dette ; l'écart est au plus le principal de ce prêt, et la borne n'en devient que plus indulgente de ce montant.
   Coût du panier : à douze cités, le plancher de sa hausse passe de 0 à −5 points de base (`BASKET_DRIFT_MIN_BPS`), le plafond de 200 points ne bouge pas.
   À douze cités, avec la marge de stock, Elaia mesure −1 point de base (une baisse de 0,01 %, le rapport étant arrondi au point le plus proche) et les onze autres cités 0 ; sans la marge, aucune ne baissait.
   Le banc à quatre cités mesure 0 partout et garde le plancher de 0.
   Mesure à douze cités (#1244), run local du 2 décembre 2026, 40 jours dont 30 mesurés, avec la marge de stock et la perte en mer jouée par la graine : masse du monde à +18,7 % (2 290 215 oboles au dernier jour), création nette de 33 899 oboles par jour les dix premiers jours mesurés et de 6 410 les dix derniers.
   Besoins vitaux couverts à 98,1 % au moins (hippeis d'Agrotera, au 38e jour), coût du panier inchangé sauf Elaia (−1 point de base), aucun site ni navire arrêté, marges des ateliers de 437 à 1 218 oboles.
-  Temple : 87 prêts, 124 000 oboles de principal encore dû de plus qu'au début de la fenêtre ; deux banques, 500 prêts maritimes dont un éteint (239 oboles passés en pertes à la banque).
+  Temple : 87 prêts ; le principal dû varie de +124 000 oboles sur les jours mesurés (net du robinet `faucet_temple_loans`) et reste de 169 000 oboles à la fin de la partie (le solde de fin, qui compte les prêts d'avant la fenêtre) ; deux banques, 500 prêts maritimes dont un éteint (239 oboles passés en pertes à la banque).
   Dix-sept présages, seize évités, aucune sanction ; Jeux : 5 250 oboles.
   Fortune de négoce des armateurs : −3,7 oboles par jour (+4,4 une fois rendue la cargaison perdue à Gamelia), contre +3 sans la marge ni la correction.
   Défaut sans perte de Timè : le ticket partait d'un défaut qui ne coûtait rien en Timè ; #765 l'a porté à 300, autant qu'une dérobade, et la configuration initiale le fixe ainsi.
@@ -994,6 +998,7 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   Ce que le temple ne récupère pas reste en circulation : la monnaie créée par `faucet_temple_loans` n'est détruite que par le remboursement, si bien que le principal encore dû est ce que des défauts simultanés laisseraient en circulation, au plus.
   Le banc ne joue aucun défaut (hors périmètre), mais il mesure cette exposition, le principal du temple encore dû à la fin de la partie, et la borne à 10 % de la masse de fin de partie (`TEMPLE_EXPOSURE_MAX_BPS`).
   Mesures : 535 points de base à quatre cités (39 000 oboles sur 729 116) et 738 à douze (169 000 sur 2 290 215).
+  Elles portent sur le principal dû en fin de partie, non sur son pic : le banc ne relève pas le maximum atteint pendant la partie.
   Décision : le risque est mesuré et borné ici, et n'est renvoyé à aucun autre ticket.
   Durée du banc à douze cités : la limite reste à 45 minutes et le délai du job à 60.
   Le nightly de `main` a mis 19,5 minutes (b83b9cd), 21,3 minutes avec #765 (e4a4561) et 31,9 minutes au pire passage du 2 décembre (8fa3f17, sur un runner plus lent) : la limite garde 13 minutes de marge sur le pire.

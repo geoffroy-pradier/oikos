@@ -32,28 +32,32 @@ describe('templeAsk', () => {
 describe('défaut d’un prêt du temple (#1244)', () => {
   const rules = config.templeTreasury;
 
+  const templeRules = () => {
+    if (!rules) throw new Error('No temple treasury in the played configuration');
+    return rules;
+  };
+
   it('le temple prête sans gage à une maison sans Timè : au plus le premier palier, 3 000 oboles', () => {
-    expect(rules).toBeDefined();
-    if (!rules) return;
-    expect(templeAsk(rules, 0)?.principal).toBe(3_000);
+    expect(templeAsk(templeRules(), 0)?.principal).toBe(3_000);
   });
 
   it('un défaut, à la Timè de la configuration, ferme le temple à la maison qui n’avait aucune Timè', () => {
-    if (!rules) throw new Error('No temple treasury in the played configuration');
+    const loss = templeRules().defaultHonorLoss ?? 0;
     // La perte est celle de #765 (300), pas nulle : une perte nulle laisserait la maison rouvrir un prêt aussitôt.
-    expect(rules.defaultHonorLoss).toBeGreaterThan(0);
-    expect(templeAsk(rules, 0 - (rules.defaultHonorLoss ?? 0))).toBeNull();
+    expect(loss).toBeGreaterThan(0);
+    expect(templeAsk(templeRules(), 0 - loss)).toBeNull();
   });
 
-  it('la perte d’un défaut est celle d’une dérobade, et il faut accomplir des liturgies pour rouvrir le temple', () => {
-    if (!rules) throw new Error('No temple treasury in the played configuration');
-    const [liturgy, evasion] = [
+  it('la perte d’un défaut est celle d’une dérobade : trois liturgies accomplies rouvrent le temple, deux non', () => {
+    const loss = templeRules().defaultHonorLoss ?? 0;
+    const [gain, evasion] = [
       config.liturgies?.honorGain ?? 0,
       config.liturgies?.evasionHonorLoss ?? 0,
     ];
-    expect(rules.defaultHonorLoss).toBe(evasion);
-    // Trois liturgies accomplies (100 Timè chacune) pour effacer les 300 Timè perdus : la maison n'emprunte pas de nouveau aussitôt.
-    expect(Math.ceil((rules.defaultHonorLoss ?? 0) / liturgy)).toBe(3);
+    expect(loss).toBe(evasion);
+    const afterLiturgies = (count: number) => templeAsk(templeRules(), 0 - loss + count * gain);
+    expect(afterLiturgies(2)).toBeNull();
+    expect(afterLiturgies(3)?.principal).toBe(3_000);
   });
 });
 
