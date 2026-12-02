@@ -2,6 +2,8 @@
   "title": "Fake payment",
   "warning": "No money changes hands: locally and in tests, this page stands in for the payment provider's.",
   "amount": "Amount: {{amount}}",
+  "terms": "Terms of sale: prices in euros including all taxes; a subscription renews at the end of each paid period, at the same price, until cancelled, which takes effect at the end of the paid period. No purchase gives any game advantage.",
+  "withdrawal": "Right of withdrawal: by paying, you ask for the digital content to be supplied at once and acknowledge that you lose your 14-day right of withdrawal once it is supplied. In case of error, write to support: a refunded order loses the entitlements it granted, and the ornament of a donation is removed.",
   "pay": "Pay",
   "refuse": "Decline the payment",
   "paid": "Payment accepted. You can close this page and return to the game.",

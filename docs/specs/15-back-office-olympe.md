@@ -110,6 +110,17 @@ Hors périmètre : toute notification hors d'Olympe.
 Décision (relecture de #275) : un nom de maison, texte public, ne passe encore ni par le filtre de vocabulaire ni par le silence à sa fondation ou à son changement ; un ticket de suite les y soumettra.
 Décision (relecture de #275, tranchée par #528) : un compte suspendu ou exclu peut toujours annuler ses ordres, et la validation d'une exclusion les annule tous (15.4).
 
+Boutique (#754), ouverte au super-administrateur et au support (`SHOP_ROLES`) : `GET /api/admin/shop` rend les commandes les plus récentes (au plus 200), filtrables par compte (`?userId=`), avec leur état, leurs dates, leur résiliation et leur demande de remboursement (auteur, motif, instant).
+Elle rend aussi les périodes de droit de ces commandes (début, fin, retrait), et les avis d'argent encaissé ou rendu que la boutique n'a pas appliqués, du plus récent au plus ancien, que le support règle chez le fournisseur par l'identifiant de l'avis (9).
+Filtrée par compte, elle ne rend pas les avis sans commande, qu'aucun compte ne rattache plus.
+Tout autre rôle reçoit `FORBIDDEN` (403), sur cette lecture comme sur le remboursement.
+`admin.refundOrder` (commande, motif) demande au fournisseur le remboursement entier d'une commande payée (9) ; elle passe par `/api/commands/` comme par `POST /api/admin/shop/refunds`, et le journal d'audit garde son motif.
+Une demande reste tant que la commande n'est pas remboursée : si l'avis du fournisseur n'arrive jamais, ou arrive gardé `ignored` (autre montant, commande pas encore payée), toute nouvelle demande est refusée (`REFUND_REQUESTED`).
+Le support vérifie alors le remboursement chez le fournisseur, par l'identifiant de la commande.
+S'il est fait, il demande au fournisseur de renvoyer l'avis, qui rembourse la commande ; sinon, il rembourse depuis l'interface du fournisseur, dont l'avis s'applique sans nouvelle demande d'Olympe.
+Un avis gardé `ignored` paraît dans la liste des avis non appliqués du module, avec son identifiant.
+L'écran du module liste les commandes, les droits et les avis non appliqués, chacun dans un tableau qui défile au clavier, et filtre par l'identifiant complet d'un compte.
+Rembourser est un geste de la ligne d'une commande payée sans demande en cours : une feuille nomme la commande, le compte et le montant, exige un motif, pose le foyer sur « Annuler », et la répétition d'une touche Entrée tenue n'y confirme rien.
 Animation dans la phase 2 (ticket #267) : le seul calendrier des événements du monde (7.3, 7.4), en lecture, ouvert au super-administrateur, au concepteur de jeu, au responsable communauté et à l'observateur.
 `GET /api/admin/events` rend, tous mondes confondus, les événements à venir, que les joueurs ne lisent pas encore, et ceux en cours ou finis depuis 30 jours, des plus tardifs aux plus anciens (au plus 1 000 : la limite coupe les plus anciens, et ceux à venir seulement s'ils sont plus de 1 000), avec l'heure de la base et cette fenêtre : monde, modèle, portée (cité, route ou cité et bien, par identifiant de la configuration), début, fin, ampleur et jour de planification, jamais la graine.
 L'écran dit l'état de chacun (à venir, en cours, passé) à l'heure de l'API, pas du navigateur.
@@ -212,6 +223,7 @@ Un compte porte un seul rôle : pas de cumul en v0. Une personne qui tient deux 
 
 La liste des rôles admis dans chaque module est écrite une seule fois, dans les contrats partagés (`ADMIN_MODULE_ROLES`) : l'API ouvre ses routes de lecture d'après elle, l'application compose sa navigation d'après elle.
 Un compte connecté sans rôle n'a accès à rien ; il voit son identifiant, à transmettre à un super-administrateur.
+Le support et le super-administrateur ont le module Boutique (#754), qu'aucun autre rôle ne lit : les achats d'un compte sont des données personnelles.
 Le support et le super-administrateur corrigent la déclaration de naissance d'un compte vers un âge plus grand (`admin.correctBirth`, 18, #750), sur une demande écrite du compte, jamais pour leur propre compte.
 L'équipe ne lit pas la déclaration, mais la commande en laisse deviner une borne : un refus `BIRTH_NOT_OLDER` dit que la déclaration n'est pas plus tardive que la valeur proposée, un succès qu'elle l'était.
 L'audit nomme donc le compte visé de chaque essai, réussi ou refusé, avec son instant et son issue, jamais le mois ni l'année : un sondage répété se voit.
