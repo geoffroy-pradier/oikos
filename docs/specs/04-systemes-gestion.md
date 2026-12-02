@@ -43,6 +43,7 @@ La maison se gère sur sept systèmes qui partagent les mêmes stocks, la même 
   Décision (#726, ADR 0006) : le droit de fondation d'une banque et le capital versé ou retiré de son coffre sont hors exploitation et entrent dans `other`, sans changer la définition du compte de résultat.
   Décision (#727, ADR 0006) : les dépôts et les retraits sont hors exploitation et entrent aussi dans `other` ; l'intérêt d'un dépôt, sans écriture au grand livre, n'est pas un flux de trésorerie et n'apparaît pas au compte de résultat.
   Décision (#748, ADR 0006) : une récompense des Jeux de l'Olympiade (écriture `games.reward`, 6.6) est hors exploitation et entre dans `other`, sans changer aucune vue ; elle ne compte donc pas dans l'épreuve du meilleur résultat d'exploitation.
+  Décision (#742, ADR 0006) : une contribution d'une maison à un conflit (écriture `conflict.contribution`, 6.5) est hors exploitation et entre dans `other`, sans changer aucune vue.
   Une écriture `loan.repay` n'a qu'une ligne de trésorerie : `my_cash_flows` la partage en `interest` et `loans` d'après son remboursement (`loan_repayments`), sans marqueur de ligne (ADR 0006).
   Les biens offerts sortent des stocks, donc du bilan, sans flux de trésorerie.
   Résultat plus hors exploitation font la variation de la monnaie de la maison sur la période (`cash_change`), dont `escrow_change` est la part du séquestre : la variation de la trésorerie seule est leur différence.
@@ -101,7 +102,8 @@ La maison se gère sur sept systèmes qui partagent les mêmes stocks, la même 
   Motifs `liturgy_performed` et `liturgy_evaded` (#720, 6.4) : une liturgie accomplie rapporte `liturgies.honorGain`, grandi par le faste ; une liturgie prélevée d'office coûte `liturgies.evasionHonorLoss` ; l'un ou l'autre une fois par liturgie, rognés aux bornes.
   Le crédit du Trésor du temple la lit (5.4, #724) : son plafond est celui du palier de Timè de la maison.
   Motif `loan_defaulted` (#725, 5.4) : un prêt qui passe en défaut à son échéance coûte `templeTreasury.defaultHonorLoss`, une fois par prêt, rognée aux bornes ; la marque de déshonneur se lit avec la Timè (`house_honor`).
-  Les motifs des conflits viendront avec leurs tickets ; l'éligibilité et les prix des PNJ ne la lisent pas encore.
+  Motif `conflict_contribution` (#742, 6.5) : la clôture qui résout un conflit crédite chaque maison qui y a contribué de `conflicts.honorGain`, une fois par conflit, sur sa première contribution, rognée aux bornes.
+  L'éligibilité et les prix des PNJ ne la lisent pas encore.
 
 ## 4.2 Les domaines
 

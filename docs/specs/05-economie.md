@@ -464,6 +464,7 @@ La masse monétaire est pilotée. Le tableau de bord économique (section 15) su
 |  | Surplus des maisons PNJ de secours (8.3, #716) |
 |  | Sanctions de Némésis : amende d'un procès (7.2, #735) |
 | Achats des marchands PNJ en escale (8.1, #744) | Ventes des marchands PNJ en escale (8.1, #744) |
+|  | Contributions aux conflits : mercenaires (6.5, #742) |
 
 Salaires et hébergement versés aux PNJ (#632) : ni création ni destruction, mais un transfert des maisons à la bourse des PNJ de la cité, que la masse monétaire compte.
 Les achats des PNJ aux joueurs, payés par cette bourse, sont le transfert inverse : depuis #632, ils ne créent plus de monnaie, et le robinet `faucet_npc_purchases` reste au catalogue pour l'historique, sans mouvement nouveau.
@@ -503,6 +504,11 @@ Robinet des Jeux de l'Olympiade (`faucet_games_rewards`, #748, 6.6) : il ne paie
 La base vérifie que chaque récompense est payée par sa propre écriture, de deux lignes exactement, du robinet au compte classé, du montant du rang (12).
 La configuration initiale tient toutes les récompenses à zéro : cette ligne ne bouge qu'une fois une récompense réglée.
 Une récompense est hors exploitation dans les comptes de la maison (4.1).
+
+Puits des contributions aux conflits (`sink_conflict_contributions`, #742, 6.5) : il détruit les oboles qu'une maison verse à un conflit, par une écriture `conflict.contribution` de deux lignes exactement, sa trésorerie et ce puits.
+Les vivres qu'elle verse sortent de son stock vers l'extrémité `conflict_supplies` du journal des stocks, d'où rien ne revient.
+Le tribut d'un conflit (écriture `conflict.tribute`) passe des trésors des cités vaincues à ceux des cités victorieuses : ni création ni destruction, et la base borne chaque versement à la part du trésor fixée à la résolution.
+La configuration initiale tient les contributions fermées : cette ligne ne bouge qu'une fois la section `conflicts` réglée.
 
 Achat de navires (`sink_ship_purchase`, #251) : le prix d'un navire neuf, fixé par la configuration pour sa classe, est détruit par une écriture `ship.acquire` (4.6).
 Il n'y a pas de revente, donc aucun robinet en face.
