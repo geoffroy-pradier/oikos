@@ -475,11 +475,11 @@ Salaires et hébergement versés aux PNJ (#632) : ni création ni destruction, m
 Les achats des PNJ aux joueurs, payés par cette bourse, sont le transfert inverse : depuis #632, ils ne créent plus de monnaie, et le robinet `faucet_npc_purchases` reste au catalogue pour l'historique, sans mouvement nouveau.
 Décision (#1096) : la base admet encore ce robinet comme payeur du règlement d'un achat des PNJ (migration 1110), et seul le moteur, qui ne l'écrit plus, tient « sans mouvement nouveau ».
 L'en retirer du seul règlement ne fermerait rien : aucune garde ne lie encore un robinet aux natures d'écriture qui le débitent, et le service peut débiter celui-ci dans une écriture qui ne règle aucun échange.
-Le retrait viendra avec une garde de chaque robinet par nature d'écriture, pour tous les robinets à la fois.
+Le retrait viendra avec une garde de chaque robinet par nature d'écriture, pour tous les robinets à la fois (#1384).
 La base n'admet au crédit d'une bourse que ces natures d'écriture (#651) : les salaires des sites et des intendants (`upkeep.daily`, `upkeep.restart`), l'hébergement (`lodging.daily`, `lodging.restart`) et le revenu public de sa propre cité (`npc.public_income`) ; toute autre écriture qui la crédite, droit de port, revente ou taxe d'un échange, est refusée, quel que soit le rôle.
 Elle vérifie aussi qui paie (#655) : salaires et hébergement ne viennent que de la trésorerie d'une maison qui a un site dans la cité de la bourse, le revenu public que de son robinet.
 Une écriture de revenu public n'a que deux lignes, de son robinet à la bourse de sa cité (#1096) : il ne crédite rien d'autre.
-La boucle se ferme ainsi : sans robinet ni puits, la masse d'un monde ne change pas, quels que soient les ticks et les clôtures (propriété testée dans `packages/sim`).
+La boucle se ferme ainsi : sans robinet ni puits, la masse d'un monde ne change pas, quels que soient les ticks et les clôtures (propriété testée dans `packages/sim/src/ledger.test.ts`).
 
 Robinet des maisons PNJ de secours (`faucet_npc_house_grant`, #715) : il ne paie que la dotation d'une maison PNJ (8.3), une fois, à sa fondation par la clôture, au montant que la configuration fixe pour sa filière (`npcHouses`).
 Il reste à part de la dotation de départ des joueurs (`faucet_starting_grant`) : le tableau de bord suit les deux séparément.
