@@ -63,6 +63,8 @@ Seules les migrations absentes de `supabase_migrations.schema_migrations` (la ta
 une migration en échec arrête le déploiement sans être enregistrée.
 Une migration peut commencer par un contrôle préalable qui l'arrête, sans rien réécrire, quand une donnée écrite par le code précédent la rendrait dangereuse : le déploiement échoue, et un humain décide avant de le relancer (migration 0602, spécification 12).
 Un index sur une table existante se construit dans la transaction de sa migration, sans `concurrently` (ADR 0017).
+Chaque migration s'applique sous un `lock_timeout` (5 s par défaut) et est retentée quelques fois (5 essais, 10 s d'écart) si un verrou la bloque ;
+si le verrou reste tenu, le déploiement échoue sans rien appliquer de cette migration, et le jeu n'est pas figé par une attente en file (ADR 0017, variables `OIKOS_MIGRATION_LOCK_*` de `.env.example`).
 Realtime crée son schéma avant la première migration qui y pose des règles (ADR 0008) : la CLI le fait en local et en `ci`, et en production le service `realtime` doit être en bonne santé avant l'application des migrations.
 Une base déployée avant cette table est reconnue à ce qu'aucune migration n'y est enregistrée alors que le schéma `game` existe : les migrations de la version précédente y sont enregistrées sans être rejouées (`infra/README.md`).
 La suite entière reste rejouable, vérifiée en `ci`.
