@@ -770,7 +770,8 @@
       "liturgies": "Liturgies",
       "ostracism": "Ostracism",
       "games": "Games",
-      "league": "League"
+      "league": "League",
+      "conflicts": "Conflicts"
     }
   },
   "npcClasses": {
@@ -2399,6 +2400,19 @@
       "embargo": "Embargo",
       "blockade": "Blockade",
       "privateering": "Privateering"
-    }
+    },
+    "title": "Conflicts",
+    "none": "No conflict in progress in this world.",
+    "yours": "Your city is in a camp.",
+    "declarer": "Declaring camp:",
+    "target": "Targeted camp:",
+    "effects": {
+      "embargo": "Port dues raised by {{rate}} in the declaring camp's ports, for houses of the targeted camp.",
+      "blockade": "No departure between a city of one camp and a city of the other: the routes are closed.",
+      "privateering": "Voyages between the two camps are {{rate}} longer, with no loss."
+    },
+    "left_zero": "Ends at the next closing.",
+    "left_one": "{{count}} day left.",
+    "left_other": "{{count}} days left."
   }
 }
