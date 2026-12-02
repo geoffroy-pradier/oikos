@@ -360,9 +360,12 @@ it('le tableau des cumuls montre chaque robinet et chaque puits du catalogue, m�
 });
 
 /**
- * Les robinets et les puits ajoutés pendant la phase 3 (#766, critère 3), nommés à la main : un compte
- * oublié du catalogue, de `SYSTEM_ACCOUNT_KEYS` ou des libellés fait échouer ce test, et un libellé de repli
- * (la clé brute) aussi. Libellés `fr` et `en` écrits ici, non lus dans les fichiers de traduction.
+ * Les onze robinets et puits que la phase 3 met en jeu (#766, critère 3), nommés à la main : un compte oublié du
+ * catalogue, de `SYSTEM_ACCOUNT_KEYS` ou des libellés fait échouer ce test, et un libellé de repli (la clé brute) aussi.
+ * Neuf sont des ajouts de la phase (un par migration, de `npc_house_grant` aux Jeux) ; `faucet_temple_loans` et
+ * `sink_temple_interest` sont dans le catalogue depuis sa première migration (`system_accounts`) et ne bougent qu'avec
+ * les prêts du Trésor du temple (#724), de la phase 3. Libellés `fr` et `en` écrits ici, non lus dans les fichiers de
+ * traduction.
  */
 const PHASE_3_ACCOUNTS = [
   [
@@ -405,6 +408,37 @@ const PHASE_3_ACCOUNTS = [
     'Olympiad Games rewards (faucet)',
   ],
 ] as const;
+
+/** Les vingt autres comptes du catalogue, ceux de la phase 2 et d'avant (clés seules : leurs libellés sont lus ci-dessus). */
+const PHASE_2_ACCOUNTS = [
+  'faucet_npc_purchases',
+  'faucet_rewards',
+  'faucet_starting_grant',
+  'faucet_good_buyback',
+  'faucet_npc_public_income',
+  'sink_npc_wages',
+  'sink_npc_lodging',
+  'sink_upkeep',
+  'sink_market_tax',
+  'sink_offerings',
+  'sink_public_works',
+  'sink_site_acquisition',
+  'sink_ship_purchase',
+  'sink_voyage_provisions',
+  'sink_port_dues',
+  'sink_ship_upkeep',
+  'sink_property_purchase',
+  'sink_property_upkeep',
+  'sink_property_works',
+  'sink_festivals',
+] as const;
+
+it('les comptes des phases 2 et 3 réunis égalent le catalogue des comptes système, sans recouvrement', () => {
+  const phase3 = PHASE_3_ACCOUNTS.map(([key]) => key);
+  const all = [...PHASE_2_ACCOUNTS, ...phase3];
+  expect(new Set(all).size).toBe(all.length);
+  expect([...all].sort()).toEqual([...SYSTEM_ACCOUNT_KEYS].sort());
+});
 
 it('le tableau de bord nomme chaque robinet et chaque puits de la phase 3, en français et en anglais (#766)', async () => {
   expect(PHASE_3_ACCOUNTS).toHaveLength(11);

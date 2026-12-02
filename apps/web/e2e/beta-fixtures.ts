@@ -10,8 +10,7 @@ import type { GameDatabase } from '@oikos/db';
 import { inTransaction, WORLD_ID } from './city-fixtures';
 
 // Jeu d'essai du parcours de la bêta (#766). Les cités sont celles du monde du seed (douze) ; le parcours n'écrit que
-// dans Agrotera, Phrourion et Chalkeia, où aucune autre suite ne joue (Kallistè est partagée, Delphis porte les
-// scénarios d'archonte, Emporion les notifications). Les gardes de la base sont levées le temps d'une transaction,
+// dans Agrotera, Phrourion et Chalkeia, où aucune autre suite ne joue. Les gardes de la base sont levées le temps d'une transaction,
 // comme pour la charge d'archonte de `city-fixtures.ts` : un état qui demanderait des jours de jeu est posé tel que le
 // moteur l'écrirait.
 export const AGROTERA_ID = '01900000-0000-7000-8000-000000000124';
@@ -223,6 +222,18 @@ export const give = (houseName: string, goodId: string, quantity: number, cityId
       where house_id = ${rows[0]?.id} and city_id = ${cityId} and good_id = ${goodId}`.execute(trx);
   });
 
+/**
+ * Annule les ordres encore ouverts de la maison nommée, par la commande de jeu (le stock et le séquestre sont rendus
+ * par la base) : un ordre resté ouvert après un échec fausserait la tentative suivante, qui s'y heurterait.
+ */
+export async function cancelOpenOrders(page: Page, houseName: string) {
+  const { rows } = await inTransaction((trx) =>
+    sql<{ id: string }>`select id from game.orders where status = 'open'
+      and house_id = (select id from game.houses where name = ${houseName})`.execute(trx),
+  );
+  for (const order of rows) await command(page, 'market.cancelOrder', { orderId: order.id });
+}
+
 /** Identifiant de la maison nommée. */
 export const houseId = (name: string) =>
   inTransaction(async (trx) => {
@@ -387,12 +398,7 @@ interface Device {
   auth: string;
   privateKey: Buffer;
 }
-interface Recipients {
-  recipients(
-    db: unknown,
-    event: { type: string; payload: unknown },
-  ): Promise<{ userId: string; order?: string; params: Record<string, string | number> }[] | null>;
-}
+/** Ce que `@oikos/engine/notifications-e2e` exporte, vu du client : seulement les formes que ce parcours emploie. */
 interface PushKit {
   newDevice(): Device;
   decryptPayload(body: Buffer, device: Device): Buffer;
@@ -401,12 +407,47 @@ interface PushKit {
     fetch: unknown;
     close(): Promise<void>;
   }>;
+  generateVapidKeys(): { privateKey: string };
+  vapidFromPrivateKey(key: string, subject: string): unknown;
+  planPushes(db: unknown, options: unknown): Promise<unknown>;
+  deliverPushes(db: unknown, options: unknown): Promise<unknown>;
+  TRADE_SOURCE: {
+    recipients(
+      db: unknown,
+      event: { type: string; payload: unknown },
+    ): Promise<
+      { userId: string; order?: string; params: Record<string, string | number> }[] | null
+    >;
+  };
 }
+const KIT_FUNCTIONS = [
+  'newDevice',
+  'decryptPayload',
+  'startFakePushService',
+  'generateVapidKeys',
+  'vapidFromPrivateKey',
+  'planPushes',
+  'deliverPushes',
+] as const;
+
 /**
- * Les modules du moteur qui préparent et envoient les notifications ne sont pas exportés par `@oikos/engine`, et ils sont
- * typés pour Node, que le client (qui a la bibliothèque DOM) ne lit pas : ils sont chargés à l'exécution, sans leurs types.
+ * Pièces du moteur pour préparer et envoyer une notification : la fonction exportée du moteur
+ * (`apps/engine/src/notifications/e2e-kit.ts`, typée et compilée avec lui) est chargée à l'exécution, et sa forme est
+ * vérifiée ici. Le client (bibliothèque DOM) ne peut pas la compiler : ses types d'envoi (`RequestInit`) diffèrent de
+ * ceux de Node, et une importation statique casserait `pnpm typecheck`. Une pièce renommée ou retirée du moteur fait
+ * échouer le parcours par un message qui la nomme, non par une erreur obscure au premier appel.
  */
-const engine = <T>(path: string) => import(`../../engine/src/${path}`) as Promise<T>;
+async function loadPushKit(): Promise<PushKit> {
+  const specifier = '@oikos/engine/notifications-e2e';
+  const kit = (await import(specifier)) as Record<string, unknown>;
+  for (const name of KIT_FUNCTIONS)
+    if (typeof kit[name] !== 'function')
+      throw new Error(`${specifier} : « ${name} » n'est plus une fonction exportée`);
+  const source = kit['TRADE_SOURCE'] as { recipients?: unknown } | undefined;
+  if (typeof source?.recipients !== 'function')
+    throw new Error(`${specifier} : « TRADE_SOURCE.recipients » n'est plus une fonction`);
+  return kit as unknown as PushKit;
+}
 
 /**
  * Une notification d'ordre exécuté part vers l'appareil de la maison, dans la langue de son compte : l'échange est lu
@@ -419,21 +460,12 @@ export async function pushOrderExecuted(
   sellOrderId: string,
   locale: 'fr' | 'en',
 ) {
-  const [kit, vapids, webpush, plan, deliver, sources] = await Promise.all([
-    engine<PushKit>('push/fake-push.fixtures'),
-    engine<{ generateVapidKeys(): { privateKey: string } }>('push/vapid'),
-    engine<{ vapidFromPrivateKey(key: string, subject: string): unknown }>('push/webpush'),
-    engine<{ planPushes(db: unknown, options: unknown): Promise<unknown> }>('notifications/plan'),
-    engine<{ deliverPushes(db: unknown, options: unknown): Promise<unknown> }>(
-      'notifications/deliver',
-    ),
-    engine<{ TRADE_SOURCE: Recipients }>('notifications/sources'),
-  ]);
+  const kit = await loadPushKit();
   const service = await kit.startFakePushService();
   const device = kit.newDevice();
   const path = `/fcm/send/${randomUUID()}`;
-  const vapid = webpush.vapidFromPrivateKey(
-    vapids.generateVapidKeys().privateKey,
+  const vapid = kit.vapidFromPrivateKey(
+    kit.generateVapidKeys().privateKey,
     'mailto:e2e@example.test',
   );
   const service_ = createDb(serviceRoleUrl(process.env['DATABASE_URL'] ?? ''));
@@ -457,7 +489,7 @@ export async function pushOrderExecuted(
         .execute();
       expect(events.length, "l'échange de l'ordre").toBeGreaterThan(0);
       for (const event of events)
-        for (const { params, order, userId: to } of (await sources.TRADE_SOURCE.recipients(conn, {
+        for (const { params, order, userId: to } of (await kit.TRADE_SOURCE.recipients(conn, {
           type: event.type,
           payload: event.payload,
         })) ?? [])
@@ -474,8 +506,8 @@ export async function pushOrderExecuted(
               .execute();
     });
     const options = { now: new Date(), config: createConfigLoader(service_) };
-    await plan.planPushes(service_, options);
-    await deliver.deliverPushes(service_, { ...options, vapid, fetch: service.fetch });
+    await kit.planPushes(service_, options);
+    await kit.deliverPushes(service_, { ...options, vapid, fetch: service.fetch });
     return service.received
       .filter((request) => request.path === path)
       .map(
