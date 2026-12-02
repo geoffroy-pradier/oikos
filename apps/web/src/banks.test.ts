@@ -3,6 +3,7 @@ import {
   parseBankOffers,
   parseBankRules,
   parseBanks,
+  parseBorrowerShips,
   parseDeposits,
   parseLoanOffers,
   parseMyBank,
@@ -138,5 +139,30 @@ describe('offres de la banque (#733)', () => {
     ).toEqual(['h2']);
     expect(parseBankOffers([row({ collateral_good_id: null })])).toBeNull();
     expect(parseBankOffers([row({ borrower_house_id: null })])).toBeNull();
+  });
+});
+
+describe('navires à quai d’un emprunteur (#1147)', () => {
+  const ship = (extra = {}) => ({
+    id: 's2',
+    house_id: 'h2',
+    class_id: 'coaster',
+    docked_city_id: 'c1',
+    ...extra,
+  });
+  it('rend les navires de la maison, par identifiant', () => {
+    expect(
+      parseBorrowerShips(
+        [ship(), ship({ id: 's1', docked_city_id: 'c2' }), ship({ id: 's0', house_id: 'h9' })],
+        'h2',
+      ),
+    ).toEqual([
+      { id: 's1', classId: 'coaster', dockedCityId: 'c2' },
+      { id: 's2', classId: 'coaster', dockedCityId: 'c1' },
+    ]);
+  });
+  it('refuse une ligne illisible, un navire en mer compris', () => {
+    expect(parseBorrowerShips([ship({ docked_city_id: null })], 'h2')).toBeNull();
+    expect(parseBorrowerShips(null, 'h2')).toBeNull();
   });
 });

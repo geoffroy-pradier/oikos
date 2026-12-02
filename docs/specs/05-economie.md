@@ -416,6 +416,12 @@ Limite connue : une bourse que ces achats vident réduit le budget de chaque bie
 - **Prêt maritime** : prêt à taux élevé remboursé seulement si le navire arrive. C'est l'assurance du jeu, et elle est historique.
   Première version (#731) : un prêt de banque (#728) dont la garantie est un voyage, un navire de l'emprunteur et une route (cité de départ, cité d'arrivée).
   La commande `bank.offerLoan` l'offre comme un prêt gagé ; elle est refusée (`COLLATERAL_NOT_FOUND`) pour un navire qui n'est pas à l'emprunteur ou deux cités qu'aucune route de la configuration en vigueur ne relie.
+  Décision (#1147, relecture) : le banquier finance un départ depuis son port.
+  Pour nommer ce navire, il lit (`bank_borrower_ships`) les navires des autres maisons de joueurs qui pourraient en partir : à quai dans la cité de sa banque, armés, d'une classe qui porte une cargaison dans la configuration en vigueur (pas de galère) et engagés dans aucun conflit en cours.
+  Il en lit l'identifiant, la maison, la classe et cette cité, rien d'autre : ni les navires en mer ou dans un autre port, ni les voyages.
+  Limite connue : des lectures répétées lui montrent quand un navire paraît dans cette liste ou en sort, donc à peu près quand il arrive à son port ou en part, sans dire où il va ni d'où il vient ; une sortie de liste ne distingue pas un départ d'un désarmement ou d'un engagement.
+  La commande ne l'exige pas : elle accepte toujours un navire de l'emprunteur et une route quelconques (#731), l'écran seul part du port de la banque.
+  Un navire ne change jamais de maison (4.6) et son identifiant n'est lu que par sa maison et le banquier de son port : le refus `COLLATERAL_NOT_FOUND` d'un navire qui n'est pas à l'emprunteur n'apprend au banquier que la maison d'un navire qu'il a déjà lu.
   Décision (#731, ambiguïté du ticket) : l'offre s'accepte par le départ qu'elle garantit, et non par `loan.acceptOffer`, qui la refuse (`ACCEPTED_AT_DEPARTURE`) ; il n'y a pas d'état « acceptée sans principal versé », qui laisserait une offre engagée sans navire parti.
   `voyage.depart` porte l'offre et les conditions vues (`bottomryLoan` : offre, principal, taux, durée) ; dans sa transaction, le voyage part, le principal passe du coffre à la trésorerie (écriture `bank.loan_disburse`), et le prêt naît, qui nomme son voyage (`loans.voyage_id`, un prêt au plus par voyage), puis le départ est payé.
   Décision (#731) : le principal compte pour payer le départ, provisions et droit de port compris ; c'est l'usage historique du prêt maritime.
@@ -431,6 +437,7 @@ Limite connue : une bourse que ces achats vident réduit le budget de chaque bie
   Tant que le voyage est en mer, la clôture ne le prélève pas et il ne passe pas en défaut, même échu ; la base le refuse aussi.
   Cargaison perdue en mer (#730) : à l'arrivée, le prêt s'éteint sans paiement (`loan_cancellations`), son reste dû remis (`written_off`) sans jour de défaut ni marque ; la banque perd ce qui restait du principal, et l'événement `BottomryLoanCancelled` le dit, après `CargoLostAtSea`.
   Aucune monnaie ne se crée ni ne se détruit : le principal reste à l'emprunteur.
+  Le banquier lit, pour chaque prêt de sa banque (`my_bank_loans`, #1147), le voyage d'un prêt maritime, son navire, sa cité d'arrivée, l'arrivée du voyage et l'instant de son annulation : une annulation s'y distingue d'un remboursement.
   Décision (#731) : un navire sur lest, qui n'a rien à perdre, et un voyage perdu à Némésis (7.2), dont la cargaison ne périt pas en mer, n'éteignent pas le prêt.
   Un remboursement par `loan.repay` pendant le voyage reste acquis ; une perte éteint alors ce qui reste.
   Limite connue : l'offre ne lie pas la cargaison, si bien qu'un emprunteur peut emprunter beaucoup sur un voyage peu chargé ; le banquier le règle par le taux, la durée et le principal qu'il offre.
