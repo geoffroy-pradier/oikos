@@ -2217,6 +2217,18 @@
         "defaulted": "Ce qui reste dû se prélève à chaque clôture, sans intérêt de plus. Votre maison porte une marque de déshonneur."
       }
     },
+    "settled": {
+      "title": "Prêts soldés sans paiement",
+      "writtenOff": "Reste dû remis",
+      "state": {
+        "seized": "Saisi",
+        "cancelled": "Éteint"
+      },
+      "notes": {
+        "seized": "À l'échéance, la trésorerie ne couvrait pas le reste dû : la banque a saisi la garantie, qui solde le prêt. Ce qui restait dû est remis ; le défaut a coûté de la Timè et une marque de déshonneur.",
+        "cancelled": "La cargaison du voyage s'est perdue en mer : le prêt maritime s'éteint, et ce qui restait dû est remis."
+      }
+    },
     "dishonor": {
       "title": "Marque de déshonneur",
       "open": "Un prêt de votre maison est en défaut : la marque dure tant qu'il n'est pas soldé. Votre maison ne peut pas emprunter.",

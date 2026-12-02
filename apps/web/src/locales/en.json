@@ -2217,6 +2217,18 @@
         "defaulted": "What is left is taken at each close, with no further interest. Your house bears a mark of dishonor."
       }
     },
+    "settled": {
+      "title": "Loans settled without payment",
+      "writtenOff": "Balance written off",
+      "state": {
+        "seized": "Seized",
+        "cancelled": "Cancelled"
+      },
+      "notes": {
+        "seized": "At the due date, the treasury did not cover what was owed: the bank seized the collateral, which settles the loan. What was still owed is written off; the default cost Timè and a mark of dishonor.",
+        "cancelled": "The voyage's cargo was lost at sea: the bottomry loan is cancelled, and what was still owed is written off."
+      }
+    },
     "dishonor": {
       "title": "Mark of dishonor",
       "open": "A loan of your house is in default: the mark lasts until it is settled. Your house cannot borrow.",

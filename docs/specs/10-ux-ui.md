@@ -350,8 +350,9 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    Un compte qui n'a pas encore fondé de maison ne la voit pas.
 
 9. Finances (#732) : dettes en cours et Trésor du temple (5.4), pastille Finances de l'onglet Maison (`/finances`).
-   Les dettes sont celles de la maison seule (`my_loans`) : une fiche par prêt non soldé, avec le prêteur, le reste dû, l'échéance et les intérêts restants sur ceux fixés à l'emprunt, au taux de l'emprunt.
-   Un prêt est « en cours », « échu » (l'échéance est passée, la clôture le prélèvera) ou « en défaut » ; l'historique des prêts soldés n'est pas montré.
+   Les dettes sont celles de la maison seule (`my_loans`) : une fiche de dette par prêt non soldé, avec le prêteur, le reste dû, l'échéance et les intérêts restants sur ceux fixés à l'emprunt, au taux de l'emprunt.
+   Un prêt est « en cours », « échu » (l'échéance est passée, la clôture le prélèvera) ou « en défaut » ; l'historique des prêts remboursés n'est pas montré.
+   Un prêt soldé sans paiement, saisi ou éteint par la perte de sa cargaison, se lit à part (« Prêts soldés sans paiement »), avec son reste dû remis (`written_off`) et son échéance, sans bouton ni alerte (#1100).
    La marque de déshonneur (`house_honor`) s'annonce en tête, avec son dernier jour quand elle a une fin, ou tant que le prêt en défaut n'est pas soldé.
    Chaque dette a son bouton « Rembourser », qui ouvre une feuille de deux étapes : le montant, en oboles avec boutons ± et raccourcis, borné par le reste dû et la trésorerie lue (`my_balance_sheet`) ;
    puis le récapitulatif, intérêts d'abord (`splitLoanRepayment`), reste dû et trésorerie après, dont la confirmation envoie le montant vu.

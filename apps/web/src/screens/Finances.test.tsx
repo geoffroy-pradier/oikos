@@ -128,6 +128,42 @@ describe('écran Finances, dettes (#732)', () => {
     ).toBeTruthy();
   });
 
+  it('un prêt saisi se lit à part, son reste dû remis, sans dette ni remboursement (#1100)', async () => {
+    state.views['my_loans'] = [
+      loan({
+        id: 's',
+        lender: 'bank',
+        status: 'repaid',
+        outstanding: 0,
+        written_off: 1010,
+        defaulted_day: 20_400,
+      }),
+    ];
+    await show();
+    expect(screen.getByText('Aucune dette en cours.')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Prêts soldés sans paiement' })).toBeTruthy();
+    const card = within(document.querySelector('[data-settled-loan="s"]') as HTMLElement);
+    expect(card.getByRole('heading', { name: 'Banque' })).toBeTruthy();
+    expect(card.getByText('Saisi')).toBeTruthy();
+    expect(plain(card.getByText('Reste dû remis', { selector: 'dt' }).closest('div'))).toContain(
+      '168 drachmes 2 oboles',
+    );
+    expect(card.getByText(/la banque a saisi la garantie/)).toBeTruthy();
+    expect(card.queryByRole('button')).toBeNull();
+    // Un prêt du temple reste possible : un prêt de banque saisi n'est pas une dette du temple.
+    expect(screen.getByRole('button', { name: 'Emprunter' })).toBeTruthy();
+  });
+
+  it('en anglais, un prêt maritime éteint en mer se dit « Cancelled » (#1100)', async () => {
+    state.views['my_loans'] = [
+      loan({ id: 'm', lender: 'bank', status: 'repaid', outstanding: 0, written_off: 60 }),
+    ];
+    await show('en');
+    const card = within(document.querySelector('[data-settled-loan="m"]') as HTMLElement);
+    expect(card.getByText('Cancelled')).toBeTruthy();
+    expect(card.getByText(/cargo was lost at sea/)).toBeTruthy();
+  });
+
   it('marque de déshonneur : tant qu’un prêt est en défaut, puis jusqu’à son dernier jour', async () => {
     state.views['house_honor'] = [{ honor: 0, dishonored: true, dishonored_until_day: null }];
     state.views['my_loans'] = [loan({ status: 'defaulted' })];

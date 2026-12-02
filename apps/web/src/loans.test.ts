@@ -34,6 +34,39 @@ describe('prêts de la maison (#732)', () => {
     expect(loans?.[0]).toMatchObject({ status: 'defaulted', outstanding: 6050, rateBps: 1000 });
   });
 
+  it('montre un prêt soldé sans paiement, son reste dû remis : saisi, ou éteint en mer, sans alerte (#1100)', () => {
+    const loans = parseMyLoans([
+      row({
+        id: 'paid',
+        status: 'repaid',
+        outstanding: 0,
+        principal_repaid: 6000,
+        interest_repaid: 50,
+      }),
+      row({
+        id: 'seized',
+        lender: 'bank',
+        status: 'repaid',
+        outstanding: 0,
+        written_off: 6050,
+        defaulted_day: 20_400,
+      }),
+      row({
+        id: 'lost',
+        lender: 'bank',
+        status: 'repaid',
+        outstanding: 0,
+        written_off: 300,
+        defaulted_day: null,
+      }),
+    ]);
+    expect(loans?.map(({ id, writtenOff, seized }) => [id, writtenOff, seized])).toEqual([
+      ['seized', 6050, true],
+      ['lost', 300, false],
+    ]);
+    expect(loanAlerts(loans ?? [], Date.parse('2026-12-20T12:00:00+00:00'))).toEqual([]);
+  });
+
   it('les intérêts restants sont les intérêts moins ce qui en est payé, au plus le reste dû', () => {
     const [partial, tail] =
       parseMyLoans([

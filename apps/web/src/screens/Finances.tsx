@@ -55,7 +55,8 @@ const stateOf = (loan: MyLoan, now: number): LoanState =>
 /**
  * Finances de la maison (5.4, 10) : dettes en cours (prêteur, reste dû, échéance, intérêts) et marque de déshonneur,
  * lues pour sa seule maison. Une lecture en échec ou illisible est annoncée et se réessaie : jamais prise pour « aucune
- * dette ». Le remboursement et l'emprunt se font en feuille, depuis cet écran.
+ * dette ». Le remboursement et l'emprunt se font en feuille, depuis cet écran. Un prêt soldé sans paiement (saisi, ou
+ * éteint par la perte de sa cargaison) se lit à part, avec son reste dû remis (#1100).
  */
 export function FinancesScreen() {
   const { t, i18n } = useTranslation();
@@ -86,6 +87,9 @@ export function FinancesScreen() {
   );
   const reads = [loanRows, honorRows];
   const loans = loanRows.rows === null ? null : parseMyLoans(loanRows.rows);
+  // Dettes en cours ; à part, les prêts soldés sans paiement, leur reste dû remis (#1100).
+  const debts = loans?.filter((loan) => loan.status !== 'repaid') ?? null;
+  const settled = loans?.filter((loan) => loan.status === 'repaid') ?? [];
   const honor = honorRows.rows === null ? null : parseHouseHonor(honorRows.rows);
   const loading = reads.some((read) => read.rows === null && !read.failed);
   const failed =
@@ -112,12 +116,12 @@ export function FinancesScreen() {
         ? 'closed'
         : dishonor?.dishonored
           ? 'dishonored'
-          : loans?.some((loan) => loan.lender === 'temple')
+          : debts?.some((loan) => loan.lender === 'temple')
             ? 'outstanding'
             : cap === 0
               ? 'noCap'
               : null;
-  const repaid = loans?.find((loan) => loan.id === repaying) ?? null;
+  const repaid = debts?.find((loan) => loan.id === repaying) ?? null;
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
   const percent = new Intl.NumberFormat(i18n.language, {
     style: 'percent',
@@ -158,12 +162,12 @@ export function FinancesScreen() {
         </SectionTitle>
         {loading && <Loading />}
         {failed && <LoadProblem heading={title} onRetry={reload} />}
-        {!loading && !failed && loans?.length === 0 && (
+        {!loading && !failed && debts?.length === 0 && (
           <EmptyState compact illustration="noEvent" title={t('finances.debts.empty')} />
         )}
-        {!failed && loans && loans.length > 0 && (
+        {!failed && debts && debts.length > 0 && (
           <ul className="flex flex-col gap-4">
-            {loans.map((loan) => {
+            {debts.map((loan) => {
               const state = stateOf(loan, now);
               const StateIcon = STATE[state].icon;
               return (
@@ -224,6 +228,53 @@ export function FinancesScreen() {
           </ul>
         )}
       </Card>
+      {!failed && settled.length > 0 && (
+        <Card className="flex flex-col gap-4">
+          <SectionTitle icon={<TriangleAlert />}>{t('finances.settled.title')}</SectionTitle>
+          <ul className="flex flex-col gap-4">
+            {settled.map((loan) => {
+              const kind = loan.seized ? 'seized' : 'cancelled';
+              return (
+                <li
+                  key={loan.id}
+                  data-settled-loan={loan.id}
+                  className="flex flex-col gap-3 rounded-xl border border-border-subtle p-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="flex items-center gap-2 font-semibold">
+                      <Landmark aria-hidden="true" className="size-5 text-accent" />
+                      {t(`finances.debts.lender.${loan.lender}`)}
+                    </h3>
+                    <Badge
+                      tone={loan.seized ? 'danger' : 'warning'}
+                      icon={<TriangleAlert aria-hidden="true" />}
+                    >
+                      {t(`finances.settled.state.${kind}`)}
+                    </Badge>
+                  </div>
+                  <dl className="grid gap-3 sm:grid-cols-2">
+                    <StatCard
+                      definition
+                      label={t('finances.settled.writtenOff')}
+                      value={money(loan.writtenOff)}
+                      icon={<Coins />}
+                    />
+                    <StatCard
+                      definition
+                      label={t('finances.debts.dueAt')}
+                      value={date.format(loan.dueAt)}
+                      icon={<CalendarClock />}
+                    />
+                  </dl>
+                  <p className="text-sm text-muted-foreground">
+                    {t(`finances.settled.notes.${kind}`)}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
       {!failed && !loading && honor && loans && (
         <Card className="flex flex-col gap-4">
           <SectionTitle ref={templeTitle} tabIndex={-1} icon={<Landmark />}>

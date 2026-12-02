@@ -448,6 +448,7 @@ Limite connue : une bourse que ces achats vident réduit le budget de chaque bie
   Un remboursement complet éteint le prêt, et la maison peut emprunter de nouveau.
   Événements de domaine : `LoanDisbursed` à l'emprunt, `LoanRepaid` à chaque remboursement (parts des intérêts et du principal, reste dû, état), `LoanCollected` à chaque prélèvement de la clôture et `LoanDefaulted` au défaut (reste dû, Timè perdue).
   Écran (#732) : l'emprunt et le remboursement se font dans l'écran Finances du client, qui lit le plafond, le taux et les durées dans `temple_treasury_rules`, jamais dans le code (spécification 10, écran 9).
+  Un prêt soldé sans paiement, saisi ou éteint par la perte de sa cargaison, n'y disparaît pas : il se lit à part, avec son reste dû remis (`my_loans.written_off`), et la maison de la banque lit de même ce reste dans `my_bank_loans` (#1100).
 - **Sociétés** (après le lancement) : une activité peut être apportée à une société dont les parts s'échangent, avec dividendes et prises de contrôle.
 - **Défaut** : saisie de la garantie, vente aux enchères, marque de déshonneur temporaire. Pas de faillite définitive : une maison ruinée repart avec un bien insaisissable.
   Première version (#729) : la saisie d'un prêt de banque est décrite plus haut ; les enchères, les navires en garantie et la garantie des dépôts attendent.
