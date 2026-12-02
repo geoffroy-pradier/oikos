@@ -2337,6 +2337,18 @@
     },
     "treasury": "Trésor de la ligue : {{amount}}",
     "discount": "Droit de port réduit de {{rate}} entre les cités membres",
-    "noDiscount": "Aucune remise du droit de port entre les cités membres"
+    "noDiscount": "Aucune remise du droit de port entre les cités membres",
+    "done": "Bulletin déposé au nom de votre cité.",
+    "election": {
+      "title": "Élection de l'hégémon",
+      "none": "Aucune élection de l'hégémon n'est ouverte.",
+      "waiting": "Le vote s'ouvre le {{opens}}.",
+      "voting": "Vote ouvert jusqu'au {{closes}} : chaque archonte vote au nom de sa cité.",
+      "counting": "Vote clos : le dépouillement a lieu à la prochaine clôture.",
+      "voted": "Votre cité a voté.",
+      "archonOnly": "Seul l'archonte en charge vote, au nom de sa cité.",
+      "voteFor": "Voter pour {{city}}"
+    },
+    "noneHint": "Une ligue se fonde, se rejoint et se quitte par décret de l'assemblée."
   }
 }

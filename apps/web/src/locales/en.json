@@ -2337,6 +2337,18 @@
     },
     "treasury": "League treasury: {{amount}}",
     "discount": "Port dues reduced by {{rate}} between member cities",
-    "noDiscount": "No port dues discount between member cities"
+    "noDiscount": "No port dues discount between member cities",
+    "done": "Ballot cast on behalf of your city.",
+    "election": {
+      "title": "Hegemon election",
+      "none": "No hegemon election is open.",
+      "waiting": "Voting opens on {{opens}}.",
+      "voting": "Voting is open until {{closes}}: each archon votes on behalf of their city.",
+      "counting": "Voting is closed: the count takes place at the next closing.",
+      "voted": "Your city has voted.",
+      "archonOnly": "Only the archon in office votes, on behalf of their city.",
+      "voteFor": "Vote for {{city}}"
+    },
+    "noneHint": "A league is founded, joined and left by decree of the assembly."
   }
 }
