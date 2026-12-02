@@ -7,6 +7,7 @@ import {
   conservation,
   currentTick,
   db,
+  lossDrawOf,
   newHouse,
   newWorld,
   owner,
@@ -27,14 +28,6 @@ const galleys = async (world: World, houseId: string, count: number) =>
       select ${world.worldId}, ${houseId}, 'galley', ${world.kalliste} from generate_series(1, ${count})
       returning id`.execute(owner)
   ).rows.map((row) => row.id);
-const seedOf = async ({ worldId }: World) =>
-  (
-    await owner
-      .selectFrom('game.worlds')
-      .select('seed')
-      .where('id', '=', worldId)
-      .executeTakeFirstOrThrow()
-  ).seed;
 /** Risque d'une route à 100 %, réduit par la meilleure galère du convoi. */
 const risk = (escortReductionBps: number) =>
   voyageLossRiskBps({ routeRiskBps: 10_000, stormRiskBps: 0, storm: false, escortReductionBps });
@@ -91,11 +84,7 @@ describe('arrivée d’un convoi escorté (#740)', () => {
     const drawn = await sail(world, houseId, halved, due, { olive_oil: 5 }, risk(5_000), [
       escorts[1] ?? '',
     ]);
-    const halvedLost = voyageLoss({
-      worldSeed: await seedOf(world),
-      voyageId: drawn,
-      riskBps: 5_000,
-    });
+    const halvedLost = voyageLoss({ ...(await lossDrawOf(drawn)), riskBps: 5_000 });
 
     const summary = await arrive(world, tick);
     expect(summary).toMatchObject({ voyages: 5, lostVoyages: halvedLost ? 2 : 1 });
