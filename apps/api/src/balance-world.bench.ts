@@ -9,9 +9,13 @@ import {
   PUBLIC_SINKS,
   publish,
   recipeMargins,
+  EXCUSED_SHARE_MAX_BPS,
   excusedByLoss,
+  excusedShareBps,
   LOSS_GRACE_COVERAGE_BPS,
   sinkShares,
+  TEMPLE_EXPOSURE_MAX_BPS,
+  templeExposureBps,
   templeNet,
 } from './balance/measures';
 import {
@@ -66,6 +70,7 @@ it(
       hubris,
       merchants,
       lostAt,
+      temple,
       days,
       measured,
       ledger,
@@ -311,6 +316,16 @@ it(
     const carrierWorthPerDay =
       carrierResults.reduce((sum, result) => sum + result.worthPerDay, 0) / carrierResults.length;
 
+    // Cités qu'une cargaison perdue en mer laisse manquer : celle d'arrivée et celles que sa cité de départ approvisionne.
+    const excused = lostAt.flatMap(({ from, slug, day }) =>
+      [slug, ...linkedCities(CARRIERS, from)].map((each) => ({ slug: each, day })),
+    );
+    const excusedBps = excusedShareBps(
+      excused,
+      SLUGS,
+      days.map((day) => day.day),
+    );
+
     // Mesures publiées.
     const margins = recipeMargins(days.slice(-WINDOW));
     const drift = Object.fromEntries(
@@ -328,9 +343,16 @@ it(
       0,
     );
     const massBps = Math.round(((after - before) * 10_000) / before);
+    // Exposition du temple à un défaut (#1244) : le temple prête sans gage, et un défaut laisse en circulation le principal
+    // qui reste dû ; le banc, où aucune maison ne se met en défaut, borne ce que des défauts simultanés laisseraient.
+    const templeExposure = templeExposureBps(temple.lent, after);
+    expect(templeExposure, 'principal du temple encore dû, part de la masse').toBeLessThanOrEqual(
+      TEMPLE_EXPOSURE_MAX_BPS,
+    );
     await publish(days, margins, {
       basketDriftBps: drift,
       massBps,
+      excusedBps,
       createdPerDay: [
         Math.round(created(days.slice(0, WINDOW))),
         Math.round(created(days.slice(-WINDOW))),
@@ -344,6 +366,8 @@ it(
         sea,
         temple: templeNet(days),
         policyRateBps: worldConfig.templeTreasury?.policyRateBps,
+        outstanding: temple.lent,
+        exposureBps: templeExposure,
       },
       // Jeux de l'Olympiade (#1188, 6.6) : Olympiades conclues, rangs classés, et net du robinet des récompenses sur les jours mesurés.
       games: { olympiads: games.olympiads, ranks: games.ranks, net: gamesNet },
@@ -441,14 +465,14 @@ it(
       expect(worldMargins[recipe.id], `marge de ${recipe.id}`).toBeLessThanOrEqual(primary * 2);
     }
 
-    // Cités qu'une cargaison perdue en mer laisse manquer : celle d'arrivée et celles que sa cité de départ approvisionne.
-    const excused = lostAt.flatMap(({ from, slug, day }) =>
-      [slug, ...linkedCities(CARRIERS, from)].map((each) => ({ slug: each, day })),
+    // La grâce d'une perte ne vide pas la borne de 98 % (#1244) : au plus `EXCUSED_SHARE_MAX_BPS` des jours-cités mesurés.
+    expect(excusedBps, 'part des jours-cités excusés par une perte en mer').toBeLessThanOrEqual(
+      EXCUSED_SHARE_MAX_BPS,
     );
     // Bornes de #283 (5.5), écrites à la main, dans chaque cité, celles de la cité prototype (#78) : le coût du panier
     // des dix derniers jours mesurés est de 0 à 2 % au-dessus de celui des dix premiers, chaque bien du panier s'y
     // échangeant ; les besoins vitaux de chaque classe sont couverts à 98 % au moins chaque jour mesuré, sauf, à 90 %
-    // au moins, les jours qu'une cargaison perdue en mer excuse (#764, `excusedByLoss`) ; la population ne baisse pas.
+    // au moins, les jours qu'une cargaison perdue en mer excuse (#764, `excusedByLoss`, `LOSS_GRACE_COVERAGE_BPS`) ; la population ne baisse pas.
     for (const slug of SLUGS) {
       expect(drift[slug], `${slug} : coût du panier`).not.toBeNull();
       expect(drift[slug], `${slug} : coût du panier`).toBeGreaterThanOrEqual(0);

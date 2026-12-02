@@ -187,6 +187,8 @@ export interface City extends Bench {
   slug: string;
   /** Jour de jeu du jour 0. */
   firstDay: number;
+  /** Reste dû des prêts de chaque maison du monde (#764, `setOwedToLoans`) : partagé par ses cités, propre à ce monde. */
+  owed: Map<string, number>;
 }
 
 /** Graine de monde du banc à une cité (#78) ; celle du banc de plusieurs cités est dans `world.ts`. */
@@ -228,12 +230,13 @@ export async function createWorld(
     bench.owner,
   );
   const cities: City[] = [];
+  const owed = new Map<string, number>();
   for (const slug of slugs) {
     const cityId = randomUUID();
     await sql`insert into game.cities (id, world_id, slug, name) values (${cityId}, ${worldId}, ${slug}, ${slug})`.execute(
       bench.owner,
     );
-    cities.push({ ...bench, worldId, cityId, slug, firstDay });
+    cities.push({ ...bench, worldId, cityId, slug, firstDay, owed });
   }
   return cities;
 }
@@ -313,9 +316,9 @@ export async function move(city: City, houseId: string, goodId: string, delta: n
     })
     .execute();
 }
-/** Reste dû des prêts de chaque maison (#764) : elle le garde en trésorerie pour l'échéance, sans le dépenser. */
-const owedToLoans = new Map<string, number>();
-export const setOwedToLoans = (houseId: string, oboles: number) => owedToLoans.set(houseId, oboles);
+/** Reste dû des prêts d'une maison (#764) : elle le garde en trésorerie pour l'échéance, sans le dépenser. Il est tenu par le monde joué (`City.owed`), non par le module (#1244). */
+export const setOwedToLoans = (city: City, houseId: string, oboles: number) =>
+  city.owed.set(houseId, oboles);
 /**
  * Trésorerie de la maison, en oboles, hors séquestre, moins le reste dû de ses prêts (`setOwedToLoans`, #764). Toute
  * décision de dépense du banc (sites, intrants, logement, cargaisons) la lit. Depuis #1029, une maison qui élude une
@@ -334,7 +337,7 @@ export const cash = async (city: City, houseId: string) =>
         .where('kind', '=', 'house')
         .executeTakeFirstOrThrow()
     ).balance,
-  ) - (owedToLoans.get(houseId) ?? 0);
+  ) - (city.owed.get(houseId) ?? 0);
 /**
  * Un site est daté par la base à l'instant réel de son acquisition ; il est ramené à son instant de
  * jeu, sinon aucune clôture passée ne lui demanderait d'entretien (garde levée le temps de l'écriture).

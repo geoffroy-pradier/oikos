@@ -395,6 +395,8 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     politics,
     liturgies,
     finance,
+    /** Principal du temple encore dû à la fin de la partie, et intérêts détruits : l'exposition à un défaut (#1244). */
+    temple,
     sea,
     games,
     merchants,

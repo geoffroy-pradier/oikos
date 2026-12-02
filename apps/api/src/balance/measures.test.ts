@@ -3,11 +3,13 @@ import { config, recipeOf } from './city';
 import {
   basketDriftBps,
   excusedByLoss,
+  excusedShareBps,
   giniSpan,
   laborCost,
   median,
   netInputs,
   recipeMargins,
+  templeExposureBps,
   templeNet,
   type DayMeasure,
 } from './measures';
@@ -28,6 +30,39 @@ const day = (extra: Partial<DayMeasure> = {}): DayMeasure => ({
 const upkeepOf = (recipeId: string) =>
   config.sites.upkeep.dailyOboles[recipeOf(recipeId).siteType] ?? 0;
 const perDay = (recipeId: string) => 1440 / recipeOf(recipeId).durationMinutes;
+
+describe('excusedShareBps', () => {
+  const days = Array.from({ length: 30 }, (_, index) => index + 10);
+
+  it('compte les jours-cités excusés : six jours de grâce d’une cité sur quatre cités et trente jours', () => {
+    // 6 jours-cités sur 120 : 500 points de base.
+    expect(
+      excusedShareBps(
+        [{ slug: 'halos', day: 20 }],
+        ['kalliste', 'elaia', 'ampelos', 'halos'],
+        days,
+      ),
+    ).toBe(500);
+  });
+
+  it('ne compte pas les jours hors de la période mesurée, ni deux fois un jour excusé par deux pertes', () => {
+    const slugs = ['halos'];
+    expect(excusedShareBps([{ slug: 'halos', day: 2 }], slugs, days)).toBe(0);
+    // Une perte au jour 8 excuse les jours 8 à 13 : seuls 10 à 13 sont mesurés ; deux pertes qui se recouvrent n'en font qu'une.
+    expect(excusedShareBps([{ slug: 'halos', day: 8 }], slugs, days)).toBe(1_334);
+    const overlap = [
+      { slug: 'halos', day: 20 },
+      { slug: 'halos', day: 22 },
+    ];
+    expect(excusedShareBps(overlap, slugs, days)).toBe(Math.ceil((8 * 10_000) / 30));
+  });
+
+  it('rend zéro sans perte, sans cité ou sans jour', () => {
+    expect(excusedShareBps([], ['halos'], days)).toBe(0);
+    expect(excusedShareBps([{ slug: 'halos', day: 20 }], [], days)).toBe(0);
+    expect(excusedShareBps([{ slug: 'halos', day: 20 }], ['halos'], [])).toBe(0);
+  });
+});
 
 describe('giniSpan', () => {
   it('Gini du premier et du dernier jour mesurés, par cité et pour le monde ; inconnu sans mesure', () => {
@@ -59,6 +94,18 @@ describe('templeNet', () => {
     // Le robinet est net du principal remboursé ; seul le monde compte, jamais une cité.
     expect(net).toEqual({ faucet: 6_000, interest: 200 });
     expect(templeNet([])).toEqual({ faucet: 0, interest: 0 });
+  });
+});
+
+describe('templeExposureBps', () => {
+  it('rapporte le principal encore dû à la masse, arrondi au point de base supérieur', () => {
+    expect(templeExposureBps(107_000, 2_293_840)).toBe(467);
+    expect(templeExposureBps(1, 2_293_840)).toBe(1);
+    expect(templeExposureBps(0, 2_293_840)).toBe(0);
+  });
+
+  it('rend zéro sans masse plutôt que de diviser par zéro', () => {
+    expect(templeExposureBps(5_000, 0)).toBe(0);
   });
 });
 
