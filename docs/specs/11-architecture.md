@@ -81,6 +81,7 @@ Le lancement compte environ 90 commandes.
 Une commande de jeu agit pour la maison du compte authentifié, sans désigner de monde ni de maison : un compte a au plus une maison dans tout le jeu, tous mondes confondus (décision de #604).
 La base le garantit par un déclencheur (`houses_one_per_account`), qui sérialise les fondations d'un même compte et refuse sous le nom `houses_one_per_user` ; `house.create` refuse donc en `HOUSE_ALREADY_EXISTS` un compte qui a déjà sa maison, dans ce monde ou dans un autre.
 Le déclencheur ne revérifie pas les maisons déjà là : un compte qui en a hérité plusieurs d'avant cette règle les garde, et agit par la plus ancienne (date de création, puis identifiant).
+Le client web ouvre sur cette même maison : il lit les maisons du compte dans cet ordre et n'en garde que la première, et ne tombe plus en erreur de chargement sur un compte à deux maisons (#1102).
 Il ne lit une fondation concurrente validée qu'au niveau READ COMMITTED des commandes : sous REPEATABLE READ ou SERIALIZABLE, il refuse toute maison nouvelle ou changeant de compte en échec de sérialisation (`40001`).
 Toute lecture de *la* maison du compte passe par `accountHouseId` (`@oikos/operations`), jamais par `user_id` seul.
 Seuls lisent toutes les maisons d'un compte des tests d'existence (`house.create`, `accountHasHouse`), l'exclusion d'un compte, qui annule les ordres de chacune, `market.cancelOrder` et la récusation d'un modérateur.

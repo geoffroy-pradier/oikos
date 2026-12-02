@@ -157,6 +157,40 @@ describe('bank.found', () => {
     const held = async (id: string) => (await balanceOf(id)) + (await vaultOf(id));
     expect((await held(a.houseId)) + (await held(b.houseId))).toBe(2 * GRANT - 500);
   });
+
+  it('un nom de banque est un texte public : filtré, et refusé à un compte réduit au silence (#1102)', async () => {
+    const filtered = appWithConfig((config) => ({
+      ...config,
+      banks: RULES,
+      moderation: { ...config.moderation, bannedTerms: ['Maudit', 'fils de chien'] },
+    }));
+    const [player, silenced] = [await newPlayer(KALLISTE), await newPlayer(ELAIA)];
+    const moderator = randomUUID();
+    await sql`with author as (insert into auth.users (id, email) values (${moderator}, ${`${moderator}@example.test`}))
+      insert into admin.sanctions (user_id, kind, starts_at, ends_at, reason, author_id)
+      values (${silenced.user}, 'silence', now() - interval '1 minute', now() + interval '1 hour', 'Essai', ${moderator})`.execute(
+      owner,
+    );
+    const sink = await balanceOf('sink_bank_charter');
+    // Sans casse ni accent, mot à mot (6.6) ; un nom libre, sous le silence, est refusé de même.
+    for (const [user, name, code] of [
+      [player.user, 'Trapeza MÂUDIT', 'MESSAGE_REJECTED'],
+      [player.user, 'Fils-de-chien', 'MESSAGE_REJECTED'],
+      [silenced.user, freshName(), 'SILENCED'],
+    ] as const) {
+      const reply = await found(user, 1_500, name, 500, filtered);
+      expect([codeOf(reply), reply.status]).toEqual([code, 409]);
+    }
+    expect([await banksOf(player.houseId), await banksOf(silenced.houseId)]).toEqual([0, 0]);
+    expect([await balanceOf(player.houseId), await balanceOf(silenced.houseId)]).toEqual([
+      GRANT,
+      GRANT,
+    ]);
+    expect(await balanceOf('sink_bank_charter')).toBe(sink);
+    // Le terme interdit au sein d'un mot plus long n'est pas reconnu : « Maudits » passe.
+    const name = `Maudits ${freshName().slice(8)}`;
+    expect((await found(player.user, 1_500, name, 500, filtered)).status).toBe(200);
+  });
 });
 
 describe('bank.moveCapital', () => {

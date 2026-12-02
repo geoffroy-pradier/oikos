@@ -18,6 +18,7 @@ import { forgetPendingLanguage, syncAccountLanguage } from './account-locale';
 import { GoodTiersProvider } from './GoodTiersProvider';
 import { HouseProvider } from './house';
 import { LanguageSelect } from './LanguageSelect';
+import { readMyHouse } from './my-house';
 import { router } from './router';
 import { serverClock } from './server-clock';
 import { CreateHouse, type City } from './screens/CreateHouse';
@@ -87,11 +88,7 @@ export function App() {
   const load = useCallback(async () => {
     // Un échec de lecture (erreur de l'API ou réseau coupé) n'est jamais pris pour « pas de maison ».
     const [mine, world] = await Promise.all([
-      supabase
-        .from('houses')
-        .select('id, name, city_id, citizenship_status, blazon')
-        .eq('is_mine', true)
-        .maybeSingle(),
+      readMyHouse(supabase),
       supabase.from('worlds').select('id').eq('slug', WORLD_SLUG).maybeSingle(),
     ]).catch(() => [null, null] as const);
     // Seules les cités de l'Âge servi par ce client sont proposées : jamais celles d'un autre monde.

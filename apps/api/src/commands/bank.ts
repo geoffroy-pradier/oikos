@@ -15,6 +15,7 @@ import {
   bankWithdrawInputSchema,
   bankWithdrawOutputSchema,
 } from '@oikos/contracts';
+import { findBannedTerm } from '@oikos/config';
 import { lockBankVault, type Db } from '@oikos/db';
 import { sql } from 'kysely';
 import { bankRequiredReserve, bankWithdrawableCapital } from '@oikos/sim';
@@ -68,13 +69,15 @@ async function post(
  * coffre, que la base ouvre à la fondation, un capital d'au moins le capital minimal (écriture `bank.capital_in`) ; les
  * deux en charges hors exploitation (4.1). Les taux affichés sont les bornes basses du monde. Refusée sans section
  * `banks`, à un autre droit, sous le capital minimal, au-delà de la trésorerie, pour une maison qui a déjà sa banque ou
- * un nom déjà pris.
+ * un nom déjà pris. Le nom d'une banque est un texte public, comme un nom de maison (15.4, #1102) : filtré par le
+ * vocabulaire de la discussion (`MESSAGE_REJECTED`) et refusé à un compte réduit au silence (`SILENCED`).
  */
 export const bankFound = defineCommand({
   name: 'bank.found',
   input: bankFoundInputSchema,
   output: bankFoundOutputSchema,
   errors: BANK_FOUND_ERROR_CODES,
+  moderation: 'chat',
   // La base fait foi sous concurrence : une banque par maison, un nom par monde, ni découvert.
   errorByConstraint: {
     banks_one_per_house: EXISTS,
@@ -82,6 +85,10 @@ export const bankFound = defineCommand({
     accounts_no_overdraft: NO_FUNDS,
   },
   async handler({ trx, userId, emit, config }, input) {
+    // Filtre de vocabulaire de la discussion (#527) : le terme trouvé n'est pas rendu. L'entrée, nom refusé compris,
+    // reste en clair au journal des commandes, comme celle d'un décret de ligue, jusqu'à #1419.
+    if (findBannedTerm(config.moderation.bannedTerms, input.name) !== null)
+      return refuse('MESSAGE_REJECTED', 'The name contains a banned term.');
     // Verrous : la maison, puis l'agora du monde, la trésorerie, et le coffre par les lignes de l'écriture.
     const house = await lockHouse(trx, userId);
     if (!house) return refuse('HOUSE_NOT_FOUND', 'This account has no house.');

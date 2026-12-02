@@ -242,6 +242,7 @@ chaque refus de l'API y est expliqué.
 
 Un nom de maison est un texte public : `house.create` et `house.rename` passent par le filtre de vocabulaire de la discussion (`moderation.bannedTerms`, 6.6) et par le silence (ticket 527).
 Un nom qui contient un terme interdit est refusé avec le même code que la discussion, `MESSAGE_REJECTED`, avant toute écriture ; le terme n'est ni rendu ni journalisé, et le journal des commandes ne garde pas le nom refusé.
+Cette dernière règle ne vaut que pour le nom d'une maison : le nom refusé d'une banque ou d'une ligue reste au journal des commandes jusqu'à #1419 (5.4, 6.5).
 Décision (ambiguïté du ticket) : un compte réduit au silence ne fonde ni ne renomme sa maison (`SILENCED`), par cohérence avec la discussion ; il le peut de nouveau à la fin de la sanction.
 Une suspension ou une exclusion refuse déjà toute commande de jeu (`SUSPENDED`), sauf l'appel de la sanction et `market.cancelOrder` (#528).
 Le renommage d'office par la modération reste hors de cette règle et attend une phase suivante.

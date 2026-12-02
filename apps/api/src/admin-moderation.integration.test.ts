@@ -394,8 +394,24 @@ describe('GET /api/admin/reports', () => {
     });
     return { status: res.status, body: (await res.json()) as { data?: unknown } };
   };
+  /**
+   * La file ne rend que les 200 entrées les plus anciennes de chaque liste (`MAX_REPORT_ENTRIES`) : un compte de
+   * l'équipe traite d'abord ce que les tests précédents y ont laissé, signalements, appels et exclusions à valider,
+   * sans quoi une base qui en garde plus cacherait ceux du test (#1102). Les fichiers d'intégration s'exécutent l'un
+   * après l'autre (`vitest.config.ts`, `--concurrency=1`) : aucun autre test n'attend ces entrées.
+   */
+  const settleQueue = async () => {
+    const closer = idOf(await member('moderator'));
+    await sql`update game.reports set state = 'dismissed', resolved_by = ${closer}
+      where state = 'open'`.execute(owner);
+    await sql`update admin.sanctions set appeal_decision = 'rejected', appeal_decided_by = ${closer}
+      where appeal_body is not null and appeal_decision is null`.execute(owner);
+    await sql`update admin.sanctions set lifted_by = ${closer}
+      where kind = 'ban' and validated_by is null and lifted_by is null`.execute(owner);
+  };
 
   it('rend la file, le contexte, les appels et les exclusions à valider, et rien d’autre', async () => {
+    await settleQueue();
     const world = await newWorld();
     const [alice, bob] = [await world.player(), await world.player()];
     for (const [who, body] of [
@@ -453,6 +469,7 @@ describe('GET /api/admin/reports', () => {
   });
 
   it('montre d’abord les violations probables du pré-tri avec catégorie et résumé, sans pré-tri l’ordre de la phase 2 (#763)', async () => {
+    await settleQueue();
     const world = await newWorld();
     const [alice, bob] = [await world.player(), await world.player()];
     // Trois messages de Bob, signalés dans cet ordre par Alice : le plus ancien d'abord à la phase 2.
