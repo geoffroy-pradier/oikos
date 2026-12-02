@@ -750,6 +750,7 @@
       "action": "Export the accounts (CSV)",
       "busy": "Exporting…",
       "failed": "The export could not be read. Try again.",
+      "unloaded": "The export could not load. Check your connection, then try again.",
       "hint": "Patron benefit: entries, flows by nature and income statement, in obols.",
       "file": "accounts-{{name}}.csv",
       "entries": "Entries",

@@ -1,6 +1,7 @@
 import { Button, Download, StatusRegion } from '@oikos/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type * as AccountsExportModule from '../accounts-export';
 import { useHouse } from '../house';
 import { usePatron } from '../patron';
 
@@ -20,12 +21,19 @@ export function AccountsExport() {
   const { t } = useTranslation();
   const house = useHouse();
   const patron = usePatron();
-  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const [state, setState] = useState<'idle' | 'busy' | 'failed' | 'unloaded'>('idle');
   if (!patron) return null;
   const run = async () => {
     setState('busy');
-    // Chargé à la demande, avec son client de données : rien n'en pèse sur l'écran tant que rien n'est exporté.
-    const { accountsCsv, readAccountsExport, saveFile } = await import('../accounts-export');
+    // Chargé à la demande, avec son client de données : rien n'en pèse sur l'écran tant que rien n'est exporté. Un
+    // module qui ne se charge pas (réseau coupé, version remplacée) rend le bouton et le dit.
+    let exporter: typeof AccountsExportModule;
+    try {
+      exporter = await import('../accounts-export');
+    } catch {
+      return setState('unloaded');
+    }
+    const { accountsCsv, readAccountsExport, saveFile } = exporter;
     const data = await readAccountsExport(house.id);
     if (!data) return setState('failed');
     saveFile(t('accounts.export.file', { name: fileSlug(house.name) }), accountsCsv(data, t));
@@ -44,6 +52,7 @@ export function AccountsExport() {
       </Button>
       <StatusRegion role="alert" tone="danger">
         {state === 'failed' && t('accounts.export.failed')}
+        {state === 'unloaded' && t('accounts.export.unloaded')}
       </StatusRegion>
     </section>
   );
