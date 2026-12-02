@@ -65,6 +65,7 @@ import {
   type SiteRestartOutput,
   type SiteSetRecipeOutput,
   type ShipAcquireOutput,
+  type ShopCancelSubscriptionOutput,
   type ShopCheckoutInput,
   type ShopCheckoutOutput,
   type StewardDismissInput,
@@ -472,3 +473,12 @@ export const checkoutShop = (
   accessToken: string,
   idempotencyKey: string,
 ) => sendCommand<ShopCheckoutOutput>('shop.checkout', input, accessToken, idempotencyKey);
+
+/** Résilie les abonnements payés du compte (9, #752) ; le droit court jusqu'à la fin de la période payée. */
+export const cancelShopSubscription = (accessToken: string, idempotencyKey: string) =>
+  sendCommand<ShopCancelSubscriptionOutput>(
+    'shop.cancelSubscription',
+    {},
+    accessToken,
+    idempotencyKey,
+  );

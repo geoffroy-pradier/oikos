@@ -974,7 +974,24 @@
       "ADULTS_ONLY": "Purchases are reserved to adult accounts according to the declared birth.",
       "SHOP_CLOSED": "The shop is closed for now: no payment can be opened.",
       "OFFER_NOT_FOUND": "This offer is no longer on sale. Reload the shop.",
-      "PRICE_CHANGED": "The price has changed since it was shown: nothing was paid. Reload the shop and try again."
+      "PRICE_CHANGED": "The price has changed since it was shown: nothing was paid. Reload the shop and try again.",
+      "NO_SUBSCRIPTION": "This account has no subscription to cancel."
+    },
+    "mine": {
+      "rights": "Current entitlements",
+      "noRights": "No current entitlement: your purchases show here once paid.",
+      "patron": "Patron",
+      "noEnd": "no end",
+      "until": "until {{date}}",
+      "subscription": "Patron subscription",
+      "renews": "The subscription renews until you cancel; the paid period ends on {{date}}.",
+      "cancelled": "Subscription cancelled: the entitlement runs until {{date}}, with no renewal.",
+      "cancel": "Cancel the subscription",
+      "cancelTitle": "Cancel the subscription?",
+      "cancelText": "The Patron entitlement runs until {{date}}, the end of the paid period; after that, no renewal and no charge.",
+      "keep": "Keep the subscription",
+      "cancelConfirm": "Cancel it",
+      "right": "{{name}}: {{end}}"
     }
   },
   "gods": {

@@ -32,6 +32,7 @@ vi.mock('../shop-reads', () => ({
     state: state.buyer === null ? 'failed' : 'ready',
     reload: () => Promise.resolve(),
   }),
+  useOrders: () => ({ orders: [], reload: () => Promise.resolve() }),
   useEntitlements: () => ({
     periods: state.periods,
     state: 'ready',

@@ -108,3 +108,42 @@ export function ownedCosmetics(periods: readonly Period[], now: number): Set<Cos
     if (isCosmetic(p.entitlement) && running(p, now)) owned.add(p.entitlement);
   return owned;
 }
+
+const order = z.object({
+  id: z.string(),
+  status: z.string(),
+  cancelled_at: z.string().nullable(),
+  refunded_at: z.string().nullable(),
+});
+/** Une commande lue dans `my_shop_orders`. */
+export type Order = z.infer<typeof order>;
+
+/** Commandes lues ; `null` si une ligne est illisible. */
+export function parseOrders(rows: unknown): Order[] | null {
+  const parsed = z.array(order).safeParse(rows);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * Abonnement Mécène du compte (9, #752) : la fin du droit (dernière période, qui court ou à venir ; `null` sans
+ * droit) et si une commande payée peut encore être résiliée. Un droit sans commande payée non résiliée est dit résilié.
+ */
+export function patronOf(
+  periods: readonly Period[],
+  orders: readonly Order[],
+  now: number,
+): { endsAt: number; cancellable: boolean } | null {
+  const live = periods.filter(
+    (p) => p.entitlement === 'patron' && (p.ends_at === null || Date.parse(p.ends_at) > now),
+  );
+  if (live.length === 0) return null;
+  const ids = new Set(live.map((p) => p.order_id));
+  const endsAt = Math.max(
+    ...live.map((p) => (p.ends_at === null ? Infinity : Date.parse(p.ends_at))),
+  );
+  const cancellable = orders.some(
+    (o) =>
+      ids.has(o.id) && o.status === 'paid' && o.cancelled_at === null && o.refunded_at === null,
+  );
+  return { endsAt, cancellable };
+}

@@ -24,6 +24,9 @@ L'achat se fait en feuille à deux étapes (ADR 0011) : le récapitulatif, puis 
 La page du fournisseur s'ouvre dans un nouvel onglet ; la feuille propose son lien si le navigateur ne l'a pas ouverte, relit la commande quand la fenêtre reprend le foyer ou au bouton « Vérifier mon paiement », puis relit les droits d'une commande payée.
 Un prix changé (`PRICE_CHANGED`) ou une offre retirée (`OFFER_NOT_FOUND`) fait relire les règles : la feuille dit le refus et montre le prix en vigueur, sans jamais renvoyer le prix périmé, et se ferme si l'offre n'existe plus.
 Une boutique fermée ou un compte non majeur sont dits dans la feuille, qui reste ouverte sans ouvrir de paiement.
+La section Mes achats de l'écran liste les droits en cours, avec leur fin, et l'abonnement Mécène avec la fin de sa période payée ; sa résiliation demande une confirmation, passe par `shop.cancelSubscription` et laisse le droit courir jusqu'à cette fin.
+Un refus de la résiliation ferme la boîte de confirmation et se lit sur l'écran, jamais caché dessous.
+Il porte aussi l'export des comptes du Mécène (écran Comptes, #752).
 Une offre dont le contrat est refusé (identifiant nul) fait échouer la lecture entière : l'écran propose de relire, il ne montre pas une boutique vide.
 L'écran Boutique (#755) lit les offres et les bornes du don dans `public.shop_rules` (#1398), qui ne rend rien d'autre de la configuration.
 Une offre est en vente tant que la version en vigueur de la configuration la porte.

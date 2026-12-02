@@ -974,7 +974,24 @@
       "ADULTS_ONLY": "Les achats sont réservés aux comptes majeurs d'après la naissance déclarée.",
       "SHOP_CLOSED": "La boutique est fermée pour l'instant : aucun paiement n'est ouvert.",
       "OFFER_NOT_FOUND": "Cette offre n'est plus en vente. Relisez la boutique.",
-      "PRICE_CHANGED": "Le prix a changé depuis l'affichage : rien n'a été payé. Relisez la boutique puis réessayez."
+      "PRICE_CHANGED": "Le prix a changé depuis l'affichage : rien n'a été payé. Relisez la boutique puis réessayez.",
+      "NO_SUBSCRIPTION": "Ce compte n'a aucun abonnement à résilier."
+    },
+    "mine": {
+      "rights": "Droits en cours",
+      "noRights": "Aucun droit en cours : vos achats apparaissent ici une fois payés.",
+      "patron": "Mécène",
+      "noEnd": "sans fin",
+      "until": "jusqu'au {{date}}",
+      "subscription": "Abonnement Mécène",
+      "renews": "L'abonnement se renouvelle jusqu'à votre résiliation ; la période payée finit le {{date}}.",
+      "cancelled": "Abonnement résilié : le droit court jusqu'au {{date}}, sans renouvellement.",
+      "cancel": "Résilier l'abonnement",
+      "cancelTitle": "Résilier l'abonnement ?",
+      "cancelText": "Le droit Mécène court jusqu'au {{date}}, fin de la période payée ; ensuite, plus aucun renouvellement ni prélèvement.",
+      "keep": "Garder l'abonnement",
+      "cancelConfirm": "Résilier",
+      "right": "{{name}} : {{end}}"
     }
   },
   "gods": {

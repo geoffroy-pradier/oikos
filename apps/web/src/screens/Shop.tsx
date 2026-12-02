@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../ScreenHeader';
 import { useShopRules } from '../data';
 import { ownedCosmetics, shopOffers } from '../shop';
-import { useBuyer, useEntitlements } from '../shop-reads';
+import { useBuyer, useEntitlements, useOrders } from '../shop-reads';
 import { LoadProblem, Loading } from './LoadProblem';
+import { ShopMine } from './ShopMine';
 import { ShopOffers } from './ShopOffers';
 import { ShopPurchaseSheet, useOfferName } from './ShopPurchaseSheet';
 
@@ -22,13 +23,19 @@ export function ShopScreen() {
   const offers = shop.rules === null ? null : shopOffers(shop.rules);
   const { buyer, state: buyerState, reload: reloadBuyer } = useBuyer();
   const rights = useEntitlements();
+  const { orders, reload: reloadOrders } = useOrders();
   const [buying, setBuying] = useState<string | null>(null);
   const owned = rights.periods === null ? null : ownedCosmetics(rights.periods, Date.now());
   const closed = buyer === 'minor' || buyer === 'undeclared';
   const canBuy = !closed && buyerState === 'ready' && rights.state === 'ready';
   // L'offre en cours d'achat est relue par identifiant : un prix changé s'y voit, une offre retirée ferme la feuille.
   const buyingOffer = offers?.find((offer) => offer.id === buying) ?? null;
-  const reloadRights = rights.reload;
+  // Stables : la feuille d'achat les garde dans des effets, qui ne doivent pas repartir à chaque rendu.
+  const { reload: reloadPeriods } = rights;
+  const reloadRights = useCallback(
+    () => void Promise.all([reloadPeriods(), reloadOrders()]),
+    [reloadPeriods, reloadOrders],
+  );
   const { reload: reloadShop } = shop;
   const stale = useCallback(() => void reloadShop(), [reloadShop]);
   return (
@@ -75,6 +82,9 @@ export function ShopScreen() {
               : undefined
           }
         />
+      )}
+      {rights.periods && orders && (
+        <ShopMine periods={rights.periods} orders={orders} onChanged={reloadRights} />
       )}
       {buyingOffer && (
         <ShopPurchaseSheet
