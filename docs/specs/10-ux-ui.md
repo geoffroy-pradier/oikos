@@ -208,6 +208,15 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    Échue sans être réglée, la liturgie annonce son prélèvement d'office et la perte de Timè ; prélevée, elle le dit avec la Timè perdue lue dans le journal de la Timè de la maison.
    Sans configuration (`liturgy_rules` vide), l'état à accomplir dit pourquoi aucun bouton n'est offert, et l'état échu n'annonce aucune perte chiffrée.
    La Timè gagnée ou perdue ne s'affiche qu'une fois le journal lu : jamais de « 0 » transitoire.
+   Ligues et conflits (#743) : deux pastilles de plus, Ligue et Conflits, après le trésor.
+   Ligue : la ligue de la cité (nom, cité hégémon, cités membres présentes de la plus ancienne à la plus récente, avec leur date d'entrée), son trésor et la remise du droit de port entre membres (`city_rates`), ou, hors de toute ligue, un état vide qui renvoie aux décrets.
+   L'élection de l'hégémon dit son calendrier ; l'archonte en charge dépose le bulletin de sa cité dans une carte d'action, un bouton par cité membre, une seule fois, et la cité qui a voté le lit sans que son choix s'affiche.
+   Dépouillée, l'élection montre l'hégémon, ou l'égalité qui garde le sortant, et les voix de chaque cité.
+   Conflits : les conflits en cours du monde, ceux de la cité d'abord, chacun en carte avec son genre, ses deux camps (ligues nommées), son effet, ses jours restants d'après l'horloge du monde, et ce que la maison y a apporté.
+   Le score d'un camp ne se lit pas avant la résolution (6.5) : l'écran le dit.
+   Les cinq derniers conflits finis montrent leur issue, les scores des camps, le vainqueur et le tribut.
+   La feuille de contribution par étapes est le ticket #1297.
+   Le formulaire de décret propose aussi, d'après `decree_rules`, fonder, rejoindre, admettre, quitter et verser à la ligue, et déclarer un conflit (genre parmi ceux qui sont ouverts, cité ou ligue visée, durée et effets annoncés) ; les choix sont des cartes, le récapitulatif nomme les cités et les ligues.
    Le titre d'un panneau ne répète pas la pastille active : il n'est lu que par les lecteurs d'écran, et ne paraît que s'il prend le foyer.
    Les panneaux des pastilles quittées restent montés, cachés : une commande en vol garde sa clé, une saisie survit au changement de pastille.
    Les pastilles sont sous l'en-tête de page, qui porte le lien du temple, comme sur Maison (#862).

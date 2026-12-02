@@ -94,3 +94,51 @@ export function campsOf(sides: readonly ConflictSide[]) {
   }
   return camps;
 }
+
+/** Valeur que la maison a apportée à chaque conflit (vue `my_conflict_contributions`), en oboles. */
+export function parseContributions(rows: unknown): Map<string, number> | null {
+  const parsed = z
+    .array(z.object({ conflict_id: id, value_oboles: z.number().int().nonnegative() }))
+    .safeParse(rows);
+  if (!parsed.success) return null;
+  const totals = new Map<string, number>();
+  for (const row of parsed.data)
+    totals.set(row.conflict_id, (totals.get(row.conflict_id) ?? 0) + row.value_oboles);
+  return totals;
+}
+
+/** Résolution d'un conflit fini (vue `conflict_resolutions`) : scores des camps, vainqueur et tribut. */
+export interface Resolution {
+  declarerScore: number;
+  targetScore: number;
+  winnerSide: (typeof CONFLICT_SIDES)[number] | null;
+  tributeOboles: number;
+}
+
+/** Résolutions par conflit ; `null` si une ligne est illisible. */
+export function parseResolutions(rows: unknown): Map<string, Resolution> | null {
+  const score = z.number().int().nonnegative();
+  const parsed = z
+    .array(
+      z.object({
+        conflict_id: id,
+        declarer_score: score,
+        target_score: score,
+        winner_side: z.enum(CONFLICT_SIDES).nullable(),
+        tribute_oboles: score,
+      }),
+    )
+    .safeParse(rows);
+  if (!parsed.success) return null;
+  return new Map(
+    parsed.data.map((row) => [
+      row.conflict_id,
+      {
+        declarerScore: row.declarer_score,
+        targetScore: row.target_score,
+        winnerSide: row.winner_side,
+        tributeOboles: row.tribute_oboles,
+      },
+    ]),
+  );
+}
