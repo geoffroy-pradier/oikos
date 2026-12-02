@@ -815,6 +815,40 @@
       "RATE_LIMITED": "Too many requests in a short time. Please wait a moment.",
       "VALIDATION_FAILED": "Request refused: malformed version, days or seed.",
       "INTERNAL": "The action did not go through. Try again: it will not run twice."
+    },
+    "report": {
+      "meta": "{{days}} measured days, seed {{seed}}. Gap = candidate minus reference.",
+      "unsimulated": "Candidate fields that are not simulated",
+      "unsimulatedHint": "The bench scenario replaces these fields: a zero gap for them does not mean they have no effect.",
+      "empty": "This report holds no indicator.",
+      "reference": "Reference",
+      "candidate": "Candidate",
+      "none": "n/a",
+      "world": "World",
+      "summary_one": "Chart, {{group}}: {{count}} indicator, reference and candidate side by side.",
+      "summary_other": "Chart, {{group}}: {{count}} indicators, reference and candidate side by side.",
+      "groups": {
+        "inflation": "Inflation",
+        "supply": "Money supply",
+        "flow": "Faucets and sinks",
+        "coverage": "Coverage of vital needs",
+        "population": "Population",
+        "margin": "Margins by chain",
+        "gini": "Wealth inequality (Gini)"
+      },
+      "hints": {
+        "inflation": "Change in a city's basket cost, from the start to the end of the period.",
+        "supply": "Money in circulation on the last day, in oboles.",
+        "flow": "Net of faucets (+) and sinks (−) over the period, in oboles.",
+        "coverage": "Share of vital needs covered, by city and class, on the last day.",
+        "population": "Population of each city on the last day.",
+        "margin": "Daily net margin of each recipe, in oboles.",
+        "gini": "From 0 (perfect equality) to 1, on the first and the last measured day."
+      },
+      "gini": {
+        "first": "first day",
+        "last": "last day"
+      }
     }
   }
 }

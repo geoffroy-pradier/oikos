@@ -815,6 +815,40 @@
       "RATE_LIMITED": "Trop de demandes en peu de temps. Patientez un instant.",
       "VALIDATION_FAILED": "Demande refusée : version, jours ou graine mal formés.",
       "INTERNAL": "L'action n'a pas abouti. Réessayez : elle ne sera pas exécutée deux fois."
+    },
+    "report": {
+      "meta": "{{days}} jours mesurés, graine {{seed}}. Écart = candidate moins référence.",
+      "unsimulated": "Champs de la candidate non simulés",
+      "unsimulatedHint": "Le scénario du banc remplace ces champs : un écart nul à leur sujet ne dit pas qu'ils sont sans effet.",
+      "empty": "Ce rapport ne contient aucun indicateur.",
+      "reference": "Référence",
+      "candidate": "Candidate",
+      "none": "n/d",
+      "world": "Monde",
+      "summary_one": "Graphique, {{group}} : {{count}} indicateur, référence et candidate côte à côte.",
+      "summary_other": "Graphique, {{group}} : {{count}} indicateurs, référence et candidate côte à côte.",
+      "groups": {
+        "inflation": "Inflation",
+        "supply": "Masse monétaire",
+        "flow": "Robinets et puits",
+        "coverage": "Couverture des besoins vitaux",
+        "population": "Population",
+        "margin": "Marges par filière",
+        "gini": "Inégalité des fortunes (Gini)"
+      },
+      "hints": {
+        "inflation": "Variation du coût du panier d'une cité, du début à la fin de la période.",
+        "supply": "Monnaie en circulation au dernier jour, en oboles.",
+        "flow": "Net des robinets (+) et des puits (−) sur la période, en oboles.",
+        "coverage": "Part des besoins vitaux couverte, par cité et par classe, au dernier jour.",
+        "population": "Population de chaque cité au dernier jour.",
+        "margin": "Marge nette quotidienne de chaque recette, en oboles.",
+        "gini": "De 0 (égalité parfaite) à 1, au premier et au dernier jour mesurés."
+      },
+      "gini": {
+        "first": "premier jour",
+        "last": "dernier jour"
+      }
     }
   }
 }
