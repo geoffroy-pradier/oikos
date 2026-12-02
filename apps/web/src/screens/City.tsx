@@ -17,6 +17,7 @@ import {
   PillTabs,
   ScrollText,
   Sparkles,
+  Swords,
   Trophy,
   TriangleAlert,
   UserMinus,
@@ -40,6 +41,7 @@ import { CityAssembly } from './CityAssembly';
 import { CityLiturgies } from './CityLiturgies';
 import { CityOstracism } from './CityOstracism';
 import { CityChronicle } from './CityChronicle';
+import { CityConflicts } from './CityConflicts';
 import { CityEvents } from './CityEvents';
 import { CityLeague } from './CityLeague';
 import { CityGames } from './CityGames';
@@ -147,6 +149,7 @@ export function CityScreen() {
     ['ostracism', <UserMinus key="ostracism" />, <CityOstracism key="ostracism" />],
     ['treasury', <Coins key="treasury" />, <CityTreasury key="treasury" />],
     ['league', <Handshake key="league" />, <CityLeague key="league" />],
+    ['conflicts', <Swords key="conflicts" />, <CityConflicts key="conflicts" />],
     ['events', <Sparkles key="events" />, <CityEvents key="events" />],
     ['chronicle', <ScrollText key="chronicle" />, <CityChronicle key="chronicle" />],
     ['games', <Trophy key="games" />, <CityGames key="games" />],

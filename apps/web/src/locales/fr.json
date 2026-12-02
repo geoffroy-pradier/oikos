@@ -770,7 +770,8 @@
       "liturgies": "Liturgies",
       "ostracism": "Ostracisme",
       "games": "Jeux",
-      "league": "Ligue"
+      "league": "Ligue",
+      "conflicts": "Conflits"
     }
   },
   "npcClasses": {
@@ -2399,6 +2400,19 @@
       "embargo": "Embargo",
       "blockade": "Blocus",
       "privateering": "Guerre de course"
-    }
+    },
+    "title": "Conflits",
+    "none": "Aucun conflit en cours dans ce monde.",
+    "yours": "Votre cité est dans un camp.",
+    "declarer": "Camp qui déclare :",
+    "target": "Camp visé :",
+    "effects": {
+      "embargo": "Droit de port majoré de {{rate}} dans les ports du camp qui déclare, pour les maisons du camp visé.",
+      "blockade": "Aucun départ entre une cité d'un camp et une cité de l'autre : les routes sont fermées.",
+      "privateering": "Les trajets entre les deux camps s'allongent de {{rate}}, sans perte."
+    },
+    "left_zero": "Fin à la prochaine clôture.",
+    "left_one": "{{count}} jour restant.",
+    "left_other": "{{count}} jours restants."
   }
 }
