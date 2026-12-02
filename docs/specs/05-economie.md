@@ -264,7 +264,10 @@ Limite connue : une bourse que ces achats vident réduit le budget de chaque bie
 
 - **Agora** : un carnet d'ordres par cité et par bien (ordres à cours limité, exécution immédiate, historique des prix en chandeliers). Taxe de marché fixée par la cité.
   L'écran Agora affiche une cité à la fois : la cité d'origine de la maison par défaut, ou une autre cité où elle a un stock ou un site (vues `my_inventories` et `my_sites`).
-  Carnet, historique des prix et ordres en attente suivent la cité choisie ; un ordre à distance dans une cité où la maison n'a rien reste hors périmètre.
+  Carnet, historique des prix et ordres en attente suivent la cité choisie ; l'écran ne propose pas d'ordre dans une cité où la maison n'a rien.
+  Décision (#1095) : la commande `market.placeOrder`, elle, accepte un ordre dans toute cité du monde de la maison ; #672 ne mettait hors périmètre que l'écran.
+  Une vente n'y porte que sur le stock libre de la maison dans cette cité, et un achat y laisse le bien, que seuls la flotte et les caravanes déplacent (4.6) : un ordre à distance ne transporte rien.
+  Raison : refuser cet ordre ajouterait à la commande et aux intendants une règle de présence, sans rien ôter au transport ni au négoce entre cités.
   Dans la première version : un ordre s'exécute à son arrivée contre le côté opposé du carnet, du mieux placé au moins bien placé (la vente la moins chère pour un achat, l'achat le plus offrant pour une vente), puis par ancienneté à prix égal ;
   chaque échange se fait au prix de l'ordre qui attendait. Le reste attend dans le carnet.
   Un ordre de vente réserve le stock qu'il propose (ce stock ne peut plus sortir par un autre chemin tant que l'ordre est ouvert).

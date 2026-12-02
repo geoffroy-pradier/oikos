@@ -326,6 +326,7 @@ Raisons des choix :
   Une règle refusée à chaque tick (trésorerie vide, atelier sans intrant) ne retient donc pas les suivantes, et des règles nouvelles repartent de la première.
   Une opération refusée (stock, trésorerie, prix, bien retiré) n'a aucun effet ; elle est notée au journal, par un événement `StewardActionFailed` et sur la fiche du site, et ne retient ni les règles suivantes ni les autres intendants.
   Une opération en panne n'a aucun effet et ne prend pas sa clé : seule une trace sans clé (`failed`) est inscrite au journal des commandes, et l'opération sera retentée sous le même rang au passage suivant du moteur, tant que son tick est le dernier.
+  Cette trace s'inscrit au plus une fois par intendant et par durée de tick (#1095) : une panne durable ne remplit pas le journal à chaque passage du moteur, et retient l'intendant sur ce rang jusqu'à ce qu'elle cesse (ADR 0002).
   Décision (#279) : un intendant d'un compte suspendu ou exclu n'agit pas, sans refus noté à chaque tick ; il reprend à la levée de la sanction.
   La sanction est relue sous le verrou d'agora, à l'heure de cette lecture (#528) : une suspension ou une exclusion validée pendant que l'intendant attendait ce verrou l'arrête aussi, sans rien noter.
   C'est la condition du registre de l'API (#563), relue dans la transaction de l'opération, pour une récolte comme pour un ordre ; la liste des intendants à mener n'en écarte d'avance qu'une sanction déjà en vigueur.
