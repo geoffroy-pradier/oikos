@@ -13,6 +13,8 @@ Les lectures et le temps réel passent par Supabase, toute action de jeu par l'A
   Un abonnement est autorisé par une règle par ligne sur `realtime.messages`, et aucun client ne peut y écrire, donc diffuser.
   Quand Realtime ne répond pas, l'écran relit à intervalle régulier et le dit.
 - **Écritures** : aucune table de jeu n'est modifiable depuis le client. Toute action passe par une commande de l'API de jeu, qui vérifie le jeton Supabase, valide, applique les règles dans une transaction et écrit.
+- **Paiement** (ADR 0015, #751) : `shop.checkout` ouvre une commande et rend l'adresse de la page de paiement du fournisseur ; le fournisseur répond par un avis signé, reçu par une route de l'API hors des commandes (`POST /api/payments/:provider/notices`), sans jeton de joueur.
+  La route vérifie la signature, puis règle la commande et accorde ses droits dans une seule transaction, une fois par avis et par commande ; un avis mal signé est refusé et compté pour la Vigie.
 - **Simulation** : un service moteur exécute les ticks, la clôture quotidienne, les événements et les appels IA, via une file de tâches stockée dans Postgres.
 - **Configuration versionnée** : les versions sont immuables et leurs activations, programmées, sont tenues en ajout seul (`config.activations`).
   Un tick ou une clôture lit la version en vigueur à son instant avant d'ouvrir sa transaction, sans verrou sur les activations, et l'enregistre : c'est elle qui fait foi pour le rejouer.
@@ -39,7 +41,7 @@ Les lectures et le temps réel passent par Supabase, toute action de jeu par l'A
 | Temps réel | Supabase Realtime en mode diffusion par canal | Discussion, tickers de marché, notifications |
 | Fichiers | Supabase Storage | Blasons, illustrations |
 | IA | Passerelle interne vers une API de modèles, pgvector pour la mémoire | Fournisseur interchangeable |
-| Paiement | Stripe Checkout et webhooks | TVA et factures gérées |
+| Paiement | Stripe Checkout et webhooks, derrière l'interface de `packages/payments` ; fournisseur factice tant qu'aucun compte n'est ouvert (ADR 0015) | TVA et factures gérées |
 | Back-office | Application React séparée, mêmes composants | Isolement de sécurité |
 | Tests | Vitest, fast-check, pgTAP, Playwright, k6 | Unitaires, propriétés, sécurité par ligne, bout en bout, charge |
 
@@ -61,6 +63,7 @@ oikos/
     ui/           systeme de design
     db/           migrations SQL, types generes, tests pgTAP
     ai/           passerelle IA, prompts versionnes
+    payments/     interface du fournisseur de paiement, fournisseur factice
   infra/          docker compose, Caddy, sauvegardes
   docs/           specifications par systeme, decisions d'architecture
 ```

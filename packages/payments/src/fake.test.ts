@@ -1,0 +1,104 @@
+import { createHmac, randomBytes } from 'node:crypto';
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import {
+  FAKE_SIGNATURE_TOLERANCE_SECONDS,
+  createFakeProvider,
+  paymentProviderFromEnv,
+  type PaymentNotice,
+} from './index';
+
+// Le secret est tiré à chaque exécution : aucun secret n'est versionné.
+const secret = randomBytes(32).toString('hex');
+const provider = createFakeProvider({ secret, publicUrl: 'http://127.0.0.1:8787' });
+const now = new Date('2026-12-02T10:00:00Z');
+const notice: PaymentNotice = {
+  id: 'evt_751',
+  kind: 'payment.succeeded',
+  orderId: '01900000-0000-7000-8000-000000000751',
+  amountCents: 499,
+  currency: 'EUR',
+};
+const at = (seconds: number) => new Date(now.getTime() + seconds * 1000);
+
+describe('fournisseur factice (ADR 0015, #751)', () => {
+  it('ouvre une page locale pour la commande, au montant de la commande', async () => {
+    const url = await provider.checkoutUrl({
+      orderId: notice.orderId,
+      offerId: 'patron_month',
+      amountCents: 499,
+    });
+    expect(url).toBe(
+      `http://127.0.0.1:8787/api/payments/fake/checkout/${notice.orderId}?amountCents=499`,
+    );
+  });
+
+  it('un avis signé se vérifie, à l’instant signé comme aux bornes de la tolérance', () => {
+    const { body, signature } = provider.signNotice(notice, now);
+    for (const seconds of [0, FAKE_SIGNATURE_TOLERANCE_SECONDS, -FAKE_SIGNATURE_TOLERANCE_SECONDS])
+      expect(provider.verifyNotice(body, signature, at(seconds))).toEqual({ ok: true, notice });
+  });
+
+  it('refuse un avis périmé, sans signature, mal formée ou signée d’un autre secret', () => {
+    const { body, signature } = provider.signNotice(notice, now);
+    const refused = { ok: false, reason: 'bad_signature' };
+    expect(
+      provider.verifyNotice(body, signature, at(FAKE_SIGNATURE_TOLERANCE_SECONDS + 1)),
+    ).toEqual(refused);
+    for (const bad of [undefined, '', 'v1=00', signature.toUpperCase(), `${signature},v0=ab`])
+      expect(provider.verifyNotice(body, bad, now)).toEqual(refused);
+    const other = createFakeProvider({ secret: `${secret}x`, publicUrl: 'http://127.0.0.1:8787' });
+    expect(provider.verifyNotice(body, other.signNotice(notice, now).signature, now)).toEqual(
+      refused,
+    );
+  });
+
+  it('refuse tout corps modifié après signature, d’un octet ou d’un montant', () => {
+    const { body, signature } = provider.signNotice(notice, now);
+    const forged = JSON.stringify({ ...notice, amountCents: 1 });
+    expect(provider.verifyNotice(forged, signature, now)).toEqual({
+      ok: false,
+      reason: 'bad_signature',
+    });
+    fc.assert(
+      fc.property(fc.nat({ max: body.length - 1 }), fc.integer({ min: 1, max: 255 }), (i, d) => {
+        const bytes = Buffer.from(body);
+        bytes[i] = ((bytes[i] ?? 0) + d) % 256;
+        return provider.verifyNotice(bytes.toString('latin1'), signature, now).ok === false;
+      }),
+    );
+  });
+
+  it('un avis bien signé mais illisible est refusé comme tel', () => {
+    const usd = JSON.stringify({ ...notice, currency: 'USD' });
+    for (const body of ['not json', usd, JSON.stringify({ ...notice, extra: 1 })])
+      expect(provider.verifyNotice(body, signBody(body), now)).toEqual({
+        ok: false,
+        reason: 'malformed',
+      });
+  });
+
+  it('secret trop court refusé ; tiré de l’environnement, jamais en production', () => {
+    expect(() => createFakeProvider({ secret: 'short', publicUrl: 'http://x.test' })).toThrow();
+    expect(paymentProviderFromEnv({})).toBeNull();
+    expect(paymentProviderFromEnv({ PAYMENT_PROVIDER: '' })).toBeNull();
+    expect(
+      paymentProviderFromEnv({ PAYMENT_PROVIDER: 'fake', PAYMENT_FAKE_SECRET: secret })?.name,
+    ).toBe('fake');
+    expect(() => paymentProviderFromEnv({ PAYMENT_PROVIDER: 'fake' })).toThrow();
+    expect(() => paymentProviderFromEnv({ PAYMENT_PROVIDER: 'stripe' })).toThrow();
+    expect(() =>
+      paymentProviderFromEnv({
+        PAYMENT_PROVIDER: 'fake',
+        PAYMENT_FAKE_SECRET: secret,
+        NODE_ENV: 'production',
+      }),
+    ).toThrow(/production/);
+  });
+});
+
+/** Signe un corps brut quelconque avec le secret du test, comme le ferait le fournisseur. */
+function signBody(body: string): string {
+  const seconds = Math.floor(now.getTime() / 1000);
+  return `t=${seconds},v1=${createHmac('sha256', secret).update(`${seconds}.${body}`).digest('hex')}`;
+}
