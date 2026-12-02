@@ -49,6 +49,11 @@ import { accountCorrectBirth, adminCorrectBirth } from './commands/account-birth
 import { houseCreate } from './commands/house-create';
 import { leagueVoteHegemon } from './commands/league-vote-hegemon';
 import { accountSetLocale } from './commands/account-locale';
+import {
+  notificationsSetPreferences,
+  notificationsSubscribe,
+  notificationsUnsubscribe,
+} from './commands/notifications';
 import { houseRename } from './commands/house-rename';
 import { marketCancelOrder } from './commands/market-cancel-order';
 import { moderationAppeal } from './commands/moderation-appeal';
@@ -106,6 +111,9 @@ export const COMMANDS = [
   houseCreate,
   houseRename,
   accountSetLocale,
+  notificationsSubscribe,
+  notificationsUnsubscribe,
+  notificationsSetPreferences,
   siteCollect,
   siteAcquire,
   siteSetRecipe,
