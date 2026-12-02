@@ -125,10 +125,15 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
           ? { amountOboles: value('amount') }
           : chosen === 'festival'
             ? { amountOboles: value('amount'), days: value('days'), goodIds: picked }
-            : leagueParams(chosen, fields);
+            : chosen === 'league_contribution'
+              ? { leagueId: leagues.own ?? '', amountOboles: value('amount') }
+              : leagueParams(chosen, fields);
   // Le schéma de l'API juge tout ; chaque champ se juge seul : le message tombe sous le champ fautif.
   const { proposal, faulty } = checkDecreeParams(bounds, chosen, candidate);
-  const spending = chosen === 'festival' ? bounds.festival : bounds.public_works;
+  const spending =
+    chosen === 'festival' || chosen === 'league_contribution'
+      ? bounds[chosen]
+      : bounds.public_works;
   const fits = (name: keyof typeof PARAMS) => field(name) !== '' && !faulty.has(PARAMS[name]);
   // Une saisie illisible, ambiguë ou décimale sur un champ entier a son propre message : ce n'est pas un
   // nombre hors des bornes.
@@ -196,6 +201,10 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
           : param === 'amountOboles'
             ? money(Number(value))
             : number.format(Number(value));
+  const requestCity = (id: string) => {
+    const city = leagues.requests.find((request) => request.id === id)?.cityId ?? '';
+    return house.cityNames[city] ?? city;
+  };
   const recap = proposal
     ? [
         [t('decreeForm.model'), t(`decreeForm.models.${proposal.model}`)],
@@ -203,7 +212,9 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
           t(`decreeForm.recap.${param}`),
           param === 'leagueId'
             ? (leagues.leagues.find((league) => league.id === value)?.name ?? '')
-            : shown(param, value),
+            : param === 'joinDecreeId'
+              ? t('decreeForm.request', { city: requestCity(String(value)) })
+              : shown(param, value),
         ]),
       ]
     : [];
@@ -214,7 +225,9 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
     festival: <PartyPopper />,
     league_found: <Handshake />,
     league_join: <Handshake />,
+    league_admit: <Handshake />,
     league_leave: <Handshake />,
+    league_contribution: <Coins />,
   };
   const modelStep = (
     <fieldset className="flex flex-col gap-2">
@@ -273,7 +286,11 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
           onChange={set('factor')}
         />
       )}
-      {(chosen === 'league_found' || chosen === 'league_join' || chosen === 'league_leave') && (
+      {(chosen === 'league_found' ||
+        chosen === 'league_join' ||
+        chosen === 'league_admit' ||
+        chosen === 'league_leave' ||
+        chosen === 'league_contribution') && (
         <DecreeLeagueFields
           model={chosen}
           choices={leagues}
@@ -284,26 +301,27 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
           }
         />
       )}
-      {(chosen === 'public_works' || chosen === 'festival') && spending && (
-        <Field
-          label={t('decreeForm.amount')}
-          hint={[
-            t('decreeForm.betweenOboles', {
-              min: number.format(spending.minOboles),
-              max: number.format(spending.maxOboles),
-              minMoney: money(spending.minOboles),
-              maxMoney: money(spending.maxOboles),
-            }),
-            fits('amount') && t('decreeForm.amountIs', { amount: money(value('amount')) }),
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          error={invalid('amount')}
-          inputMode="numeric"
-          value={field('amount')}
-          onChange={set('amount')}
-        />
-      )}
+      {(chosen === 'public_works' || chosen === 'festival' || chosen === 'league_contribution') &&
+        spending && (
+          <Field
+            label={t('decreeForm.amount')}
+            hint={[
+              t('decreeForm.betweenOboles', {
+                min: number.format(spending.minOboles),
+                max: number.format(spending.maxOboles),
+                minMoney: money(spending.minOboles),
+                maxMoney: money(spending.maxOboles),
+              }),
+              fits('amount') && t('decreeForm.amountIs', { amount: money(value('amount')) }),
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            error={invalid('amount')}
+            inputMode="numeric"
+            value={field('amount')}
+            onChange={set('amount')}
+          />
+        )}
       {chosen === 'festival' && festival && (
         <>
           <Field

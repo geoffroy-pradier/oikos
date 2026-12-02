@@ -21,7 +21,7 @@ vi.mock('../data', () => ({
     if (view === 'houses' && filters === null)
       return { rows: null, failed: false, reload: () => Promise.resolve(null) };
     let rows = view in state.views ? (state.views[view] ?? null) : [];
-    const ids = (filters as { id?: string[] }).id;
+    const ids = (filters as { id?: string[] } | null)?.id;
     if (view === 'houses' && rows)
       rows = (rows as { id: string; name: string }[])
         .filter((row) => !ids || ids.includes(row.id))

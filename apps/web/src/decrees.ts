@@ -124,7 +124,9 @@ const boundsSchemas = {
   public_works: range('minOboles', 'maxOboles'),
   league_found: z.object({}),
   league_join: z.object({}),
+  league_admit: z.object({ maxCities: count }),
   league_leave: z.object({}),
+  league_contribution: range('minOboles', 'maxOboles'),
   festival: z.object({
     minOboles: count,
     maxOboles: count,

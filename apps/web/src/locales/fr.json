@@ -1286,9 +1286,7 @@
     "noChoice": {
       "league_join": "Aucune ligue en activité dans ce monde.",
       "league_admit": "Aucune demande d'entrée à votre ligue."
-    },
-    "pickLeague": "Ligue à rejoindre",
-    "noLeague": "Aucune ligue en activité dans ce monde."
+    }
   },
   "chronicle": {
     "title": "Chronique de la cité",
