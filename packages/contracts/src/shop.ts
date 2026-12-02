@@ -33,6 +33,22 @@ export const SHOP_CHECKOUT_ERROR_CODES = [
   'PRICE_CHANGED',
 ] as const;
 
+/**
+ * Commande `shop.cancelSubscription` (#752) : le compte résilie ses abonnements payés, chez le fournisseur et en base.
+ * Le droit court jusqu'à la fin de la période payée, qu'elle rend ; aucun renouvellement ne le prolonge plus.
+ */
+export const shopCancelSubscriptionInputSchema = z.strictObject({});
+export type ShopCancelSubscriptionInput = z.infer<typeof shopCancelSubscriptionInputSchema>;
+/** Fin du droit Mécène, après la dernière période payée ; nulle s'il n'en a aucune. */
+export const shopCancelSubscriptionOutputSchema = z.object({ endsAt: z.iso.datetime().nullable() });
+export type ShopCancelSubscriptionOutput = z.infer<typeof shopCancelSubscriptionOutputSchema>;
+export const SHOP_CANCEL_SUBSCRIPTION_ERROR_CODES = [
+  /** Aucun fournisseur de paiement n'est configuré : la résiliation ne peut pas lui être portée. */
+  'SHOP_CLOSED',
+  /** Le compte n'a aucun abonnement payé et non résilié. */
+  'NO_SUBSCRIPTION',
+] as const;
+
 /** Une commande de la boutique a été ouverte, en attente de l'avis du fournisseur. */
 export const shopOrderOpenedSchema = z.strictObject({
   type: z.literal('ShopOrderOpened'),
@@ -70,4 +86,14 @@ export const entitlementGrantedSchema = z.strictObject({
 export const subscriptionRenewalFailedSchema = z.strictObject({
   type: z.literal('SubscriptionRenewalFailed'),
   payload: z.strictObject({ orderId: z.uuid(), userId: z.uuid() }),
+});
+
+/** Un abonnement a été résilié (#752) : son droit court jusqu'à `endsAt`, la fin de la période payée. */
+export const subscriptionCancelledSchema = z.strictObject({
+  type: z.literal('SubscriptionCancelled'),
+  payload: z.strictObject({
+    orderId: z.uuid(),
+    userId: z.uuid(),
+    endsAt: z.iso.datetime().nullable(),
+  }),
 });

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { domainEventSchema } from './events';
 import {
+  SHOP_CANCEL_SUBSCRIPTION_ERROR_CODES,
   SHOP_CHECKOUT_ERROR_CODES,
+  shopCancelSubscriptionInputSchema,
+  shopCancelSubscriptionOutputSchema,
   shopCheckoutInputSchema,
   shopCheckoutOutputSchema,
 } from './shop';
@@ -64,6 +67,7 @@ describe('shop.checkout (#751)', () => {
         },
       },
       { type: 'SubscriptionRenewalFailed', payload: ids },
+      { type: 'SubscriptionCancelled', payload: { ...ids, endsAt: '2027-01-01T10:00:00.000Z' } },
     ])
       expect(domainEventSchema.parse(event)).toEqual(event);
     expect(
@@ -72,5 +76,27 @@ describe('shop.checkout (#751)', () => {
         payload: { ...ids, status: 'refunded' },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('shop.cancelSubscription (#752)', () => {
+  it('ne prend aucune entrée : ni commande, ni compte, ni date', () => {
+    expect(shopCancelSubscriptionInputSchema.parse({})).toEqual({});
+    for (const bad of [
+      { orderId: '01900000-0000-7000-8000-000000000752' },
+      { userId: '00000000-0000-4000-8000-000000000752' },
+      { at: '2026-12-02T10:00:00.000Z' },
+    ])
+      expect(shopCancelSubscriptionInputSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it('rend la fin du droit, nulle sans période, et ses deux refus', () => {
+    for (const endsAt of ['2027-01-01T10:00:00.000Z', null])
+      expect(shopCancelSubscriptionOutputSchema.parse({ endsAt })).toEqual({ endsAt });
+    expect(shopCancelSubscriptionOutputSchema.safeParse({ endsAt: 'demain' }).success).toBe(false);
+    expect([...SHOP_CANCEL_SUBSCRIPTION_ERROR_CODES].sort()).toEqual([
+      'NO_SUBSCRIPTION',
+      'SHOP_CLOSED',
+    ]);
   });
 });

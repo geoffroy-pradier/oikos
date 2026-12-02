@@ -42,4 +42,9 @@ export interface PaymentProvider {
   verifyNotice(body: string, signature: string | undefined, now: Date): NoticeVerification;
   /** En-tête HTTP qui porte la signature d'un avis. */
   readonly signatureHeader: string;
+  /**
+   * Résilie chez le fournisseur l'abonnement d'une commande (#752) : il n'envoie plus de renouvellement. Appelée dans
+   * la transaction de `shop.cancelSubscription`, qu'un échec annule ; une résiliation répétée ne doit pas échouer.
+   */
+  cancelSubscription(orderId: string): Promise<void>;
 }

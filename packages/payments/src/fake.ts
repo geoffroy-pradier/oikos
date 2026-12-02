@@ -59,6 +59,8 @@ export function createFakeProvider({
       url.searchParams.set('amountCents', String(amountCents));
       return url.toString();
     },
+    // Le fournisseur factice n'envoie jamais de renouvellement de lui-même : rien à arrêter.
+    async cancelSubscription() {},
     signNotice(notice, now) {
       const body = JSON.stringify(notice);
       const seconds = String(Math.floor(now.getTime() / 1000));
