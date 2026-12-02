@@ -46,7 +46,7 @@ select is(
     || 'channels(city_id,created_at,house_high,house_low,id,kind,world_id) '
     || 'chronicle_articles(city_id,created_at,game_day,id,source,text_en,text_fr,world_id) '
     || 'cities(created_at,id,name,slug,world_id) '
-    || 'citizenships(city_id,house_id,id,since,status) '
+    || 'citizenships(city_id,house_id,id,since,status) city_ornaments(city_id,id,ornament,placed_at,signed_by) '
     || 'conflict_contributions(city_id,conflict_id,created_at,galleys_oboles,house_id,id,oboles,side,supplies_oboles,value_oboles) '
     || 'conflict_resolutions(conflict_id,created_at,declarer_score,outcome,resolved_day,target_score,tribute_oboles,winner_side,world_id) '
     || 'conflict_sides(city_id,conflict_id,side,world_id) '
