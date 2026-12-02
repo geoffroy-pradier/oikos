@@ -10,9 +10,30 @@ import fr from '../locales/fr.json';
 // Onglet Messages (#274) : lectures et abonnements simulés (`chat-fake.ts`).
 vi.mock('./HouseLink', () => import('./house-link-mock'));
 vi.mock('../supabase', () => ({ supabase: {} }));
+// Les liens du routeur, sans routeur : l'adresse visée suffit aux tests.
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({
+    to,
+    children,
+    onClick,
+  }: {
+    to: string;
+    children: React.ReactNode;
+    onClick?: () => void;
+  }) => (
+    <a href={to} onClick={onClick}>
+      {children}
+    </a>
+  ),
+}));
 // Un intervalle de relecture réglé autrement que la valeur livrée : l'écran dit celui de la configuration.
 vi.mock('@oikos/config/client', () => ({
-  CLIENT_SETTINGS: { updateCheckMinutes: 60, chatPollSeconds: 42, chatSafetyRereadSeconds: 120 },
+  CLIENT_SETTINGS: {
+    updateCheckMinutes: 60,
+    chatPollSeconds: 42,
+    chatSafetyRereadSeconds: 120,
+    notificationsListed: 50,
+  },
 }));
 vi.mock('../data', async () => ({
   useRows: (await import('../chat-fake')).useFakeRows,
@@ -23,7 +44,7 @@ vi.mock('../chat-live', async () => ({
     city === null ? null : [`chat:${city}`, `house:${house}`],
   useChatLive: (await import('../chat-fake')).useFakeChatLive,
 }));
-const { fake, messageRow, resetFake } = await import('../chat-fake');
+const { at, fake, messageRow, resetFake } = await import('../chat-fake');
 const { MessagesScreen } = await import('./Messages');
 
 async function show(language: 'fr' | 'en' = 'fr') {
@@ -177,5 +198,76 @@ describe('onglet Messages (#274)', () => {
     expect(times).toContain(label('en'));
     expect(label('en')).not.toBe(label('fr'));
     expect(times).not.toContain(label('fr'));
+  });
+});
+
+describe('notifications de l’onglet Messages (#760)', () => {
+  const alert = (id: string, minute: number, type: string, params: object, read = false) => ({
+    id,
+    type,
+    params,
+    created_at: at(minute),
+    read_at: read ? at(minute + 1) : null,
+  });
+  const entry = () => screen.getByRole('button', { name: /^Notifications/ });
+
+  it('la liste dit les non lus, la feuille montre chaque notification et les marque vues', async () => {
+    fake.notifications = [
+      alert('n1', 8, 'ship_arrived', { city: 'elaia' }),
+      alert('n2', 9, 'omen', { days: 1 }),
+      alert('n3', 7, 'loan_due', { outstanding: 50, days: 3 }, true),
+    ];
+    const events: string[] = [];
+    window.addEventListener('oikos:notifications-read', () => events.push('vue'));
+    await show();
+    expect(entry().textContent).toBe('Notifications2 non lus');
+    entry().focus();
+    fireEvent.click(entry());
+    const sheet = screen.getByRole('dialog', { name: 'Notifications' });
+    const items = within(
+      within(sheet).getByRole('list', { name: 'Notifications reçues' }),
+    ).getAllByRole('listitem');
+    expect(items.map((item) => item.querySelector('p')?.textContent)).toEqual([
+      'PrésageNouvelle',
+      'Navire arrivéNouvelle',
+      "Échéance d'un prêt",
+    ]);
+    expect(items[0]?.textContent).toContain(
+      "Un présage pèse sur votre maison : il s'accomplira demain.",
+    );
+    expect(items[1]?.textContent).toContain('Votre navire est à quai à Elaia.');
+    expect(
+      within(items[1] as HTMLElement)
+        .getByRole('link', { name: "Voir l'écran" })
+        .getAttribute('href'),
+    ).toBe('/carte');
+    // Montrée, la liste est vue : plus de non lus, la navigation en est avertie.
+    expect(events).not.toEqual([]);
+    expect(entry().textContent).toBe('Notifications');
+    expect(localStorage.getItem('oikos.notifications.read.h1')).toBe(String(Date.parse(at(9))));
+    fireEvent.keyDown(sheet, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(entry());
+  });
+
+  it('sans notification, ou en anglais, ou en échec : la feuille le dit', async () => {
+    await show();
+    fireEvent.click(entry());
+    expect(screen.getByText("Aucune notification pour l'instant.")).toBeTruthy();
+    cleanup();
+    fake.notifications = [alert('n1', 8, 'vote_opened', { kind: 'hegemon', city: 'delphis' })];
+    await show('en');
+    fireEvent.click(entry());
+    expect(
+      screen.getByText('Your league is electing its hegemon: vote on behalf of Delphis.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeTruthy();
+    cleanup();
+    fake.notifications = null;
+    await show();
+    fireEvent.click(entry());
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe(
+      fr.app.loadFailed,
+    );
   });
 });

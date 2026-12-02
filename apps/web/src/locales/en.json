@@ -704,7 +704,11 @@
       "loan_due_other": "Your loan is due in {{count}} days: {{outstanding}} obols remain.",
       "omen_one": "An omen weighs on your house: it will come to pass tomorrow.",
       "omen_other": "An omen weighs on your house: it will come to pass in {{count}} days."
-    }
+    },
+    "none": "No notification yet.",
+    "list": "Notifications received",
+    "new": "New",
+    "open": "Open the screen"
   },
   "languages": {
     "fr": "Français",

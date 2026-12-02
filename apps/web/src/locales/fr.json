@@ -704,7 +704,11 @@
       "loan_due_other": "Votre prêt échoit dans {{count}} jours : {{outstanding}} oboles restent dues.",
       "omen_one": "Un présage pèse sur votre maison : il s'accomplira demain.",
       "omen_other": "Un présage pèse sur votre maison : il s'accomplira dans {{count}} jours."
-    }
+    },
+    "none": "Aucune notification pour l'instant.",
+    "list": "Notifications reçues",
+    "new": "Nouvelle",
+    "open": "Voir l'écran"
   },
   "languages": {
     "fr": "Français",

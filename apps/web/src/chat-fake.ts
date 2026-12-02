@@ -13,6 +13,8 @@ export const fake = {
   /** Signalements de la maison (`my_reports`) et motifs en vigueur (`moderation_rules`), #275. */
   reports: [] as unknown[],
   rules: [] as unknown[],
+  /** Notifications du compte (`my_notifications`, #760). */
+  notifications: [] as unknown[] | null,
   live: 'connecting' as LiveState,
   topics: null as readonly string[] | null,
   signal: (() => undefined) as (channelId?: string) => void,
@@ -68,6 +70,7 @@ export function resetFake() {
   ];
   fake.reports = [];
   fake.rules = [{ report_reasons: ['spam', 'other'] }];
+  fake.notifications = [];
   fake.live = 'connecting';
   fake.topics = null;
   fake.cache.clear();
@@ -81,6 +84,7 @@ const rowsFor = (view: string, filters: Filters): unknown[] | null => {
   if (view === 'houses') return [...fake.houses];
   if (view === 'my_reports') return [...fake.reports];
   if (view === 'moderation_rules') return [...fake.rules];
+  if (view === 'my_notifications') return fake.notifications && [...fake.notifications];
   const neq = (filters['house_id'] as { neq?: string } | undefined)?.neq;
   const channel = filters['channel_id'];
   return fake.messages.filter(

@@ -1,10 +1,20 @@
 import { CLIENT_SETTINGS } from '@oikos/config/client';
-import { ArrowLeft, Badge, Button, ChevronRight, EmptyState, Landmark, Users } from '@oikos/ui';
+import {
+  ArrowLeft,
+  Badge,
+  Bell,
+  Button,
+  ChevronRight,
+  EmptyState,
+  Landmark,
+  Users,
+} from '@oikos/ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Channel, Unread } from '../chat';
 import { useChat } from '../chat-reads';
 import { useHouse } from '../house';
+import { useNotificationInbox } from '../notifications-reads';
 import { useReports } from '../reports';
 import { ScreenHeader } from '../ScreenHeader';
 import { useWide } from '../wide';
@@ -12,6 +22,7 @@ import { STATUS_BOX } from './CommandNotice';
 import { HouseLink } from './HouseLink';
 import { LoadProblem, Loading } from './LoadProblem';
 import { MessageComposer } from './MessageComposer';
+import { NotificationsSheet } from './NotificationsSheet';
 import { NewConversation } from './NewConversation';
 import { ReportMessage } from './ReportMessage';
 import { dateTimeFormat } from '../game-time';
@@ -33,6 +44,9 @@ export function MessagesScreen() {
   const chat = useChat(selected, wide || pane === 'thread');
   const { channels, open, messages, unread, names } = chat;
   const reports = useReports();
+  // Notifications du compte (#760) : une feuille, ouverte depuis la liste des canaux.
+  const inbox = useNotificationInbox(house.id);
+  const [alerts, setAlerts] = useState({ open: false, since: 0 });
 
   const nameOf = (houseId: string | null) =>
     houseId === house.id
@@ -219,6 +233,39 @@ export function MessagesScreen() {
               {totalText && <p className="text-sm font-medium text-primary">{totalText}</p>}
             </div>
             <ul className="flex flex-col gap-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+              <li>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setAlerts({ open: true, since: inbox.seen });
+                    void inbox.reload();
+                  }}
+                  className="flex min-h-14 w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left wrap-anywhere transition-colors duration-(--motion-fast) hover:bg-muted"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-foreground-secondary"
+                  >
+                    <Bell className="size-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">{t('notifications.title')}</span>
+                  {inbox.unread && inbox.unread.count > 0 && (
+                    <Badge tone="primary" className="whitespace-normal">
+                      {t(
+                        inbox.unread.atLeast
+                          ? 'tabs.messages.unreadAtLeast'
+                          : 'tabs.messages.unread',
+                        { count: inbox.unread.count },
+                      )}
+                    </Badge>
+                  )}
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground lg:hidden"
+                  />
+                </button>
+              </li>
               {channels.map((channel) => {
                 const count = unreadText(unread?.get(channel.id));
                 const current = channel.id === open?.id;
@@ -363,6 +410,15 @@ export function MessagesScreen() {
           )}
         </div>
       )}
+      <NotificationsSheet
+        open={alerts.open}
+        onClose={() => setAlerts((last) => ({ ...last, open: false }))}
+        list={inbox.list}
+        failed={inbox.failed}
+        onRetry={inbox.reload}
+        markSeen={inbox.markSeen}
+        since={alerts.since}
+      />
     </div>
   );
 }
