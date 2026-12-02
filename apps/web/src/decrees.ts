@@ -122,6 +122,9 @@ const boundsSchemas = {
   market_tax_rate: range('minRateBps', 'maxRateBps'),
   port_dues: range('minCoefficientBps', 'maxCoefficientBps'),
   public_works: range('minOboles', 'maxOboles'),
+  league_found: z.object({}),
+  league_join: z.object({}),
+  league_leave: z.object({}),
   festival: z.object({
     minOboles: count,
     maxOboles: count,
