@@ -1,0 +1,221 @@
+import { randomUUID } from 'node:crypto';
+import { ensureInitialConfig, INITIAL_CONFIG, type GameConfig } from '@oikos/config';
+import { buybackPreviewSchema, type BuybackTotals } from '@oikos/contracts';
+import { createDb, serviceRoleUrl } from '@oikos/db';
+import { sql } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApp } from './app';
+import { unlimited } from './rate-limit';
+import type { ConfigSource } from './registry';
+import { createTelemetry } from './telemetry';
+import { farCloseClock, TEST_CONFIG, testVerifier } from './test-config';
+
+// Suites de la relecture du rachat (#1110), contre Supabase local : prix lu dans la transaction, version qui retire
+// le bien. Le bien est propre à cette exécution ; ce qu'il en reste est racheté.
+const DATABASE_URL =
+  process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const db = createDb(serviceRoleUrl(DATABASE_URL));
+const owner = createDb(DATABASE_URL);
+const RELIC = `relic_${randomUUID().replace(/-/g, '').slice(0, 10)}`;
+const [PRICE, LATER_PRICE] = [40, 55];
+const SAME_CLOCK = { ...TEST_CONFIG.config, clock: farCloseClock(new Date()) };
+const withRelic = (price: number): GameConfig => ({
+  ...SAME_CLOCK,
+  goods: [
+    ...SAME_CLOCK.goods,
+    { id: RELIC, tier: 'finished', referencePriceOboles: price, elasticity: 1 },
+  ],
+});
+// Configuration chargée avant la transaction (`before`), et dans celle-ci (`within`) : chaque test choisit.
+const loaded = { before: withRelic(PRICE), within: withRelic(PRICE) };
+const loadConfig: ConfigSource = async (_at, executor) => ({
+  ...TEST_CONFIG,
+  config: executor ? loaded.within : loaded.before,
+});
+const app = createApp({
+  db,
+  telemetry: createTelemetry(db),
+  verifyToken: testVerifier,
+  rateLimiter: unlimited,
+  loadConfig,
+});
+const send = async (user: string, command: string, body: unknown) => {
+  const res = await app.request(`/api/commands/${command}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${user}`,
+      'Idempotency-Key': randomUUID(),
+    },
+    body: JSON.stringify(body),
+  });
+  const json = (await res.json()) as { data?: Record<string, unknown>; error?: { code: string } };
+  return { status: res.status, body: json };
+};
+const newUser = async (role?: 'super_admin' | 'game_designer', grantedBy?: string) => {
+  const id = randomUUID();
+  await sql`insert into auth.users (id, email) values (${id}, ${`${id}@example.test`})`.execute(
+    owner,
+  );
+  if (role)
+    await sql`insert into admin.roles (user_id, role, granted_by) values (${id}, ${role}, ${grantedBy ?? null})`.execute(
+      owner,
+    );
+  return id;
+};
+
+const [world, city] = [randomUUID(), randomUUID()];
+let root: string;
+/** Publiée après la version en vigueur, sans le bien : le rachat se fait sous elle. */
+let retiring: string;
+beforeAll(async () => {
+  await ensureInitialConfig(db, INITIAL_CONFIG);
+  root = await newUser('super_admin');
+  await sql`insert into game.worlds (id, slug, name) values (${world}, ${`g-${world.slice(0, 12)}`}, 'Rachat')`.execute(
+    owner,
+  );
+  await sql`insert into game.cities (id, world_id, slug, name) values (${city}, ${world}, ${`g-${city.slice(0, 8)}`}, 'Agora')`.execute(
+    owner,
+  );
+  const designer = await newUser('game_designer', root);
+  const published = await send(`aal2:${designer}`, 'admin.publishConfig', { config: SAME_CLOCK });
+  retiring = String(published.body.data?.['versionId']);
+});
+/** Totaux du rachat qu'Olympe montre, lus comme l'écran les lit ; `undefined` si le bien n'est plus détenu. */
+const preview = async () => {
+  const listing = await app.request('/api/admin/config/versions', {
+    headers: { authorization: `Bearer aal2:${root}` },
+  });
+  const { buybacks } = ((await listing.json()) as { data: { buybacks: unknown[] } }).data;
+  return buybacks.map((entry) => buybackPreviewSchema.parse(entry)).find((e) => e.goodId === RELIC)
+    ?.totals;
+};
+/** Départ propre : ce qu'un test précédent laisse du bien est racheté. */
+const clear = async () => {
+  const left = await preview();
+  if (left) expect((await buyBack(left)).status).toBe(200);
+};
+afterAll(async () => {
+  Object.assign(loaded, { before: withRelic(PRICE), within: withRelic(PRICE) });
+  await clear();
+  await Promise.all([db.destroy(), owner.destroy()]);
+});
+
+const buyBack = (expected: BuybackTotals, versionId = retiring) =>
+  send(`aal2:${root}`, 'admin.buyBackGood', { goodId: RELIC, versionId, expected });
+/** Une maison de la cité de test, avec `units` du bien récoltées par le journal des stocks. */
+const house = async (units: number) => {
+  const user = await newUser();
+  const created = await send(user, 'house.create', {
+    cityId: city,
+    name: `Maison ${randomUUID()
+      .replace(/[^a-f]/g, '')
+      .slice(0, 8)}`,
+    blazon: { shape: 'hoplon', tincture: 'aegean', emblem: 'owl' },
+    birth: { year: 1990, month: 1 },
+  });
+  const houseId = String(created.body.data?.['houseId']);
+  const [{ id }] = (
+    await sql<{ id: string }>`
+      insert into game.inventories (world_id, house_id, city_id, good_id)
+      values (${world}, ${houseId}, ${city}, ${RELIC}) returning id`.execute(db)
+  ).rows as [{ id: string }];
+  await sql`insert into game.stock_ledger (world_id, good_id, quantity, from_system, to_inventory_id, kind)
+    values (${world}, ${RELIC}, ${units}, 'production', ${id}, 'test.relic')`.execute(db);
+  return { user, houseId };
+};
+const treasury = async (houseId: string) =>
+  Number(
+    (
+      await sql<{ balance: string }>`
+        select balance from game.accounts where house_id = ${houseId} and kind = 'house'`.execute(
+        db,
+      )
+    ).rows[0]?.balance,
+  );
+const held = async () =>
+  Number(
+    (
+      await sql<{ n: string }>`
+        select coalesce(sum(quantity), 0) as n from game.inventories where good_id = ${RELIC}`.execute(
+        db,
+      )
+    ).rows[0]?.n,
+  );
+const refused = (code: string) => ({
+  status: code.endsWith('_NOT_FOUND') ? 404 : 409,
+  body: { error: { code } },
+});
+
+describe('admin.buyBackGood : suites de la relecture (#1110)', () => {
+  it('le prix est celui de la version en vigueur lue dans la transaction, pas de celle chargée avant', async () => {
+    const { houseId } = await house(3);
+    const before = await treasury(houseId);
+    // Une clôture passée entre le chargement et la transaction a changé le prix de référence.
+    Object.assign(loaded, { before: withRelic(PRICE), within: withRelic(LATER_PRICE) });
+    const totals = { houses: 1, units: 3, cancelledOrders: 0, oboles: 3 * LATER_PRICE };
+    expect(await buyBack(totals)).toMatchObject({
+      status: 200,
+      body: { data: { unitPriceOboles: LATER_PRICE } },
+    });
+    expect(await treasury(houseId)).toBe(before + 3 * LATER_PRICE);
+    // Elle a retiré le bien : plus de prix de référence, rien n'est racheté.
+    await house(2);
+    Object.assign(loaded, { before: withRelic(PRICE), within: SAME_CLOCK });
+    expect(
+      await buyBack({ houses: 1, units: 2, cancelledOrders: 0, oboles: 2 * PRICE }),
+    ).toMatchObject(refused('GOOD_NOT_FOUND'));
+    expect(await held()).toBe(2);
+    loaded.within = withRelic(PRICE);
+  });
+
+  it('seule une version à venir qui retire le bien l’ouvre au rachat : programmée et l’emportant, ou publiée après celle en vigueur', async () => {
+    await clear();
+    await house(2);
+    const totals = { houses: 1, units: 2, cancelledOrders: 0, oboles: 2 * PRICE };
+    const knowing = await send(`aal2:${root}`, 'admin.publishConfig', { config: withRelic(PRICE) });
+    const keeps = String(knowing.body.data?.['versionId']);
+    const active = await sql<{ id: string }>`select config.active_version_at(now()) as id`.execute(
+      owner,
+    );
+    const inForce = active.rows[0]?.id ?? '';
+    // Hors schéma, publiée après celle en vigueur et sans le bien : elle n'entrera jamais en vigueur, elle ne retire rien.
+    const invalid = await sql<{ id: string }>`
+      insert into config.versions (payload, note) values ('{"goods": []}', 'test.invalid') returning id`.execute(
+      owner,
+    );
+    // Une version publiée après celle en vigueur mais qui garde le bien, la version en vigueur elle-même (le bien
+    // lui est inconnu, mais elle n'est pas à venir), une version hors schéma, une version inconnue : refus.
+    for (const versionId of [keeps, inForce, invalid.rows[0]?.id ?? '', randomUUID()])
+      expect(await buyBack(totals, versionId)).toMatchObject(refused('GOOD_NOT_RETIRED'));
+    expect(await held()).toBe(2);
+    // Programmations posées en base, loin dans l'avenir, toutes annulées à la fin : la version en vigueur le reste.
+    const due = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    const scheduled: string[] = [];
+    const schedule = async (versionId: string) => {
+      const row = await sql<{ id: string }>`
+        insert into config.activations (version_id, activate_at, created_by)
+        values (${versionId}, ${due}::timestamptz, ${root}) returning id`.execute(owner);
+      scheduled.push(row.rows[0]?.id ?? '');
+      return row.rows[0]?.id ?? '';
+    };
+    const cancel = (activationId: string) =>
+      sql`insert into config.activation_cancellations (activation_id, cancelled_by)
+        values (${activationId}, ${root}) on conflict do nothing`.execute(owner);
+    try {
+      // Annulée : plus de rachat sous elle.
+      await cancel(await schedule(inForce));
+      expect(await buyBack(totals, inForce)).toMatchObject(refused('GOOD_NOT_RETIRED'));
+      // Suivie d'une autre programmation de la même clôture, elle est sans effet, comme l'écran la montre.
+      await schedule(inForce);
+      const later = await schedule(keeps);
+      expect(await buyBack(totals, inForce)).toMatchObject(refused('GOOD_NOT_RETIRED'));
+      // La suivante annulée, elle l'emporte de nouveau : le rachat passe sous elle.
+      await cancel(later);
+      expect(await buyBack(totals, inForce)).toMatchObject({ status: 200 });
+    } finally {
+      for (const activationId of scheduled) await cancel(activationId);
+    }
+    expect(await held()).toBe(0);
+  });
+});

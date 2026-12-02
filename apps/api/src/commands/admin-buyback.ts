@@ -1,3 +1,4 @@
+import { validateConfig } from '@oikos/config';
 import {
   ADMIN_BUY_BACK_GOOD_ERROR_CODES,
   adminBuyBackGoodInputSchema,
@@ -20,7 +21,8 @@ const KIND = 'admin.good_buyback';
  * réservation levée), puis chaque maison est payée de son stock au prix de référence, depuis le robinet
  * de son monde, et ce stock passe à l'extrémité système `good_buyback`. Rien n'est fait si l'état n'est
  * plus celui qu'Olympe a montré (`BUYBACK_CHANGED`), ni tant que du stock du bien est gagé par un prêt de banque non
- * remboursé (`GOOD_PLEDGED`, #728), ni tant que du bien est en mer (`GOOD_AT_SEA`, #1093).
+ * remboursé (`GOOD_PLEDGED`, #728), ni tant que du bien est en mer (`GOOD_AT_SEA`, #1093), ni si la version
+ * désignée ne retire pas le bien ou n'est pas à venir (`GOOD_NOT_RETIRED`, #1110).
  */
 export const adminBuyBackGood = defineCommand({
   name: 'admin.buyBackGood',
@@ -28,10 +30,38 @@ export const adminBuyBackGood = defineCommand({
   input: adminBuyBackGoodInputSchema,
   output: adminBuyBackGoodOutputSchema,
   errors: ADMIN_BUY_BACK_GOOD_ERROR_CODES,
-  async handler({ trx, userId, emit, config }, { goodId, expected }) {
-    const good = config.goods.find((candidate) => candidate.id === goodId);
+  async handler({ trx, userId, emit, configAt, now }, { goodId, versionId, expected }) {
+    // Prix de la version en vigueur à l'instant de la transaction, lue dans celle-ci, comme la programmation
+    // (#234, #1110) : une clôture passée depuis le chargement de `config` a pu changer le prix ou le bien.
+    const good = (await configAt(now)).goods.find((candidate) => candidate.id === goodId);
     if (!good) return { ok: false, error: { code: 'GOOD_NOT_FOUND', message: 'Unknown good.' } };
     const unitPrice = good.referencePriceOboles;
+    // Le bien est retiré par la version désignée, et elle est à venir (#1110) : programmée pour une clôture
+    // future, ou publiée après la version en vigueur. Une programmation compte si elle l'emporte pour sa clôture :
+    // ni annulée, ni suivie d'une autre non annulée pour la même échéance (comme l'écran, 15.4). Un bien courant ne
+    // se rachète pas sans version qui le retire.
+    const upcoming = await sql<{ payload: unknown }>`
+      select v.payload from config.versions v
+      where v.id = ${versionId}::uuid
+        and (v.number > coalesce((select w.number from config.versions w
+                                  where w.id = config.active_version_at(${now})), 0)
+             or exists (select 1 from config.activations a
+                        where a.version_id = v.id and a.activate_at > ${now}
+                          and not exists (select 1 from config.activation_cancellations c
+                                          where c.activation_id = a.id)
+                          and not exists (select 1 from config.activations b
+                                          where b.activate_at = a.activate_at and b.seq > a.seq
+                                            and not exists (select 1 from config.activation_cancellations d
+                                                            where d.activation_id = b.id))))`.execute(
+      trx,
+    );
+    // Contenu validé comme à la programmation : une version hors schéma ne retire rien, elle n'entrera jamais en vigueur.
+    const [row] = upcoming.rows;
+    const retiring = row && validateConfig(row.payload);
+    if (!retiring?.ok || retiring.config.goods.some((known) => known.id === goodId)) {
+      const message = 'No scheduled version, nor any published after the one in force, retires it.';
+      return { ok: false, error: { code: 'GOOD_NOT_RETIRED', message } };
+    }
 
     // Verrou d'agora de chaque monde concerné, dans l'ordre des identifiants, avant toute ligne : comme un
     // ordre, la demande des PNJ ou l'entretien, qui le prennent d'abord. Un monde apparu entre la lecture

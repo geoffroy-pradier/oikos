@@ -3,6 +3,7 @@ import { ensureInitialConfig, INITIAL_CONFIG } from '@oikos/config';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { codeOf, heldOf, newBank, RULES, terms } from './bank-loan.integration-fixtures';
+import { TEST_CONFIG } from './test-config';
 import { db, give, KALLISTE, newPlayer, owner, send } from './property.integration-fixtures';
 import { appWithConfig } from './voyage.integration-fixtures';
 
@@ -52,9 +53,24 @@ describe('admin.buyBackGood sur un stock gagé', () => {
     await sql`insert into admin.roles (user_id, role) values (${admin}, 'super_admin')`.execute(
       owner,
     );
+    // Le rachat se fait sous une version publiée après celle en vigueur, qui retire le bien (#1110).
+    const published = await send(
+      `aal2:${admin}`,
+      'admin.publishConfig',
+      { config: TEST_CONFIG.config },
+      undefined,
+      app,
+    );
+    const versionId = published.body.data.versionId as string;
     const expected = { houses: 1, units: 10, cancelledOrders: 0, oboles: 400 };
     const buyBack = () =>
-      send(`aal2:${admin}`, 'admin.buyBackGood', { goodId: RELIC, expected }, undefined, app);
+      send(
+        `aal2:${admin}`,
+        'admin.buyBackGood',
+        { goodId: RELIC, versionId, expected },
+        undefined,
+        app,
+      );
     expect(codeOf(await buyBack())).toBe('GOOD_PLEDGED');
     expect(await heldOf(borrower.houseId, RELIC)).toBe('10/4');
     // Soldé, le prêt libère le stock : le rachat passe, et rien du bien ne reste.

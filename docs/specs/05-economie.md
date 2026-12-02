@@ -15,6 +15,7 @@ ils restent en base et lisibles. Un retour arrière vers une version sans ce bie
 C'est le contraire du choix fait pour les recettes (4.2) : une recette retirée arrête un site sans rien prendre au joueur, alors qu'un bien retiré figerait son stock et sa monnaie.
 Pour retirer un bien, on attend qu'il ne soit plus détenu, ou on le rachète (décision de #229).
 Rachat : la commande d'Olympe `admin.buyBackGood`, réservée au super-administrateur et tracée, vaut pour un bien que la configuration en vigueur connaît encore.
+Elle exige une version à venir qui retire le bien, programmée ou publiée après la version en vigueur (15.4, #1110).
 En une transaction, tous mondes confondus, elle annule chaque ordre ouvert du bien comme son joueur l'aurait fait (séquestre rendu à la trésorerie, réservation levée), puis rachète tout son stock, de toutes les maisons et dans toutes les cités, au prix de référence de la configuration en vigueur.
 Chaque maison est payée par une écriture du grand livre (`admin.good_buyback`), depuis le robinet du rachat de son monde (5.5) ; son stock part, par le journal des stocks, vers l'extrémité système `good_buyback`, dont rien ne ressort.
 Chaque maison concernée reçoit un événement de domaine `GoodBoughtBack` (bien, unités, oboles, prix, ordres annulés), même sans unité quand seul un ordre d'achat la concernait ; chaque ordre annulé produit aussi son `OrderCancelled`.

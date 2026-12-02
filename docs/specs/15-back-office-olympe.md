@@ -208,6 +208,7 @@ De même, une version entrée en vigueur sans confirmation (la configuration ini
 Rien n'est migré ni dédommagé (recettes et classes).
 Un bien retiré encore détenu se reprend par un rachat (5.1, décision de #229).
 Sous l'avertissement d'un tel bien, si la configuration en vigueur le connaît encore, le super-administrateur, et lui seul, voit un bouton « Racheter le stock de … ».
+Ce bouton n'est montré que sous une version à venir : programmée pour une clôture future, ou publiée après la version en vigueur (#1110) ; sous une version plus ancienne, l'avertissement reste, sans bouton.
 Sa confirmation dit les totaux lus (unités, prix de référence, maisons de tous les mondes, oboles créées, ordres ouverts annulés), pose le foyer sur « Ne pas racheter », et une touche Entrée tenue ne rachète rien.
 Les totaux confirmés partent avec la commande : si l'état du monde a changé depuis la lecture, rien n'est racheté et l'écran le dit ; on relit les totaux, puis on confirme de nouveau.
 Tant que du bien est en mer (#1093), l'avertissement compte ses unités en mer, à part du stock, et le rachat est refusé sans rien faire (`GOOD_AT_SEA`, 5.1) : l'écran le dit, et on rachète après l'arrivée des voyages.
@@ -385,6 +386,13 @@ l'observateur consulte et compare sans pouvoir modifier. Une action renvoyée ap
 
 Rachat du stock d'un bien à retirer (5.1, décision de #229).
 `admin.buyBackGood`, ouverte au seul super-administrateur, prend le bien et les totaux qu'Olympe a montrés (maisons, unités, ordres à annuler, oboles), et refuse sans rien faire si l'état du monde n'est plus celui-là (`BUYBACK_CHANGED`), ou si la configuration en vigueur ne connaît pas le bien (`GOOD_NOT_FOUND`).
+Elle prend aussi la version sous laquelle Olympe montre le rachat (`versionId`), et refuse sans rien faire (`GOOD_NOT_RETIRED`) si cette version connaît le bien, ou si elle n'est ni programmée pour une clôture à venir, ni publiée après la version en vigueur (numéro plus grand) : un bien courant ne se rachète pas sans une version à venir qui le retire (#1110).
+Une programmation ne compte que si elle l'emporte pour sa clôture, comme l'écran la signale : ni annulée, ni suivie d'une autre programmation non annulée pour la même échéance.
+Le contenu de la version est validé comme à la programmation : une version hors schéma, qui n'entrera jamais en vigueur, ne retire rien.
+Cette garde n'est pas une double validation : un super-administrateur seul peut publier lui-même la version qui retire le bien, puis le racheter (suite : #1455).
+Décision (#1110) : la relecture demandait « une version programmée ou en vigueur » ; la version en vigueur connaît forcément le bien (sinon `GOOD_NOT_FOUND`), et une version qui retire un bien détenu ne se programme pas (`CONFIG_GOOD_IN_USE`) : la version publiée après celle en vigueur tient lieu de version prête à la remplacer, comme le parcours de 15.2 (publier, racheter, programmer).
+Un retour arrière vers une version plus ancienne qui ne connaît pas le bien se fait donc en republiant son contenu.
+Prix de référence et version en vigueur sont lus dans la transaction de la commande, à son instant, comme pour la programmation (#234) : une clôture passée depuis le chargement de la configuration compte.
 C'est un crédit de monnaie sans double validation par un second compte, par décision de #229, et une exception à la règle ci-dessus : il ne paie qu'au prix de référence en vigueur et contre le stock retiré, la commande est réservée au super-administrateur, et le journal d'audit en garde le résultat, qui nomme chaque maison (monde, unités, oboles, ordres annulés, séquestre rendu).
 `GET /api/admin/config/versions` rend les totaux de chaque rachat possible (`buybacks` : bien, prix de référence en vigueur, totaux), que la commande recompte avec les mêmes règles.
 Sans configuration en vigueur lisible, ou si unités × prix dépasse les entiers sûrs, la liste est vide plutôt qu'en erreur : la commande n'en ferait aucun.

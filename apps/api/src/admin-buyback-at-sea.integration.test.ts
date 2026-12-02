@@ -117,7 +117,7 @@ describe('bien retiré encore en mer (#1093)', () => {
       const refused = await send(
         root,
         'admin.buyBackGood',
-        { goodId: RELIC, expected },
+        { goodId: RELIC, versionId, expected },
         undefined,
         app,
       );
@@ -138,7 +138,7 @@ describe('bien retiré encore en mer (#1093)', () => {
     const done = await send(
       root,
       'admin.buyBackGood',
-      { goodId: RELIC, expected: arrived },
+      { goodId: RELIC, versionId, expected: arrived },
       undefined,
       app,
     );

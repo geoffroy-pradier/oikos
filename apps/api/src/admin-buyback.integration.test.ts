@@ -96,10 +96,12 @@ const buyBack = (
   expected: BuybackTotals,
   options?: { aal2?: boolean; key?: string },
   user = root,
-) => send(user, 'admin.buyBackGood', { goodId: RELIC, expected }, options);
+) => send(user, 'admin.buyBackGood', { goodId: RELIC, versionId: retiring, expected }, options);
 
 let root: string;
 let designer: string;
+/** Version publiée après celle en vigueur et qui retire le bien : le rachat se fait sous elle (#1110). */
+let retiring: string;
 const worlds = [randomUUID(), randomUUID()];
 const cities = [randomUUID(), randomUUID(), randomUUID()];
 const worldOfCity = [worlds[0], worlds[0], worlds[1]];
@@ -108,6 +110,8 @@ beforeAll(async () => {
   await ensureInitialConfig(db, INITIAL_CONFIG);
   root = await newUser('super_admin');
   designer = await newUser('game_designer', root);
+  const published = await send(designer, 'admin.publishConfig', { config: SAME_CLOCK });
+  retiring = String(published.body.data?.['versionId']);
   for (const world of worlds)
     await sql`insert into game.worlds (id, slug, name) values (${world}, ${`b-${world.slice(0, 12)}`}, 'Rachat')`.execute(
       owner,
@@ -276,6 +280,7 @@ describe('admin.buyBackGood (#229)', () => {
       });
     const unknown = await send(root, 'admin.buyBackGood', {
       goodId: 'unobtainium',
+      versionId: retiring,
       expected: EXPECTED,
     });
     expect(unknown).toMatchObject({ status: 404, body: { error: { code: 'GOOD_NOT_FOUND' } } });

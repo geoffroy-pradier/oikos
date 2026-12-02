@@ -310,11 +310,12 @@ export function Config({
     setBuying(null);
     setReturnTo(`config-buyback-${key}`);
   };
-  async function buyBack(key: string, { goodId, totals }: BuybackPreview) {
+  async function buyBack(key: string, versionId: string, { goodId, totals }: BuybackPreview) {
     // Les totaux montrés partent avec la commande : s'ils ne valent plus, l'API refuse sans rien faire.
+    // La version qui retire le bien aussi : l'API la veut programmée ou publiée après celle en vigueur (#1110).
     await run<{ totals: BuybackTotals }>(
       'admin.buyBackGood',
-      { goodId, expected: totals },
+      { goodId, versionId, expected: totals },
       ({ totals: done }) =>
         t('config.boughtBack', {
           good: goodId,
@@ -436,7 +437,9 @@ export function Config({
                   </ul>
                 </div>
               )}
+              {/* Rachat sous une version à venir seulement (#1110) : programmée, ou publiée après celle en vigueur. */}
               {canBuyBack &&
+                (upcoming !== undefined || version.number > activeNumber) &&
                 retired.map(({ goodId }) => {
                   const preview = listing.data?.buybacks?.find((entry) => entry.goodId === goodId);
                   if (!preview) return null;
@@ -458,7 +461,7 @@ export function Config({
                         icon={<Check aria-hidden="true" />}
                         disabled={busy}
                         aria-describedby={warningId}
-                        onClick={() => void buyBack(key, preview)}
+                        onClick={() => void buyBack(key, version.id, preview)}
                       >
                         {t('config.buybackConfirm')}
                       </Button>
