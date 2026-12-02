@@ -50,7 +50,7 @@ afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
 
 /**
  * Le monde : Alice (`alice` oboles) possède deux biens, loués à Bob et à Chloé (`bob`, `chloe` oboles)
- * au loyer `rent`, baux signés il y a deux jours dans cet ordre (gardes levées le temps d'antidater).
+ * au loyer `rent`, baux signés il y a deux jours dans cet ordre (gardes et plafond du loyer levés le temps d'antidater).
  */
 async function newWorld(alice: number, bob: number, chloe: number, rent = 40) {
   const worldId = randomUUID();
@@ -81,6 +81,11 @@ async function newWorld(alice: number, bob: number, chloe: number, rent = 40) {
       trx,
     );
     await sql`alter table game.leases disable trigger leases_guard`.execute(trx);
+    // Le plafond du loyer de la configuration en vigueur (#1097) aussi : la clôture prélève le loyer du bail, quel qu'il soit.
+    await sql`alter table game.property_listings disable trigger property_listings_rent_cap`.execute(
+      trx,
+    );
+    await sql`alter table game.leases disable trigger leases_rent_cap`.execute(trx);
     for (const [index, { id }] of created.rows.entries()) {
       const tenant = houses[index + 1] ?? '';
       await sql`update game.properties set owner_house_id = ${houses[0]}, acquired_at = now() - interval '10 days'
@@ -99,6 +104,10 @@ async function newWorld(alice: number, bob: number, chloe: number, rent = 40) {
       trx,
     );
     await sql`alter table game.leases enable trigger leases_guard`.execute(trx);
+    await sql`alter table game.property_listings enable trigger property_listings_rent_cap`.execute(
+      trx,
+    );
+    await sql`alter table game.leases enable trigger leases_rent_cap`.execute(trx);
   });
   for (const [houseId, oboles] of [
     [houses[0], alice],
