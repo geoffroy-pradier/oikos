@@ -143,10 +143,11 @@ describe('shop.donate (#753)', () => {
       verifyToken: testVerifier,
       rateLimiter: unlimited,
     };
-    const shop = TEST_CONFIG.config.shop ?? { offers: [] };
+    const shop = TEST_CONFIG.config.shop ?? { patronAiQuotaBps: 10_000, offers: [] };
+    const { patronAiQuotaBps, offers } = shop;
     const closedDonation = {
       ...TEST_CONFIG,
-      config: { ...TEST_CONFIG.config, shop: { offers: shop.offers } },
+      config: { ...TEST_CONFIG.config, shop: { patronAiQuotaBps, offers } },
     };
     for (const [app, code] of [
       [createApp({ ...deps, loadConfig: async () => TEST_CONFIG }), 'SHOP_CLOSED'],
