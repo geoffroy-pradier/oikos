@@ -44,10 +44,7 @@ export * from './sanctions';
 export type OracleRewriteOutcome = 'ok' | 'invalid' | 'timeout' | 'error' | 'capped';
 /** Avis du fournisseur de paiement : paiement d'une commande (#751) ou renouvellement d'un abonnement (#752). */
 export type PaymentNoticeKind =
-  | 'payment.succeeded'
-  | 'payment.failed'
-  | 'renewal.succeeded'
-  | 'renewal.failed';
+  'payment.succeeded' | 'payment.failed' | 'renewal.succeeded' | 'renewal.failed';
 
 /** Tables du schéma `game`. À remplacer par les types générés quand le schéma grossira. */
 export interface GameDatabase {
