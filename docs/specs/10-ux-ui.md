@@ -18,7 +18,11 @@ L'onglet Messages porte le nombre de messages non lus de tous les canaux, compt�
 Hors de l'onglet Messages, ce compte est relu à chaque changement d'écran, au retour sur l'onglet du navigateur, à intervalle (`chatSafetyRereadSeconds`) et quand un canal est marqué lu.
 À partir de 1 024 px, la barre latérale porte la marque, la carte de la maison (blason, nom, cité, statut et trésorerie), les cinq onglets et, en bas, un bouton Réglages.
 En dessous, un en-tête compact montre le blason, le nom et la cité de la maison et l'heure de jeu, avec le bouton Réglages réduit à son icône, sous le même nom accessible.
-Le bouton Réglages ouvre une feuille : thème (clair, sombre ou celui de l'appareil), langue et déconnexion ; Échap la referme et rend le foyer au bouton.
+Le bouton Réglages ouvre une feuille : thème (clair, sombre ou celui de l'appareil), langue, naissance déclarée et déconnexion ; Échap la referme et rend le foyer au bouton.
+La naissance déclarée (#1227) montre le mois et l'année lus par `public.my_birth`, et deux listes (mois, année) pour la corriger vers un âge plus jeune par `account.correctBirth` ; les années offertes vont de l'année en cours à celle déclarée.
+Une naissance qui ne rajeunit pas, ou postérieure au mois en cours, est refusée sous le champ sans appeler l'API, et la feuille dit que vieillir une déclaration passe par l'équipe, sur demande écrite au support.
+Un compte sans déclaration lit qu'il n'en a pas et que les achats lui restent fermés ; la feuille ne lui offre pas de formulaire tant qu'aucune commande ne lui permet de déclarer : ce formulaire vient avec #1319 (voir la spécification 18).
+Les années offertes se comptent dans le fuseau du navigateur, non dans celui du jeu : la commande et la base gardent la borne exacte.
 Avant la connexion, le jeu et Olympe choisissent la langue au même endroit, à droite de l'en-tête, par un même sélecteur de `@oikos/ui` (`LanguageSelect`) stylé par les jetons, sur une liste native (#868).
 La langue du jeu est celle du compte et le suit d'un appareil à l'autre (#756) : à la première visite, celle du navigateur (le français à défaut de l'anglais), puis celle que le joueur choisit dans l'en-tête ou les Réglages.
 Le client l'envoie au compte par `account.setLocale` au premier choix, c'est-à-dire à la première session d'un compte qui n'en a pas, puis à chaque changement ; il la mémorise aussi sur l'appareil.

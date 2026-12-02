@@ -1,4 +1,6 @@
 import {
+  type AccountCorrectBirthInput,
+  type AccountCorrectBirthOutput,
   type BankDepositInput,
   type BankDepositOutput,
   type BankFoundInput,
@@ -126,6 +128,9 @@ export async function sendCommand<T>(
   }
   return { ok: false, error: { code: 'INTERNAL', message: 'Unreachable or malformed response.' } };
 }
+
+export const correctBirth = (input: AccountCorrectBirthInput, accessToken: string) =>
+  sendCommand<AccountCorrectBirthOutput>('account.correctBirth', input, accessToken);
 
 export const createHouse = (input: HouseCreateInput, accessToken: string) =>
   sendCommand<HouseCreateOutput>('house.create', input, accessToken);

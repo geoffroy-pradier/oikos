@@ -17,7 +17,7 @@ import fr from './locales/fr.json';
 const views = vi.hoisted(() => ({ rows: {} as Record<string, object[]> }));
 vi.mock('./data', () => ({
   useRows: (view: string) => ({
-    rows: views.rows[view] ?? [{ balance: 600 }],
+    rows: views.rows[view] ?? (view === 'my_birth' ? [] : [{ balance: 600 }]),
     failed: false,
     reload: () => Promise.resolve(null),
   }),
@@ -183,6 +183,7 @@ describe('coquille : réglages', () => {
     const sheet = screen.getByRole('dialog', { name: 'Réglages' });
     expect(within(sheet).getByRole('radiogroup', { name: 'Thème' })).toBeTruthy();
     expect(within(sheet).getByLabelText('Langue')).toHaveProperty('value', 'fr');
+    expect(within(sheet).getByRole('region', { name: 'Naissance déclarée' })).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: 'Se déconnecter' })).toBeTruthy();
     fireEvent.keyDown(sheet, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
