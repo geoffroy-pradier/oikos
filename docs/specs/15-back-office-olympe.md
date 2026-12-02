@@ -115,6 +115,10 @@ Elle rend aussi les périodes de droit de ces commandes (début, fin, retrait), 
 Filtrée par compte, elle ne rend pas les avis sans commande, qu'aucun compte ne rattache plus.
 Tout autre rôle reçoit `FORBIDDEN` (403), sur cette lecture comme sur le remboursement.
 `admin.refundOrder` (commande, motif) demande au fournisseur le remboursement entier d'une commande payée (9) ; elle passe par `/api/commands/` comme par `POST /api/admin/shop/refunds`, et le journal d'audit garde son motif.
+Une demande reste tant que la commande n'est pas remboursée : si l'avis du fournisseur n'arrive jamais, ou arrive gardé `ignored` (autre montant, commande pas encore payée), toute nouvelle demande est refusée (`REFUND_REQUESTED`).
+Le support vérifie alors le remboursement chez le fournisseur, par l'identifiant de la commande.
+S'il est fait, il demande au fournisseur de renvoyer l'avis, qui rembourse la commande ; sinon, il rembourse depuis l'interface du fournisseur, dont l'avis s'applique sans nouvelle demande d'Olympe.
+Un avis gardé `ignored` paraît dans la liste des avis non appliqués du module, avec son identifiant.
 L'écran du module liste les commandes, les droits et les avis non appliqués, chacun dans un tableau qui défile au clavier, et filtre par l'identifiant complet d'un compte.
 Rembourser est un geste de la ligne d'une commande payée sans demande en cours : une feuille nomme la commande, le compte et le montant, exige un motif, pose le foyer sur « Annuler », et la répétition d'une touche Entrée tenue n'y confirme rien.
 Animation dans la phase 2 (ticket #267) : le seul calendrier des événements du monde (7.3, 7.4), en lecture, ouvert au super-administrateur, au concepteur de jeu, au responsable communauté et à l'observateur.

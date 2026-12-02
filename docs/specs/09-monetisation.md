@@ -76,12 +76,15 @@ L'équipe le demande d'Olympe par `admin.refundOrder` (commande, motif), réserv
 La commande verrouillée, la demande est gardée (`game.shop_refunds` : auteur, motif, instant), une par commande, puis portée au fournisseur dans la même transaction : un refus du fournisseur annule tout.
 Elle refuse une commande inconnue (`ORDER_NOT_FOUND`), ouverte ou en échec (`ORDER_NOT_PAID`), déjà remboursée (`ALREADY_REFUNDED`) ou dont le remboursement est déjà demandé (`REFUND_REQUESTED`), et une boutique sans fournisseur (`SHOP_CLOSED`).
 Un remboursement fait directement chez le fournisseur envoie le même avis, appliqué de la même façon, sans demande d'Olympe.
-Le fournisseur factice accepte tout remboursement et remet lui-même l'avis signé à la route d'avis, après coup.
+Le remboursement est idempotent chez le fournisseur, de clé l'identifiant de la commande : une demande répétée ne rembourse pas deux fois.
+Le fournisseur factice accepte tout remboursement, une fois par commande, et remet lui-même l'avis signé à la route d'avis, après coup.
 L'avis n'est appliqué qu'à une commande payée, au montant entier de la commande et en euros ; sinon il est gardé `ignored`, sans effet.
+Un avis `payment.refunded` reçu avant le `payment.succeeded` de sa commande, encore ouverte ou en échec, est donc gardé `ignored` ; le paiement arrivé ensuite est appliqué et accorde ses droits, et le support règle le remboursement chez le fournisseur (15).
 Décision : un remboursement partiel n'est pas pris en charge ; son avis, d'un autre montant, est gardé `ignored` et listé dans Olympe.
 Appliqué, il rembourse la commande une seule fois, même rejoué ou doublé en même temps : la commande verrouillée passe à `refunded`, datée par la base, et ne change plus.
 Dans la même transaction, chaque période de droit de la commande est retirée (`revoked_at`), y compris celles de ses renouvellements : une période en cours finit à l'instant du retrait, une période pas encore commencée se réduit à rien.
 Un abonnement remboursé finit donc aussitôt ; il ne se renouvelle plus et ne se résilie plus.
+Décision : une commande remboursée perd sa résiliation (`cancelled_at` vidé), car la contrainte `shop_orders_cancelled`, recréée sans condition au rejeu de la migration 2400, n'admet une résiliation que sur une commande payée.
 Décision : les périodes d'une autre commande du même droit, placées après celles de la commande remboursée, ne sont pas avancées ; elles gardent leur durée vendue.
 Le cosmétique choisi d'un droit retiré est vidé, sauf si une autre commande en donne encore une période en cours ; il ne se choisit plus ensuite (`NOT_OWNED`).
 Un choix simultané ne lui survit pas : le choix et le retrait prennent le même verrou des droits du compte, et le choix relit la fin du droit à l'heure de l'horloge.
@@ -89,5 +92,5 @@ L'ornement posé d'un don remboursé est retiré de la cité (`removed_at`) : pl
 Rien n'est supprimé, et rien ne touche le grand livre, le journal des stocks, la Timè, la Charis ni l'Hybris.
 Décision (prérequis relevé sur #752) : un avis d'argent encaissé que la boutique n'applique pas (commande inconnue ou effacée avec son compte, déjà réglée, résiliée, d'un autre montant) n'est pas remboursé automatiquement.
 Un remboursement automatique rendrait l'argent d'une commande d'un autre environnement branché sur le même compte du fournisseur ; le module Boutique liste ces avis, et le support les règle chez le fournisseur par l'identifiant de l'avis.
-Les écrans d'achat portent les mentions de vente (prix toutes taxes comprises, renouvellement et résiliation d'un abonnement, aucun avantage de jeu) et de rétractation (renonciation au délai de 14 jours pour un contenu numérique fourni aussitôt), en `fr` et en `en`.
+Les écrans d'achat portent les mentions de vente (prix toutes taxes comprises, renouvellement à la fin de chaque période payée et résiliation d'un abonnement, sans durée écrite en dur, aucun avantage de jeu) et de rétractation (renonciation au délai de 14 jours pour un contenu numérique fourni aussitôt), en `fr` et en `en`.
 Ces mentions attendent la relecture d'un juriste (18) ; la page du fournisseur factice les montre aujourd'hui, et l'écran Boutique du jeu (#755) les reprendra avant le passage au fournisseur.

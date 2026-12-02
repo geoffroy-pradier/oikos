@@ -2,7 +2,7 @@
   "title": "Paiement factice",
   "warning": "Aucun argent ne circule : cette page remplace, en local et en test, celle du fournisseur de paiement.",
   "amount": "Montant : {{amount}}",
-  "terms": "Conditions de vente : prix en euros toutes taxes comprises ; un abonnement se renouvelle chaque mois au même prix jusqu’à sa résiliation, effective à la fin de la période payée. Aucun achat ne donne d’avantage de jeu.",
+  "terms": "Conditions de vente : prix en euros toutes taxes comprises ; un abonnement se renouvelle à la fin de chaque période payée, au même prix, jusqu’à sa résiliation, effective à la fin de la période payée. Aucun achat ne donne d’avantage de jeu.",
   "withdrawal": "Droit de rétractation : en payant, vous demandez que le contenu numérique soit fourni aussitôt et reconnaissez perdre votre droit de rétractation de 14 jours dès cette fourniture. En cas d’erreur, écrivez au support : une commande remboursée perd les droits qu’elle accordait, et l’ornement d’un don est retiré.",
   "pay": "Payer",
   "refuse": "Refuser le paiement",
