@@ -57,6 +57,7 @@ import { merchantMorning, newMerchants, planMerchants } from './merchants';
 import { answerOmen, dateTrades, hubrisBalance, newHubris } from './hubris';
 import { planEvents } from './events';
 import { newNpcBench, npcAfterClose, npcAfterTick } from './npc';
+import { newTrace, withDiagnostic, type BenchTrace } from './diagnostic';
 import { measureDay, netInputs, npcDailyDemand, type DayMeasure } from './measures';
 import {
   CARRIER,
@@ -85,7 +86,12 @@ export interface PlayOptions {
  * civique) avec la configuration du banc, jour après jour, et rend tout ce que le banc de `ci` vérifie et que
  * le simulateur publie. Aucune vérification d'équilibrage ici : seules les gardes de la mécanique du banc lèvent.
  */
-export async function playWorld(bench: Bench, options: PlayOptions = {}) {
+export function playWorld(bench: Bench, options: PlayOptions = {}) {
+  const trace = newTrace(options.seed ?? WORLD_SEED);
+  return withDiagnostic(trace, () => play(bench, options, trace));
+}
+
+async function play(bench: Bench, options: PlayOptions, trace: BenchTrace) {
   const warmup = options.warmup ?? WARMUP;
   const measuredDays = options.measured ?? MEASURED;
   const startedAt = Date.now();
@@ -98,6 +104,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     });
   const [world] = cities;
   if (!world) throw new Error('No city created');
+  trace.firstDay = world.firstDay;
   // Armateurs : des maisons de leur cité d'attache, avec le site de départ de la cité ; chacun porte une part de la
   // demande de chaque bien vers chaque port, partagée entre tous ceux qui l'y portent.
   const carriers: Carrier[] = [];
@@ -213,7 +220,9 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     // Salaires de la clôture : les travailleurs des sites, et les intendants embauchés avant elle (payés d'avance).
     for (const { city, house } of residents) wages += wagesDue(world, [house], day, wageOf(city));
     wages += stewards.filter((steward) => steward.hiredDay < day).length * stewardWageOf(world);
+    trace.day = day;
     const closed = await closeDay(world, day);
+    trace.close = closed.summary;
     countLevy(liturgies, closed.summary);
     liturgies.leftHidden += await openHidden(world);
     // Les maisons PNJ après la clôture, qui les fonde et les retire avant le marché du travail et l'entretien : ce

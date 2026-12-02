@@ -246,6 +246,7 @@ jobs:
       - name: Balance bench
         env:
           BALANCE_REPORT: ${{ github.workspace }}/balance-report/measures.json
+          BALANCE_DIAGNOSTIC: ${{ github.workspace }}/balance-report/diagnostic.txt
           SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
         run: |
           started="$(date +%s)"
@@ -262,6 +263,15 @@ jobs:
           name: balance-measures-${{ matrix.shard }}
           path: balance-report/measures.json
           retention-days: 90
+      # Diagnostic d'une garde de clôture qui a fait échouer le banc (#1430) : graine, premier jour du banc, jour de
+      # jeu, site, maison et extrait du journal de clôture, écrits par `withDiagnostic` (`balance/diagnostic.ts`).
+      - name: Upload balance diagnostic
+        if: failure() && hashFiles('balance-report/diagnostic.txt') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: balance-diagnostic-${{ matrix.shard }}
+          path: balance-report/diagnostic.txt
+          retention-days: 30
 
   # Bout en bout, un job par morceau (#900), chacun avec sa propre pile Supabase, son API et sa construction : Olympe
   # d'un côté, le jeu en trois de l'autre (`playwright --shard`). Playwright découpe par fichier et par projet, sans
