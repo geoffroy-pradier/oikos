@@ -100,6 +100,90 @@ describe('conflits en cours (#743)', () => {
     expect(within(second).queryByText(fr.conflicts.yours)).toBeNull();
   });
 
+  it('la contribution de la maison, dite ; les scores des camps restent secrets en cours de conflit', async () => {
+    state.views = {
+      conflicts: [conflict('k1', 'embargo'), conflict('k2', 'blockade')],
+      conflict_sides: [...sides('k1', ['c2'], ['c1']), ...sides('k2', ['c2'], ['c3'])],
+      my_conflict_contributions: [
+        { conflict_id: 'k1', value_oboles: 400 },
+        { conflict_id: 'k1', value_oboles: 200 },
+      ],
+    };
+    await show();
+    const [first, second] = screen.getAllByRole('listitem') as [HTMLElement, HTMLElement];
+    expect(within(first).getByText('Votre maison a apporté 100 drachmes.')).toBeTruthy();
+    expect(within(second).getByText(fr.conflicts.gaveNothing)).toBeTruthy();
+    expect(screen.getByText(fr.conflicts.scoresHidden)).toBeTruthy();
+    expect(screen.queryByText(/^Scores/)).toBeNull();
+  });
+
+  it('conflit fini : issue, scores des camps, vainqueur et tribut lus dans la résolution', async () => {
+    state.views = {
+      conflicts: [
+        conflict('k1', 'embargo', { ended_at: '2026-11-30T00:00:00Z', outcome: 'expired' }),
+      ],
+      conflict_sides: sides('k1', ['c2'], ['c3']),
+      conflict_resolutions: [
+        {
+          conflict_id: 'k1',
+          declarer_score: 1200,
+          target_score: 900,
+          winner_side: 'declarer',
+          tribute_oboles: 60,
+        },
+      ],
+    };
+    await show();
+    expect(screen.getByRole('heading', { name: fr.conflicts.finished })).toBeTruthy();
+    expect(screen.getByText(fr.conflicts.outcomes.expired)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /^Scores\s: 1\s200 contre 900\s; vainqueur\s: le camp qui déclare\s; tribut\s: 10 drachmes\.$/,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('sans horloge du monde, aucun décompte inventé', async () => {
+    state.clock = false;
+    state.views = {
+      conflicts: [conflict('k1', 'privateering', { effect_bps: 5000 })],
+      conflict_sides: sides('k1', ['c2'], ['c3']),
+    };
+    await show();
+    expect(
+      screen.getByText(/^Les trajets entre les deux camps s'allongent de 50\s?%/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/restants?\.$/)).toBeNull();
+  });
+
+  it('sans horloge du monde, aucun décompte inventé', async () => {
+    state.clock = false;
+    state.views = {
+      conflicts: [conflict('k1', 'privateering', { effect_bps: 5000 })],
+      conflict_sides: sides('k1', ['c2'], ['c3']),
+    };
+    await show();
+    expect(
+      screen.getByText(/^Les trajets entre les deux camps s'allongent de 50\s?%/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/restants?\.$/)).toBeNull();
+  });
+
+  it('ligue inconnue de la vue : pas de parenthèses vides ; niveaux de titres sans saut', async () => {
+    state.views = {
+      conflicts: [
+        conflict('k1', 'embargo', { declaring_league_id: 'l9' }),
+        conflict('k2', 'blockade', { ended_at: '2026-11-30T00:00:00Z', outcome: 'expired' }),
+      ],
+      conflict_sides: [...sides('k1', ['c2'], ['c3']), ...sides('k2', ['c2'], ['c3'])],
+    };
+    await show();
+    expect(screen.getAllByText('Thalassa', { selector: 'dd' })).toHaveLength(2);
+    expect(document.body.textContent).not.toContain('()');
+    const levels = screen.getAllByRole('heading').map((h) => h.tagName);
+    expect(levels).toEqual(['H2', 'H3', 'H3', 'H4']);
+  });
+
   it('lecture en échec annoncée et relue ; en anglais, sans mot français', async () => {
     state.views = { conflicts: null };
     await show();

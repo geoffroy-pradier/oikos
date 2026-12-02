@@ -304,8 +304,9 @@ Ordre de déploiement : une version de configuration qui ajoute la section `conf
 Événements : `ConflictContributed` et `ConflictResolved` (scores, vainqueur, tribut versé et reçu par cité).
 Une maison lit ses contributions (`my_conflict_contributions`) ; tout joueur connecté lit les résolutions des conflits de son monde (`conflict_resolutions`), aucun autre la contribution d'une autre maison.
 Limite connue : le trésor d'une ligue ne contribue pas encore ; le décret de son hégémon qui l'y engagera vient avec le ticket #1230.
-Limite connue : la chronique n'annonce pas encore la résolution, ni le tribut ; l'écran des conflits non plus.
+Limite connue : la chronique n'annonce pas encore la résolution, ni le tribut.
 Décision (écran, #743) : le score de chaque camp d'un conflit en cours n'est pas public, car les comptes d'une maison restent à elle (4.1).
+L'écran montre pendant le conflit la seule contribution de la maison (`my_conflict_contributions`), et les scores, le vainqueur et le tribut une fois la résolution écrite (`conflict_resolutions`).
 
 Élection de l'hégémon (ticket 739).
 Décision : chaque `leagues.hegemonTermDays` jours de jeu, les archontes en charge des cités membres votent, chacun au nom de sa cité, pour une cité membre, la sienne comprise (`league.voteHegemon`).

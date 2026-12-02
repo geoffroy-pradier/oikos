@@ -2413,6 +2413,20 @@
     },
     "left_zero": "Fin à la prochaine clôture.",
     "left_one": "{{count}} jour restant.",
-    "left_other": "{{count}} jours restants."
+    "left_other": "{{count}} jours restants.",
+    "gave": "Votre maison a apporté {{amount}}.",
+    "gaveNothing": "Votre maison n'a rien apporté.",
+    "scoresHidden": "Le score d'un camp reste secret jusqu'à la résolution du conflit : les comptes d'une maison restent à elle.",
+    "finished": "Conflits terminés",
+    "outcomes": {
+      "peace": "Fini par la paix.",
+      "expired": "Fini au terme de ses jours."
+    },
+    "scores": "Scores : {{declarer}} contre {{target}} ; vainqueur : {{winner}} ; tribut : {{tribute}}.",
+    "winner": {
+      "declarer": "le camp qui déclare",
+      "target": "le camp visé",
+      "none": "aucun"
+    }
   }
 }
