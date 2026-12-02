@@ -7,7 +7,13 @@ import {
   type LoadedConfig,
 } from '@oikos/config';
 import { createDb, serviceRoleUrl } from '@oikos/db';
-import { liturgyEvasion, liturgyLevy, runDailyClose, type CloseStep } from '@oikos/engine';
+import {
+  liturgyEvasion,
+  liturgyLevy,
+  loanDefaultLocks,
+  runDailyClose,
+  type CloseStep,
+} from '@oikos/engine';
 import { gameDayAt } from '@oikos/sim';
 import { sql, type KyselyPlugin } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -124,8 +130,11 @@ const contested =
     );
   };
 
-/** Un monde à part, sa cité, sa maison dotée et sa liturgie désignée, échue à `dueAt`. */
-async function newLiturgy(dueAt: Date) {
+/**
+ * Un monde à part, sa cité, sa maison dotée et sa liturgie désignée, échue à `dueAt` ; avec `loan`, un prêt du temple
+ * de la maison, échu depuis une minute et encore dû.
+ */
+async function newLiturgy(dueAt: Date, loan = false) {
   const [worldId, cityId, houseId, user] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   const liturgyId = randomUUID();
   await owner.transaction().execute(async (trx) => {
@@ -149,6 +158,15 @@ async function newLiturgy(dueAt: Date) {
         values (${liturgyId}, ${worldId}, ${cityId}, ${houseId}, 0, 'festival', ${DUE}, 1, 2, ${dueAt})`,
     ])
       await statement.execute(trx);
+    // Seule sa présence compte (la clôture n'en prend que la Timè) : l'écriture de la dotation tient lieu de décaissement.
+    if (loan)
+      await sql`insert into game.loans (world_id, lender, borrower_house_id, principal, rate_bps, term_days, interest,
+          outstanding, borrowed_day, due_day, due_at, created_at, disbursement_entry_id)
+        select ${worldId}, 'temple', ${houseId}, 100, 1000, 7, 1, 101, 1, 8, now() - interval '1 minute',
+          now() - interval '10 days', e.id
+        from game.ledger_entries e where e.world_id = ${worldId} and e.kind = 'house.starting_grant'`.execute(
+        trx,
+      );
   });
   return { worldId, houseId, user, liturgyId };
 }
@@ -171,12 +189,13 @@ const closeOf = (
   db: ReturnType<typeof createDb>,
   steps: readonly CloseStep[],
   closeAt: Date,
+  using: () => LoadedConfig = () => loaded,
 ) =>
   runDailyClose(db, {
     worldId: world.worldId,
     gameDay: gameDayAt(new Date(), clock),
     closeAt,
-    config: { at: async () => loaded },
+    config: { at: async () => using() },
     steps,
     now: new Date(),
   });
@@ -335,6 +354,39 @@ describe('liturgy.perform croisée avec la clôture (#720)', () => {
       treasury: TREASURY - DUE,
       honor: -40,
     });
+  });
+});
+
+describe('liturgy.perform croisée avec la clôture, sans perte de dérobade (#1105)', () => {
+  it('la clôture prend la Timè avant la liturgie même sans perte : la Timè d’un prêt échu ne la fait pas attendre en tenant la ligne', async () => {
+    // Sans perte de dérobade, `liturgyEvasion` ne prenait que la ligne de la liturgie ; `loanDefaultLocks` prenait
+    // ensuite la Timè de la maison, que la commande tient en attendant cette ligne : interblocage à sa reprise.
+    const quiet = () => ({
+      ...loaded,
+      config: { ...config, liturgies: { ...rules, evasionHonorLoss: 0 } },
+    });
+    const world = await newLiturgy(new Date(Date.now() + 3_600_000), true);
+    const held = gate();
+    const performing = perform(
+      createApp(appOptions(named(performName, pausing(held, contested(world))))),
+      world,
+    );
+    await held.arrived;
+    const dueAt = await dueNow(world);
+    await untilPassed(dueAt);
+    const steps = [liturgyEvasion, loanDefaultLocks, liturgyLevy];
+    const closed = closeOf(world, named(closeName), steps, dueAt, quiet);
+    await untilBlocked(closeName);
+    held.release();
+    const [outcome, reply] = await Promise.all([closed, performing]);
+    expect(reply.status).toBe(200);
+    expect(outcome.status).toBe('done');
+    expect(outcome.summary).toMatchObject({
+      liturgyEvasion: { evaded: 0, honorLost: 0 },
+      loanDefaultLocks: { houses: 1 },
+      liturgyLevy: { levied: 0, leviedOboles: 0 },
+    });
+    expect(await settled(world)).toMatchObject({ status: 'performed', paid: DUE, sink: DUE });
   });
 });
 

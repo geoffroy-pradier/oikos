@@ -13,6 +13,7 @@ export { TICK_STEPS } from './tick-steps';
 export { runDailyClose, type CloseRequest, type CloseStep } from './close';
 export { liturgyAssignment } from './steps/liturgy-assignment';
 export { liturgyEvasion, liturgyLevy } from './steps/liturgy-settlement';
+export { loanDefaultLocks } from './steps/loan-collection';
 export { advanceAllWorlds, advanceWorld, dueTicks, MAX_CATCH_UP_TICKS } from './scheduler';
 export { decreeApplication } from './steps/decree-application';
 export { npcDemand } from './steps/npc-demand';

@@ -183,6 +183,7 @@ La Timè est rognée aux bornes de la Timè (4.1) ; la Charis va au dieu protect
 La commande est refusée sans rien payer pour une liturgie d'une autre maison (`LITURGY_NOT_FOUND`, comme une liturgie inconnue), déjà réglée (`LITURGY_SETTLED`), échue (`LITURGY_OVERDUE`), un dû autre que celui vu (`PRICE_CHANGED`), un faste hors borne (`SPLENDOR_OUT_OF_BOUNDS`) ou une trésorerie qui ne couvre pas dû et faste (`INSUFFICIENT_FUNDS`).
 Une liturgie est échue dès l'instant de sa clôture d'échéance, que cette clôture soit jouée ou non.
 Oboles, Timè et Charis passent dans une seule transaction, une fois, et la commande émet `LiturgyPerformed`, puis `HonorChanged` pour sa Timè.
+Le jour de jeu d'un accomplissement est celui de l'instant présent, à l'horloge en vigueur, et la base le vérifie (#1105), comme le jour d'un emprunt.
 Elle verrouille la maison, sa Timè, la liturgie, sa Charis envers le dieu, l'agora, puis sa trésorerie : l'ordre de la clôture, qui prend les Timè et les liturgies échues avant les Charis et l'agora.
 Décision (#720, ambiguïté de « s'y dérober », et pour que le puits tienne la masse) : une liturgie non accomplie à son échéance est prélevée d'office, sans gain et avec la perte de Timè d'une dérobade.
 La clôture dont l'instant atteint l'échéance, ou la suivante si elle a manqué, prend sur la trésorerie de la maison le dû entier, ou tout ce qu'elle a s'il ne le couvre pas (`levyLiturgies`) ; le reste est abandonné, sans dette, avec la même perte.
@@ -202,6 +203,7 @@ Acheter du stock pour échapper au prélèvement, c'est payer un vendeur, qui re
 Plusieurs liturgies échues d'une maison se prélèvent dans l'ordre de leurs échéances.
 Deux étapes de la clôture le font : `liturgyEvasion`, avant le déclin de la Charis, écrit la perte de Timè (motif `liturgy_evaded`, rognée aux bornes) et verrouille les liturgies échues ;
 `liturgyLevy`, dernière étape de la clôture depuis #1029, prélève par une écriture `liturgy.levy` vers `sink_liturgies`, aucune si la trésorerie est vide, et émet `LiturgyLevied` (dû, prélevé, Timè perdue).
+`liturgyEvasion` prend la Timè des maisons des liturgies échues avant leurs lignes, même sans perte de dérobade (#1105) : les étapes suivantes prennent d'autres Timè (prêts échus, conflits), et une commande qui tiendrait la Timè d'une maison en attendant sa liturgie interbloquerait la clôture qui tiendrait déjà cette liturgie.
 Décision (#1029) : le prélèvement vient après l'entretien et l'échéance des prêts, et ne prend que ce qu'ils laissent ; un dû non couvert n'arrête aucun site et ne fait tomber aucun prêt en défaut (5.5).
 L'intérêt des dépôts, le retrait des maisons PNJ et les sanctions de Némésis passent aussi avant lui : une amende de Némésis se paie avant le dû.
 Rejouée, ou jouée par deux moteurs, la clôture ne prélève rien et ne retire aucune Timè deux fois : la base n'admet qu'un règlement par liturgie, dans la transaction qui enregistre la clôture de son jour.
