@@ -66,7 +66,7 @@ Une cité du monde absente de la configuration n'a pas de terroir, donc admet to
 | Grand prêtre | Désigné par la Charis | Calendrier des fêtes, offrandes publiques |
 
 Garde-fous : mandats limités à deux consécutifs, comptes publics visibles de tous, motion de destitution à la majorité des deux tiers, plafonds de dépense par décision.
-Dans la phase 2 (ticket 263), les comptes publics sont le solde et les flux du trésor de chaque cité, lisibles de tous les joueurs connectés (5.6), et le plafond de dépense d'un décret est une part du trésor, contrôlée à la proposition puis au règlement (6.3).
+Dans la phase 2 (ticket 263), les comptes publics sont le solde et les flux du trésor de chaque cité, lisibles de tous les joueurs connectés de son monde (5.6), et le plafond de dépense d'un décret est une part du trésor, contrôlée à la proposition puis au règlement (6.3).
 
 Dans la phase 2 (ticket 260), l'archonte est le seul magistrat ; les autres charges, le conseil, la destitution et l'ostracisme viennent ensuite.
 Seuls les citoyens votent et se présentent, dans leur cité ; une maison y devient citoyenne d'elle-même après `politics.meticDays` jours de jeu comme métèque (3, progression).
@@ -89,7 +89,15 @@ Archonte en charge, elle la quitte à la clôture qui l'ostracise, et la charge 
 Décision (ticket 722) : un mandat ainsi quitté n'est pas mené à son terme et ne rapporte pas la Timè `archon_term`.
 Décision (ticket 722) : il compte toutefois parmi les mandats consécutifs de sa maison.
 Décision (ticket 722) : seul le moteur écarte ce mandat de la Timè (`archonHonor`) ; la garde de la Timè en base ne refuse pas une charge quittée.
-Les joueurs connectés lisent le calendrier de chaque cité, les candidatures, les résultats après dépouillement et les magistrats, en charge ou passés (12).
+Les joueurs connectés lisent le calendrier de chaque cité de leur monde, les candidatures, les résultats après dépouillement et les magistrats, en charge ou passés (12).
+Décision (#1101, relecture D7) : comme les ostracismes et les ligues (#857), les élections, candidatures, charges, résultats, décrets, trésors et taux en vigueur ne se lisent que pour les cités des mondes du joueur.
+Rien de privé n'en sortait, mais un joueur n'a rien à lire d'un monde où il ne joue pas ; c'est appliqué depuis #875 (12).
+Décision (#1101, la règle la plus simple) : un archonte dont le compte est suspendu ou exclu (15.4) garde sa charge jusqu'à la fin de son mandat.
+L'API refuse toute commande de son compte (`SUSPENDED`) : il ne propose plus de décret, comme un archonte absent.
+Lui retirer la charge n'y changerait rien pour la cité : une charge vacante ne se pourvoit qu'au mandat suivant (6.4).
+Son mandat compte parmi ses mandats consécutifs, et une maison exclue ne se présente plus, l'API refusant sa candidature.
+Limite connue (#1101) : une candidature déposée avant l'exclusion de sa maison reste au dépouillement, et peut lui donner la charge ; l'écarter comme une maison ostracisée est à traiter à part.
+Le quorum des décrets et des ostracismes ne compte pas les citoyens exclus (6.3) ; jusqu'à #1414, la base admet encore le décompte du moteur d'avant, qui les compte, le temps que le moteur qui les écarte soit en service.
 Dans la phase 3 (ticket 739), l'archonte en charge vote aussi, au nom de sa cité, à l'élection de l'hégémon de sa ligue (6.5).
 
 ## 6.3 Décrets
@@ -117,6 +125,11 @@ Décision (ambiguïté de cette section, ticket 261) : comme pour l'élection, l
 Comme pour l'élection de l'archonte (ADR 0007), ce secret vaut envers les joueurs, pas envers l'exploitant : le choix reste lié à la maison dans `decree_votes`, et en clair dans le journal des commandes (entrée de `city.voteDecree`).
 La clôture qui suit la fin du vote dépouille le décret, avant l'entretien, une seule fois même rejouée.
 Il est adopté si les votes exprimés, pour et contre, atteignent le quorum, `quorumBps` des citoyens de la cité devenus citoyens avant la fin du vote, et si les votes pour sont strictement plus nombreux que les votes contre ; il est rejeté sinon, égalité comprise.
+Décision (#1101) : un citoyen dont le compte est exclu à la fin du vote (exclusion validée en vigueur, 15.4) n'est pas compté au quorum.
+Il ne vote plus, et une exclusion est définitive : comptés, les exclus rendaient le quorum de leur cité plus difficile à atteindre à chaque exclusion.
+Un citoyen suspendu reste compté, car une suspension finit, comme pour la désignation des liturgies (6.4).
+L'instant est la fin du vote : une exclusion validée ou levée ensuite ne change pas le décompte, que le moteur et la base font à l'identique.
+Transition (#1101, règle 9) : la base admet aussi le corps électoral qui compte les exclus, celui du moteur d'avant, pourvu que l'issue suive le corps écrit ; #1414 la resserre sur le seul corps sans exclus une fois le nouveau moteur en service.
 Une cité sans citoyen atteint donc le quorum sans vote, mais n'adopte rien.
 Les effets d'un décret adopté viennent avec les tickets 262 (taux) et 263 (dépenses) : le ticket 261 ne fait bouger aucune monnaie.
 Application d'un décret de taux (ticket 262) : la clôture qui le trouve adopté, celle de son dépouillement d'ordinaire, l'applique, après la population des PNJ et avant tout ce qui taxe ou paie.
@@ -131,7 +144,7 @@ Règlement d'un décret de ligue (ticket 737) : la clôture qui le trouve adopt�
 Il est appliqué avec son effet, ou devient caduc (`lapsed`) si son modèle n'est plus ouvert ou si les ligues ne le permettent plus, et `DecreeLapsed` dit pourquoi (6.5).
 Règlement d'un décret de conflit (ticket 741) : la clôture qui le trouve adopté le règle après les décrets de dépense, sous le verrou de l'agora, une seule fois même rejouée.
 Il est appliqué avec son effet, ou devient caduc (`lapsed`) si son modèle n'est plus ouvert ou si les conflits ne le permettent plus, et `DecreeLapsed` dit pourquoi (6.5).
-Les joueurs connectés lisent les règles en vigueur (`decree_rules`), les décrets de chaque cité et leur décompte après le dépouillement (12).
+Les joueurs connectés lisent les règles en vigueur (`decree_rules`), les décrets de chaque cité de leur monde et leur décompte après le dépouillement (12).
 
 ## 6.4 Mécaniques civiques
 
@@ -209,7 +222,7 @@ Décision (ambiguïté de « une fois par année de jeu ») : l'écart se compte
 Le vote est secret comme les autres : un joueur lit que sa maison a voté, jamais le nom inscrit, et le décompte par nom n'est public qu'après le dépouillement.
 Ce secret vaut envers les joueurs, pas envers l'exploitant : le nom reste lié à la maison dans `ostraca`, et en clair dans le journal des commandes (entrée de `city.castOstracon`).
 La clôture qui suit la fin du vote le dépouille, avant les élections et l'entretien, une seule fois même rejouée.
-Si les bulletins atteignent `quorumBps` des citoyens devenus citoyens avant la fin du vote, la maison la plus nommée, seule en tête, est ostracisée jusqu'à la clôture `ostracismDays` jours de jeu plus tard (une saison) ; à égalité en tête, aucun bulletin compris, personne ne l'est.
+Si les bulletins atteignent `quorumBps` des citoyens devenus citoyens avant la fin du vote, sauf les comptes exclus à cet instant (6.3, #1101), la maison la plus nommée, seule en tête, est ostracisée jusqu'à la clôture `ostracismDays` jours de jeu plus tard (une saison) ; à égalité en tête, aucun bulletin compris, personne ne l'est.
 La fin se compte depuis le jour de jeu de la clôture qui dépouille, non depuis l'heure où elle est jouée : une clôture rattrapée longtemps après peut écrire un ostracisme déjà fini, qui n'écarte personne et ne fait quitter aucune charge.
 Avant d'ouvrir le modèle, vérifier que `ostracismDays` vaut `clock.seasonDays`, la saison du texte, que la configuration n'impose pas.
 Depuis #765, la configuration initiale l'ouvre : vote de 2 jours, quorum de 30 % des citoyens, plus haut que celui d'un décret (20 %), 7 jours d'ostracisme, la saison, et 28 jours, une année de quatre saisons, entre deux votes ; un test de la configuration vérifie la saison et l'année.
