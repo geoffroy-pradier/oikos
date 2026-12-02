@@ -1,4 +1,9 @@
-import { cityStartingRecipeId, shipRoute } from '@oikos/config';
+import {
+  cityStartingRecipeId,
+  shipRoute,
+  worldEventsIssues,
+  type WorldEvents,
+} from '@oikos/config';
 import { describe, expect, it } from 'vitest';
 import { eventDaySeed } from '@oikos/engine';
 import { olympiadOfGameDay, planWorldEvents } from '@oikos/sim';
@@ -6,6 +11,8 @@ import { benchFirstDay, config, recipeOf } from './city';
 import {
   benchGames,
   benchMerchants,
+  EVENTS_TRIAL,
+  eventsConfig,
   POPULATION_DIVISOR,
   GAMES_REWARD_OBOLES,
   linkedCities,
@@ -239,13 +246,13 @@ describe('Jeux du banc (#1188)', () => {
     expect(first + (switches[0] ?? 0)).toBe(20500);
   });
 
-  it('le calendrier des événements du monde est celui du premier jour du banc (#1188)', () => {
-    const rules = config.worldEvents;
+  /** Événements que planifie `rules` sur les jours du banc, avec la graine du banc : `jour du banc:modèle`. */
+  const calendarOf = (rules: WorldEvents | undefined) => {
     const slugs = [...SCENARIOS.four.slugs];
     const routes = config.ships.routes
       .map((route) => route.cities)
       .filter((pair) => pair.every((slug) => slugs.includes(slug)));
-    const calendar = [...Array(WARMUP + MEASURED).keys()].flatMap((day) => {
+    return [...Array(WARMUP + MEASURED).keys()].flatMap((day) => {
       const startDay = benchFirstDay() + day + (rules?.planningLeadDays ?? 0);
       return planWorldEvents({
         daySeed: eventDaySeed(WORLD_SEED, startDay),
@@ -253,9 +260,38 @@ describe('Jeux du banc (#1188)', () => {
         models: rules?.models ?? {},
         cities: slugs,
         routes: routes as [string, string][],
-      }).map((event) => `${startDay - benchFirstDay()}:${event.model}`);
+      }).map((event) => ({ day: startDay - benchFirstDay(), model: event.model }));
     });
-    expect(calendar).toEqual(['19:drought', '33:storm']);
+  };
+
+  it('au moins un événement du monde de la configuration commence sur les jours mesurés du banc (#1310)', () => {
+    // Une propriété, non un calendrier figé : un calibrage des probabilités ou des durées déplace les tirages, et ce qu'il
+    // déplace n'est pas le sujet de ce test. Le banc exige lui aussi des événements planifiés (`balance-world.bench.ts`).
+    const measured = calendarOf(config.worldEvents).filter(
+      ({ day }) => day >= WARMUP && day < WARMUP + MEASURED,
+    );
+    expect(measured.length).toBeGreaterThan(0);
+  });
+
+  it('les événements du banc des événements couvrent la bonne année et la caravane sur les jours mesurés (#1310)', () => {
+    const measured = calendarOf(EVENTS_TRIAL).filter(
+      ({ day }) => day >= WARMUP && day < WARMUP + MEASURED,
+    );
+    for (const model of ['good_year', 'caravan'])
+      expect(
+        measured.filter((event) => event.model === model).length,
+        model,
+      ).toBeGreaterThanOrEqual(2);
+    // Aucun autre modèle : la sécheresse et la tempête ne troublent pas ce banc, le banc des quatre cités les joue.
+    expect(Object.keys(EVENTS_TRIAL.models).sort()).toEqual(['caravan', 'good_year']);
+    // La configuration du banc est valide : la caravane demande des biens du panier d'une classe de PNJ.
+    const basket = new Set(config.npcClasses.flatMap((c) => c.basket.map((entry) => entry.goodId)));
+    expect(worldEventsIssues(EVENTS_TRIAL, basket)).toEqual([]);
+    // Elle ne change rien d'autre à la configuration des quatre cités.
+    expect({ ...eventsConfig, worldEvents: undefined }).toEqual({
+      ...SCENARIOS.four.config,
+      worldEvents: undefined,
+    });
   });
 });
 
