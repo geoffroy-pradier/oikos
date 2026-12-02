@@ -13,7 +13,9 @@ import { lockUpkeepSinks } from './site-upkeep';
  * le déclin de la Charis et l'agora : elle prend les Timè de ces maisons (ordre des identifiants), puis verrouille les
  * liturgies échues jusqu'à la validation de la clôture, dans l'ordre où `liturgy.perform` prend les siens (Timè,
  * liturgie, Charis, agora). Une liturgie accomplie entre-temps, avant son échéance, n'est plus désignée : relue sous
- * verrou, elle est écartée. Sans perte (configuration, ou version sans section `honor`), elle ne fait que verrouiller.
+ * verrou, elle est écartée. Sans perte (configuration, ou version sans section `honor`), elle ne fait que verrouiller,
+ * dans le même ordre (#1105) : `loanDefaultLocks` et `conflictHonorLocks` prennent ensuite des Timè, et une commande qui
+ * tiendrait la Timè d'une de ces maisons en attendant sa liturgie attendrait la clôture, qui l'attendrait.
  */
 export const liturgyEvasion: CloseStep = {
   name: 'liturgyEvasion',
@@ -31,11 +33,11 @@ export const liturgyEvasion: CloseStep = {
     const honor = config.honor;
     const loss = config.liturgies?.evasionHonorLoss ?? 0;
     const charged = honor !== undefined && loss > 0;
-    if (charged)
-      for (const houseId of [...new Set(seen.map((row) => row.house_id))].sort())
-        await sql`select pg_advisory_xact_lock(hashtextextended(${`honor:${houseId}`}, 0))`.execute(
-          trx,
-        );
+    // Les Timè avant les lignes, toujours, même sans perte.
+    for (const houseId of [...new Set(seen.map((row) => row.house_id))].sort())
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`honor:${houseId}`}, 0))`.execute(
+        trx,
+      );
     const locked = await overdue().orderBy('id').forUpdate().execute();
     if (!charged) return summary;
     const byHouse = [...locked].sort(

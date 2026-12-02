@@ -29,6 +29,15 @@ insert into admin.sanctions (user_id, kind, reason, author_id, validated_by) val
 -- Exclusion de Bob seulement proposée : sans validation, elle n'agit pas (15.4).
 insert into admin.sanctions (user_id, kind, reason, author_id) values
   ('00000000-0000-4000-8000-0000000719ab', 'ban', 'Soupçon', '00000000-0000-4000-8000-0000000719a8');
+-- Exclusions validées hors de vigueur (#1105) : celle d'Alice, levée, a pris fin hier ; celle de Chloé commence demain.
+-- Datées par le propriétaire de la base, gardes levées pour cette seule écriture : une exclusion se prononce maintenant.
+set local session_replication_role = replica;
+insert into admin.sanctions (user_id, kind, reason, author_id, validated_by, starts_at, ends_at, lifted_at, lifted_by)
+select ('00000000-0000-4000-8000-0000000719a' || n)::uuid, 'ban', reason, '00000000-0000-4000-8000-0000000719a8',
+       '00000000-0000-4000-8000-0000000719a9', now() + starts_in, now() + ends_in, now() + ends_in,
+       case when ends_in is not null then '00000000-0000-4000-8000-0000000719a9'::uuid end
+from (values ('a', 'Ancienne', interval '-3 days', interval '-1 day'), ('c', 'À venir', interval '1 day', null)) v (n, reason, starts_in, ends_in);
+set local session_replication_role = origin;
 insert into config.versions (id, payload) values ('00000000-0000-7000-8000-00000000c719', '{}');
 
 create function pg_temp.as_service(statement text) returns void language plpgsql as $$
@@ -59,9 +68,9 @@ select is(pg_get_indexdef('game.liturgies_one_per_season'::regclass),
   'CREATE UNIQUE INDEX liturgies_one_per_season ON game.liturgies USING btree (house_id, season)', 'une liturgie au plus par maison et par saison');
 
 -- Désignations du jour 100 : Alice, Bob et Chloé, chacune dans la cité de son foyer.
-select lives_ok(pg_temp.assign('a', 'c1', 700), 'Alice est désignée à Kallistè');
+select lives_ok(pg_temp.assign('a', 'c1', 700), 'Alice est désignée à Kallistè : son exclusion validée a pris fin');
 select lives_ok(pg_temp.assign('b', 'c1', 600), 'Bob aussi : son exclusion proposée, pas encore validée, n''agit pas');
-select lives_ok(pg_temp.assign('c', 'c2', 450), 'Chloé à Halos');
+select lives_ok(pg_temp.assign('c', 'c2', 450), 'Chloé à Halos : son exclusion validée ne commence que demain');
 select throws_ok(pg_temp.assign('a', 'c1', 900), '23505', null, 'deux fois la même saison : refusé');
 select lives_ok(pg_temp.assign('a', 'c1', 900, 100, 103, 4), 'une autre saison : une autre liturgie');
 select throws_ok(pg_temp.assign('e', 'c1'), '23514', null, 'une maison PNJ n''est jamais désignée');

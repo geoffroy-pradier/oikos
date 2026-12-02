@@ -1,5 +1,5 @@
 begin;
-select plan(56);
+select plan(67);
 
 -- Jeu d'essai : un monde à lui, une cité, Kallistè. Alice (a), Bob (b), Chloé (c) et Phédon (f) y ont leur foyer et
 -- une liturgie désignée au jour 100 ; Dion (d) a sa maison dans un autre monde. Trésoreries : Alice 2 000, Bob 300,
@@ -36,7 +36,10 @@ begin
       and (a.house_id = h.id or a.system_key = 'faucet_starting_grant');
   end loop;
 end $$;
-insert into config.versions (id, payload) values ('00000000-0000-7000-8000-00000000c720', '{}');
+-- L'horloge en vigueur : une liturgie accomplie l'est le jour de jeu de l'instant présent (#1105).
+insert into config.versions (id, payload) values ('00000000-0000-7000-8000-00000000c720',
+  '{"clock": {"tickMinutes": 10, "dailyCloseHour": 4, "timezone": "Europe/Paris", "seasonDays": 7}}');
+insert into config.activations (version_id, activate_at) values ('00000000-0000-7000-8000-00000000c720', now());
 create function pg_temp.as_service(statement text) returns void language plpgsql as $$
 begin
   perform set_config('role', 'oikos_service', true);
@@ -52,27 +55,33 @@ select pg_temp.as_service($s$
 insert into game.daily_closes (world_id, game_day, close_at, config_version_id)
 values ('01900000-0000-7000-8000-0000000720f0', 100, now() - interval '3 days', '00000000-0000-7000-8000-00000000c720');
 
--- Règlement écrit comme l'écrit le code, au nom du service : l'écriture `moved` oboles de la trésorerie de la maison au
--- puits `sink` (par défaut ce qui est payé, vers `sink_liturgies`), puis la liturgie.
+-- Règlement écrit comme l'écrit le code, au nom du service : l'écriture `moved` oboles du compte `debited` de la maison
+-- (sa trésorerie) au puits `sink` (par défaut ce qui est payé, vers `sink_liturgies`), qui nomme la liturgie de la maison
+-- `named` (la sienne), plus `extra` oboles du robinet de départ à sa trésorerie, puis la liturgie, réglée au jour `p_day`
+-- (par défaut 103 pour un prélèvement, le jour de jeu de l'instant pour un accomplissement).
 create function pg_temp.settle(house text, state text, p_paid bigint, p_splendor bigint = 0, p_god text = null,
-  p_charis bigint = null, entry_kind text = null, moved bigint = null, sink text = 'sink_liturgies', p_day int = 103)
+  p_charis bigint = null, entry_kind text = null, moved bigint = null, sink text = 'sink_liturgies', p_day int = null,
+  debited text = 'house', named text = null, extra bigint = 0)
 returns void language plpgsql as $$
-declare lit record; entry uuid;
+declare lit record; entry uuid; named_id uuid := pg_temp.lit(named);
 begin
   perform set_config('role', 'oikos_service', true);
   select id, world_id, house_id into lit from game.liturgies where house_id = ('00000000-0000-7000-8000-0000000720' || house || '1')::uuid;
   if coalesce(moved, p_paid) > 0 then
     insert into game.ledger_entries (world_id, kind, meta)
     values (lit.world_id, coalesce(entry_kind, case state when 'performed' then 'liturgy.perform' else 'liturgy.levy' end),
-            jsonb_build_object('liturgyId', lit.id))
+            jsonb_build_object('liturgyId', coalesce(named_id, lit.id)))
     returning id into entry;
     insert into game.ledger_lines (entry_id, account_id, amount)
-    select entry, id, -coalesce(moved, p_paid) from game.accounts where house_id = lit.house_id and kind = 'house'
+    select entry, id, -coalesce(moved, p_paid) from game.accounts where house_id = lit.house_id and kind = debited
     union all
-    select entry, id, coalesce(moved, p_paid) from game.accounts where world_id = lit.world_id and system_key = sink;
+    select entry, id, coalesce(moved, p_paid) from game.accounts where world_id = lit.world_id and system_key = sink
+    union all
+    select entry, id, case when kind = 'house' then extra else -extra end from game.accounts
+    where extra > 0 and ((house_id = lit.house_id and kind = 'house') or (world_id = lit.world_id and system_key = 'faucet_starting_grant'));
   end if;
   update game.liturgies set status = state, splendor = p_splendor, paid = p_paid, god_id = p_god, charis_gained = p_charis,
-    settled_day = p_day, ledger_entry_id = entry
+    settled_day = coalesce(p_day, case state when 'performed' then game.game_day_at(now()) else 103 end), ledger_entry_id = entry
   where id = lit.id;
   perform set_config('role', 'none', true);
 end $$;
@@ -122,7 +131,29 @@ select throws_ok(pg_temp.honor('a', 'liturgy_performed', 10), '23001', 'a liturg
   'pas de Timè pour une liturgie encore désignée');
 select throws_ok(pg_temp.charis('a', 'athena', 30), '23001', 'a performed liturgy adds its own Charis, when performed',
   'ni de Charis');
+-- Gardes de l'écriture et du jour, chacune seule à refuser (relecture D12, #1105) : la garde des lignes, à la validation,
+-- n'en lit ni la liturgie nommée ni le jour.
+select throws_ok($$select pg_temp.settle('a', 'performed', 700, 200, extra => 1)$$, '23001',
+  'a liturgy is paid by its own entry, from its house treasury to sink_liturgies', 'une écriture de deux lignes exactement');
+select throws_ok($$select pg_temp.settle('a', 'performed', 700, 200, named => 'b')$$, '23001',
+  'a liturgy is paid by its own entry, from its house treasury to sink_liturgies', 'qui nomme sa propre liturgie');
+select throws_ok($$
+  insert into game.accounts (world_id, kind, house_id) values ('01900000-0000-7000-8000-0000000720f0', 'escrow', '00000000-0000-7000-8000-0000000720a1');
+  do $d$ declare e uuid; begin
+    insert into game.ledger_entries (world_id, kind) values ('01900000-0000-7000-8000-0000000720f0', 'test.seed') returning id into e;
+    insert into game.ledger_lines (entry_id, account_id, amount) select e, id, case when kind = 'escrow' then 700 else -700 end
+    from game.accounts where (house_id = '00000000-0000-7000-8000-0000000720a1' and kind = 'escrow')
+      or (world_id = '01900000-0000-7000-8000-0000000720f0' and system_key = 'faucet_starting_grant');
+  end $d$;
+  select pg_temp.settle('a', 'performed', 700, 200, debited => 'escrow')$$, '23001',
+  'a liturgy is paid by its own entry, from its house treasury to sink_liturgies', 'de sa trésorerie, pas de son séquestre');
+select throws_ok($$select pg_temp.settle('a', 'performed', 700, 200, 'athena', 30, p_day => 103)$$, '23001',
+  'a liturgy is performed on the game day of now', 'au jour de jeu de l''instant présent, pas un autre (#1105)');
+select throws_ok(pg_temp.honor('a', 'liturgy_evaded', -40), '23001', 'an evaded liturgy is charged to its house once due',
+  'pas de dérobade avant l''échéance');
 select lives_ok($$select pg_temp.settle('a', 'performed', 700, 200, 'athena', 30)$$, 'Alice accomplit sa liturgie avec faste');
+select is((select settled_day from game.liturgies where id = pg_temp.lit('a')), game.game_day_at(now()),
+  'le jour de jeu de l''instant présent');
 select is(pg_temp.treasury('a'), 1300::bigint, 'sa trésorerie paie le dû et le faste');
 select is((select balance from game.accounts where world_id = '01900000-0000-7000-8000-0000000720f0' and system_key = 'sink_liturgies'),
   700::bigint, 'que le puits détruit');
@@ -159,12 +190,28 @@ select throws_ok($$select pg_temp.settle('b', 'levied', 200)$$, '23001', 'a levy
 select throws_ok($$select pg_temp.settle('b', 'levied', 0)$$, '23001', 'a levy takes the whole due, or all the treasury holds',
   'un prélèvement nul aussi');
 select throws_ok($$select pg_temp.settle('b', 'levied', 600)$$, '23514', null, 'jamais plus que le dû');
+select throws_ok($$select pg_temp.settle('b', 'levied', 300, p_day => 100)$$, '23001', 'a liturgy is levied before its close is recorded',
+  'pas au jour d''une clôture déjà enregistrée : hors de la transaction de sa clôture');
+select throws_ok($$update game.liturgies set status = 'levied', splendor = 0, paid = 0, settled_day = 103, genre = 'choregia'
+  where id = pg_temp.lit('c')$$, '23001', 'a liturgy keeps its designation', 'un règlement ne change rien à la désignation');
+select throws_ok($$update game.liturgies set status = 'levied', splendor = 0, paid = 0, settled_day = 103,
+  id = '01900000-0000-7000-8000-0000000720ee' where id = pg_temp.lit('c')$$, '23001', 'a liturgy keeps its designation',
+  'ni son identifiant');
 select throws_ok($$select pg_temp.settle('b', 'levied', 300, 1)$$, '23514', null, 'jamais de faste');
 select lives_ok($$select pg_temp.settle('b', 'levied', 300)$$, 'la trésorerie de Bob est prélevée pour ce qu''elle couvre');
 select is(pg_temp.treasury('b'), 0::bigint, 'elle est vide, sans dette');
+-- Une Timè perdue pour une liturgie que la clôture de son jour ne prélève pas : Chloé, prélevée par la clôture suivante.
+select throws_ok(format($q$do $d$ begin execute %L; perform pg_temp.settle('c', 'levied', 0, p_day => 104);
+    insert into game.daily_closes (world_id, game_day, close_at, config_version_id)
+    select '01900000-0000-7000-8000-0000000720f0', d, now() - interval '1 hour', '00000000-0000-7000-8000-00000000c720'
+    from unnest(array[103, 104]) d;
+    set constraints game.honor_ledger_on_close immediate; end $d$$q$, pg_temp.honor('c', 'liturgy_evaded', -40)),
+  '23001', 'an evaded liturgy is levied by the close that charges it', 'la perte de Timè va avec le prélèvement de son jour');
 select lives_ok($$select pg_temp.settle('c', 'levied', 0)$$, 'une trésorerie vide : rien de prélevé, sans écriture');
 select lives_ok($$select pg_temp.settle('f', 'levied', 600)$$, 'Phédon est prélevé en entier');
 select is(pg_temp.treasury('f'), 400::bigint, 'il garde le reste');
+select throws_ok(pg_temp.honor('f', 'liturgy_evaded', -40), '23001', 'an evaded liturgy is charged to its house once due',
+  'pas de dérobade pour une liturgie déjà prélevée');
 select throws_ok('set constraints game.liturgies_levy_on_close immediate', '23001', 'a liturgy is levied by the close of its day',
   'sans la clôture de son jour, un prélèvement est refusé');
 select throws_ok('set constraints game.honor_ledger_on_close immediate', '23001', 'an evaded liturgy is charged by the close of its day',
