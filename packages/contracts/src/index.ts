@@ -32,6 +32,7 @@ export * from './ship';
 export * from './cosmetics';
 export * from './donation';
 export * from './shop';
+export * from './simulation';
 export * from './site';
 export * from './steward';
 export * from './temple';

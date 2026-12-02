@@ -1,0 +1,48 @@
+import { z } from 'zod';
+import { CONFIG_EDITOR_ROLES } from './admin';
+
+/*
+ * Simulateur d'Olympe (docs/specs/15-back-office-olympe.md 15.1 et 15.2, #761) : une demande de simulation d'une
+ * configuration candidate, jouée par le moteur sur une base de simulation distincte de celle du jeu, et son rapport.
+ */
+
+/** Rôles du simulateur : ceux qui éditent les paramètres (15.3). */
+export const SIMULATOR_ROLES = CONFIG_EDITOR_ROLES;
+/** Jours mesurés d'une simulation demandée par Olympe : au moins 2, comme la commande locale, au plus 30 (15.2). */
+export const SIMULATION_MIN_DAYS = 2;
+export const SIMULATION_MAX_DAYS = 30;
+
+export const adminRequestSimulationInputSchema = z.strictObject({
+  /** Une version enregistrée, ou une configuration complète ; le schéma de `packages/config` la juge ensuite. */
+  candidate: z.union([
+    z.strictObject({ versionId: z.uuid() }),
+    z.strictObject({ config: z.record(z.string(), z.unknown()) }),
+  ]),
+  days: z.int().min(SIMULATION_MIN_DAYS).max(SIMULATION_MAX_DAYS).default(SIMULATION_MAX_DAYS),
+  /** Graine des deux mondes ; absente, celle du banc. La base en tient la longueur, de 16 à 128 caractères. */
+  seed: z.string().min(16).max(128).optional(),
+});
+export type AdminRequestSimulationInput = z.input<typeof adminRequestSimulationInputSchema>;
+export const adminRequestSimulationOutputSchema = z.object({
+  simulationId: z.uuid(),
+  /** Champs de la candidate que le scénario du banc remplace : dits avant de jouer, ils ne sont pas simulés. */
+  unsimulated: z.array(z.string()),
+});
+export const ADMIN_REQUEST_SIMULATION_ERROR_CODES = [
+  'FORBIDDEN',
+  'CONFIG_VERSION_NOT_FOUND',
+  /** Le schéma ou le scénario du banc refuse la candidate : `fields` nomme chaque champ fautif (`chemin: raison`). */
+  'CANDIDATE_INVALID',
+  /** Une simulation attend ou tourne déjà : une seule à la fois. */
+  'SIMULATION_BUSY',
+] as const;
+
+export const simulationRequestedSchema = z.strictObject({
+  type: z.literal('SimulationRequested'),
+  payload: z.strictObject({
+    simulationId: z.uuid(),
+    versionId: z.uuid().nullable(),
+    days: z.int().positive(),
+    requestedBy: z.uuid(),
+  }),
+});
