@@ -26,8 +26,12 @@ create function pg_temp.request(seed text default 'graine-du-test-761') returns 
     values ('00000000-0000-4000-8000-0000000761ad', '{"clock": {}}', 2, %L)$q$, seed)
 $$;
 create function pg_temp.advance(state text, extra text default '') returns text language sql as $$
-  select format('update admin.simulations set state = %L %s where state in (''queued'', ''running'')', state, extra)
+  select format('update admin.simulations set state = %L %s where requested_by = ''00000000-0000-4000-8000-0000000761ad'' and state in (''queued'', ''running'')', state, extra)
 $$;
+
+-- Une simulation laissée active par un autre test est notée en échec : la place est libre (annulé à la fin).
+update admin.simulations set state = 'running' where state = 'queued';
+update admin.simulations set state = 'failed', error = 'pgTAP' where state = 'running';
 
 -- Aucun client : ni le joueur, ni un compte de l'équipe, qui passe par l'API.
 select ok((select relrowsecurity from pg_class where oid = 'admin.simulations'::regclass), 'règles par ligne actives');
@@ -60,11 +64,11 @@ select throws_ok($$select pg_temp.as_service('delete from admin.simulations')$$,
 select throws_ok(format('select pg_temp.as_service(%L)', pg_temp.advance('done', ', report = ''{}''')),
   '23514', null, 'une simulation en attente ne finit pas sans avoir tourné');
 select lives_ok(format('select pg_temp.as_service(%L)', pg_temp.advance('running')), 'elle part');
-select ok((select started_at is not null and finished_at is null from admin.simulations), 'datée de son départ');
+select ok((select started_at is not null and finished_at is null from admin.simulations where requested_by = '00000000-0000-4000-8000-0000000761ad'), 'datée de son départ');
 select throws_ok(format('select pg_temp.as_service(%L)', pg_temp.advance('done')), '23514', null, 'finie, elle porte son rapport');
 select throws_ok(format('select pg_temp.as_service(%L)', pg_temp.advance('queued')), '23514', null, 'elle ne revient pas en attente');
 select lives_ok(format('select pg_temp.as_service(%L)', pg_temp.advance('done', ', report = ''{"deltas": {}}''')), 'elle finit, avec son rapport');
-select ok((select finished_at >= started_at from admin.simulations), 'datée de sa fin');
+select ok((select finished_at >= started_at from admin.simulations where requested_by = '00000000-0000-4000-8000-0000000761ad'), 'datée de sa fin');
 select lives_ok(format('select pg_temp.as_service(%L)', pg_temp.request('graine-de-la-seconde')), 'la suivante peut être demandée');
 select lives_ok(format('select pg_temp.as_service(%L)', pg_temp.advance('running')) || '; ' || format('select pg_temp.as_service(%L)', pg_temp.advance('failed', ', error = ''base injoignable''')),
   'elle tourne, puis échoue, son erreur notée');
