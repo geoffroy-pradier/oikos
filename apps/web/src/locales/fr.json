@@ -990,7 +990,8 @@
       "cancelTitle": "Résilier l'abonnement ?",
       "cancelText": "Le droit Mécène court jusqu'au {{date}}, fin de la période payée ; ensuite, plus aucun renouvellement ni prélèvement.",
       "keep": "Garder l'abonnement",
-      "cancelConfirm": "Résilier"
+      "cancelConfirm": "Résilier",
+      "right": "{{name}} : {{end}}"
     }
   },
   "gods": {

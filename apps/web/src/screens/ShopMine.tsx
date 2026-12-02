@@ -23,18 +23,20 @@ export function ShopMine(props: {
   const { run, busy, refusal } = useCommandRun('shop.errors');
   const [confirming, setConfirming] = useState(false);
   const now = Date.now();
+  // Un droit sans fin n'a pas de date : une date infinie ne passe jamais par `Intl` (RangeError).
   const date = (at: number | string) =>
-    new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long' }).format(new Date(at));
+    Number.isFinite(new Date(at).getTime())
+      ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long' }).format(new Date(at))
+      : t('shop.mine.noEnd');
   const current = props.periods.filter((p) => running(p, now));
   const patron = patronOf(props.periods, props.orders, now);
 
   async function cancel() {
     const result = await run({}, (key) => cancelShopSubscription(house.accessToken, key));
     if (!result) return;
-    if (result.ok) {
-      setConfirming(false);
-      props.onChanged();
-    }
+    // Un refus ferme la boîte, qui cacherait sinon son message ; il se lit sous les cartes, et se réessaie du bouton.
+    setConfirming(false);
+    if (result.ok) props.onChanged();
   }
 
   return (
@@ -47,13 +49,15 @@ export function ShopMine(props: {
           <ul className="flex flex-col gap-1 text-sm">
             {current.map((p) => (
               <li key={`${p.entitlement}-${p.starts_at}`}>
-                {isCosmetic(p.entitlement)
-                  ? t(`cosmetics.${p.entitlement}`)
-                  : t('shop.mine.patron')}
-                {' : '}
-                {p.ends_at === null
-                  ? t('shop.mine.noEnd')
-                  : t('shop.mine.until', { date: date(p.ends_at) })}
+                {t('shop.mine.right', {
+                  name: isCosmetic(p.entitlement)
+                    ? t(`cosmetics.${p.entitlement}`)
+                    : t('shop.mine.patron'),
+                  end:
+                    p.ends_at === null
+                      ? t('shop.mine.noEnd')
+                      : t('shop.mine.until', { date: date(p.ends_at) }),
+                })}
               </li>
             ))}
           </ul>

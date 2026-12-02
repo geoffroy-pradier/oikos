@@ -6,14 +6,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HouseProvider } from '../house';
 import fr from '../locales/fr.json';
 
-// Mes achats (9, #755) : droits en cours, résiliation avec sa fin,
+// Mes achats (9, #755) : droits en cours, abonnement et sa résiliation, export des comptes.
 const state = vi.hoisted(() => ({
   cancel: vi.fn(),
+  rights: [] as unknown[],
 }));
 vi.mock('../api', () => ({
   cancelShopSubscription: state.cancel,
 }));
-vi.mock('./AccountsExport', () => ({ AccountsExport: () => null }));
+// Le vrai bouton d'export lit les droits Mécène par `useRows` : seule la lecture est simulée.
+vi.mock('../data', () => ({
+  useRows: () => ({ rows: state.rights, failed: false, reload: () => Promise.resolve([]) }),
+}));
 const { ShopMine } = await import('./ShopMine');
 
 const FAR = '2999-01-01T00:00:00Z';
@@ -49,6 +53,7 @@ async function show(periods: ReturnType<typeof period>[], orders: ReturnType<typ
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  state.rights = [];
 });
 
 describe('Mes achats (#755)', () => {
@@ -79,9 +84,26 @@ describe('Mes achats (#755)', () => {
     await show([period('patron', FAR, 'o1')], [order(null)]);
     fireEvent.click(screen.getByRole('button', { name: fr.shop.mine.cancel }));
     fireEvent.click(await screen.findByRole('button', { name: fr.shop.mine.cancelConfirm }));
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      fr.shop.errors.NO_SUBSCRIPTION,
-    );
+    // La boîte se ferme : le refus se lit sur l'écran, il ne reste pas caché dessous.
+    expect(await screen.findByText(fr.shop.errors.NO_SUBSCRIPTION)).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('un abonnement sans date de fin ne casse pas l’écran', async () => {
+    await show([period('patron', null, 'o1')], [order(null)]);
+    expect(
+      screen.getByText(fr.shop.mine.renews.replace('{{date}}', fr.shop.mine.noEnd)),
+    ).toBeTruthy();
+  });
+
+  it('l’export des comptes n’est offert qu’au Mécène', async () => {
+    const exportButton = () => screen.queryByRole('button', { name: fr.accounts.export.action });
+    await show([]);
+    expect(exportButton()).toBeNull();
+    cleanup();
+    state.rights = [{ starts_at: '2026-01-01T00:00:00Z', ends_at: FAR }];
+    await show([period('patron', FAR, 'o1')], [order(null)]);
+    expect(exportButton()).not.toBeNull();
   });
 });

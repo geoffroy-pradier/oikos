@@ -7,7 +7,6 @@ import { ownedCosmetics, shopOffers } from '../shop';
 import { useBuyer, useEntitlements, useOrders } from '../shop-reads';
 import { LoadProblem, Loading } from './LoadProblem';
 import { ShopMine } from './ShopMine';
-import { ShopMine } from './ShopMine';
 import { ShopOffers } from './ShopOffers';
 import { ShopPurchaseSheet, useOfferName } from './ShopPurchaseSheet';
 

@@ -990,7 +990,8 @@
       "cancelTitle": "Cancel the subscription?",
       "cancelText": "The Patron entitlement runs until {{date}}, the end of the paid period; after that, no renewal and no charge.",
       "keep": "Keep the subscription",
-      "cancelConfirm": "Cancel it"
+      "cancelConfirm": "Cancel it",
+      "right": "{{name}}: {{end}}"
     }
   },
   "gods": {
