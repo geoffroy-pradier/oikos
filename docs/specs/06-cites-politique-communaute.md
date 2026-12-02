@@ -338,12 +338,18 @@ Un joueur lit le palmarès (`public.games_results`) et les titres (`public.title
 Décision (ambiguïté du ticket) : le score ne sort pas de la base, seuls le rang, la récompense et le titre sont publics.
 Hors de la phase : la plus belle fête jugée par les joueurs et les concours des fêtes de saison.
 Limite connue : une commande dont la transaction commence avant la clôture qui conclut et valide après la lecture des scores n'y est pas comptée.
+Dans la phase 3 (ticket 1253), tout joueur connecté lit les règles des Jeux en vigueur par la vue `games_rules` : la durée d'une Olympiade et les épreuves ouvertes, dans l'ordre de la configuration, avec la récompense et le titre de chaque rang ; aucune ligne sans section `games`.
+Une maison lit son classement provisoire par la vue `my_games_standing`, calculé à la lecture : pour chaque épreuve ouverte de l'Olympiade en cours (celle du jour de jeu présent), son rang et le nombre de concurrents classables.
+Décision (ambiguïté du ticket, « jours déjà écoulés ») : les scores sont ceux des jours de l'Olympiade du premier à la veille du jour présent, comme les comptera la clôture ; le premier jour, rien n'est classé, et le classement ne bouge qu'une fois par jour.
+Le classement est celui de `rankGamesEvent`, égalités comprises : ni maison PNJ, ni compte exclu, ni score nul ou négatif, puis score décroissant, ancienneté et identifiant.
+Décision : le rang provisoire est la place parmi tous les concurrents classables, même au-delà des rangs récompensés ; une maison non classable a un rang nul et voit le nombre de concurrents.
+Pour une épreuve de cités, la ligne donne le rang de la cité de la maison.
+Aucun score ne sort de la base, ni le sien ni celui d'un autre ; une maison ne lit que son propre classement, un compte sans maison ne lit rien, un visiteur anonyme ni l'une ni l'autre vue.
 Dans la phase 3 (ticket 749), l'onglet Cité a une pastille Jeux : le palmarès des Olympiades conclues, lu dans `public.games_results`.
 Il montre, de la plus récente à la plus ancienne, chaque Olympiade avec ses dates, puis chaque épreuve et ses rangs.
 Un rang nomme la maison (lien vers sa fiche, 6.6) ou la cité classée, avec sa récompense si elle n'est pas nulle ; jamais de score.
 La lecture est bornée à 120 rangs : si elle atteint cette borne, l'Olympiade la plus ancienne, peut-être coupée, n'est pas montrée et l'écran dit que les plus anciennes ne le sont pas.
-L'Olympiade en cours (jours restants, épreuves) reste à faire : la configuration `games` n'a pas de vue lisible par le client.
-Le classement provisoire de la maison reste à faire aussi, après le ticket 1253.
+L'Olympiade en cours (jours restants, épreuves) et le classement provisoire de la maison restent à montrer : leurs lectures, `games_rules` et `my_games_standing`, existent depuis le ticket 1253.
 
 Dans la phase 3 (ticket 705), la fiche publique d'une maison est l'écran `/maison/<identifiant>`.
 Elle montre le blason, le nom, la cité, le statut de métèque ou de citoyenne, la Timè (4.1), et les mandats en cours puis passés.
