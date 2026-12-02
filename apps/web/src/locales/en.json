@@ -672,7 +672,9 @@
         "on": "This device is subscribed."
       },
       "enable": "Turn on for this device",
+      "disable": "Turn off for this device",
       "enabled": "This device is now subscribed.",
+      "disabled": "This device is no longer subscribed.",
       "errors": {
         "notGranted": "Permission was not given: the device is not subscribed.",
         "noWorker": "The app is not ready yet: reload the page and try again.",
