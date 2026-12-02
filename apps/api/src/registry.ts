@@ -208,6 +208,9 @@ export function journalInput(input: unknown, personalFields: readonly string[] =
   return Object.fromEntries(Object.entries(input).filter(([key]) => !personalFields.includes(key)));
 }
 
+const forbiddenResponse = () =>
+  failure('FORBIDDEN', 'Administrator role and two-factor session required.');
+
 /** Texte JSON de l'entrée, ou `null` si elle ne peut pas être stockée (voir `storableInput`). */
 export function storableJson(input: unknown): string | null {
   return storableInput(input)?.text ?? null;
@@ -295,6 +298,22 @@ async function attemptCommand(
     `.execute(trx);
     const now = clock.rows[0]?.now;
     if (!now) throw new Error('The database returned no clock');
+    // Le rôle est relu en base à chaque commande : un rôle retiré cesse d'agir immédiatement. Relu avant le rejeu
+    // (#1095) : un rôle retiré ou une session sans second facteur ne relit pas la réponse d'une commande
+    // d'administration journalisée sous la même clé.
+    const adminRole = command.admin
+      ? ((
+          await trx
+            .selectFrom('admin.roles')
+            .select('role')
+            .where('user_id', '=', userId)
+            .executeTakeFirst()
+        )?.role ?? null)
+      : null;
+    context.admin_role = adminRole;
+    const forbidden =
+      command.admin !== undefined &&
+      (aal !== 'aal2' || !adminRole || !command.admin.includes(adminRole));
     const previous = await trx
       .selectFrom('game.command_log')
       .select(['command', 'input', 'response'])
@@ -310,27 +329,18 @@ async function attemptCommand(
         const message = 'This idempotency key was already used for another command or input.';
         return { response: failure('IDEMPOTENCY_KEY_REUSED', message), replayed: false };
       }
+      // Sans ligne nouvelle : la clé est déjà prise par la ligne qui aurait été rejouée.
+      if (forbidden) return { response: forbiddenResponse(), replayed: false };
       return { response: previous.response as CommandResult<unknown>, replayed: true };
     }
 
     const events: DomainEvent[] = [];
     let response: CommandResult<unknown>;
     const parsed = command.input.safeParse(input);
-    // Le rôle est relu en base à chaque commande : un rôle retiré cesse d'agir immédiatement.
-    const adminRole = command.admin
-      ? ((
-          await trx
-            .selectFrom('admin.roles')
-            .select('role')
-            .where('user_id', '=', userId)
-            .executeTakeFirst()
-        )?.role ?? null)
-      : null;
-    context.admin_role = adminRole;
     // La sanction est relue en base à chaque commande, comme le rôle : levée ou finie, elle cesse d'agir.
     const sanctioned = await moderationRefusal(trx, command, userId);
-    if (command.admin && (aal !== 'aal2' || !adminRole || !command.admin.includes(adminRole))) {
-      response = failure('FORBIDDEN', 'Administrator role and two-factor session required.');
+    if (forbidden) {
+      response = forbiddenResponse();
     } else if (sanctioned) {
       response = sanctioned;
     } else if (((authorized = true), storable === null)) {

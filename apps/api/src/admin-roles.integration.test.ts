@@ -210,6 +210,39 @@ describe('admin.grantRole et admin.revokeRole', () => {
     ]);
   });
 
+  it('rejeu d’une clé : second facteur et rôle relus avant la réponse journalisée (#1095)', async () => {
+    const [actor, target, key] = [
+      await newUser('super_admin', root),
+      await newUser(),
+      randomUUID(),
+    ];
+    const input = { userId: target, role: 'observer' };
+    const granted = await send(actor, 'admin.grantRole', input, { key });
+    expect(granted).toMatchObject({ status: 200, replayed: 'false' });
+    const forbidden = { status: 403, replayed: 'false', body: { error: { code: 'FORBIDDEN' } } };
+    // Session sans second facteur, puis rôle insuffisant, puis rôle retiré : refus, jamais la réponse enregistrée.
+    expect(await send(actor, 'admin.grantRole', input, { key, aal2: false })).toMatchObject(
+      forbidden,
+    );
+    await sql`update admin.roles set role = 'observer' where user_id = ${actor}`.execute(owner);
+    expect(await send(actor, 'admin.grantRole', input, { key })).toMatchObject(forbidden);
+    await sql`delete from admin.roles where user_id = ${actor}`.execute(owner);
+    expect(await send(actor, 'admin.grantRole', input, { key })).toMatchObject(forbidden);
+    // Rôle rendu : la réponse enregistrée, sans second effet. Les refus du rejeu n'ont pas de ligne au journal.
+    await sql`insert into admin.roles values (${actor}, 'super_admin', ${root})`.execute(owner);
+    expect(await send(actor, 'admin.grantRole', input, { key })).toEqual({
+      ...granted,
+      replayed: 'true',
+    });
+    expect(await roleOf(target)).toEqual({ role: 'observer', granted_by: actor });
+    const lines = await db
+      .selectFrom('game.command_log')
+      .select(['status', 'idempotency_key'])
+      .where('user_id', '=', actor)
+      .execute();
+    expect(lines).toEqual([{ status: 'ok', idempotency_key: key }]);
+  });
+
   it('refuse un compte inconnu, un rôle hors liste et le changement de son propre rôle', async () => {
     const actor = await newUser('super_admin', root);
     expect(
