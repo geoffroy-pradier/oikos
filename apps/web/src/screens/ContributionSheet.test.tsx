@@ -101,7 +101,7 @@ beforeEach(() => {
   state.contribute.mockResolvedValue({
     ok: true,
     replayed: false,
-    data: { valueOboles: 730 },
+    data: { valueOboles: 730, galleyShipIds: [SHIP_A] },
   });
   for (const callback of Object.values(callbacks)) callback.mockClear();
 });
