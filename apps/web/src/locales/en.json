@@ -1157,6 +1157,11 @@
       "unpaid": "Lease terminated: rent unpaid."
     },
     "endLease": "End the lease",
+    "refused": {
+      "lease": {
+        "INSUFFICIENT_FUNDS": "Your treasury does not cover a day of this rent and of your current leases: no lease was signed, nothing was taken."
+      }
+    },
     "done": {
       "buy": "Property bought.",
       "buyListed": "Property bought.",

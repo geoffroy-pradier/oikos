@@ -441,7 +441,8 @@ Ces mouvements transfèrent de la monnaie d'une maison à une autre sans en cré
 - **Bail** (`property.lease`, bien et loyer vu) : une autre maison loue le bien au loyer de l'offre ; un autre loyer est refusé (`PRICE_CHANGED`), et une maison ne loue pas son propre bien (`OWN_PROPERTY`).
   Une offre d'avant le plafond en vigueur, ou d'avant sa baisse, qui le dépasse ne se loue plus (`RENT_TOO_HIGH`) ; un bail déjà signé garde son loyer.
   Rien n'est payé à la signature : le premier loyer est celui de la première clôture qui suit.
-  La trésorerie du locataire doit pourtant couvrir le loyer d'un jour (`INSUFFICIENT_FUNDS`, #1097), sans qu'il soit prélevé ni réservé : une maison sans le sou ne ferme pas chaque jour les offres des autres sans rien risquer.
+  La trésorerie du locataire doit pourtant couvrir le loyer d'un jour de ce bail et de chacun de ses baux en cours dont la fin n'est pas demandée (`INSUFFICIENT_FUNDS`, #1097), sans qu'il soit prélevé ni réservé : une maison sans le sou ne ferme pas chaque jour les offres des autres sans rien risquer.
+  Ces baux ne changent que sous le verrou de l'agora, que la location tient ; la trésorerie, elle, peut baisser ensuite, et la clôture met alors fin aux baux qu'elle ne paie pas.
   Le bail n'a pas de durée : il court jusqu'à ce que l'une ou l'autre partie en demande la fin (`property.endLease`), une fois et sans retour, ou jusqu'à un loyer impayé.
   La fin demandée prend effet à la clôture suivante, qui ne demande alors plus de loyer.
   Une fin demandée entre l'instant de jeu d'une clôture et son passage réel, quand la clôture est jouée en retard, termine le bail à cette clôture, sans loyer du jour.

@@ -54,16 +54,25 @@ export const propertyLease = defineCommand({
     const overCap = refuseRent(config, property.size_id, rentOboles);
     if (overCap) return overCap;
 
-    // Une maison sans le sou ne ferme pas une offre sans rien risquer (#1097) : sa trésorerie couvre au moins le
-    // loyer d'un jour, que la clôture suivante lui demandera. Rien n'est prélevé à la signature, ni réservé.
+    // Une maison sans le sou ne ferme pas les offres des autres sans rien risquer (#1097) : sa trésorerie couvre le
+    // loyer d'un jour de ce bail et de chacun de ses baux en cours dont la fin n'est pas demandée, que la clôture
+    // suivante lui demandera. Rien n'est prélevé à la signature, ni réservé. Ces baux ne changent que sous le verrou
+    // de l'agora, que `lockHouseProperty` tient : ils ne bougent pas pendant la commande.
     const treasury = await trx
       .selectFrom('game.accounts')
       .select('balance')
       .where('kind', '=', 'house')
       .where('house_id', '=', house.id)
       .executeTakeFirst();
-    if (Number(treasury?.balance ?? 0) < rentOboles)
-      return refuse('INSUFFICIENT_FUNDS', 'Not enough money for a day of rent.');
+    const running = await trx
+      .selectFrom('game.leases')
+      .select(sql<string>`coalesce(sum(rent_oboles), 0)`.as('oboles'))
+      .where('tenant_house_id', '=', house.id)
+      .where('ended_at', 'is', null)
+      .where('end_requested_by', 'is', null)
+      .executeTakeFirstOrThrow();
+    if (Number(treasury?.balance ?? 0) < rentOboles + Number(running.oboles))
+      return refuse('INSUFFICIENT_FUNDS', 'Not enough money for a day of all your rents.');
 
     // Le bail d'abord : la base ne ferme une offre « louée » que sur un bail de la même transaction.
     const lease = await trx

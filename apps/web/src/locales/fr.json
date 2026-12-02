@@ -1157,6 +1157,11 @@
       "unpaid": "Bail résilié : loyer impayé."
     },
     "endLease": "Mettre fin au bail",
+    "refused": {
+      "lease": {
+        "INSUFFICIENT_FUNDS": "Votre trésorerie ne couvre pas un jour de ce loyer et de vos baux en cours : aucun bail n'a été signé, rien n'a été prélevé."
+      }
+    },
     "done": {
       "buy": "Bien acheté.",
       "buyListed": "Bien acheté.",
