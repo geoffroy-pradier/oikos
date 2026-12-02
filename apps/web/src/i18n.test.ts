@@ -1,4 +1,5 @@
 import {
+  BANK_FOUND_ERROR_CODES,
   CHAT_OPEN_DIRECT_ERROR_CODES,
   CHAT_POST_ERROR_CODES,
   CHAT_REPORT_ERROR_CODES,
@@ -93,6 +94,18 @@ describe('traductions', () => {
       ...BLAZON_EMBLEMS.map((value) => `blazon.emblem.${value}`),
     ];
     expect(keys(fr)).toEqual(expect.arrayContaining(expected));
+  });
+
+  it('chaque refus de bank.found est traduit, sous la fondation ou parmi les erreurs communes (#1102)', () => {
+    // Les erreurs de la fondation d'une banque se lisent d'abord sous `banks.found.errors`, puis sous `errors`
+    // (`useCommandRun`), en français comme en anglais.
+    for (const locale of [fr, en]) {
+      const known = new Set(keys(locale));
+      const missing = BANK_FOUND_ERROR_CODES.filter(
+        (code) => !known.has(`banks.found.errors.${code}`) && !known.has(`errors.${code}`),
+      );
+      expect(missing).toEqual([]);
+    }
   });
 
   it('chaque bien, recette, dieu et cité de la configuration initiale a un nom', () => {

@@ -182,6 +182,9 @@ pnpm test:balance       # banc d'équilibrage des quatre cités, contre Supabase
 pnpm test:e2e           # Playwright : parcours web complet, sur la construction de production
 ```
 
+Les tests d'intégration partagent la base locale et s'exécutent l'un après l'autre.
+Deux tests de la file de modération (`apps/api/src/admin-moderation.integration.test.ts`, #1102) traitent d'abord toutes les entrées ouvertes de la base : ils classent les signalements ouverts, rejettent les appels en attente et retirent les exclusions à valider, y compris celles créées à la main dans Olympe sur cette base locale.
+
 Le contrôle visuel (`e2e/visual.spec.ts` du jeu et d'Olympe, #700) demande Docker : ses captures sont rendues par le Chromium de l'image Docker de Playwright, que le test lance lui-même ; les autres tests de bout en bout s'en passent.
 Ses images de référence sont donc celles de Linux (suffixe `-linux`), sous Windows et macOS comme en `ci` : on les produit et on les compare sur une machine Linux, ou sous WSL 2.
 

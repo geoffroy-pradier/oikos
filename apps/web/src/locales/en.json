@@ -2148,7 +2148,9 @@
         "CAPITAL_TOO_LOW": "This capital is below the minimum capital: nothing was paid.",
         "BANK_EXISTS": "Your house already has its bank.",
         "NAME_TAKEN": "A bank in this world already has this name: choose another.",
-        "INSUFFICIENT_FUNDS": "Your treasury does not cover the fee and the capital: nothing was paid."
+        "INSUFFICIENT_FUNDS": "Your treasury does not cover the fee and the capital: nothing was paid.",
+        "MESSAGE_REJECTED": "This name contains a term banned by the charter: nothing was paid. Choose another one.",
+        "SILENCED": "Your account is silenced: a bank name is public, so you cannot found a bank until the sanction ends."
       }
     },
     "offer": {

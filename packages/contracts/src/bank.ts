@@ -49,6 +49,10 @@ export const BANK_FOUND_ERROR_CODES = [
   /** Une banque du monde porte déjà ce nom, casse ignorée. */
   'NAME_TAKEN',
   'INSUFFICIENT_FUNDS',
+  /** Le nom contient un terme interdit (`moderation.bannedTerms`), comme un nom de maison (#1102). */
+  'MESSAGE_REJECTED',
+  /** Le compte est réduit au silence : un nom de banque est un texte public, comme un nom de maison (#1102). */
+  'SILENCED',
 ] as const;
 export type BankFoundErrorCode = (typeof BANK_FOUND_ERROR_CODES)[number];
 

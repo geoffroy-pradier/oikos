@@ -357,6 +357,8 @@ Limite connue : une bourse que ces achats vident réduit le budget de chaque bie
   Décision (paramètres neutres) : la configuration initiale ne portait pas de section `banks`, et aucune banque ne se fondait (`BANKS_CLOSED`) tant que les administrateurs ne l'ouvraient pas.
   Depuis #764, la configuration initiale l'ouvre : droit, capital minimal, ratio de réserve et bornes des taux sont ceux de « Calibrage de la phase 3 » (5.5).
   La commande `bank.found` porte le nom, le capital et le droit que le joueur a vu (`bank_rules`) : un autre droit est refusé (`FEE_CHANGED`), comme un capital sous le minimum, une trésorerie qui ne couvre pas droit et capital, une seconde banque ou un nom pris.
+  Le nom d'une banque est un texte public, filtré comme un nom de maison (#1102) : un terme interdit est refusé (`MESSAGE_REJECTED`), comme un compte réduit au silence (`SILENCED`, 6.6), avant tout paiement.
+  Le nom refusé reste pourtant en clair au journal des commandes, avec le reste de l'entrée, comme le nom d'une ligue (6.5) ; #1419 l'en retirera.
   Le droit est détruit par le puits `sink_bank_charter` (écriture `bank.charter`), le capital passe de la trésorerie au coffre (écriture `bank.capital_in`), en une transaction.
   Les taux affichés d'une banque fondée sont les bornes basses du monde ; `bank.setRates` les change.
   Réserve exigée (`bankRequiredReserve`, `packages/sim`) : le plus grand du capital minimal et de la part `reserveRatioBps` des dépôts que la banque doit, intérêts compris, arrondie à l'obole supérieure.

@@ -2148,7 +2148,9 @@
         "CAPITAL_TOO_LOW": "Ce capital est sous le capital minimal : rien n'a été payé.",
         "BANK_EXISTS": "Votre maison a déjà sa banque.",
         "NAME_TAKEN": "Une banque de ce monde porte déjà ce nom : choisissez-en un autre.",
-        "INSUFFICIENT_FUNDS": "Votre trésorerie ne couvre pas le droit et le capital : rien n'a été payé."
+        "INSUFFICIENT_FUNDS": "Votre trésorerie ne couvre pas le droit et le capital : rien n'a été payé.",
+        "MESSAGE_REJECTED": "Ce nom contient un terme interdit par la charte : rien n'a été payé. Choisissez-en un autre.",
+        "SILENCED": "Votre compte est réduit au silence : un nom de banque est public, vous ne pouvez pas en fonder jusqu'à la fin de la sanction."
       }
     },
     "offer": {

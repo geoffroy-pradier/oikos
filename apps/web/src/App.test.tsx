@@ -36,8 +36,11 @@ function rows(table: string) {
   const query = {
     select: () => query,
     eq: () => query,
-    order: () => Promise.resolve(result),
+    order: () => query,
+    limit: () => query,
     maybeSingle: () => Promise.resolve(result),
+    then: (...next: Parameters<Promise<typeof result>['then']>) =>
+      Promise.resolve(result).then(...next),
   };
   return query;
 }
