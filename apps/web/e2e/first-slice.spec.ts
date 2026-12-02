@@ -221,7 +221,7 @@ test('site à l’arrêt : annoncé avec son entretien, « à récolter » born�
   );
   await sheet.getByRole('button', { name: 'Relancer pour 9 drachmes' }).press('Enter');
   await expect(said(page, 'status')).toContainText(
-    "Site relancé : Champ de blé, pour 9 drachmes d'entretien et de salaires.",
+    "Site relancé : Champ de blé, pour 9 drachmes d'entretien, de salaires et d'hébergement.",
   );
   await expect(page.getByText(/^491 drachmes$/)).toBeVisible();
   await expect(restart).toHaveCount(0);
@@ -323,7 +323,7 @@ test('arrêt prononcé pendant que la fiche est ouverte : annoncé au retour sur
   await page.getByRole('button', { name: 'Relancer : Champ de blé, pour 9 drachmes' }).click();
   await page.getByRole('button', { name: 'Relancer pour 9 drachmes' }).click();
   await expect(said(page, 'status')).toContainText(
-    "Site relancé : Champ de blé, pour 9 drachmes d'entretien et de salaires.",
+    "Site relancé : Champ de blé, pour 9 drachmes d'entretien, de salaires et d'hébergement.",
   );
   await expectNoHorizontalScroll(page);
 });
