@@ -434,7 +434,11 @@ Ces mouvements transfèrent de la monnaie d'une maison à une autre sans en cré
   Une seule offre est ouverte par bien, de vente ou de location (`PROPERTY_ALREADY_LISTED`) : pour en changer, on retire la première.
   Un bien loué ne s'offre ni à la vente ni à la location avant la fin du bail (`PROPERTY_LEASED`).
   Il n'y a ni enchère ni négociation : l'offre se prend à son prix, ou se retire.
+  Le loyer quotidien demandé ne dépasse pas le plafond de la configuration en vigueur (`properties.maxDailyRentBps`, #1097) : une part, en points de base, du prix d'achat de la taille du bien, arrondie à l'obole inférieure (`maxDailyRentOboles`, `packages/sim`) ; au-dessus, l'offre est refusée (`RENT_TOO_HIGH`, 13).
+  Une taille absente de la configuration, qui ne loge personne, ne se loue plus (`PROPERTY_SIZE_RETIRED`) ; sans plafond dans la version en vigueur (versions publiées avant lui), rien n'est borné.
+  Configuration initiale : 60 points de base, soit 18 oboles par jour pour une maison de ville et 54 pour un immeuble, un peu plus que l'hébergement que le bien évite au plus fort de la pénurie.
 - **Bail** (`property.lease`, bien et loyer vu) : une autre maison loue le bien au loyer de l'offre ; un autre loyer est refusé (`PRICE_CHANGED`), et une maison ne loue pas son propre bien (`OWN_PROPERTY`).
+  Une offre d'avant le plafond en vigueur, ou d'avant sa baisse, qui le dépasse ne se loue plus (`RENT_TOO_HIGH`) ; un bail déjà signé garde son loyer.
   Rien n'est payé à la signature : le premier loyer est celui de la première clôture qui suit.
   Le bail n'a pas de durée : il court jusqu'à ce que l'une ou l'autre partie en demande la fin (`property.endLease`), une fois et sans retour, ou jusqu'à un loyer impayé.
   La fin demandée prend effet à la clôture suivante, qui ne demande alors plus de loyer.

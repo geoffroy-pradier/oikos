@@ -45,6 +45,10 @@ export const PROPERTY_OFFER_ERROR_CODES = [
   'PROPERTY_ALREADY_LISTED',
   /** Le bien garantit un prêt de banque non remboursé (#728) : il ne s'offre ni à la vente ni à la location. */
   'PROPERTY_PLEDGED',
+  /** Loyer au-dessus du plafond de la configuration en vigueur, en part du prix d'achat de la taille (#1097). */
+  'RENT_TOO_HIGH',
+  /** Plafond du loyer en vigueur, taille absente de la configuration : le bien ne se loue plus (#1097). */
+  'PROPERTY_SIZE_RETIRED',
 ] as const;
 export type PropertyOfferErrorCode = (typeof PROPERTY_OFFER_ERROR_CODES)[number];
 
@@ -88,6 +92,10 @@ export const PROPERTY_LEASE_ERROR_CODES = [
   /** Une maison ne loue pas son propre bien. */
   'OWN_PROPERTY',
   'PRICE_CHANGED',
+  /** Offre d'avant le plafond du loyer en vigueur, qui le dépasse : elle ne se loue plus (#1097). */
+  'RENT_TOO_HIGH',
+  /** Plafond du loyer en vigueur, taille absente de la configuration : le bien ne se loue plus (#1097). */
+  'PROPERTY_SIZE_RETIRED',
 ] as const;
 
 /** Commande `property.endLease` : l'une ou l'autre partie demande la fin du bail, effective à la clôture. */

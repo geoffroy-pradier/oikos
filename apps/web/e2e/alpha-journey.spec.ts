@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createConfigLoader } from '@oikos/config';
 import { createDb } from '@oikos/db';
 import { cityProperties, voyageArrivals } from '@oikos/engine';
-import { createRng } from '@oikos/sim';
+import { createRng, maxDailyRentOboles } from '@oikos/sim';
 import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'kysely';
 import { closeCityDb, E2E_ORACLE, setUpChronicles, setUpCity, setUpOracle } from './city-fixtures';
@@ -248,7 +248,13 @@ test('parcours de l’alpha : deux joueurs, deux cités, IA coupée', async ({
   });
 
   await test.step('Bêta achète un logement à la cité et le loue ; Alpha le loue, puis achète et rénove le sien', async () => {
-    const rent = 600 + Math.floor(Math.random() * 300);
+    // Un loyer au hasard, au plus le plafond d'une maison de ville de la version en vigueur (#1097).
+    const townhouse = config.properties.sizes.find((size) => size.id === 'townhouse');
+    const cap = maxDailyRentOboles(
+      townhouse?.purchasePriceOboles,
+      config.properties.maxDailyRentBps,
+    );
+    const rent = 1 + Math.floor(Math.random() * (cap ?? 900));
     await other.goto('/immobilier');
     await other
       .getByRole('button', { name: /^Acheter à la cité \(.*\) — Maison de ville n° \d+, Elaia$/ })

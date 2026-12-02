@@ -1,3 +1,4 @@
+import { maxDailyRentOboles } from '@oikos/sim';
 import { z } from 'zod';
 
 const id = z.string().min(1);
@@ -40,6 +41,8 @@ export interface PropertySize {
   dailyUpkeepOboles: number;
   minHabitableCondition: number;
   renovation: { oboles: number; goods: { goodId: string; quantity: number }[] };
+  /** Plafond du loyer quotidien d'un bien de cette taille (`maxDailyRentOboles`, #1097) ; `null` sans plafond. */
+  maxDailyRentOboles: number | null;
 }
 
 /**
@@ -57,10 +60,23 @@ export function parsePropertyRules(raw: unknown): Map<string, PropertySize> | nu
     renovation: z.object({ oboles, goods: z.array(stack) }),
   });
   const parsed = z
-    .object({ properties: z.object({ sizes: z.array(size) }).nullable() })
+    .object({
+      properties: z
+        .object({
+          sizes: z.array(size),
+          maxDailyRentBps: z.number().int().min(0).max(10_000).optional(),
+        })
+        .nullable(),
+    })
     .safeParse(raw ?? { properties: null });
   if (!parsed.success) return null;
-  return new Map((parsed.data.properties?.sizes ?? []).map((entry) => [entry.id, entry]));
+  const cap = parsed.data.properties?.maxDailyRentBps;
+  return new Map(
+    (parsed.data.properties?.sizes ?? []).map((entry) => [
+      entry.id,
+      { ...entry, maxDailyRentOboles: maxDailyRentOboles(entry.purchasePriceOboles, cap) },
+    ]),
+  );
 }
 
 /** Un bien offert : par la cité, au prix de sa taille, ou par une maison, à la vente ou à la location. */

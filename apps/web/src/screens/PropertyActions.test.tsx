@@ -148,6 +148,8 @@ describe('commandes du propriétaire (#259)', () => {
     manage();
     click(/^Mettre en location — /);
     expect((field(/^Loyer par jour, en oboles — /) as HTMLInputElement).value).toBe('');
+    // Le plafond du loyer de ce bien (#1097) : 60 points de base de 3 000 oboles.
+    expect(screen.getByText(fr.property.rentCap.replace('{{cost}}', '3 drachmes'))).toBeTruthy();
     fireEvent.change(field(/^Loyer par jour, en oboles — /), { target: { value: '12' } });
     click(fr.stepper.next);
     confirm();
@@ -218,11 +220,13 @@ describe('commandes du propriétaire (#259)', () => {
     expect(sheet().getByText('95 drachmes')).toBeTruthy();
     // Le net suit la liste des faits, hors du `<dl>`, qui n'admet que des termes et des définitions.
     expect(screen.getByRole('dialog').querySelector('dl p, dl > :not(div, dt, dd)')).toBeNull();
-    // Le loyer n'est pas une vente : aucun net sous sa saisie.
+    // Le loyer n'est pas une vente : aucun net sous sa saisie, seulement son plafond (#1097).
     click(fr.property.backToActions);
     click(/^Mettre en location — /);
     fireEvent.change(field(/^Loyer par jour/), { target: { value: '600' } });
-    expect(field(/^Loyer par jour/).getAttribute('aria-describedby')).toBeNull();
+    expect(described(field(/^Loyer par jour/))).toBe(
+      fr.property.rentCap.replace('{{cost}}', '3 drachmes'),
+    );
   });
 
   it('taux de la cité non lu (ligne absente ou lecture en échec) : aucun net annoncé', async () => {

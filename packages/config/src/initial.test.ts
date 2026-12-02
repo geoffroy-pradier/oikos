@@ -707,6 +707,17 @@ describe('jeu de valeurs initial', () => {
       for (const size of sizes) expect(countsByCity[city.id]?.[size.id]).toBeGreaterThan(0);
   });
 
+  it('plafond du loyer : au moins l’hébergement que le bien évite au plus fort, au plus le double (#1097)', () => {
+    const { sizes, maxDailyRentBps } = config.properties;
+    const { baseOboles, maxBps } = config.labor.lodging;
+    for (const size of sizes) {
+      const saved = (size.housingUnits * baseOboles * maxBps) / 10_000;
+      // Le plafond de `maxDailyRentOboles` (`@oikos/sim`), arrondi à l'obole inférieure.
+      const max = Math.floor((size.purchasePriceOboles * (maxDailyRentBps ?? NaN)) / 10_000);
+      expect([size.id, max >= saved && max <= 2 * saved]).toEqual([size.id, true]);
+    }
+  });
+
   it('métèque trois jours, archonte élu pour 28 jours, au plus deux mandats de suite (3, 6.2 ; #260)', () => {
     expect(config.politics).toEqual({
       meticDays: 3,

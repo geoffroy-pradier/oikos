@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { settleRents } from './rent';
+import { maxDailyRentOboles, settleRents } from './rent';
 
 const lease = (
   leaseId: string,
@@ -115,5 +115,46 @@ describe('loyers d’une clôture', () => {
     expect(() => settleRents(balances, [lease('x', 'a', 'a', 1)])).toThrow();
     expect(() => settleRents(balances, [lease('x', 'a', 'z', 1)])).toThrow();
     expect(() => settleRents(new Map([['a', -1]]), [])).toThrow();
+  });
+});
+
+describe('plafond du loyer (#1097)', () => {
+  it('en points de base du prix, arrondi à l’obole inférieure', () => {
+    expect(maxDailyRentOboles(3000, 60)).toBe(18);
+    expect(maxDailyRentOboles(3333, 100)).toBe(33);
+    expect(maxDailyRentOboles(9999, 1)).toBe(0);
+    expect(maxDailyRentOboles(10_000, 1)).toBe(1);
+    expect(maxDailyRentOboles(3000, 0)).toBe(0);
+    expect(maxDailyRentOboles(1_000_000_000, 10_000)).toBe(1_000_000_000);
+  });
+
+  it('sans plafond configuré, aucun ; une taille inconnue ne se loue pas', () => {
+    expect(maxDailyRentOboles(3000, undefined)).toBeNull();
+    expect(maxDailyRentOboles(undefined, undefined)).toBeNull();
+    expect(maxDailyRentOboles(undefined, 60)).toBe(0);
+  });
+
+  it('refuse un prix ou un taux qui n’est pas un entier positif ou nul', () => {
+    for (const [price, rate] of [
+      [-1, 60],
+      [1.5, 60],
+      [3000, -1],
+      [3000, 0.5],
+    ] as const)
+      expect(() => maxDailyRentOboles(price, rate)).toThrow(RangeError);
+  });
+
+  it('le plus haut loyer entier dont le rapport au prix ne dépasse pas le taux', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 1_000_000_000 }),
+        fc.integer({ min: 0, max: 10_000 }),
+        (price, rate) => {
+          const max = BigInt(maxDailyRentOboles(price, rate) ?? -1);
+          const limit = BigInt(price) * BigInt(rate);
+          expect(max * 10_000n <= limit && (max + 1n) * 10_000n > limit).toBe(true);
+        },
+      ),
+    );
   });
 });

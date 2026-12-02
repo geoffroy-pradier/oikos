@@ -48,6 +48,18 @@ describe('immobilier lu par le client (#259)', () => {
     ).toBeNull();
   });
 
+  it('plafond du loyer (#1097) : par taille, en part de son prix ; sans plafond, aucun', () => {
+    expect(sizes?.get('townhouse')?.maxDailyRentOboles).toBe(18);
+    expect(sizes?.get('tenement')?.maxDailyRentOboles).toBe(54);
+    const older = { ...config.properties, maxDailyRentBps: undefined };
+    expect(
+      parsePropertyRules({ properties: older })?.get('townhouse')?.maxDailyRentOboles,
+    ).toBeNull();
+    expect(
+      parsePropertyRules({ properties: { ...config.properties, maxDailyRentBps: -1 } }),
+    ).toBeNull();
+  });
+
   it('offres : biens de la cité au prix de leur taille, puis offres des maisons et leur impayé', () => {
     const townhouse = sizes?.get('townhouse');
     const offers = parseOffers(

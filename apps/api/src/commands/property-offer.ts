@@ -7,7 +7,9 @@ import {
   propertyWithdrawOfferInputSchema,
   propertyWithdrawOfferOutputSchema,
 } from '@oikos/contracts';
+import type { GameConfig } from '@oikos/config';
 import type { Db } from '@oikos/db';
+import { maxDailyRentOboles } from '@oikos/sim';
 import { sql } from 'kysely';
 import type { z } from 'zod';
 import { defineCommand } from '../registry';
@@ -66,6 +68,37 @@ const ALREADY_LISTED = {
 
 const PLEDGED = { code: 'PROPERTY_PLEDGED', message: 'This property secures a bank loan.' };
 
+export const RENT_TOO_HIGH = {
+  code: 'RENT_TOO_HIGH',
+  message: 'This rent is above the daily cap of its property.',
+};
+
+/**
+ * Plafond du loyer quotidien d'un bien de cette taille dans la configuration en vigueur (4.5, 13 ; #1097) ; `null`
+ * sans plafond. La base calcule le même.
+ */
+export const rentCapOf = (config: Pick<GameConfig, 'properties'>, sizeId: string) =>
+  maxDailyRentOboles(
+    config.properties.sizes.find((size) => size.id === sizeId)?.purchasePriceOboles,
+    config.properties.maxDailyRentBps,
+  );
+
+/**
+ * Refus d'un loyer au-dessus du plafond en vigueur (#1097), `null` s'il passe : une taille absente de la configuration,
+ * au plafond nul, ne se loue plus (`PROPERTY_SIZE_RETIRED`) ; sinon `RENT_TOO_HIGH`, avec le plafond.
+ */
+export function refuseRent(
+  config: Pick<GameConfig, 'properties'>,
+  sizeId: string,
+  rentOboles: number,
+) {
+  const cap = rentCapOf(config, sizeId);
+  if (cap === null || rentOboles <= cap) return null;
+  if (!config.properties.sizes.some((size) => size.id === sizeId))
+    return refuse('PROPERTY_SIZE_RETIRED', 'This kind of property is not leased anymore.');
+  return refuse(RENT_TOO_HIGH.code, `The daily rent of this property is at most ${cap} oboles.`);
+}
+
 /**
  * Offre d'un bien par la maison qui le possède (docs/specs/04-systemes-gestion.md, 4.5) : à la vente, à
  * prix affiché, ou à la location, au loyer quotidien demandé. Un bien loué ou gagé (#728) ne s'offre pas, et une
@@ -83,8 +116,13 @@ const defineOffer = <I extends { propertyId: string }>(
     output: propertyOfferOutputSchema,
     errors: PROPERTY_OFFER_ERROR_CODES,
     // Un bien gagé par un prêt de banque (#728) : la base refuse son offre.
-    errorByConstraint: { property_listings_open_once: ALREADY_LISTED, properties_pledged: PLEDGED },
-    async handler({ trx, userId, emit }, input) {
+    errorByConstraint: {
+      property_listings_open_once: ALREADY_LISTED,
+      properties_pledged: PLEDGED,
+      // Plafond du loyer (#1097) : la base le refuse aussi, dans la version en vigueur à son instant.
+      property_listings_rent_cap: RENT_TOO_HIGH,
+    },
+    async handler({ trx, userId, emit, config }, input) {
       const locked = await lockHouseProperty(trx, userId, input.propertyId);
       if (!locked.ok) return locked;
       const { house, property } = locked;
@@ -109,6 +147,8 @@ const defineOffer = <I extends { propertyId: string }>(
         .executeTakeFirst();
       if (pledged) return refuse(PLEDGED.code, PLEDGED.message);
       const priceOboles = priceOf(input);
+      const overCap = kind === 'lease' ? refuseRent(config, property.size_id, priceOboles) : null;
+      if (overCap) return overCap;
       const listing = await trx
         .insertInto('game.property_listings')
         .values({
