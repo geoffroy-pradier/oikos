@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COSMETIC_IDS,
   COSMETIC_SLOT,
+  DONATION_OFFER_ID,
   INITIAL_CONFIG,
   SHOP_ENTITLEMENTS,
   validateConfig,
@@ -154,5 +155,11 @@ describe('Don à la cité (9, #753)', () => {
     expect(fieldsOf({ offers, donation: { minCents: 1, maxCents: 2, reward: 1 } })).toEqual([
       'shop.donation',
     ]);
+  });
+
+  it('aucune offre ne prend l’identifiant des dons, réservé à leurs commandes', () => {
+    expect(DONATION_OFFER_ID).toBe('city_donation');
+    const named = offer({ id: DONATION_OFFER_ID, grants: ['frame_laurel'], durationDays: null });
+    expect(fieldsOf({ offers: [named] })).toEqual(['shop.offers[0].id']);
   });
 });

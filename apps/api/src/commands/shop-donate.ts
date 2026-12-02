@@ -1,6 +1,5 @@
-import { AGE_RULES } from '@oikos/config';
+import { AGE_RULES, DONATION_OFFER_ID } from '@oikos/config';
 import {
-  DONATION_OFFER_ID,
   SHOP_DONATE_ERROR_CODES,
   shopDonateInputSchema,
   shopDonateOutputSchema,

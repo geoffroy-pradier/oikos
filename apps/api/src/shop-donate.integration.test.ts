@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import {
   db,
-  houseValues,
+  gameValues,
   newCity,
   newHouse,
   owner,
@@ -36,7 +36,7 @@ describe('shop.donate (#753)', () => {
   it('ouvre un don au montant choisi et réserve l’ornement, invisible avant le paiement ; aucun effet de jeu', async () => {
     const alice = await newHouse(cityId, 'Alcmeonides');
     const bob = await newHouse(cityId, 'Philaides');
-    const before = await houseValues(alice.houseId);
+    const before = await gameValues();
     const res = await donate(alice.user, statue);
     expect(res).toMatchObject({ status: 200, body: { ok: true } });
     const orderId = res.body.data?.orderId ?? '';
@@ -73,7 +73,7 @@ describe('shop.donate (#753)', () => {
       },
     ]);
     expect(await readAs(bob.user, 'select id from public.city_ornaments')).toEqual([]);
-    expect(await houseValues(alice.houseId)).toBe(before);
+    expect(await gameValues()).toBe(before);
   });
 
   it('montant libre entre les bornes de la configuration, bornes comprises ; hors bornes, rien n’est ouvert', async () => {

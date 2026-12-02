@@ -3,8 +3,6 @@ import { z } from 'zod';
 /** Ornements qu'un don offre à la cité (#753), dessinés en SVG ; la base reprend la liste (`city_ornaments_ornament`). */
 export const CITY_ORNAMENTS = ['stele', 'statue', 'fountain'] as const;
 export type CityOrnament = (typeof CITY_ORNAMENTS)[number];
-/** Offre des commandes de don, la seule sans droit (`shop_orders_grants`). */
-export const DONATION_OFFER_ID = 'city_donation';
 
 /**
  * Commande `shop.donate` (docs/specs/09-monetisation.md ; #753) : le compte ouvre un don à la cité de sa maison, d'un

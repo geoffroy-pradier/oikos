@@ -17,9 +17,15 @@ export const SHOP_SUBSCRIPTION_ENTITLEMENTS: readonly ShopEntitlement[] = ['patr
  * l'abonnement en jours (nulle : un droit sans fin). Objet strict : aucune clé de tirage, de chance ou de lot n'est
  * admise, et une offre accorde toujours exactement sa liste : aucun tirage au hasard payant (9).
  */
+/** Offre des commandes de don à la cité (#753), sans droit ni durée : la seule que la base admet sans droit. */
+export const DONATION_OFFER_ID = 'city_donation';
+
 export const shopOfferSchema = z
   .strictObject({
-    id: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/),
+    id: z
+      .string()
+      .regex(/^[a-z][a-z0-9_]{0,31}$/)
+      .refine((id) => id !== DONATION_OFFER_ID, 'reserved for donations'),
     priceCents: z.number().int().min(1).max(100_000),
     grants: z
       .array(z.enum(SHOP_ENTITLEMENTS))
