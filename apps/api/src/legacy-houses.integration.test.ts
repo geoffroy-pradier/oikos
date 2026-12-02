@@ -70,6 +70,62 @@ describe('compte hérité à deux maisons (#604)', () => {
     ).toEqual([{ n: 2 }]);
   });
 
+  it('annule les ordres de chacune de ses maisons, jamais ceux d’un autre compte (#1095)', async () => {
+    const [here, there] = [await newWorld(), await newWorld()];
+    const [alice, bob] = [await here.player(), await here.player()];
+    const buy = { cityId: here.kalliste, goodId: 'wheat', side: 'buy', price: 3, quantity: 2 };
+    const [mine, theirs] = [
+      await send(alice.user, 'market.placeOrder', buy),
+      await send(bob.user, 'market.placeOrder', buy),
+    ];
+    const [orderId, bobsOrder] = [
+      mine.body.data.orderId as string,
+      theirs.body.data.orderId as string,
+    ];
+    // Puis une maison plus ancienne, dans l'autre monde, passe à Alice : elle agit désormais par celle-ci.
+    const older = await there.player();
+    await owner.transaction().execute(async (trx) => {
+      await sql`alter table game.houses disable trigger houses_one_per_account`.execute(trx);
+      await sql`update game.houses set user_id = ${alice.user},
+        created_at = (select created_at - interval '1 hour' from game.houses where id = ${alice.houseId})
+        where id = ${older.houseId}`.execute(trx);
+      await sql`alter table game.houses enable trigger houses_one_per_account`.execute(trx);
+    });
+    expect((await send(alice.user, 'house.rename', { name: name() })).body.data).toMatchObject({
+      houseId: older.houseId,
+    });
+    const escrow = () =>
+      rows(
+        sql<{
+          balance: string;
+        }>`select balance from game.accounts where house_id = ${alice.houseId} and kind = 'escrow'`,
+      );
+    expect(await escrow()).toEqual([{ balance: '6' }]);
+
+    expect(codeOf(await send(alice.user, 'market.cancelOrder', { orderId: bobsOrder }))).toEqual([
+      404,
+      'ORDER_NOT_FOUND',
+    ]);
+    expect((await send(alice.user, 'market.cancelOrder', { orderId })).body).toEqual({
+      ok: true,
+      data: { orderId, status: 'cancelled', released: 2 },
+    });
+    // Le séquestre revient à la trésorerie de la maison de l'ordre, pas à celle par laquelle le compte agit.
+    expect(await escrow()).toEqual([{ balance: '0' }]);
+    expect(
+      await rows(
+        sql`select o.house_id, o.status from game.orders o where o.id in (${orderId}, ${bobsOrder}) order by o.house_id = ${alice.houseId} desc`,
+      ),
+    ).toEqual([
+      { house_id: alice.houseId, status: 'cancelled' },
+      { house_id: bob.houseId, status: 'open' },
+    ]);
+    expect(codeOf(await send(bob.user, 'market.cancelOrder', { orderId: bobsOrder }))).toEqual([
+      200,
+      undefined,
+    ]);
+  });
+
   it('accountHouseId : la plus ancienne par création, puis le plus petit identifiant, sans index ni ordre d’insertion', async () => {
     const prefix = randomUUID().slice(0, 24);
     const id = (n: number) => `${prefix}${String(n).padStart(12, '0')}`;

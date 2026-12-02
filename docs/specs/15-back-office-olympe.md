@@ -242,6 +242,8 @@ Reste une fenêtre : une maison fondée dans un autre monde pendant la validatio
 
 Dans la première version, une commande d'administration (`admin.*`) n'est exécutée que si la session porte le second facteur (niveau `aal2` du jeton) et si le compte a, dans `admin.roles`, l'un des rôles que la commande autorise ;
 le rôle est relu à chaque commande. Tout refus (`FORBIDDEN`) est journalisé comme une commande rejetée.
+Le rejeu d'une clé d'idempotence repasse ce contrôle avant de rendre la réponse journalisée (#1095) : une session sans second facteur ou un rôle retiré n'en relit pas la réponse.
+Ce refus-là n'a pas de ligne au journal, où la clé est déjà prise par la commande qu'il aurait rejouée.
 Chaque ligne du journal des commandes porte le niveau d'assurance de la session, le rôle d'administration relu à cet instant et la version de configuration en vigueur.
 Ce qui est refusé avant d'atteindre ce journal (jeton absent ou invalide, corps trop volumineux, débit dépassé, lecture d'administration refusée) est compté par heure, sans contenu de requête ni identité ;
 chaque lecture du back-office par un compte admis est tracée (compte, rôle, route sans ses paramètres, issue).

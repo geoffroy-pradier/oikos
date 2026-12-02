@@ -4,10 +4,10 @@ import {
   marketCancelOrderOutputSchema,
 } from '@oikos/contracts';
 import { defineCommand } from '../registry';
-import { accountHouseId, lockAgora } from '@oikos/operations';
+import { lockAgora } from '@oikos/operations';
 
 /**
- * Annule un ordre ouvert de sa propre maison : ce qui a déjà été servi reste acquis, seul le reste est
+ * Annule un ordre ouvert d'une maison du compte : ce qui a déjà été servi reste acquis, seul le reste est
  * retiré du carnet. La base libère la réservation du stock d'une vente (déclencheur des ordres) ; pour
  * un achat, la commande rend à la trésorerie ce que le séquestre retenait (prix × reste).
  *
@@ -21,6 +21,9 @@ export const marketCancelOrder = defineCommand({
   errors: MARKET_CANCEL_ORDER_ERROR_CODES,
   moderation: 'exempt',
   async handler({ trx, userId, emit }, input) {
+    // Toutes les maisons du compte, pas seulement celle par laquelle il agit (#1095) : un compte qui en a hérité
+    // plusieurs d'avant #604 annule aussi les ordres de ses autres maisons, comme le fait son exclusion.
+    const accountHouses = trx.selectFrom('game.houses').select('id').where('user_id', '=', userId);
     // L'agora du monde de l'ordre d'abord, lu sans verrou (#1029), comme la pose d'un ordre, le rachat et la clôture :
     // la clôture, qui tient la trésorerie depuis l'entretien, verrouille ensuite les ordres d'achat d'une maison
     // désignée pour reprendre leur séquestre ; verrouiller l'ordre avant l'agora l'interbloquerait avec elle.
@@ -28,7 +31,7 @@ export const marketCancelOrder = defineCommand({
       .selectFrom('game.orders')
       .select('world_id')
       .where('id', '=', input.orderId)
-      .where('house_id', '=', accountHouseId(userId))
+      .where('house_id', 'in', accountHouses)
       .executeTakeFirst();
     // L'ordre d'un autre joueur est indiscernable d'un ordre inexistant.
     if (!seen) return { ok: false, error: { code: 'ORDER_NOT_FOUND', message: 'Unknown order.' } };
@@ -49,7 +52,7 @@ export const marketCancelOrder = defineCommand({
         'status',
       ])
       .where('id', '=', input.orderId)
-      .where('house_id', '=', accountHouseId(userId))
+      .where('house_id', 'in', accountHouses)
       .forUpdate()
       .executeTakeFirst();
     // Relu sous l'agora et verrouillé ; s'il n'est plus là, refusé comme inconnu.
