@@ -11,7 +11,20 @@ import { SCENARIO, SLUGS, WINDOW, worldConfig } from './balance/world';
  * des quatre cités, sur la même graine, rendent les mêmes indicateurs, donc un rapport sans aucun écart ; les
  * deux joueraient le même monde neuf chacun, ce que fait la commande pour la référence et la candidate.
  */
-const bench = openBench({ config: worldConfig });
+/*
+ * Mer sans pertes : le tirage d'une perte en mer dépend de l'identifiant du voyage, que la graine ne fixe pas (#764).
+ * Deux parties de même graine divergeraient dès une cargaison perdue ; le tirage reproductible est suivi à part (#1268).
+ */
+const calmSea = {
+  ...worldConfig,
+  ships: {
+    ...worldConfig.ships,
+    routes: worldConfig.ships.routes.map(
+      ({ lossRiskBps: _calm, stormLossRiskBps: _storm, ...route }) => route,
+    ),
+  },
+};
+const bench = openBench({ config: calmSea });
 beforeAll(() => bench.start());
 afterAll(() => bench.stop());
 
