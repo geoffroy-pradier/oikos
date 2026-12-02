@@ -1,11 +1,16 @@
 # État du projet
 
-Point d'étape au 20 novembre 2026 (heure de Paris).
-La phase 1 est terminée depuis le 15 novembre, la phase 2 depuis le 19 novembre : le code vérifie son critère de sortie (`docs/specs/17-feuille-de-route.md`, « Vérification du critère de la phase 2 »).
-Tous les tickets de la phase 2 (#250 à #286) sont fermés, avec leurs suivis, sauf #269 (fournisseur d'IA réel, `needs-human`) ; #286 se ferme avec la demande de fusion qui porte ce fichier.
-Aucun suivi n'est ouvert : #541 est fermé (#620).
-Restent ouverts #33 et #269 (`needs-human`).
-La refonte graphique (#687 à #700) est terminée : #700 se ferme avec la demande de fusion qui porte cette mise à jour.
+Point d'étape au 2 décembre 2026 (heure de Paris).
+Les phases 1 et 2 sont terminées, la refonte graphique aussi ; la phase 3 est en cours.
+La phase 3 compte 131 tickets (#703 à #769 et leurs suivis), dont environ 91 fermés.
+Les tickets `needs-human` sont au nombre de cinq :
+- #33 demande un serveur de préproduction, un nom de domaine et des secrets, et reste reporté ;
+- #269 demande un fournisseur d'IA réel (clé d'API) ;
+- #767 demande un fournisseur de paiement réel (compte et clés) ;
+- #768 demande la relecture par un juriste des conditions d'utilisation et de vente avant la bêta ouverte ;
+- #769 demande les clés de production des notifications push, avec le serveur.
+Plusieurs fusions sensibles ont été faites sans le modèle le plus fort : elles portent le label `a-relire-fable`.
+Fable les relit plus tard ; les suites de ces relectures sont les tickets « Suites de la relecture Fable » encore ouverts (#1096 à #1113 et #1151, #1152).
 Ce fichier décrit ce qui tourne réellement sur `main` ; les spécifications (`docs/specs/`) décrivent la cible.
 
 ## Où en est la feuille de route
@@ -21,7 +26,35 @@ Ce fichier décrit ce qui tourne réellement sur `main` ; les spécifications (`
   Le propriétaire a reporté tout serveur : la phase s'est développée et testée en local, et seul #269 (fournisseur d'IA réel) est `needs-human`, avec #33.
 - **Refonte graphique** : terminée le 20 novembre 2026, avant la phase 3 (ADR 0011, décidée le 19 novembre 2026).
   Tickets #687 à #700, dans `docs/tickets/refonte.md` ; la nouvelle interface est décrite plus bas (« Interface »).
-- **Phase 3 (bêta ouverte)** : ses tickets sont rédigés dans `docs/tickets/phase-3.md` et ouverts sur GitHub (#703 à #769, dont trois `needs-human`) ; elle commence après la refonte graphique.
+- **Phase 3 (bêta ouverte)** : en cours ; tickets dans `docs/tickets/phase-3.md` (#703 à #769, dont #767, #768 et #769 `needs-human`).
+  Livré sur `main` :
+  - Honneur et maisons : Timè (#704), fiche publique d'une maison (#705), marque de déshonneur (#1005), fortune et inégalité (#718).
+  - Contenu : douze cités (#706, #707), soixante biens (#708 à #711), paniers des PNJ (#713), maisons PNJ de secours (#715 à #717).
+  - Banques et prêts : Trésor du temple (#724, #725), banques (#726 à #729), écran Finances (#732, #733).
+  - Mer et galères : pertes en mer (#730), prêt maritime (#731), galère d'escorte (#740).
+  - Hybris : jauge, présages et Némésis (#734, #735), écran (#736).
+  - Némésis, liturgies et ostracisme : liturgies (#719, #720, #1029), ostracisme (#722), écran Cité (#723).
+  - Ligues et conflits : ligues (#737 à #739), conflits (#741, #742), écran Cité (#743, #1297).
+  - Marchands PNJ : escales, contre-offres et dialogue (#744 à #746), écran (#747).
+  - Jeux : Olympiade, palmarès et titres (#748), écran (#749, #1253).
+  - Compte : âge déclaré (#750), anglais (#756, #757).
+  - Boutique : commandes et paiement factice (#751), Mécène (#752), cosmétiques et don (#753).
+  - Notifications : abonnements et préférences (#758), envoi par le moteur (#759).
+  - Olympe : lancement des simulations par l'API (#761).
+  - Calibrage : liturgies (#721), prêts, banques et risques en mer (#764), Timè, Hybris, marchands, Jeux et politique (#765).
+  En cours aujourd'hui :
+  - #754 : remboursements de la Boutique, en fusion.
+  - #762 : module Simulateur d'Olympe, en fusion.
+  - #760 : réglages des notifications, service worker et non lus.
+  - #1244 : suites du calibrage (couverture après perte, défaut sans Timè, durée du banc).
+  - #1369 : Supabase CLI 3.5.0, prévu ce soir.
+  Reste avant le critère de sortie (`docs/tickets/phase-3.md`) :
+  - #755 : écran Boutique.
+  - #766 : parcours de la bêta (test `beta-journey`) et vérification du critère dans `docs/specs/17-feuille-de-route.md`.
+  Reste ouvert hors de ces tickets :
+  - les suites de relecture Fable (#1096 à #1113, #1151, #1152) ;
+  - des suites de livraison : écrans d'offre et de départ du prêt maritime (#1147), prêt garanti par un logement (#1173), réglage de la naissance déclarée (#1227, #1319), notifications (#1295, #1325), Jeux (#1187, #1270), conflits (#1230, #1327), marchands (#1233), Boutique (#1317) ;
+  - d'autres suites : débit de Supabase Auth (#1135), essais du moteur (#1130), banc d'équilibrage (#1150, #1310).
 
 ## Ce qui est jouable aujourd'hui
 
@@ -122,6 +155,32 @@ Une base locale existante doit être remise à zéro (`pnpm db:reset`) pour rece
   est refusée, et une programmation ne peut viser une clôture à moins d'une minute. Le premier
   super-administrateur s'inscrit à la main en base. Le `Caddyfile` du futur serveur pose une politique de contenu et des en-têtes de
   sécurité sur les deux clients, vérifiés en `ci` ; en local, servis par Vite, ils ne les portent pas.
+
+Ajouts de la phase 3 (les écrans sont dans l'onglet Cité, sauf mention) :
+
+- **Timè, Gini et fiche d'une maison** (#704, #705, #718, #1005) : la Timè est un journal en ajout seul ; la fiche publique montre blason, cité, statut, Timè, mandats et, le cas échéant, la marque de déshonneur.
+  Olympe montre la fortune et l'inégalité (Gini) du monde.
+- **Maisons PNJ de secours** (#715 à #717, 8.3) : la clôture fonde des maisons sans compte pour les filières vitales qu'aucun joueur ne tient, puis elles se retirent devant les joueurs.
+- **Trésor du temple** (#724, #725) : une maison emprunte au temple (`loan.borrowFromTemple`) et rembourse (`loan.repay`) ; un défaut coûte de la Timè.
+- **Banques** (#726 à #729, 5.4) : une maison fonde une banque (`bank.found`), y reçoit des dépôts rémunérés, offre des prêts gagés (`bank.offerLoan`) que d'autres acceptent (`loan.acceptOffer`) ; un défaut saisit le gage, sauf un bien insaisissable.
+- **Mer** (#730, #731, #740) : des cargaisons se perdent en mer selon la route ; une galère d'escorte (`escortShipIds` de `voyage.depart`) réduit le risque ; un prêt maritime est lié à un voyage.
+  Les écrans d'offre et de départ du prêt maritime restent à faire (#1147).
+- **Écran Finances** (#732, #733) : dettes, Trésor du temple, banques de la maison et offres de prêt, avec le prêt maritime.
+- **Hybris et Némésis** (#734 à #736, 7.2) : une jauge cachée monte quand la maison domine ; le joueur ne lit que son palier et ses présages ; l'offrande la fait baisser, et Némésis frappe à l'échéance.
+- **Liturgies et ostracisme** (#719, #720, #722, #723, #1029) : à chaque saison, la clôture désigne les maisons les plus riches de chaque cité ; elles accomplissent leur liturgie (`liturgy.perform`), avec ou sans faste, ou la dérobade est prélevée d'office.
+  L'assemblée vote l'ostracisme d'un citoyen (`city.castOstracon`).
+- **Ligues** (#737 à #739, 6.5) : par décret, une cité fonde, rejoint, admet ou quitte une ligue, et verse à son trésor commun ; les membres ont des tarifs préférentiels, et les archontes élisent l'hégémon (`league.voteHegemon`).
+- **Conflits** (#741, #742, #743, #1297) : par décret, une cité déclare un conflit ou fait la paix ; les maisons contribuent en oboles, en vivres ou en galères (`conflict.contribute`) ; la clôture résout et verse le tribut ; embargo, blocus et guerre de course pèsent sur les routes.
+- **Marchands PNJ** (#744 à #747, 8.1) : des marchands font escale dans une cité ; une maison achète ou vend au prix affiché (`merchant.trade`) ou fait une contre-offre (`merchant.counterOffer`) ; le dialogue en langue naturelle passe par l'IA, coupée au départ, et le formulaire reste la voie du jeu.
+  L'écran est la pastille Marchands de l'agora.
+- **Jeux de l'Olympiade** (#748, #749, #1253) : la clôture de fin de cycle conclut les Jeux ; le palmarès, les titres (affichés sur la fiche d'une maison) et le rang provisoire de sa maison se lisent dans l'onglet Cité.
+- **Âge et langue** (#750, #756, #757) : la fondation exige une naissance déclarée (15 ans au moins) ; la langue du compte (`account.setLocale`) règle l'interface, les courriels de connexion et les textes du moteur.
+- **Boutique** (#751 à #753, 9) : par l'API seule, sans écran avant #755, un majeur achète une offre (`shop.checkout`), s'abonne au Mécène (export CSV des comptes, quotas d'IA relevés, blason animé), choisit un cosmétique (`profile.setCosmetic`) ou fait un don à la cité (`shop.donate`) ; le fournisseur de paiement est factice, aucun paiement réel (#767).
+  Aucun achat ne touche le grand livre ni l'équilibre du jeu.
+- **Notifications** (#758, #759) : une maison enregistre ses appareils et ses préférences par l'API (`notifications.subscribe`, `notifications.setPreferences`) ; le moteur envoie, par lots bornés, les notifications d'ordres exécutés, de liturgies, de prêts, de présages et de votes ouverts ; le service push est factice en local, sans clés de production (#769).
+  Aucun écran de réglages ni service worker avant #760.
+- **Simulateur dans Olympe** (#761, #762) : `admin.requestSimulation` lance une simulation d'équilibrage depuis l'API ; le module n'est pas encore entièrement fusionné.
+- **Calibrage de la phase 3** (#721, #764, #765, 5.5) : le banc d'équilibrage joue la finance, les risques en mer, l'Hybris, les marchands, les Jeux, les ligues et les conflits avec la configuration initiale, décrite en 5.5.
 
 Ajouts de la phase 2 :
 
