@@ -38,7 +38,7 @@ Décision : une commande en échec que le fournisseur encaisse ensuite (`payment
 La résiliation est effective en fin de période : le droit court jusqu'à la fin de sa dernière période payée, que la commande rend, et aucun renouvellement ne le prolonge plus.
 Elle refuse un compte sans abonnement en cours (`NO_SUBSCRIPTION`) et une boutique sans fournisseur (`SHOP_CLOSED`) ; un compte suspendu ou exclu peut résilier (13).
 Résiliation et renouvellement d'une même commande s'ordonnent par son verrou : un renouvellement arrivé après la résiliation est ignoré.
-Un avis arrivé après l'effacement du compte, ou après la résiliation, reste gardé `ignored` : le remboursement de l'argent encaissé relève de #754.
+Un avis arrivé après l'effacement du compte, ou après la résiliation, reste gardé `ignored` ; le module Boutique d'Olympe le liste, pour que le support rende l'argent chez le fournisseur (#754, ci-dessous).
 Quotas d'IA relevés : tant que le droit court, les quotas quotidiens de l'intendant et du marchand de la maison du compte sont multipliés par `shop.patronAiQuotaBps`, 20 000 dans la configuration initiale, sans changer le plafond mensuel de l'usage (8.4).
 Export des comptes : `public.my_ledger_export` rend les lignes du grand livre des comptes de la maison (écriture, ligne, date, jour de jeu, nature, compte, montant en oboles), et rien sans droit `patron` en cours ; ni la contrepartie d'une écriture ni une autre maison n'y paraissent.
 Le fichier CSV y ajoute les flux par nature (`my_cash_flows`) et le compte de résultat (`my_income_statement`), que l'écran des comptes montre déjà à tout joueur : seul le détail des écritures est réservé.
@@ -68,3 +68,26 @@ L'avis du fournisseur qui paie le don pose l'ornement, une seule fois, même rej
 Un don en échec que le fournisseur encaisse ensuite devient payé et pose son ornement, comme toute commande (#752) ; un second avis de paiement ou un avis de renouvellement sur un don sont gardés `ignored`.
 Tout joueur du monde voit les ornements posés de chaque cité et la maison qui les signe par `public.city_ornaments`, jamais le montant, que seul le donateur lit dans ses commandes.
 Décision : effacé avec le compte du donateur, le don laisse l'ornement posé à la cité ; la signature s'efface avec la maison.
+
+## Remboursements (#754)
+
+Décision : un remboursement passe par le fournisseur ; l'avis `payment.refunded` qu'il envoie ensuite retire les droits de la commande, et lui seul.
+L'équipe le demande d'Olympe par `admin.refundOrder` (commande, motif), réservée au super-administrateur et au support (15.3), jamais pour ses propres commandes (`SELF_REFUND`).
+La commande verrouillée, la demande est gardée (`game.shop_refunds` : auteur, motif, instant), une par commande, puis portée au fournisseur dans la même transaction : un refus du fournisseur annule tout.
+Elle refuse une commande inconnue (`ORDER_NOT_FOUND`), ouverte ou en échec (`ORDER_NOT_PAID`), déjà remboursée (`ALREADY_REFUNDED`) ou dont le remboursement est déjà demandé (`REFUND_REQUESTED`), et une boutique sans fournisseur (`SHOP_CLOSED`).
+Un remboursement fait directement chez le fournisseur envoie le même avis, appliqué de la même façon, sans demande d'Olympe.
+Le fournisseur factice accepte tout remboursement et remet lui-même l'avis signé à la route d'avis, après coup.
+L'avis n'est appliqué qu'à une commande payée, au montant entier de la commande et en euros ; sinon il est gardé `ignored`, sans effet.
+Décision : un remboursement partiel n'est pas pris en charge ; son avis, d'un autre montant, est gardé `ignored` et listé dans Olympe.
+Appliqué, il rembourse la commande une seule fois, même rejoué ou doublé en même temps : la commande verrouillée passe à `refunded`, datée par la base, et ne change plus.
+Dans la même transaction, chaque période de droit de la commande est retirée (`revoked_at`), y compris celles de ses renouvellements : une période en cours finit à l'instant du retrait, une période pas encore commencée se réduit à rien.
+Un abonnement remboursé finit donc aussitôt ; il ne se renouvelle plus et ne se résilie plus.
+Décision : les périodes d'une autre commande du même droit, placées après celles de la commande remboursée, ne sont pas avancées ; elles gardent leur durée vendue.
+Le cosmétique choisi d'un droit retiré est vidé, sauf si une autre commande en donne encore une période en cours ; il ne se choisit plus ensuite (`NOT_OWNED`).
+Un choix simultané ne lui survit pas : le choix et le retrait prennent le même verrou des droits du compte, et le choix relit la fin du droit à l'heure de l'horloge.
+L'ornement posé d'un don remboursé est retiré de la cité (`removed_at`) : plus personne ne le voit dans `public.city_ornaments`.
+Rien n'est supprimé, et rien ne touche le grand livre, le journal des stocks, la Timè, la Charis ni l'Hybris.
+Décision (prérequis relevé sur #752) : un avis d'argent encaissé que la boutique n'applique pas (commande inconnue ou effacée avec son compte, déjà réglée, résiliée, d'un autre montant) n'est pas remboursé automatiquement.
+Un remboursement automatique rendrait l'argent d'une commande d'un autre environnement branché sur le même compte du fournisseur ; le module Boutique liste ces avis, et le support les règle chez le fournisseur par l'identifiant de l'avis.
+Les écrans d'achat portent les mentions de vente (prix toutes taxes comprises, renouvellement et résiliation d'un abonnement, aucun avantage de jeu) et de rétractation (renonciation au délai de 14 jours pour un contenu numérique fourni aussitôt), en `fr` et en `en`.
+Ces mentions attendent la relecture d'un juriste (18) ; la page du fournisseur factice les montre aujourd'hui, et l'écran Boutique du jeu (#755) les reprendra avant le passage au fournisseur.

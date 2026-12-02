@@ -162,6 +162,14 @@ describe('fournisseur factice (ADR 0015, #751)', () => {
     expect(pageLocale(undefined)).toBe('fr');
     expect(fakeCheckoutPage('fr', 499)).toContain('4,99');
     expect(fakeCheckoutPage('en', 499)).toContain('€4.99');
+    // Mentions de vente et de rétractation avant le paiement, dans les deux langues (#754).
+    expect(fakeCheckoutPage('fr', 499)).toContain('perdre votre droit de rétractation de 14 jours');
+    expect(fakeCheckoutPage('en', 499)).toContain('lose your 14-day right of withdrawal');
+    for (const locale of ['fr', 'en'] as const) {
+      const html = fakeCheckoutPage(locale, 499);
+      const shown = html.indexOf(FAKE_PAGE_TEXTS[locale].withdrawal.slice(0, 20));
+      expect([shown > 0, shown < html.indexOf('<form')]).toEqual([true, true]);
+    }
     expect(fakeResultPage('en', 'paid')).toContain(FAKE_PAGE_TEXTS.en.paid);
     expect(isFakeProvider(provider)).toBe(true);
   });

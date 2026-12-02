@@ -61,3 +61,4 @@ Ces cibles sont des hypothèses de travail à recaler sur les mesures de l'alpha
 - **Propriété intellectuelle** : la mythologie grecque est libre ; les illustrations et textes générés sont revus pour écarter toute ressemblance avec une œuvre existante.
 
 Une relecture par un juriste des conditions d'utilisation et de vente est à prévoir avant la bêta ouverte.
+Les mentions de vente et de rétractation des écrans d'achat (9, #754) en font partie : elles sont écrites en `fr` et en `en`, en attente de cette relecture.

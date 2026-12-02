@@ -18,7 +18,10 @@ const page = (locale: PageLocale, body: string) =>
   `<body><main><h1>${escape(FAKE_PAGE_TEXTS[locale].title)}</h1>` +
   `<p>${escape(FAKE_PAGE_TEXTS[locale].warning)}</p>${body}</main></body></html>`;
 
-/** Page de paiement d'une commande : son montant, et deux boutons qui envoient l'issue au même chemin. */
+/**
+ * Page de paiement d'une commande : son montant, les mentions de vente et de rétractation (#754, en attente de la
+ * relecture d'un juriste), et deux boutons qui envoient l'issue au même chemin.
+ */
 export function fakeCheckoutPage(locale: PageLocale, amountCents: number): string {
   const texts = FAKE_PAGE_TEXTS[locale];
   // Affichage seul : le montant reste en centimes entiers partout ailleurs.
@@ -28,6 +31,7 @@ export function fakeCheckoutPage(locale: PageLocale, amountCents: number): strin
   return page(
     locale,
     `<p>${escape(texts.amount.replace('{{amount}}', amount))}</p>` +
+      `<p>${escape(texts.terms)}</p><p>${escape(texts.withdrawal)}</p>` +
       `<form method="post"><input type="hidden" name="amountCents" value="${amountCents}">` +
       `<button name="outcome" value="succeeded">${escape(texts.pay)}</button> ` +
       `<button name="outcome" value="failed">${escape(texts.refuse)}</button></form>`,
