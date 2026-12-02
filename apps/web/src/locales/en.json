@@ -1939,7 +1939,8 @@
       "description_one": "Your house runs {{number}} of {{limit}} sites. The price is the one shown.",
       "description_other": "Your house runs {{number}} of {{limit}} sites. The price is the one shown.",
       "inputs": "Inputs per cycle",
-      "retained": "Your previous request went unanswered: it is sent again at this price, the one you confirmed. If the rate has changed since, it will be refused without any charge, and the new price will be offered to you."
+      "answered": "Your previous request went through, but the list of sites could not be read again: it is awaiting a fresh read. Sending it again replays its response, without any further charge.",
+      "retained": "Your previous request went unanswered: it is sent again at this price, the one you confirmed. If it had gone through, its response is replayed without any further charge. Otherwise, if the rate has changed since, it will be refused without any charge, and the new price will be offered to you."
     },
     "production": {
       "open": "Change production…",
@@ -1957,7 +1958,7 @@
       "wages": "One day's wages and lodging",
       "total": "To pay now",
       "confirm": "Restart for {{cost}}",
-      "retained": "Your previous request went unanswered: it is sent again at this price, the one you confirmed. If the rate has changed since, it will be refused without any charge, and the new price will be offered to you."
+      "retained": "Your previous request went unanswered: it is sent again at this price, the one you confirmed. If it had gone through, its response is replayed without any further charge. Otherwise, if the rate has changed since, it will be refused without any charge, and the new price will be offered to you."
     }
   },
   "steps": {

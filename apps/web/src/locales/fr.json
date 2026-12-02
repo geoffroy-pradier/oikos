@@ -1939,7 +1939,8 @@
       "description_one": "Votre maison exploite {{number}} site sur {{limit}}. Le prix est celui affiché.",
       "description_other": "Votre maison exploite {{number}} sites sur {{limit}}. Le prix est celui affiché.",
       "inputs": "Intrants par cycle",
-      "retained": "Votre demande précédente est restée sans réponse : elle repart à ce prix, celui que vous aviez confirmé. Si le tarif a changé depuis, elle sera refusée sans rien payer, et le nouveau prix vous sera proposé."
+      "answered": "Votre demande précédente a abouti, mais la liste des sites n'a pas pu être relue : elle est en attente de relecture. La renvoyer rejoue sa réponse, sans rien payer de plus.",
+      "retained": "Votre demande précédente est restée sans réponse : elle repart à ce prix, celui que vous aviez confirmé. Si elle avait abouti, sa réponse est rejouée sans rien payer de plus. Sinon, si le tarif a changé depuis, elle sera refusée sans rien payer, et le nouveau prix vous sera proposé."
     },
     "production": {
       "open": "Changer la production…",
@@ -1957,7 +1958,7 @@
       "wages": "Salaires et hébergement d'un jour",
       "total": "À payer maintenant",
       "confirm": "Relancer pour {{cost}}",
-      "retained": "Votre demande précédente est restée sans réponse : elle repart à ce prix, celui que vous aviez confirmé. Si le tarif a changé depuis, elle sera refusée sans rien payer, et le nouveau prix vous sera proposé."
+      "retained": "Votre demande précédente est restée sans réponse : elle repart à ce prix, celui que vous aviez confirmé. Si elle avait abouti, sa réponse est rejouée sans rien payer de plus. Sinon, si le tarif a changé depuis, elle sera refusée sans rien payer, et le nouveau prix vous sera proposé."
     }
   },
   "steps": {

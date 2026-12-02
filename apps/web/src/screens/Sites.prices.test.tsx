@@ -6,6 +6,7 @@ import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HouseProvider } from '../house';
 import fr from '../locales/fr.json';
+import { pendingKeys, restartIntent } from '../pending-keys';
 import { parseSiteRules } from '../site-rules';
 
 // Prix envoyés par la carte des sites : celui affiché au premier envoi, puis, tant que la clé reste en
@@ -100,6 +101,8 @@ beforeEach(() => {
   api.acquireSite.mockReset();
   api.restartSite.mockReset();
   window.sessionStorage.clear();
+  // La mémoire du module survit au vidage du stockage : l'essai d'un test précédent n'est pas celui-ci.
+  pendingKeys('h1', () => window.sessionStorage).settle(restartIntent('s1', halted.halted_at));
   state.rules = withPrices(600, 30);
   state.labor = [];
   state.workforce = [];
@@ -227,6 +230,28 @@ describe('prix envoyés par la carte des sites', () => {
     expect([first?.price, second?.price, third?.price]).toEqual([30, 30, 36]);
     expect(second?.key).toBe(first?.key);
     expect(third?.key).not.toBe(first?.key);
+  }, 30_000);
+
+  it('sous une clé en attente, pas deux prix : « Coût d’un jour » se tait si le prix retenu diffère du tarif relu, le détail reste s’il l’égale', async () => {
+    api.restartSite.mockResolvedValue(LOST);
+    await show();
+    restartThrough(await screen.findByRole('button', { name: /^Relancer : .*5 drachmes/ }));
+    await waitFor(() => expect(api.restartSite).toHaveBeenCalledTimes(1));
+    // Même tarif relu : le prix retenu est le tarif, le détail de la relance reste affiché.
+    cleanup();
+    await show();
+    expect(await screen.findByText(/^Coût d'un jour : 5 drachmes/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Relancer : .*5 drachmes/ }));
+    const sheet = screen.getByRole('dialog');
+    within(sheet).getByText(fr.sites.restart.retained);
+    within(sheet).getByText(fr.sites.restart.upkeep);
+    fireEvent.click(within(sheet).getByRole('button', { name: fr.shell.close }));
+    // Tarif relu à 6 : le bouton dit 5, le coût d'un jour ne dit pas 6 à côté.
+    state.rules = withPrices(600, 36);
+    cleanup();
+    await show();
+    await screen.findByRole('button', { name: /^Relancer : .*5 drachmes/ });
+    expect(screen.queryByText(/^Coût d'un jour : /)).toBeNull();
   }, 30_000);
 
   // Délai de 30 s : trois passages par la feuille (ouverture, choix, récapitulatif, confirmation), rendus en mode

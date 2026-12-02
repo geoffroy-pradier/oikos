@@ -187,7 +187,10 @@ export function SitesCard({
   const staffOf = useMemo(() => parseSiteStaff(workforceRows.rows), [workforceRows.rows]);
   // Ateliers que Némésis a fait déserter (7.2, #735) et l'instant de leur reprise : jusque-là, l'API refuse leur
   // relance (`SITE_DESERTED`). Tant que les présages ne sont pas lus, rien n'est dit déserté : l'API reste juge.
-  const omenRows = useRows<unknown>('my_omens', DESERTION_COLUMNS, 'id', { house_id: house.id });
+  const omenRows = useRows<unknown>('my_omens', DESERTION_COLUMNS, 'id', {
+    house_id: house.id,
+    outcome: 'struck',
+  });
   const desertions = useMemo(
     () => (omenRows.rows === null ? null : parseDesertions(omenRows.rows, house.id)),
     [omenRows.rows, house.id],
@@ -548,8 +551,12 @@ export function SitesCard({
   const offers = (rules?.offers ?? [])
     .filter(({ recipe }) => admits(house.cityId)(recipe))
     .map((offer) => {
-      const retained = retainedPrice(acquireIntent(offer.recipe.id, sites.rows?.length ?? null));
-      return retained === null ? offer : { ...offer, costOboles: retained, retained: true };
+      const intent = acquireIntent(offer.recipe.id, sites.rows?.length ?? null);
+      const retained = retainedPrice(intent);
+      if (retained === null) return offer;
+      // Achat abouti dont la relecture des sites a échoué : il attend sa relecture, il n'est pas « sans réponse ».
+      const answered = intent !== null && pending.hasAnswer(intent);
+      return { ...offer, costOboles: retained, retained: true, ...(answered && { answered }) };
     });
   const full = rules !== null && sites.rows !== null && sites.rows.length >= rules.limit;
 
@@ -810,16 +817,18 @@ export function SitesCard({
   // de façon sûre que ce qui change dans une région déjà là. Le message lui-même n'a pas de rôle (une
   // seule région l'annonce). Vide, une région sort du flux (`absolute`) sans quitter l'arbre
   // d'accessibilité : l'espacement de la carte ne bouge pas.
+  // Arrêt annoncé dont les sites ont disparu des lignes : pas de paragraphe vide.
+  const announced = notice?.halts ? haltedText(notice.halts) : notice?.text;
   const announce = (target: string) =>
     (['status', 'alert'] as const).map((kind) => (
       <div key={kind} role={kind} className="empty:sr-only">
-        {notice?.target === target && notice.kind === kind && (
+        {notice?.target === target && notice.kind === kind && announced && (
           <p
             ref={noticeElement}
             tabIndex={-1}
             className={kind === 'alert' ? 'font-semibold text-danger' : ''}
           >
-            {notice.halts ? haltedText(notice.halts) : notice.text}
+            {announced}
           </p>
         )}
       </div>
@@ -1028,6 +1037,8 @@ export function SitesCard({
           const deserted = desertedUntil(site);
           // Sous une clé en attente, le prix qui repartira est celui retenu avec elle (#1113).
           const retained = retainedPrice(restartIntent(site.id, site.halted_at ?? ''));
+          // Sous une clé en attente à un autre prix que le tarif relu, le coût d'un jour contredirait le bouton.
+          const contradicts = halted !== null && retained !== null && retained !== restartCost;
           return (
             <li
               key={site.id}
@@ -1092,6 +1103,7 @@ export function SitesCard({
                       siteName={name}
                       cost={retained ?? restartCost}
                       retained={retained !== null}
+                      current={retained === restartCost}
                       upkeep={upkeep ?? 0}
                       busy={busy}
                       onConfirm={() => void restart(site, restartCost)}
@@ -1160,9 +1172,11 @@ export function SitesCard({
                   <p>{t('home.wageOfDay', { cost: money(day.wageOboles) })}</p>
                 )}
                 {/* Le dû d'un jour est le prix d'une relance : entretien, salaires et hébergement. */}
-                {!retired && restartCost !== null && restartCost > 0 && (
-                  <p>{t('home.dailyCost', { cost: money(restartCost) })}</p>
-                )}
+                {!retired &&
+                  restartCost !== null &&
+                  restartCost > 0 &&
+                  !deserted &&
+                  !contradicts && <p>{t('home.dailyCost', { cost: money(restartCost) })}</p>}
                 {recipe && (
                   <p>
                     {t('home.cap', {

@@ -22,6 +22,8 @@ export interface SiteOffer {
   costOboles: number;
   /** `costOboles` est le prix retenu avec la clé d'un essai resté sans réponse (#1113). */
   retained?: boolean;
+  /** Avec `retained` : l'achat a abouti, la relecture des sites l'attend ; renvoyé, il rejoue sa réponse. */
+  answered?: boolean;
 }
 
 /**
@@ -161,7 +163,7 @@ export function SiteAcquire(props: {
                     </dl>
                     {offer.retained && (
                       <p className="rounded-lg bg-warning-subtle p-3 text-sm font-semibold text-warning">
-                        {t('sites.acquire.retained')}
+                        {t(offer.answered ? 'sites.acquire.answered' : 'sites.acquire.retained')}
                       </p>
                     )}
                     {props.warning && (

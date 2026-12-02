@@ -14,6 +14,8 @@ export function SiteRestart(props: {
   cost: number;
   /** `cost` est le prix retenu avec la clé d'un essai resté sans réponse (#1113) : son détail n'est pas connu. */
   retained?: boolean;
+  /** Avec `retained` : le prix retenu égale le tarif relu, son détail est donc connu et reste affiché. */
+  current?: boolean;
   upkeep: number;
   busy: boolean;
   onConfirm: () => void;
@@ -21,6 +23,7 @@ export function SiteRestart(props: {
   const { t } = useTranslation();
   const money = useMoney();
   const [open, setOpen] = useState(false);
+  const detailed = !props.retained || props.current === true;
   const line = (label: string, amount: number, total = false) => (
     <div className={`flex flex-wrap justify-between gap-x-4 py-2 ${total ? 'font-semibold' : ''}`}>
       <dt className={total ? '' : 'text-muted-foreground'}>{label}</dt>
@@ -60,8 +63,8 @@ export function SiteRestart(props: {
         }
       >
         <dl className="divide-y divide-border-subtle text-sm">
-          {!props.retained && line(t('sites.restart.upkeep'), props.upkeep)}
-          {!props.retained && line(t('sites.restart.wages'), props.cost - props.upkeep)}
+          {detailed && line(t('sites.restart.upkeep'), props.upkeep)}
+          {detailed && line(t('sites.restart.wages'), props.cost - props.upkeep)}
           {line(t('sites.restart.total'), props.cost, true)}
         </dl>
         {props.retained && (

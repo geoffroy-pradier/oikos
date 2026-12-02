@@ -94,6 +94,11 @@ export function pendingKeys(scope: string, storage: () => KeyStorage | undefined
       return stored === undefined ? undefined : parseEntry<T>(stored).input;
     },
     settle,
+    /** La clé en attente de l'intention est celle d'une commande aboutie, que la relecture n'a pas encore vue. */
+    hasAnswer(intent: string): boolean {
+      const stored = read(intent);
+      return stored !== undefined && parseEntry(stored).answered === true;
+    },
     /**
      * La commande a abouti, mais la clé reste en attente jusqu'à la relecture qui montre son effet
      * (`settleWhere`) : un écran qui n'a pas encore relu renvoie la même intention, donc la même clé.
