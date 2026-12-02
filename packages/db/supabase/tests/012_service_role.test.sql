@@ -43,7 +43,7 @@ select is(
   'account_locales.locale accounts.balance api_refusals.count bank_deposits.balance bank_loan_offers.status banks.deposit_rate_bps banks.loan_rate_bps '
     || 'birth_declarations.birth_month birth_declarations.birth_year birth_declarations.corrected_by candidacies.withdrawn_at citizenships.since citizenships.status '
     || 'conflicts.ended_at conflicts.ended_day conflicts.outcome conflicts.peace_decree_id decrees.applied_at decrees.electorate decrees.settled_day decrees.status decrees.tallied_at '
-    || 'decrees.votes_against decrees.votes_for elections.tallied_at favor.charis '
+    || 'decrees.votes_against decrees.votes_for elections.tallied_at event_cursors.seq event_cursors.stuck_seq event_cursors.stuck_since favor.charis '
     || 'graces_used.consumed_at graces_used.saved_seconds graces_used.site_id graces_used.voyage_id '
     || 'hegemon_elections.ballots hegemon_elections.hegemon_city_id hegemon_elections.outcome hegemon_elections.tallied_at '
     || 'houses.name inventories.quantity league_members.exit_decree_id league_members.exit_reason league_members.left_at '
@@ -54,7 +54,7 @@ select is(
     || 'messages.hidden_at '
     || 'nemesis_omens.inventory_id nemesis_omens.ledger_entry_id nemesis_omens.magnitude_bps nemesis_omens.oboles nemesis_omens.outcome '
     || 'nemesis_omens.quantity nemesis_omens.relief nemesis_omens.resumes_at nemesis_omens.settled_day nemesis_omens.site_id '
-    || 'nemesis_omens.voyage_id notification_preferences.enabled npc_demand_carry.budget_carry npc_demand_carry.carry '
+    || 'nemesis_omens.voyage_id notification_preferences.enabled notifications.push_id notifications.push_status npc_demand_carry.budget_carry npc_demand_carry.carry '
     || 'npc_demand_carry.updated_at npc_house_retreats.above_days npc_house_retreats.dissolved_at npc_house_retreats.game_day '
     || 'npc_house_retreats.sales npc_house_retreats.trade_seq npc_population.closed_day npc_population.coverage_bps npc_population.population '
     || 'npc_site_queues.config_version_id npc_site_queues.error_code npc_site_queues.rank npc_site_queues.refused '
@@ -63,7 +63,7 @@ select is(
     || 'orders.status ostracisms.ballots ostracisms.electorate ostracisms.ends_at ostracisms.ostracized_house_id '
     || 'ostracisms.outcome ostracisms.tallied_at price_candles.close price_candles.high price_candles.low price_candles.open '
     || 'price_candles.turnover price_candles.volume properties.condition properties.owner_house_id '
-    || 'properties.upkeep_unpaid_since properties.worn_day property_listings.ledger_entry_id property_listings.outcome rate_windows.count reports.resolved_by reports.state '
+    || 'properties.upkeep_unpaid_since properties.worn_day property_listings.ledger_entry_id property_listings.outcome push_deliveries.attempts push_deliveries.next_attempt_at push_deliveries.status push_deliveries.updated_at rate_windows.count reports.resolved_by reports.state '
     || 'sanctions.appeal_body sanctions.appeal_decided_by sanctions.appeal_decision sanctions.lift_proposed_by sanctions.lifted_by sanctions.validated_by ships.docked_city_id ships.laid_up_at shop_orders.cancelled_at shop_orders.status '
     || 'sites.closed_at sites.cycle_started_at sites.halted_at sites.recipe_id steward_instructions.status stewards.dismissed_at stewards.rules_revision stewards.unpaid_since voyages.arrived_at',
   'colonnes modifiables par le service, tous schémas du jeu : liste figée');
@@ -97,7 +97,7 @@ select is(
     || 'game.city_charis game.city_embargo_in_force game.city_identity game.city_league_rates_in_force game.city_properties game.city_rates_in_force game.city_treasuries game.city_treasury_flows '
     || 'game.clock_rules game.conflict_rules game.create_bank_vault game.create_city_channel game.create_city_npc_purse game.create_city_treasury game.create_direct_channel_members game.create_kind_system_accounts game.create_league_treasury game.create_world_system_accounts game.current_house_ids game.current_world_ids '
     || 'game.decree_rules game.election_results game.forbid_pledged_property game.game_day_at game.games_rules game.games_scores game.good_tiers game.guard_conflict_contribution game.guard_conflict_galley game.guard_conflict_resolution game.guard_lease game.guard_loan_cancellation game.guard_loan_seizure game.guard_merchant_counter_offer game.guard_merchant_memory game.guard_nemesis_desertion game.guard_property game.guard_property_listing game.guard_ship game.guard_stock_change_of_hands game.guard_voyage game.guard_voyage_cargo game.hegemon_election_results game.house_dishonor game.house_liquid_wealth game.house_wealth game.league_treasuries game.league_treasury_flows game.league_vaults game.liturgy_rules game.lock_bank_vault game.lock_league_treasury game.lock_npc_purses game.market_rules game.merchant_offer_served game.moderation_rules game.my_appeal_decisions game.my_bank game.my_bank_loans game.my_games_standing game.my_hubris_tier game.my_liturgies game.my_omens game.my_sanctions game.my_workforce game.npc_purses game.order_book game.ostracism_results game.pledge_bank_loan_collateral '
-    || 'game.politics_rules game.property_offers game.property_offers_upkeep game.property_pledged game.property_rules game.purge_messages game.purge_steward_instructions game.purge_steward_operations game.rank_voyage game.readable_channel_ids game.release_bank_loan_collateral game.remove_push_subscription game.ship_rules game.site_rules game.temple_graces game.temple_oracle game.temple_rules game.temple_treasury_rules game.voyage_cargo_lost game.write_conflict_sides telemetry.prune_rate_windows telemetry.purge_ai_calls telemetry.purge_runs',
+    || 'game.politics_rules game.property_offers game.property_offers_upkeep game.property_pledged game.property_rules game.purge_messages game.purge_notifications game.purge_steward_instructions game.purge_steward_operations game.rank_voyage game.readable_channel_ids game.release_bank_loan_collateral game.remove_push_subscription game.ship_rules game.site_rules game.temple_graces game.temple_oracle game.temple_rules game.temple_treasury_rules game.voyage_cargo_lost game.write_conflict_sides telemetry.prune_rate_windows telemetry.purge_ai_calls telemetry.purge_runs',
   'fonctions SECURITY DEFINER : liste figée');
 -- Une fonction exécutée au nom du propriétaire ne cherche ses objets dans aucun schéma implicite.
 select is(
@@ -120,7 +120,7 @@ select is(
    where (n.nspname in ('game', 'config', 'telemetry', 'admin')
           or (n.nspname = 'public' and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')))
     and has_function_privilege('oikos_service', p.oid, 'execute')),
-  'admin.iso_instant admin.moderation_queue admin.set_role config.active_version_at config.cancel_clock_changing_activations game.auth_user_exists game.bank_vaults game.city_rates game.city_rates game.conflict_camps game.conflict_obstacle game.conflict_target_league game.game_day_at game.games_scores game.hegemon_votes game.house_liquid_wealth game.house_ostracized game.house_wealth game.league_vaults game.lock_bank_vault game.lock_league_treasury game.lock_npc_purses game.npc_purses game.opposing_conflict game.purge_messages game.purge_steward_instructions game.purge_steward_operations game.remove_push_subscription game.uuid_v7 '
+  'admin.iso_instant admin.moderation_queue admin.set_role config.active_version_at config.cancel_clock_changing_activations game.auth_user_exists game.bank_vaults game.city_rates game.city_rates game.conflict_camps game.conflict_obstacle game.conflict_target_league game.game_day_at game.games_scores game.hegemon_votes game.house_liquid_wealth game.house_ostracized game.house_wealth game.league_vaults game.lock_bank_vault game.lock_league_treasury game.lock_npc_purses game.npc_purses game.opposing_conflict game.purge_messages game.purge_notifications game.purge_steward_instructions game.purge_steward_operations game.remove_push_subscription game.uuid_v7 '
     || 'game.written_by_owner_trigger telemetry.prune_rate_windows telemetry.purge_ai_calls telemetry.purge_runs',
   'fonctions exécutables par le service : liste figée');
 select ok(not has_database_privilege('oikos_service', current_database(), 'create'), 'le service ne crée pas de schéma dans la base');
