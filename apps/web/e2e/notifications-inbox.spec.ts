@@ -14,13 +14,24 @@ import {
 // concerné au clic, au clavier, dans les deux thèmes et les deux langues. Les notifications sont posées en base comme
 // le moteur les écrit (tâche d'envoi, #759) : seule leur lecture et leur affichage sont l'objet de ce test.
 const db = createDb(process.env['DATABASE_URL'] ?? '');
+
+// Le nombre de l'onglet Messages additionne les notifications et les messages non lus des canaux de la maison
+// (`chat.ts`). Le canal d'une cité est commun à toutes ses maisons, et les autres suites écrivent dans celui de
+// Kallistè : fondée là, la maison verrait leurs messages en plus de ses 2 notifications (#1407). Emporion est une
+// cité où aucune suite n'écrit ; il n'existe pas de canal commun au monde, seulement un canal par cité et les
+// conversations privées, que ce test n'ouvre pas.
+const EMPORION_ID = '01900000-0000-7000-8000-000000000128';
 test.afterAll(() => db.destroy());
 
 async function house(page: Page) {
   const id = randomUUID();
   const email = `e2e-${id}@example.test`;
   await signIn(page, email);
-  await foundHouseForm(page, `Alertes ${[...id.replace(/[^a-f]/g, '')].slice(0, 8).join('')}`);
+  await foundHouseForm(
+    page,
+    `Alertes ${[...id.replace(/[^a-f]/g, '')].slice(0, 8).join('')}`,
+    page.locator(`input[value="${EMPORION_ID}"]`),
+  );
   await expect(page.getByRole('heading', { name: /Maison Alertes/ })).toBeVisible();
   const { rows } = await sql<{
     id: string;
