@@ -1,7 +1,7 @@
-import { Bell, Button } from '@oikos/ui';
+import { Ban, Bell, Button } from '@oikos/ui';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { subscribeDevice } from './api';
+import { subscribeDevice, unsubscribeDevice } from './api';
 import { vapidPublicKey } from './push-config';
 import {
   deviceName,
@@ -96,6 +96,26 @@ export function DeviceSubscription({ accessToken, devices, onChanged }: Props) {
     }
   }
 
+  async function disable() {
+    setBusy(true);
+    setResult({ text: '', failed: false });
+    try {
+      const subscription = await localSubscription();
+      if (subscription) {
+        const answer = await unsubscribeDevice({ endpoint: subscription.endpoint }, accessToken);
+        if (!answer.ok) return fail('failed');
+        await subscription.unsubscribe();
+      }
+      setLocal(false);
+      setResult({ text: t('notifications.device.disabled'), failed: false });
+      onChanged();
+    } catch {
+      fail('failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-2">
       {state && (
@@ -103,15 +123,15 @@ export function DeviceSubscription({ accessToken, devices, onChanged }: Props) {
           {t(`notifications.device.state.${state}`)}
         </p>
       )}
-      {state === 'off' && (
+      {(state === 'off' || state === 'on') && (
         <Button
           variant="secondary"
-          icon={<Bell aria-hidden="true" />}
+          icon={state === 'on' ? <Ban aria-hidden="true" /> : <Bell aria-hidden="true" />}
           aria-describedby="settings-device-state"
           loading={busy}
-          onClick={() => void enable()}
+          onClick={() => void (state === 'on' ? disable() : enable())}
         >
-          {t('notifications.device.enable')}
+          {t(state === 'on' ? 'notifications.device.disable' : 'notifications.device.enable')}
         </Button>
       )}
       {/* Régions présentes avant leur texte : le résultat est annoncé. */}

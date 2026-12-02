@@ -672,7 +672,9 @@
         "on": "Cet appareil est abonné."
       },
       "enable": "Activer sur cet appareil",
+      "disable": "Désactiver sur cet appareil",
       "enabled": "Cet appareil est maintenant abonné.",
+      "disabled": "Cet appareil n'est plus abonné.",
       "errors": {
         "notGranted": "L'autorisation n'a pas été donnée : l'appareil n'est pas abonné.",
         "noWorker": "L'application n'est pas encore prête : rechargez la page et réessayez.",

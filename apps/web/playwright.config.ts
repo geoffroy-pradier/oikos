@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { createECDH } from 'node:crypto';
 import { defineConfig, devices } from '@playwright/test';
 import { serviceRoleUrl } from '@oikos/db';
 
@@ -66,6 +67,9 @@ export default defineConfig({
       reuseExistingServer: !process.env['CI'],
       env: {
         VITE_SUPABASE_URL: need('API_URL'),
+        // Notifications (#760) : une clé publique VAPID de passage, pour que les Réglages proposent l'abonnement ;
+        // aucun envoi ne part en test, la clé privée n'existe pas.
+        VITE_VAPID_PUBLIC_KEY: createECDH('prime256v1').generateKeys().toString('base64url'),
         VITE_SUPABASE_PUBLISHABLE_KEY: need('PUBLISHABLE_KEY'),
       },
     },

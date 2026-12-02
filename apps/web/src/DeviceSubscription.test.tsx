@@ -10,7 +10,7 @@ const initial = () => ({
   support: 'supported',
   permission: 'default',
   asked: 0,
-  local: false,
+  local: false as boolean | { endpoint: string; unsubscribe: () => void },
   browser: null as object | null,
   sent: [] as unknown[],
   answers: [] as unknown[],
@@ -20,11 +20,15 @@ vi.mock('./push-config', () => ({ vapidPublicKey: () => new Uint8Array(65) }));
 vi.mock('./push-device', async (original) => ({
   ...(await original<Record<string, unknown>>()),
   pushSupport: () => state.support,
-  localSubscription: () => Promise.resolve(state.local ? {} : null),
+  localSubscription: () => Promise.resolve(state.local || null),
   subscribeHere: () => Promise.resolve(state.browser),
 }));
 vi.mock('./api', () => ({
   subscribeDevice: (input: unknown) => {
+    state.sent.push(input);
+    return Promise.resolve(state.answers.shift());
+  },
+  unsubscribeDevice: (input: unknown) => {
     state.sent.push(input);
     return Promise.resolve(state.answers.shift());
   },
@@ -88,7 +92,8 @@ describe('réglages : abonnement de cet appareil (#760)', () => {
     expect(state.asked).toBe(0);
     state.permission = 'granted';
     fireEvent.click(button);
-    await screen.findByText('Cet appareil est abonné.');
+    await screen.findByRole('button', { name: 'Désactiver sur cet appareil' });
+    expect(screen.getByText('Cet appareil est abonné.')).toBeTruthy();
     expect(state.sent).toEqual([
       {
         endpoint: 'https://push.test/abc',
@@ -131,6 +136,40 @@ describe('réglages : abonnement de cet appareil (#760)', () => {
       await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(said));
     }
     expect(screen.getByText('This device is not subscribed.')).toBeTruthy();
+  });
+
+  it('désactiver retire l’abonnement du compte, puis celui du navigateur', async () => {
+    const unsubscribe = vi.fn();
+    Object.assign(state, {
+      permission: 'granted',
+      local: { endpoint: 'https://push.test/abc', unsubscribe },
+      answers: [
+        { ok: true, data: { removed: true } },
+        { ok: false, error: { code: 'INTERNAL' } },
+      ],
+    });
+    const changed = await mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Désactiver sur cet appareil' }));
+    await enable();
+    expect(state.sent).toEqual([{ endpoint: 'https://push.test/abc' }]);
+    expect([unsubscribe.mock.calls.length, changed.mock.calls.length]).toEqual([1, 1]);
+    expect(screen.getByRole('status').textContent).toBe("Cet appareil n'est plus abonné.");
+  });
+
+  it('un retrait refusé par l’API laisse l’appareil abonné et le dit', async () => {
+    const unsubscribe = vi.fn();
+    Object.assign(state, {
+      permission: 'granted',
+      local: { endpoint: 'https://push.test/abc', unsubscribe },
+      answers: [{ ok: false, error: { code: 'INTERNAL', message: 'x' } }],
+    });
+    await mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Désactiver sur cet appareil' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toMatch(/n'a pas pu être modifié/),
+    );
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(screen.getByText('Cet appareil est abonné.')).toBeTruthy();
   });
 
   it('un appareil que le compte ne connaît plus se propose de nouveau à l’abonnement', async () => {
