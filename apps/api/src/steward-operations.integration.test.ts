@@ -334,6 +334,8 @@ describe('opérations des intendants', () => {
     const id = await steward(player.user, player.mill, [collect]);
     await age(player.mill, 1);
     // La récolte du moulin ouvre le stock de farine, vide, avant de constater qu'il n'a pas de blé à moudre.
+    // Ce test ne couvre le retour au point de sauvegarde que par cet ordre de `packages/operations/src/site-collect.ts`
+    // (extrant inséré avant le contrôle `MISSING_INPUTS`) : si cet ordre change, revoir le test.
     const stocks = () =>
       db
         .selectFrom('game.inventories')
@@ -346,8 +348,13 @@ describe('opérations des intendants', () => {
     expect(await stock(player.houseId, 'wheat')).toEqual({ quantity: 0, reserved: 0 });
 
     expect(await runStewards(db, tick())).toMatchObject({ acted: 0, refused: 1, failed: 0 });
-    const [refused] = await operationsOf(id);
+    const operations = await operationsOf(id);
+    expect(operations).toHaveLength(1);
+    const [refused] = operations;
     expect(refused).toMatchObject({ status: 'rejected', error_code: 'MISSING_INPUTS' });
+    const logged = await sql<{ n: number }>`select count(*)::int as n from game.command_log
+      where steward_id = ${id}`.execute(db);
+    expect(logged.rows).toEqual([{ n: 1 }]);
     expect(await eventTypes(refused?.command_id ?? '')).toEqual(['StewardActionFailed']);
     expect(await stocks()).toEqual(before);
   });
@@ -674,21 +681,25 @@ describe('opérations des intendants', () => {
     expect((await operationsOf(id)).map((op) => op.status)).toEqual(['ok']);
   });
 
-  it('renvoyé ou impayé pendant que l’intendant attend l’agora : relu sous ce verrou, il ne récolte pas', async () => {
-    // Comme `steward.dismiss` (qui tient l'agora pour annuler ses ordres) ou une clôture qui ne le paie plus.
-    for (const column of ['dismissed_at', 'unpaid_since'] as const) {
+  // Comme `steward.dismiss` (qui tient l'agora pour annuler ses ordres) ou une clôture qui ne le paie plus.
+  it.each(['dismissed_at', 'unpaid_since'] as const)(
+    '%s posé pendant que l’intendant attend l’agora : relu sous ce verrou, il ne récolte pas',
+    async (column) => {
       const player = await newPlayer();
       const id = await steward(player.user, player.field, [collect]);
-      if (column === 'dismissed_at')
-        hired.splice(
-          hired.findIndex((entry) => entry.id === id),
-          1,
-        );
       await age(player.field, 1);
       const before = await stock(player.houseId, 'wheat');
-      const run = await whileAgoraHeld(() =>
-        sql`update game.stewards set ${sql.ref(column)} = now() where id = ${id}`.execute(owner),
-      );
+      const run = await whileAgoraHeld(async () => {
+        await sql`update game.stewards set ${sql.ref(column)} = now() where id = ${id}`.execute(
+          owner,
+        );
+        // Renvoyé, il n'est plus à renvoyer après le test ; tant que ce n'est pas écrit, il l'est encore.
+        if (column === 'dismissed_at')
+          hired.splice(
+            hired.findIndex((entry) => entry.id === id),
+            1,
+          );
+      });
       // Ni opération, ni récolte, ni panne : relu sous le verrou, l'intendant n'a plus rien à faire.
       expect(run).toEqual({ acted: 0, refused: 0, failed: 0 });
       expect(await operationsOf(id)).toEqual([]);
@@ -696,8 +707,8 @@ describe('opérations des intendants', () => {
       const { rows } = await sql`select status from game.command_log
         where steward_id = ${id}`.execute(db);
       expect(rows).toEqual([]);
-    }
-  });
+    },
+  );
 
   it('une même condition décide pour la commande du joueur et pour son intendant (#563)', async () => {
     const author = await account();
