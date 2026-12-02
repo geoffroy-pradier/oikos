@@ -12,6 +12,7 @@ import {
 } from '@oikos/payments';
 import type { Env, Hono, MiddlewareHandler } from 'hono';
 import { sql } from 'kysely';
+import { placeOrnament } from './city-ornaments';
 import type { Telemetry } from './telemetry';
 
 /** Issue d'un avis vérifié : il a réglé sa commande, il ne change rien, ou il avait déjà été reçu. */
@@ -19,8 +20,12 @@ export type NoticeOutcome = 'applied' | 'ignored' | 'replayed';
 
 type Order = { id: string; user_id: string; grants: string[]; duration_days: number | null };
 
-/** Accorde les droits d'une commande, une période chacun, datée et placée par la base après celle qui court. */
+/**
+ * Accorde les droits d'une commande, une période chacun, datée et placée par la base après celle qui court. Un don
+ * (#753) n'en a aucun : rien n'est écrit, quelle que soit la nature de l'avis.
+ */
 async function grant(trx: Db, order: Order, noticeId: string | null): Promise<DomainEvent[]> {
+  if (order.grants.length === 0) return [];
   const granted = await trx
     .insertInto('game.entitlements')
     .values(
@@ -116,7 +121,11 @@ export async function applyPaymentNotice(
           type: 'ShopOrderSettled',
           payload: { orderId: order.id, userId: order.user_id, status },
         });
-        if (status === 'paid') events.push(...(await grant(trx, order, null)));
+        if (status === 'paid') {
+          events.push(...(await grant(trx, order, null)));
+          // Un don payé, d'ouvert ou d'en échec, pose son ornement (#753), une fois : la commande est verrouillée.
+          events.push(...(await placeOrnament(trx, order.id)));
+        }
       }
       // Événements sans commande de joueur, comme ceux d'un tick.
       await trx
