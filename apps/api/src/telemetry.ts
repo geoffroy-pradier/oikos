@@ -1,8 +1,9 @@
 import type { Db } from '@oikos/db';
 import { sql } from 'kysely';
 
-export type RefusalKind = 'command' | 'admin_read';
-export type RefusalReason = 'unauthenticated' | 'payload_too_large' | 'rate_limited' | 'forbidden';
+export type RefusalKind = 'command' | 'admin_read' | 'payment_notice';
+export type RefusalReason =
+  'unauthenticated' | 'payload_too_large' | 'rate_limited' | 'forbidden' | 'bad_signature';
 
 export interface AdminRead {
   userId: string;
@@ -27,7 +28,7 @@ export interface Telemetry {
 
 /**
  * Les refus sont accumulés en mémoire puis écrits par lots : le nombre d'écritures ne dépend pas du
- * nombre de requêtes refusées, seulement des heures, natures et raisons distinctes (8 lignes par heure
+ * nombre de requêtes refusées, seulement des heures, natures et raisons distinctes (9 lignes par heure
  * au plus). Un arrêt brutal perd au plus l'intervalle en cours.
  */
 export function createTelemetry(db: Db, now: () => Date = () => new Date()): Telemetry {

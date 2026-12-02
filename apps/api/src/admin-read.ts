@@ -356,6 +356,8 @@ export function registerAdminReads(
           payloadTooLarge: refused('payload_too_large'),
           rateLimited: refused('rate_limited'),
           forbidden: refused('forbidden'),
+          // Avis de paiement mal signés (ADR 0015) ; champ ajouté : l'Olympe précédent l'ignore.
+          badPaymentNotices: refused('bad_signature'),
         },
         adminReads24h: Number(reads.rows[0]?.n),
         // Même fuseau pour tous les mondes (`worlds` : leur nombre) ; `knownToDatabase` comme à la

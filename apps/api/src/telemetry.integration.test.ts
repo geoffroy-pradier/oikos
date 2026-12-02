@@ -237,6 +237,7 @@ describe('lectures du back-office', () => {
     );
     expect(after.refusals24h['rateLimited']).toBe(before.refusals24h['rateLimited'] ?? 0);
     expect(Object.keys(after.refusals24h).sort()).toEqual([
+      'badPaymentNotices',
       'forbidden',
       'payloadTooLarge',
       'rateLimited',
