@@ -1,4 +1,3 @@
-import { GAMES_EVENTS } from '@oikos/config';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { closeOf, config, openBench, treasuryOf } from './balance/city';
 import { winnerOf } from './balance/politics';
@@ -19,6 +18,7 @@ import {
   CARRIERS,
   GAMES_REWARD_OBOLES,
   linkedCities,
+  paysGames,
   NPC_HELD,
   SCENARIO,
   SCENARIOS,
@@ -374,13 +374,13 @@ it(
 
     // Jeux (#1188) : le banc franchit la bascule d'Olympiade, l'étape la conclut, et ce que le robinet a créé sur les jours
     // mesurés est ce que le palmarès a récompensé (le rapprochement du grand livre l'a déjà opposé à la masse et aux trésors).
-    // Sans récompense dans la configuration, le banc joue la sienne : le robinet paie, et au plus un rang par épreuve.
+    // Tant que la configuration tient toutes les récompenses à zéro, le banc joue la sienne : le robinet paie, et au plus un rang par épreuve.
     expect(games.olympiads, 'Jeux : Olympiades conclues').toBeGreaterThanOrEqual(1);
     expect(gamesNet, 'Jeux : net du robinet des récompenses').toBe(games.total);
-    if (!config.games) {
+    if (!paysGames(config.games)) {
       expect(gamesNet, 'Jeux : net du robinet des récompenses').toBeGreaterThan(0);
       expect(gamesNet, 'Jeux : net du robinet des récompenses').toBeLessThanOrEqual(
-        games.olympiads * GAMES_EVENTS.length * GAMES_REWARD_OBOLES,
+        games.olympiads * (worldConfig.games?.events.length ?? 0) * GAMES_REWARD_OBOLES,
       );
     }
 

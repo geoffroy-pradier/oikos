@@ -149,21 +149,22 @@ describe('cités liées par une ligne d’armateurs (#764)', () => {
 });
 
 describe('Jeux du banc (#1188)', () => {
-  it('joue la configuration quand elle en fixe, sinon toutes les épreuves, récompensées', () => {
+  it('joue la configuration quand elle règle une récompense, sinon en ajoute une au premier rang de chaque épreuve', () => {
     const own = {
       olympiadDays: 56,
-      events: [{ id: 'sea_hours' as const, ranks: [{ rewardOboles: 0, title: null }] }],
+      events: [{ id: 'sea_hours' as const, ranks: [{ rewardOboles: 5, title: null }] }],
     };
     expect(benchGames(own)).toBe(own);
-    const played = benchGames(undefined);
-    expect(played.events.map((event) => event.id)).toEqual([
-      'operating_result',
-      'sea_hours',
-      'liturgy_spending',
-      'festival_spending',
-    ]);
+    const played = benchGames(config.games);
+    expect(played.olympiadDays).toBe(config.games?.olympiadDays);
+    expect(played.events.map((event) => event.id)).toEqual(
+      config.games?.events.map((event) => event.id),
+    );
     for (const event of played.events)
-      expect(event.ranks.map((rank) => rank.rewardOboles)).toEqual([GAMES_REWARD_OBOLES]);
+      expect(event.ranks.map((rank) => rank.rewardOboles)).toEqual([
+        GAMES_REWARD_OBOLES,
+        ...event.ranks.slice(1).map(() => 0),
+      ]);
   });
 
   it("les 40 jours du banc franchissent une bascule d'Olympiade, entre ses deux fenêtres de moyenne", () => {
