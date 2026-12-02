@@ -26,6 +26,9 @@ afterAll(async () => {
   await sql`delete from admin.roles where user_id = any(${staff}::uuid[])`.execute(owner);
   await Promise.all([db.destroy(), owner.destroy()]);
 });
+/** La même commande, par la route de toutes les commandes : le registre seul y contrôle le rôle. */
+const command = (user: string, body: unknown) =>
+  request(user, body, randomUUID(), '/api/commands/admin.requestSimulation');
 /** Toute simulation active (d'un autre test) est notée en échec : la place est libre. */
 async function release() {
   await sql`update admin.simulations set state = 'running' where state = 'queued'`.execute(owner);
@@ -64,8 +67,13 @@ const call = async (user: string, path: string, init: RequestInit = {}): Promise
     body: (await res.json()) as Reply['body'],
   };
 };
-const request = (user: string, body: unknown, key: string = randomUUID()) =>
-  call(user, '/api/admin/simulations', {
+const request = (
+  user: string,
+  body: unknown,
+  key: string = randomUUID(),
+  path = '/api/admin/simulations',
+) =>
+  call(user, path, {
     method: 'POST',
     headers: { 'Idempotency-Key': key },
     body: JSON.stringify(body),
@@ -123,6 +131,7 @@ describe('demande de simulation', () => {
     for (const role of ['observer', 'community_manager', 'moderator', 'support'] as const) {
       const user = `aal2:${await member(role)}`;
       expect(codeOf(await request(user, candidate()))).toEqual([403, 'FORBIDDEN']);
+      expect(codeOf(await command(user, candidate()))).toEqual([403, 'FORBIDDEN']);
       expect(codeOf(await call(user, '/api/admin/simulations'))).toEqual([403, 'FORBIDDEN']);
       expect(codeOf(await call(user, `/api/admin/simulations/${randomUUID()}`))).toEqual([
         403,
@@ -131,6 +140,7 @@ describe('demande de simulation', () => {
     }
     const designer = await member('game_designer');
     expect(codeOf(await request(designer, candidate()))).toEqual([403, 'FORBIDDEN']);
+    expect(codeOf(await command(designer, candidate()))).toEqual([403, 'FORBIDDEN']);
     const player = `aal2:${await newAccount(owner)}`;
     expect(codeOf(await request(player, candidate()))).toEqual([403, 'FORBIDDEN']);
     const noKey = await call(`aal2:${designer}`, '/api/admin/simulations', {
