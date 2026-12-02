@@ -307,6 +307,10 @@ Limite connue : le trésor d'une ligue ne contribue pas encore ; le décret de s
 Limite connue : la chronique n'annonce pas encore la résolution, ni le tribut.
 Décision (écran, #743) : le score de chaque camp d'un conflit en cours n'est pas public, car les comptes d'une maison restent à elle (4.1).
 L'écran montre pendant le conflit la seule contribution de la maison (`my_conflict_contributions`), et les scores, le vainqueur et le tribut une fois la résolution écrite (`conflict_resolutions`).
+Décision (feuille de contribution, #1297) : le client ne propose que les galères à quai dans la cité de la maison, armées et sans cargaison.
+Aucune vue n'expose les galères déjà engagées : le client propose aussi celles-là, et l'API refuse l'engagement (`SHIP_ENGAGED`), dit en mots dans la feuille.
+Une galère que la feuille vient d'engager quitte sa liste sans attendre la relecture.
+Une vue des galères engagées, pour ne plus les proposer, est suivie par le ticket #1327.
 
 Élection de l'hégémon (ticket 739).
 Décision : chaque `leagues.hegemonTermDays` jours de jeu, les archontes en charge des cités membres votent, chacun au nom de sa cité, pour une cité membre, la sienne comprise (`league.voteHegemon`).

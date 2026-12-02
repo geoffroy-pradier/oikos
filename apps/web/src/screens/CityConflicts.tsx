@@ -1,11 +1,13 @@
 import { gameDayAt } from '@oikos/sim';
-import { Anchor, Ban, Card, EmptyState, Hourglass, Ship, Swords } from '@oikos/ui';
-import { useRef } from 'react';
+import { Anchor, Ban, Button, Card, Coins, EmptyState, Hourglass, Ship, Swords } from '@oikos/ui';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   campsOf,
   CONFLICT_COLUMNS,
   daysLeft,
+  parseConflictRules,
+  type ConflictRules,
   parseConflicts,
   parseConflictSides,
   parseContributions,
@@ -16,6 +18,7 @@ import { useClockRules, useRows } from '../data';
 import { useGameTime } from '../game-time';
 import { useHouse } from '../house';
 import { useMoney } from '../money';
+import { ContributionSheet } from './ContributionSheet';
 import { LoadProblem, Loading } from './LoadProblem';
 import { PANEL_TITLE } from './city-section';
 
@@ -28,7 +31,9 @@ const BPS = 10_000;
  * Conflits du monde (6.5, #741 et #742) : le genre, les deux camps, l'effet (droit de port majoré, routes fermées ou
  * trajets allongés), les jours restants et ce que la maison y a apporté (`my_conflict_contributions`). Ceux où la cité de
  * la maison est dans un camp passent d'abord. Le score d'un camp n'est public qu'à la résolution (`conflict_resolutions`) :
- * les comptes d'une maison restent à elle (4.1). Lecture seule : un conflit se déclare par décret de l'assemblée.
+ * les comptes d'une maison restent à elle (4.1). Un conflit se déclare par décret de l'assemblée ; une maison citoyenne
+ * d'une cité engagée y contribue, par la feuille par étapes (#1297), tant que la configuration ouvre les contributions
+ * (`conflict_rules`).
  */
 export function CityConflicts() {
   const { t, i18n } = useTranslation();
@@ -53,11 +58,28 @@ export function CityConflicts() {
     'conflict_id, declarer_score, target_score, winner_side, tribute_oboles',
     'conflict_id',
   );
+  const rulesRows = useRows<unknown>(
+    'conflict_rules',
+    'tribute_share_bps, honor_gain, supplies',
+    'tribute_share_bps',
+  );
   const reads = [conflictRows, sideRows, leagueRows, contributionRows, resolutionRows];
   const conflicts = conflictRows.rows === null ? null : parseConflicts(conflictRows.rows);
   const sides = sideRows.rows === null ? null : parseConflictSides(sideRows.rows);
   const given = contributionRows.rows === null ? null : parseContributions(contributionRows.rows);
   const resolutions = resolutionRows.rows === null ? null : parseResolutions(resolutionRows.rows);
+  const rulesRead = rulesRows.rows === null ? null : parseConflictRules(rulesRows.rows);
+  // Une règle illisible ou absente ne retire que le bouton : les conflits restent lisibles.
+  const rules = rulesRead?.open ? rulesRead.rules : null;
+  // Le conflit dont la feuille est (ou vient d'être) ouverte, et les dernières règles lues : une relecture en échec ou
+  // une règle fermée ne démonte pas la feuille, qui garde son refus visible jusqu'à sa fermeture.
+  const [contributing, setContributing] = useState<Conflict | null>(null);
+  const lastRules = useRef<ConflictRules | null>(null);
+  if (rules) lastRules.current = rules;
+  const sheetRules = rules ?? lastRules.current;
+  const [open, setOpen] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const done = useRef<HTMLParagraphElement>(null);
   const names = new Map(
     ((leagueRows.rows ?? []) as { id: string; name: string }[]).map((league) => [
       league.id,
@@ -81,6 +103,12 @@ export function CityConflicts() {
     .filter((conflict) => conflict.endedAt !== null)
     .sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0))
     .slice(0, FINISHED_SHOWN);
+  // Seule une maison citoyenne d'une cité d'un camp contribue (l'API refuse `NOT_CITIZEN` et `NOT_IN_CONFLICT`).
+  const canContribute = (conflict: Conflict) =>
+    rules !== null &&
+    house.citizenshipStatus === 'citizen' &&
+    conflict.endedAt === null &&
+    mine(conflict.id);
   const city = (id: string) => house.cityNames[id] ?? id;
   const list = (ids: readonly string[]) => new Intl.ListFormat(i18n.language).format(ids.map(city));
   // Le nom d'une ligue que la vue ne rend pas (dissoute, d'un autre monde) ne laisse pas de parenthèses vides.
@@ -152,6 +180,19 @@ export function CityConflicts() {
           <p className="text-sm text-muted-foreground">
             {gave > 0 ? t('conflicts.gave', { amount: money(gave) }) : t('conflicts.gaveNothing')}
           </p>
+          {canContribute(conflict) && (
+            <Button
+              className="self-start"
+              icon={<Coins aria-hidden="true" />}
+              aria-haspopup="dialog"
+              onClick={() => {
+                setContributing(conflict);
+                setOpen(true);
+              }}
+            >
+              {t('conflicts.contribute.open')}
+            </Button>
+          )}
         </Card>
       </li>
     );
@@ -171,12 +212,22 @@ export function CityConflicts() {
       {failed && (
         <LoadProblem
           heading={title}
-          onRetry={() => Promise.all(reads.map((read) => read.reload()))}
+          onRetry={() => Promise.all([...reads, rulesRows].map((read) => read.reload()))}
         />
       )}
       {!failed && conflicts && ongoing.length === 0 && (
         <EmptyState compact illustration="noEvent" title={t('conflicts.none')} />
       )}
+      <p
+        ref={done}
+        tabIndex={-1}
+        role="status"
+        className={
+          announcement ? 'rounded-lg bg-success-subtle px-3 py-2 text-sm font-medium' : 'sr-only'
+        }
+      >
+        {announcement}
+      </p>
       {!failed && sides && (
         <>
           <ul className="grid gap-3 lg:grid-cols-2">{ongoing.map(card)}</ul>
@@ -188,6 +239,21 @@ export function CityConflicts() {
             </>
           )}
         </>
+      )}
+      {contributing && sheetRules && (
+        <ContributionSheet
+          conflictId={contributing.id}
+          kindName={t(`conflicts.kinds.${contributing.kind}`)}
+          rules={sheetRules}
+          open={open}
+          onClose={() => setOpen(false)}
+          onContributed={async (message) => {
+            setAnnouncement(message);
+            await contributionRows.reload();
+            done.current?.focus();
+          }}
+          onRefused={rulesRows.reload}
+        />
       )}
     </section>
   );

@@ -222,7 +222,16 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    Conflits : les conflits en cours du monde, ceux de la cité d'abord, chacun en carte avec son genre, ses deux camps (ligues nommées), son effet, ses jours restants d'après l'horloge du monde, et ce que la maison y a apporté.
    Le score d'un camp ne se lit pas avant la résolution (6.5) : l'écran le dit.
    Les cinq derniers conflits finis montrent leur issue, les scores des camps, le vainqueur et le tribut.
-   La feuille de contribution par étapes est le ticket #1297.
+   Contribuer (#1297) : sur un conflit en cours dont un camp compte la cité de la maison, une maison citoyenne ouvre une feuille par étapes, tant que `conflict_rules` ouvre les contributions ; sans cette ligne, ou pour un métèque, le bouton n'existe pas.
+   Une `conflict_rules` illisible ne retire que le bouton : les conflits restent lisibles.
+   Les quatre étapes sont la monnaie, les vivres, les galères, puis le récapitulatif chiffré.
+   La monnaie est bornée par la trésorerie (`my_treasury`), chaque vivre par le stock libre de la maison dans sa cité (`my_inventories`, hors réservations), au prix de référence lu dans `conflict_rules`.
+   Les galères proposées sont celles à quai dans la cité de la maison, armées et sans cargaison, à leur prix d'achat lu dans `ship_rules`.
+   Une saisie qui n'est pas un entier positif, ou qui dépasse sa borne, est dite sur son champ, en deux textes distincts, et l'étape n'avance pas.
+   La confirmation envoie `conflict.contribute` avec la valeur vue ; l'API refuse une valeur qui a changé (`VALUE_CHANGED`) sans rien verser.
+   Un refus s'affiche en mots dans la feuille, qui reste ouverte, même si la relecture des règles ferme ensuite les contributions.
+   Après l'envoi, la feuille se ferme, la contribution de la maison est relue et annoncée, et le foyer va sur l'annonce.
+   Aucun score de camp n'est montré en cours de conflit, ni dans la feuille ni après l'envoi.
    Le formulaire de décret propose aussi, d'après `decree_rules`, fonder, rejoindre, admettre, quitter et verser à la ligue, et déclarer un conflit (genre parmi ceux qui sont ouverts, cité ou ligue visée, durée et effets annoncés) ; les choix sont des cartes, le récapitulatif nomme les cités et les ligues.
    Le titre d'un panneau ne répète pas la pastille active : il n'est lu que par les lecteurs d'écran, et ne paraît que s'il prend le foyer.
    Les panneaux des pastilles quittées restent montés, cachés : une commande en vol garde sa clé, une saisie survit au changement de pastille.
