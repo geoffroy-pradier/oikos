@@ -32,7 +32,8 @@ const SECTIONS = [
     id: 'entries',
     view: 'my_ledger_export',
     columns: ['entry_id', 'created_at', 'game_day', 'kind', 'account', 'nature', 'amount'],
-    order: ['created_at', 'entry_id', 'account'],
+    // L'identifiant de ligne achève l'ordre : deux lignes d'une écriture sur un même compte ne sont jamais ex aequo.
+    order: ['created_at', 'entry_id', 'line_id'],
     schema: entrySchema,
   },
   {
@@ -109,12 +110,18 @@ export function accountsCsv(data: ExportData, label: (key: string) => string): s
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
-/** Remet le fichier au navigateur, qui l'enregistre sous `name`. */
+/**
+ * Délai avant de libérer l'adresse du fichier : le navigateur lit le téléchargement après le clic, pas pendant. Réglage
+ * technique, pas une valeur d'équilibrage.
+ */
+export const REVOKE_DELAY_MS = 60_000;
+
+/** Remet le fichier au navigateur, qui l'enregistre sous `name`, puis libère son adresse après `REVOKE_DELAY_MS`. */
 export function saveFile(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
   const link = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.append(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
 }

@@ -1,14 +1,22 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 
 // Export des comptes (#752) : fichier CSV entier et sûr, lu page par page, jamais tronqué.
-const pages = vi.hoisted(() => ({ byView: {} as Record<string, unknown[][]>, failing: '' }));
+const pages = vi.hoisted(() => ({
+  byView: {} as Record<string, unknown[][]>,
+  failing: '',
+  orders: {} as Record<string, string[]>,
+}));
 vi.mock('./supabase', () => ({
   supabase: {
     from: (view: string) => {
       const query = {
         select: () => query,
         eq: () => query,
-        order: () => query,
+        order: (column: string) => {
+          (pages.orders[view] ??= []).push(column);
+          return query;
+        },
         range: (from: number) =>
           Promise.resolve(
             view === pages.failing
@@ -20,7 +28,8 @@ vi.mock('./supabase', () => ({
     },
   },
 }));
-const { accountsCsv, readAccountsExport } = await import('./accounts-export');
+const { accountsCsv, readAccountsExport, REVOKE_DELAY_MS, saveFile } =
+  await import('./accounts-export');
 
 const entry = (n: number) => ({
   entry_id: `e${n}`,
@@ -76,8 +85,15 @@ describe('export des comptes en CSV (#752)', () => {
       my_cash_flows: [[flow]],
     };
     pages.failing = '';
+    pages.orders = {};
     const read = await readAccountsExport('h1');
     expect(read?.entries).toHaveLength(501);
+    // Ordre total de chaque vue, répété à chaque page : aucune ligne doublée ni perdue d'une page à l'autre.
+    expect(pages.orders['my_ledger_export']).toEqual(
+      Array.from({ length: 2 }, () => ['created_at', 'entry_id', 'line_id']).flat(),
+    );
+    expect(pages.orders['my_cash_flows']).toEqual(['game_day', 'account', 'nature']);
+    expect(pages.orders['my_income_statement']).toEqual(['game_day']);
     expect(read?.flows).toEqual([flow]);
     expect(read?.income).toEqual([]);
     pages.failing = 'my_income_statement';
@@ -85,5 +101,27 @@ describe('export des comptes en CSV (#752)', () => {
     pages.failing = '';
     pages.byView = { my_cash_flows: [[{ ...flow, amount: 1.5 }]] };
     expect(await readAccountsExport('h1')).toBeNull();
+  });
+
+  it('remet le fichier, puis ne libère son adresse qu’après un délai', () => {
+    vi.useFakeTimers();
+    const revoke = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:export', revokeObjectURL: revoke });
+    const clicked: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clicked.push(this.download);
+    });
+    saveFile('comptes.csv', 'csv');
+    expect(clicked).toEqual(['comptes.csv']);
+    expect(document.querySelector('a')).toBeNull();
+    vi.advanceTimersByTime(REVOKE_DELAY_MS - 1);
+    expect(revoke).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(revoke).toHaveBeenCalledWith('blob:export');
+    click.mockRestore();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 });
