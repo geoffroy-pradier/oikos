@@ -12,6 +12,7 @@ import type { Hono } from 'hono';
 import { sql } from 'kysely';
 import { readAiUsage } from './admin-ai';
 import { readEconomy } from './admin-economy';
+import { readShop } from './admin-shop';
 import { readSimulation, readSimulations } from './admin-simulations';
 import {
   commonIds,
@@ -117,6 +118,7 @@ export function registerAdminReads(
       OPEN_PATHS.includes(c.req.path) ||
       c.req.path.startsWith('/api/admin/config/') ||
       /^\/api\/admin\/simulations(\/[^/]+)?$/.test(c.req.path) ||
+      c.req.path === '/api/admin/shop' ||
       c.req.path === '/api/admin/shop/refunds';
     if (!known) return forbidden();
     return next();
@@ -136,6 +138,13 @@ export function registerAdminReads(
     const data = await readSimulation(db, id);
     if (!data) return fail({ code: 'SIMULATION_NOT_FOUND', message: 'No such simulation.' });
     return c.json({ ok: true, data });
+  });
+
+  // Boutique (#754) : commandes, abonnements, remboursements et droits, d'un compte ou de tous.
+  app.get('/api/admin/shop', async (c) => {
+    const userId = c.req.query('userId') ?? null;
+    if (userId !== null && !UUID.test(userId)) return invalid('userId');
+    return c.json({ ok: true, data: await readShop(db, userId?.toLowerCase() ?? null) });
   });
 
   // Accès : comptes qui portent un rôle, du plus ancien au plus récent. Identifiants seuls, aucune adresse :
