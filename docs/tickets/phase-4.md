@@ -601,3 +601,138 @@ Publication (#1494, #1495).
 ### Dépendances
 
 #1492, #768
+
+## #1494 — Soumission aux magasins d'applications
+
+### Contexte
+
+Les comptes développeur, la signature et la soumission demandent une identité, un moyen de paiement et des secrets.
+Ce que l'humain fournit : l'ouverture des comptes Apple et Google au nom de l'exploitant, les certificats et clés de signature saisis comme secrets, la soumission et les réponses aux relectures.
+Ce que font ensuite les agents : l'enveloppe signée en `ci` avec ces secrets, les corrections demandées par les relectures.
+Label : `needs-human` (compte tiers, secret, moyen de paiement).
+
+### Spécification liée
+
+`docs/specs/17-feuille-de-route.md`
+`docs/specs/14-infrastructure.md`
+
+### Critères d'acceptation
+
+- [ ] Comptes ouverts et vérifiés par l'humain.
+- [ ] Clés de signature saisies sur le serveur de build par l'humain, jamais dans le dépôt, noms documentés dans `.env.example`.
+- [ ] Version soumise, acceptée ou corrigée selon les retours.
+
+### Hors périmètre
+
+Application native distincte.
+
+### Dépendances
+
+#1492, #1493, #33
+
+## #1495 — Communication publique
+
+### Contexte
+
+Annonce, réseaux et courriels de lancement demandent des comptes, un domaine et des secrets.
+Ce que l'humain fournit : le nom de domaine, les comptes de communication, le service de courriel transactionnel et ses clés, la décision d'annoncer.
+Ce que font les agents : les textes d'annonce en `fr` et `en`, le calendrier, les gabarits de courriel.
+Label : `needs-human` (domaine, compte tiers, secret).
+
+### Spécification liée
+
+`docs/specs/01-vision.md`
+`docs/specs/18-indicateurs-risques-conformite.md`
+
+### Critères d'acceptation
+
+- [ ] Textes et calendrier d'annonce rédigés par les agents dans `docs/`.
+- [ ] Domaine et comptes ouverts par l'humain.
+- [ ] Courriels transactionnels essayés sur un compte de test par l'humain.
+
+### Hors périmètre
+
+Publicité payante.
+
+### Dépendances
+
+#1493, #33
+
+## #1496 — Mise en ligne : serveur, domaine et production
+
+### Contexte
+
+Rien ne tourne hors du poste local : 14 décrit le serveur, et #33 est reporté.
+Ce que l'humain fournit : la commande du serveur, le domaine, les secrets de production, la validation du déploiement sur étiquette de version.
+Ce que font les agents : les procédures de #1489 et #1490 jouées sur le serveur, les corrections que la mise en ligne révèle.
+Label : `needs-human` (serveur, domaine, déploiement en production).
+
+### Spécification liée
+
+`docs/specs/14-infrastructure.md`
+
+### Critères d'acceptation
+
+- [ ] Serveur de préproduction, puis de production, en service, déploiement automatique vérifié.
+- [ ] Sauvegarde restaurée sur le serveur, supervision en marche.
+- [ ] Charge de #1481 à #1483 rejouée sur le serveur et seuils recalés.
+
+### Hors périmètre
+
+Montée en gamme du serveur (14.5).
+
+### Dépendances
+
+#33, #1489, #1490
+
+## #1497 — Bêta avec des joueurs réels et mesure des indicateurs
+
+### Contexte
+
+Les cibles de 18 se mesurent sur des joueurs, ce qui demande un serveur et des invitations.
+Ce que l'humain fournit : l'invitation des joueurs, la lecture des indicateurs, la décision de lancer.
+Label : `needs-human` (serveur, joueurs réels).
+
+### Spécification liée
+
+`docs/specs/18-indicateurs-risques-conformite.md`
+`docs/specs/17-feuille-de-route.md`
+
+### Critères d'acceptation
+
+- [ ] Rétention, sessions, disponibilité et coût IA mesurés sur quatre semaines et écrits dans `docs/`.
+- [ ] Cibles de 18 recalées sur ces mesures ; écarts ouverts en tickets.
+- [ ] Séance de jeu hebdomadaire tenue (16.3).
+
+### Hors périmètre
+
+Réglages d'équilibrage sans simulation (5.5).
+
+### Dépendances
+
+#1488, #1496
+
+## #1498 — Vérification du critère de sortie de la phase 4
+
+### Contexte
+
+Le critère en tête de ce fichier se vérifie par le code, comme ceux des phases 1 à 3.
+Label : aucun.
+
+### Spécification liée
+
+`docs/specs/17-feuille-de-route.md`
+
+### Critères d'acceptation
+
+- [ ] Vérification de chaque point écrite dans `docs/specs/17-feuille-de-route.md`, avec les tests et les tickets qui le couvrent, et ce qui attend un humain.
+- [ ] `docs/etat.md` mis à jour.
+- [ ] Tickets d'après-lancement rédigés d'après 17 (sociétés et parts, tribunaux, colonies).
+
+### Hors périmètre
+
+Mesures avec des joueurs réels (#1497).
+
+### Dépendances
+
+#1473 à #1493
