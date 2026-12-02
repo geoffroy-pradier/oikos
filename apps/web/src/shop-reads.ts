@@ -1,0 +1,50 @@
+import { INITIAL_CONFIG, type GameConfig } from '@oikos/config';
+import { useClockRules, useRows } from './data';
+import { useGameTime } from './game-time';
+import { buyerOf, parsePeriods, type Buyer, type Period } from './shop';
+
+/** Lecture d'une vue : en cours, lue, ou en échec (jamais prise pour « rien »). */
+export type ReadState = 'loading' | 'ready' | 'failed';
+
+/**
+ * Le compte peut-il acheter (9) : sa naissance déclarée (`public.my_birth`) jugée comme le fait `shop.checkout`, au
+ * jour de jeu, dans le fuseau de l'horloge du monde. `buyer` est nul tant que la lecture n'est pas faite, ou si elle
+ * est illisible : l'écran laisse alors l'API décider (`ADULTS_ONLY`).
+ */
+export function useBuyer(): { buyer: Buyer | null; state: ReadState; reload: () => Promise<unknown> } {
+  const birth = useRows<unknown>('my_birth', 'birth_year, birth_month', 'birth_year');
+  const clock = useClockRules();
+  const now = useGameTime();
+  const timezone = clock.rules?.clock?.timezone ?? (INITIAL_CONFIG as GameConfig).clock.timezone;
+  const buyer = birth.rows === null ? null : buyerOf(birth.rows, timezone, now);
+  const state: ReadState = birth.failed
+    ? 'failed'
+    : birth.rows === null
+      ? 'loading'
+      : buyer === null
+        ? 'failed'
+        : 'ready';
+  return { buyer, state, reload: birth.reload };
+}
+
+/** Périodes de droit du compte (`public.my_entitlements`), les plus récentes en dernier. */
+export function useEntitlements(): {
+  periods: Period[] | null;
+  state: ReadState;
+  reload: () => Promise<unknown>;
+} {
+  const read = useRows<unknown>(
+    'my_entitlements',
+    'entitlement, starts_at, ends_at, order_id',
+    'starts_at',
+  );
+  const periods = read.rows === null ? null : parsePeriods(read.rows);
+  const state: ReadState = read.failed
+    ? 'failed'
+    : read.rows === null
+      ? 'loading'
+      : periods === null
+        ? 'failed'
+        : 'ready';
+  return { periods, state, reload: read.reload };
+}

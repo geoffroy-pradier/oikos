@@ -916,6 +916,38 @@
     "frame_laurel": "Laurel wreath",
     "frame_gilded": "Gilded ring"
   },
+  "shop": {
+    "title": "Shop",
+    "link": "Shop",
+    "linkHint": "Patronage, ornate blazons and frames, donations to the city.",
+    "noAdvantage": {
+      "title": "No purchase gives a gameplay advantage",
+      "text": "No drachmas, no Charis, no faster production: the shop only sells comfort, appearance and patronage. The game stays fully playable without buying anything. Prices are in euros, taxes included."
+    },
+    "closed": {
+      "title": "Purchases are reserved to adult accounts",
+      "minor": "You can see the offers, but buying is reserved to accounts aged 18 or more according to the declared birth. Nothing is lost for playing: no offer changes the game.",
+      "undeclared": "No birth is declared for this account, which predates that declaration: it is not adult while it is missing, and purchases stay closed. Settings show the declared birth; to have one recorded, write to support."
+    },
+    "offers": {
+      "label": "Offers",
+      "patron_month": {
+        "name": "Patron subscription"
+      }
+    },
+    "gives": {
+      "patron": "Accounts export as CSV, raised AI quotas and animated blazon, while the subscription runs.",
+      "blazon": "An ornate blazon that replaces your house's, seen by every player.",
+      "frame": "A profile frame around your house's blazon, seen by every player.",
+      "other": "A shop entitlement."
+    },
+    "subscription_one": "Renews at the end of each {{count}}-day period, until you cancel.",
+    "subscription_other": "Renews at the end of each {{count}}-day period, until you cancel.",
+    "price": "Price:",
+    "perPeriod_one": "per {{count}}-day period",
+    "perPeriod_other": "per {{count}}-day period",
+    "owned": "Already owned"
+  },
   "gods": {
     "demeter": "Demeter",
     "athena": "Athena",

@@ -12,6 +12,7 @@ import { MerchantsScreen } from './screens/Merchants';
 import { MessagesScreen } from './screens/Messages';
 import { PropertyScreen } from './screens/Property';
 import { ShipScreen } from './screens/Ship';
+import { ShopScreen } from './screens/Shop';
 import { SitesScreen } from './screens/Sites';
 import { StaffScreen } from './screens/Staff';
 import { TempleScreen } from './screens/Temple';
@@ -42,6 +43,8 @@ const routeTree = rootRoute.addChildren([
   // Liturgie de la maison (6.4), ouverte depuis l'alerte du tableau de bord et l'onglet Cité.
   route('/cite/liturgie', LiturgyScreen),
   route('/messages', MessagesScreen),
+  // Boutique (9), ouverte depuis les Réglages.
+  route('/boutique', ShopScreen),
   // Fiche publique d'une maison (6.6), ouverte depuis un message, un candidat ou un magistrat.
   route('/maison/$houseId', HouseProfileScreen),
 ]);
