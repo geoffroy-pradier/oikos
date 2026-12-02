@@ -28,7 +28,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
 | Événements | `world_events`, `event_effects`, `quests`, `domain_events` |
 | IA | `npcs`, `npc_memories`, `ai_calls`, `prompts` |
 | Social | `channels`, `messages`, `reports`, `friendships`, `chronicle_articles` |
-| Commerce réel | `shop_orders`, `entitlements`, `payment_notices` (#751), `subscriptions` |
+| Commerce réel | `shop_orders`, `entitlements`, `payment_notices` (#751 ; abonnements #752) |
 | Compte | `birth_declarations` |
 
 ## Règles de conception
@@ -542,6 +542,13 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   Seul le service écrit ; un compte lit ses commandes par `public.my_shop_orders` et ses droits par `public.my_entitlements`, sous les règles par ligne `shop_orders_read_own` et `entitlements_read_own`, et aucun compte ne lit les avis.
   Décision : la vue des commandes se nomme `my_shop_orders`, `public.my_orders` étant déjà celle des ordres de l'agora.
   Commandes et droits partent avec le compte (`on delete cascade`) ; un avis reste, sans sa commande (`on delete set null`), pour qu'un avis rejoué après l'effacement ne s'applique pas.
+- Abonnement Mécène (9, #752, migration 20261201002400) : la commande payée d'une offre à durée est un abonnement, sans table à part.
+  `shop_orders.cancelled_at` date sa résiliation, une fois, d'un abonnement payé (`shop_orders_cancelled`, `shop_orders_cancelled_once`) ; une commande en échec peut encore devenir payée, une fois.
+  `payment_notices` admet deux natures de plus, `renewal.succeeded` et `renewal.failed`, et `entitlements.notice_id` nomme le renouvellement qui accorde une période, nul pour celle vendue par le paiement.
+  La base n'admet une période de renouvellement que d'un avis `renewal.succeeded` appliqué dans la même transaction, à un abonnement payé et non résilié, pour son compte et pour sa durée (`entitlements_from_paid_order`), une fois par avis et par droit (`entitlements_once_per_notice`) ; la période du paiement reste une fois par commande et par droit (`entitlements_once_per_order`).
+  Deux périodes d'un même droit d'un compte ne se recouvrent jamais : la base place chacune après la fin de celle qui court, verrou pris par compte et par droit (pgTAP 752_patron_subscription).
+  La garde n'accorde un droit qu'en lecture validée, seule isolation où la fin relue après le verrou est à jour ; elle refuse toute autre (pgTAP 752_patron_isolation).
+  Un compte lit la date de résiliation de ses commandes par `public.my_shop_orders`.
 - Notifications push (10, #758, migration 20261201002200) : `push_subscriptions` porte un abonnement push web par appareil, son compte, son point d'envoi, ses deux clés et un nom court de l'appareil choisi par le client ; `notification_preferences` porte, par compte et par type, si le type est actif.
   Un type sans ligne est actif : l'abonnement de l'appareil est le consentement explicite, et chaque type se coupe ensuite.
   La base garantit qu'un point d'envoi est une adresse `https` sans port ni compte, de 2 048 octets au plus, et n'appartient qu'à un compte (`push_subscriptions_endpoint_unique`) ; que les clés ont leur forme et leur longueur exactes (`p256dh`, point P-256 non compressé de 65 octets ; `auth`, 16 octets, en base64url sans remplissage) ; qu'un appareil se nomme en 1 à 64 caractères sans caractère de contrôle ; qu'un type est l'un des six du contrat (`notification_preferences_type`).

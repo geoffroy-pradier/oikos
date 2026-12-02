@@ -42,6 +42,9 @@ export * from './sanctions';
 
 /** Issue de l'essai de réécriture d'un oracle par l'IA (7.3, #270) : celle de la passerelle, hors usage coupé. */
 export type OracleRewriteOutcome = 'ok' | 'invalid' | 'timeout' | 'error' | 'capped';
+/** Avis du fournisseur de paiement : paiement d'une commande (#751) ou renouvellement d'un abonnement (#752). */
+export type PaymentNoticeKind =
+  'payment.succeeded' | 'payment.failed' | 'renewal.succeeded' | 'renewal.failed';
 
 /** Tables du schéma `game`. À remplacer par les types générés quand le schéma grossira. */
 export interface GameDatabase {
@@ -791,8 +794,13 @@ export interface GameDatabase {
     status: ColumnType<'open' | 'paid' | 'failed', never, 'paid' | 'failed'>;
     created_at: ColumnType<Date, never, never>;
     settled_at: ColumnType<Date | null, never, never>;
+    /** Résiliation d'un abonnement payé (#752), datée par la base : le droit court jusqu'à sa fin. */
+    cancelled_at: ColumnType<Date | null, never, Date>;
   };
-  /** Droits accordés par une commande payée (#751), une fois par commande et par droit ; fin nulle : sans fin. */
+  /**
+   * Droits accordés par une commande payée (#751) ou par le renouvellement de son abonnement (#752) : une période par
+   * commande ou par avis et par droit, placée par la base après celle qui court. Fin nulle : sans fin.
+   */
   'game.entitlements': {
     id: ColumnType<string, never, never>;
     user_id: ColumnType<string, string, never>;
@@ -800,18 +808,16 @@ export interface GameDatabase {
     starts_at: ColumnType<Date, never, never>;
     ends_at: ColumnType<Date | null, Date | null, never>;
     order_id: ColumnType<string, string, never>;
+    /** Avis de renouvellement qui accorde la période (#752) ; nul : la période vendue par le paiement. */
+    notice_id: ColumnType<string | null, string | null | undefined, never>;
   };
-  /** Avis reçus du fournisseur de paiement (#751), un par identifiant d'avis. */
+  /** Avis reçus du fournisseur de paiement (#751, #752), un par identifiant d'avis. */
   'game.payment_notices': {
     id: ColumnType<string, never, never>;
     provider: ColumnType<'fake', 'fake', never>;
     notice_id: ColumnType<string, string, never>;
     order_id: ColumnType<string | null, string | null, never>;
-    kind: ColumnType<
-      'payment.succeeded' | 'payment.failed',
-      'payment.succeeded' | 'payment.failed',
-      never
-    >;
+    kind: ColumnType<PaymentNoticeKind, PaymentNoticeKind, never>;
     outcome: ColumnType<'applied' | 'ignored', 'applied' | 'ignored', never>;
     received_at: ColumnType<Date, never, never>;
   };
