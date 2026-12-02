@@ -3,6 +3,9 @@ select plan(16);
 
 -- Export des comptes (#752) : Alice (a) et Chloé (c) sont Mécènes, Bob (b) ne l'est pas. Chacun a une maison ; une
 -- écriture verse 100 oboles à chacun, une autre fait payer 30 oboles d'Alice à Chloé.
+insert into config.versions (id, payload) values
+  ('00000000-0000-7000-8000-0000000752c1', '{"clock": {"dailyCloseHour": 4, "timezone": "Europe/Paris", "seasonDays": 7}}');
+insert into config.activations (version_id, activate_at) values ('00000000-0000-7000-8000-0000000752c1', now());
 insert into auth.users (id, email)
 select ('00000000-0000-4000-8000-0000000752e' || n)::uuid, 'export-' || n || '@example.test' from unnest(array['a', 'b', 'c']) n;
 insert into game.houses (id, world_id, user_id, name, blazon)
