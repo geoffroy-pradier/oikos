@@ -12,12 +12,13 @@ export interface CheckoutRequest {
 }
 
 /**
- * Avis du fournisseur sur une commande : payée (`payment.succeeded`) ou en échec (`payment.failed`). Son identifiant
- * est celui de l'avis chez le fournisseur : un avis rejoué porte le même.
+ * Avis du fournisseur sur une commande : payée (`payment.succeeded`) ou en échec (`payment.failed`) ; sur un abonnement,
+ * renouvelé pour une période (`renewal.succeeded`) ou dont le renouvellement a échoué (`renewal.failed`, #752). Son
+ * identifiant est celui de l'avis chez le fournisseur : un avis rejoué porte le même.
  */
 export const paymentNoticeSchema = z.strictObject({
   id: z.string().regex(/^[A-Za-z0-9_-]{1,255}$/),
-  kind: z.enum(['payment.succeeded', 'payment.failed']),
+  kind: z.enum(['payment.succeeded', 'payment.failed', 'renewal.succeeded', 'renewal.failed']),
   orderId: z.uuid(),
   amountCents: z.number().int().min(1).max(100_000),
   currency: z.literal('EUR'),

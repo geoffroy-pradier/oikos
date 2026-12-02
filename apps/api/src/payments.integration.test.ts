@@ -195,7 +195,10 @@ describe('avis du fournisseur de paiement (#751)', () => {
     expect((await send(paid(failed.orderId, { kind: 'payment.failed' }))).json.data?.outcome).toBe(
       'applied',
     );
-    expect((await send(paid(failed.orderId))).json.data?.outcome).toBe('ignored');
+    // Un second échec ne change rien ; un paiement encaissé ensuite est testé avec l'abonnement (#752).
+    expect((await send(paid(failed.orderId, { kind: 'payment.failed' }))).json.data?.outcome).toBe(
+      'ignored',
+    );
     expect((await orderOf(failed.orderId)).status).toBe('failed');
     expect(await entitlementsOf(failed.user)).toEqual([]);
     const cheaper = await openOrder();

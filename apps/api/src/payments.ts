@@ -17,10 +17,44 @@ import type { Telemetry } from './telemetry';
 /** Issue d'un avis vérifié : il a réglé sa commande, il ne change rien, ou il avait déjà été reçu. */
 export type NoticeOutcome = 'applied' | 'ignored' | 'replayed';
 
+type Order = { id: string; user_id: string; grants: string[]; duration_days: number | null };
+
+/** Accorde les droits d'une commande, une période chacun, datée et placée par la base après celle qui court. */
+async function grant(trx: Db, order: Order, noticeId: string | null): Promise<DomainEvent[]> {
+  const granted = await trx
+    .insertInto('game.entitlements')
+    .values(
+      order.grants.map((entitlement) => ({
+        user_id: order.user_id,
+        entitlement,
+        order_id: order.id,
+        notice_id: noticeId,
+        // La période demandée compte à partir de maintenant ; la base la place après celle qui court (#752).
+        ends_at: sql<Date | null>`now() + ${order.duration_days}::int * interval '1 day'`,
+      })),
+    )
+    .returning(['entitlement', 'starts_at', 'ends_at'])
+    .execute();
+  return granted.map(({ entitlement, starts_at, ends_at }) => ({
+    type: 'EntitlementGranted',
+    payload: {
+      userId: order.user_id,
+      orderId: order.id,
+      entitlement,
+      startsAt: starts_at.toISOString(),
+      endsAt: ends_at?.toISOString() ?? null,
+    },
+  }));
+}
+
 /**
- * Applique un avis vérifié du fournisseur (ADR 0015, #751), dans une seule transaction : la commande, verrouillée,
- * se règle si elle est ouverte, chez ce fournisseur, au montant et dans la devise de l'avis ; payée, elle accorde ses
- * droits, datés par la base, pour la durée qu'elle a vendue. L'avis est gardé, une fois par identifiant : rejoué, même
+ * Applique un avis vérifié du fournisseur (ADR 0015, #751, #752), dans une seule transaction, la commande verrouillée,
+ * chez ce fournisseur, au montant et dans la devise de l'avis :
+ * - un avis de paiement règle une commande ouverte, ou paie une commande en échec que le fournisseur encaisse ensuite ;
+ *   payée, elle accorde ses droits pour la durée qu'elle a vendue ;
+ * - un avis de renouvellement porte sur un abonnement payé et non résilié : réussi, il accorde une période de plus ; en
+ *   échec, il n'accorde rien, et le droit finit à la fin de la période payée.
+ * Les périodes d'un même droit se suivent sans se recouvrir. L'avis est gardé, une fois par identifiant : rejoué, même
  * en même temps, il ne change rien. Aucune écriture au grand livre ni au journal des stocks.
  */
 export async function applyPaymentNotice(
@@ -32,18 +66,24 @@ export async function applyPaymentNotice(
     .transaction()
     .setIsolationLevel('read committed')
     .execute(async (trx) => {
-      // Le verrou ordonne deux avis de la même commande : le second la voit réglée.
+      // Le verrou ordonne les avis d'une même commande, et sa résiliation : le second voit l'état laissé par le premier.
       const order = await trx
         .selectFrom('game.shop_orders')
         .select(['id', 'user_id', 'status', 'price_cents', 'provider', 'grants', 'duration_days'])
+        .select(['cancelled_at'])
         .where('id', '=', notice.orderId)
         .forUpdate()
         .executeTakeFirst();
+      const renewal = notice.kind === 'renewal.succeeded' || notice.kind === 'renewal.failed';
       const applies =
-        order?.status === 'open' &&
+        order !== undefined &&
         order.provider === provider &&
         order.price_cents === notice.amountCents &&
-        notice.currency === 'EUR';
+        notice.currency === 'EUR' &&
+        (renewal
+          ? order.status === 'paid' && order.duration_days !== null && order.cancelled_at === null
+          : order.status === 'open' ||
+            (order.status === 'failed' && notice.kind === 'payment.succeeded'));
       const kept = await trx
         .insertInto('game.payment_notices')
         .values({
@@ -57,40 +97,26 @@ export async function applyPaymentNotice(
         .returning('id')
         .executeTakeFirst();
       if (!kept) return 'replayed';
-      if (!applies) return 'ignored';
-      const status = notice.kind === 'payment.succeeded' ? 'paid' : 'failed';
-      await trx
-        .updateTable('game.shop_orders')
-        .set({ status })
-        .where('id', '=', order.id)
-        .execute();
-      const events: DomainEvent[] = [
-        { type: 'ShopOrderSettled', payload: { orderId: order.id, userId: order.user_id, status } },
-      ];
-      if (status === 'paid') {
-        const granted = await trx
-          .insertInto('game.entitlements')
-          .values(
-            order.grants.map((entitlement) => ({
-              user_id: order.user_id,
-              entitlement,
-              order_id: order.id,
-              ends_at: sql<Date | null>`now() + ${order.duration_days}::int * interval '1 day'`,
-            })),
-          )
-          .returning(['entitlement', 'starts_at', 'ends_at'])
+      if (!applies || !order) return 'ignored';
+      const events: DomainEvent[] = [];
+      if (notice.kind === 'renewal.succeeded') events.push(...(await grant(trx, order, kept.id)));
+      else if (notice.kind === 'renewal.failed')
+        events.push({
+          type: 'SubscriptionRenewalFailed',
+          payload: { orderId: order.id, userId: order.user_id },
+        });
+      else {
+        const status = notice.kind === 'payment.succeeded' ? 'paid' : 'failed';
+        await trx
+          .updateTable('game.shop_orders')
+          .set({ status })
+          .where('id', '=', order.id)
           .execute();
-        for (const { entitlement, starts_at, ends_at } of granted)
-          events.push({
-            type: 'EntitlementGranted',
-            payload: {
-              userId: order.user_id,
-              orderId: order.id,
-              entitlement,
-              startsAt: starts_at.toISOString(),
-              endsAt: ends_at?.toISOString() ?? null,
-            },
-          });
+        events.push({
+          type: 'ShopOrderSettled',
+          payload: { orderId: order.id, userId: order.user_id, status },
+        });
+        if (status === 'paid') events.push(...(await grant(trx, order, null)));
       }
       // Événements sans commande de joueur, comme ceux d'un tick.
       await trx
