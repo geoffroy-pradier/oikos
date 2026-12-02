@@ -22,12 +22,12 @@ export const closeCityDb = async () => {
   current = undefined;
   await closing?.destroy();
 };
-const WORLD_ID = '01900000-0000-7000-8000-000000000001';
+export const WORLD_ID = '01900000-0000-7000-8000-000000000001';
 const ARCHON_USER = '01900000-0000-7000-8000-00000000e264';
 const ARCHON = '01900000-0000-7000-8000-00000000e265';
 export const ARCHON_NAME = 'Acropole';
 type Trx = Transaction<GameDatabase>;
-const inTransaction = <T>(run: (trx: Trx) => Promise<T>) =>
+export const inTransaction = <T>(run: (trx: Trx) => Promise<T>) =>
   (current ??= createDb(process.env['DATABASE_URL'] ?? '')).transaction().execute(run);
 
 /** La maison passe citoyenne de Kallistè, comme à la clôture qui la promeut. */
