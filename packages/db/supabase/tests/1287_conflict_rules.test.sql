@@ -6,7 +6,7 @@ insert into config.versions (id, payload) values ('00000000-0000-7000-8000-00000
   '{"goods": [{"id": "wheat", "tier": "raw", "referencePriceOboles": 6, "elasticity": 0.4},
               {"id": "flour", "tier": "intermediate", "referencePriceOboles": 10, "elasticity": 0.4},
               {"id": "bread", "tier": "finished", "referencePriceOboles": 15, "elasticity": 0.3}],
-    "conflicts": {"supplyGoodIds": ["bread", "wheat"], "tributeShareBps": 2500, "honorGain": 30},
+    "conflicts": {"supplyGoodIds": ["wheat", "bread"], "tributeShareBps": 2500, "honorGain": 30},
     "liturgies": {"wealthFloor": 600000}}');
 insert into config.activations (version_id, activate_at) values ('00000000-0000-7000-8000-0000012870c1', now());
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000012870aa', 'conflict-rules@example.test');
@@ -38,9 +38,9 @@ select throws_ok($$insert into public.conflict_rules values (0, 0, '[]')$$, '550
 
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-0000012870aa", "role": "authenticated"}';
--- Égalité exacte : les vivres dans l'ordre de la configuration, la farine (hors vivres) n'en sort pas, ni son prix.
+-- Égalité exacte : les vivres dans l'ordre de la configuration (pas l'ordre alphabétique), la farine (hors vivres) n'en sort pas, ni son prix.
 select results_eq('select tribute_share_bps, honor_gain, supplies from public.conflict_rules',
-  $$values (2500, 30, '[{"goodId": "bread", "referencePriceOboles": 15}, {"goodId": "wheat", "referencePriceOboles": 6}]'::jsonb)$$,
+  $$values (2500, 30, '[{"goodId": "wheat", "referencePriceOboles": 6}, {"goodId": "bread", "referencePriceOboles": 15}]'::jsonb)$$,
   'une ligne : tribut, Timè et vivres avec leur prix de référence');
 select throws_ok($$update public.conflict_rules set honor_gain = 1$$, '55000', null, 'un joueur n''écrit pas par la vue');
 select throws_ok('select 1 from config.versions', '42501', null, 'la lecture directe des versions reste refusée');
@@ -52,7 +52,7 @@ insert into config.versions (id, payload) values ('00000000-0000-7000-8000-00000
 insert into config.activations (version_id, activate_at) values ('00000000-0000-7000-8000-0000012870c2', now() + interval '1 hour');
 set local role authenticated;
 select is((select supplies from public.conflict_rules),
-  '[{"goodId": "bread", "referencePriceOboles": 15}, {"goodId": "wheat", "referencePriceOboles": 6}]'::jsonb,
+  '[{"goodId": "wheat", "referencePriceOboles": 6}, {"goodId": "bread", "referencePriceOboles": 15}]'::jsonb,
   'une activation future est ignorée');
 
 reset role;
