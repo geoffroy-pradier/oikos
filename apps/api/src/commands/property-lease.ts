@@ -8,7 +8,13 @@ import {
 } from '@oikos/contracts';
 import { sql } from 'kysely';
 import { defineCommand } from '../registry';
-import { lockHouseProperty, openListingOf, refuse } from './property-offer';
+import {
+  lockHouseProperty,
+  openListingOf,
+  refuse,
+  RENT_TOO_HIGH,
+  rentCapOf,
+} from './property-offer';
 import { accountHouseId } from '@oikos/operations';
 
 const NOT_FOR_LEASE = {
@@ -27,8 +33,12 @@ export const propertyLease = defineCommand({
   input: propertyLeaseInputSchema,
   output: propertyLeaseOutputSchema,
   errors: PROPERTY_LEASE_ERROR_CODES,
-  errorByConstraint: { leases_active_once: NOT_FOR_LEASE, leases_listing_once: NOT_FOR_LEASE },
-  async handler({ trx, userId, emit }, input) {
+  errorByConstraint: {
+    leases_active_once: NOT_FOR_LEASE,
+    leases_listing_once: NOT_FOR_LEASE,
+    leases_rent_cap: RENT_TOO_HIGH,
+  },
+  async handler({ trx, userId, emit, config }, input) {
     const locked = await lockHouseProperty(trx, userId, input.propertyId);
     if (!locked.ok) return locked;
     const { house, property } = locked;
@@ -40,6 +50,13 @@ export const propertyLease = defineCommand({
     const rentOboles = Number(listing.price_oboles);
     if (input.expectedRentOboles !== rentOboles)
       return refuse('PRICE_CHANGED', `This property now rents for ${rentOboles} oboles a day.`);
+    // Une offre d'avant le plafond en vigueur qui le dépasse ne se loue plus (#1097) ; la base le refuse aussi.
+    const cap = rentCapOf(config, property.size_id);
+    if (cap !== null && rentOboles > cap)
+      return refuse(
+        RENT_TOO_HIGH.code,
+        `The daily rent of this property is at most ${cap} oboles.`,
+      );
 
     // Le bail d'abord : la base ne ferme une offre « louée » que sur un bail de la même transaction.
     const lease = await trx

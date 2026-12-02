@@ -15,6 +15,7 @@ import {
   owner,
   send,
 } from './property.integration-fixtures';
+import { sql } from 'kysely';
 
 // Baux entre maisons, contre Supabase local. Chaque test fonde ses maisons et ses biens.
 afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
@@ -22,7 +23,7 @@ const codeOf = (reply: { body: { error?: { code: string } } }) => reply.body.err
 const endLease = (user: string, leaseId: string) => send(user, 'property.endLease', { leaseId });
 
 /** Alice possède un bien qu'elle offre à la location à `rent` oboles par jour. */
-async function offered(rent = 40, cityId: string = KALLISTE) {
+async function offered(rent = 15, cityId: string = KALLISTE) {
   const alice = await newOwner(cityId);
   expect((await offerLease(alice.user, alice.propertyId, rent)).status).toBe(200);
   return alice;
@@ -30,19 +31,19 @@ async function offered(rent = 40, cityId: string = KALLISTE) {
 
 describe('property.lease', () => {
   it('Bob loue au loyer vu, sans rien payer à la signature ; le bien loué ne s’offre plus', async () => {
-    const alice = await offered(40, ELAIA);
+    const alice = await offered(15, ELAIA);
     const bob = await newPlayer(KALLISTE);
     const balances = [await balanceOf(alice.houseId), await balanceOf(bob.houseId)];
     const key = randomUUID();
-    const signed = await lease(bob.user, alice.propertyId, 40, key);
+    const signed = await lease(bob.user, alice.propertyId, 15, key);
     expect(signed).toMatchObject({
       status: 200,
       body: {
-        data: { propertyId: alice.propertyId, cityId: ELAIA, sizeId: 'townhouse', rentOboles: 40 },
+        data: { propertyId: alice.propertyId, cityId: ELAIA, sizeId: 'townhouse', rentOboles: 15 },
       },
     });
     const leaseId = signed.body.data.leaseId as string;
-    const terms = { id: leaseId, landlord: alice.houseId, tenant: bob.houseId, rent: 40 };
+    const terms = { id: leaseId, landlord: alice.houseId, tenant: bob.houseId, rent: 15 };
     expect(await leasesOf(alice.propertyId)).toEqual([
       { ...terms, requested_by: null, ended_day: null, end_reason: null },
     ]);
@@ -54,21 +55,21 @@ describe('property.lease', () => {
         landlordHouseId: alice.houseId,
         tenantHouseId: bob.houseId,
         cityId: ELAIA,
-        rentOboles: 40,
+        rentOboles: 15,
       },
     ]);
-    expect(await lease(bob.user, alice.propertyId, 40, key)).toEqual(signed);
+    expect(await lease(bob.user, alice.propertyId, 15, key)).toEqual(signed);
     expect([await balanceOf(alice.houseId), await balanceOf(bob.houseId)]).toEqual(balances);
-    expect(codeOf(await offerLease(alice.user, alice.propertyId, 50))).toBe('PROPERTY_LEASED');
+    expect(codeOf(await offerLease(alice.user, alice.propertyId, 16))).toBe('PROPERTY_LEASED');
     const sale = { propertyId: alice.propertyId, priceOboles: 9_000 };
     expect(codeOf(await send(alice.user, 'property.listForSale', sale))).toBe('PROPERTY_LEASED');
-    expect(codeOf(await lease(bob.user, alice.propertyId, 40))).toBe('PROPERTY_NOT_FOR_LEASE');
+    expect(codeOf(await lease(bob.user, alice.propertyId, 15))).toBe('PROPERTY_NOT_FOR_LEASE');
   });
 
   it('deux maisons louent à la fois le même bien : un seul bail', async () => {
     const alice = await offered();
     const [bob, chloe] = await Promise.all([newPlayer(KALLISTE), newPlayer(ELAIA)]);
-    const replies = await Promise.all([bob, chloe].map((p) => lease(p.user, alice.propertyId, 40)));
+    const replies = await Promise.all([bob, chloe].map((p) => lease(p.user, alice.propertyId, 15)));
     expect(replies.map((reply) => codeOf(reply) ?? reply.status).sort()).toEqual([
       200,
       'PROPERTY_NOT_FOR_LEASE',
@@ -81,7 +82,7 @@ describe('property.lease', () => {
     const alice = await offered();
     const bob = await newPlayer(KALLISTE);
     const [signed, withdrawn] = await Promise.all([
-      lease(bob.user, alice.propertyId, 40),
+      lease(bob.user, alice.propertyId, 15),
       send(alice.user, 'property.withdrawOffer', { propertyId: alice.propertyId }),
     ]);
     const leased = signed.status === 200;
@@ -96,16 +97,35 @@ describe('property.lease', () => {
     ]);
   });
 
-  it('refus sans bail : loyer changé, son propre bien, offre de vente, bien inconnu', async () => {
-    const alice = await offered(40);
+  it('une offre d’avant le plafond du loyer (#1097) qui le dépasse ne se loue plus', async () => {
+    const alice = await newOwner(KALLISTE);
     const bob = await newPlayer(KALLISTE);
-    expect(codeOf(await lease(bob.user, alice.propertyId, 39))).toBe('PRICE_CHANGED');
-    expect(codeOf(await lease(alice.user, alice.propertyId, 40))).toBe('OWN_PROPERTY');
+    // L'offre, posée sans les déclencheurs, comme avant le plafond.
+    await owner.transaction().execute(async (trx) => {
+      await sql`set local session_replication_role = replica`.execute(trx);
+      await sql`insert into game.property_listings (world_id, property_id, house_id, kind, price_oboles)
+        select world_id, id, owner_house_id, 'lease', 40 from game.properties where id = ${alice.propertyId}`.execute(
+        trx,
+      );
+    });
+    expect(await lease(bob.user, alice.propertyId, 40)).toMatchObject({
+      status: 409,
+      body: { error: { code: 'RENT_TOO_HIGH' } },
+    });
+    expect(await leasesOf(alice.propertyId)).toEqual([]);
+    expect((await listingsOf(alice.propertyId)).map((row) => row.outcome)).toEqual([null]);
+  });
+
+  it('refus sans bail : loyer changé, son propre bien, offre de vente, bien inconnu', async () => {
+    const alice = await offered(15);
+    const bob = await newPlayer(KALLISTE);
+    expect(codeOf(await lease(bob.user, alice.propertyId, 14))).toBe('PRICE_CHANGED');
+    expect(codeOf(await lease(alice.user, alice.propertyId, 15))).toBe('OWN_PROPERTY');
     const seller = await newOwner(KALLISTE);
-    const sale = { propertyId: seller.propertyId, priceOboles: 40 };
+    const sale = { propertyId: seller.propertyId, priceOboles: 15 };
     expect((await send(seller.user, 'property.listForSale', sale)).status).toBe(200);
-    expect(codeOf(await lease(bob.user, seller.propertyId, 40))).toBe('PROPERTY_NOT_FOR_LEASE');
-    expect(codeOf(await lease(bob.user, randomUUID(), 40))).toBe('PROPERTY_NOT_FOUND');
+    expect(codeOf(await lease(bob.user, seller.propertyId, 15))).toBe('PROPERTY_NOT_FOR_LEASE');
+    expect(codeOf(await lease(bob.user, randomUUID(), 15))).toBe('PROPERTY_NOT_FOUND');
     expect([...(await leasesOf(alice.propertyId)), ...(await leasesOf(seller.propertyId))]).toEqual(
       [],
     );
@@ -116,7 +136,7 @@ describe('property.endLease', () => {
   it('l’une ou l’autre partie demande la fin, une fois ; le bail court jusqu’à la clôture', async () => {
     const alice = await offered();
     const [bob, chloe] = await Promise.all([newPlayer(KALLISTE), newPlayer(KALLISTE)]);
-    const leaseId = (await lease(bob.user, alice.propertyId, 40)).body.data.leaseId as string;
+    const leaseId = (await lease(bob.user, alice.propertyId, 15)).body.data.leaseId as string;
     expect(codeOf(await endLease(chloe.user, leaseId))).toBe('LEASE_NOT_FOUND');
     expect(codeOf(await endLease(chloe.user, randomUUID()))).toBe('LEASE_NOT_FOUND');
     const ending = await endLease(bob.user, leaseId);
@@ -139,7 +159,7 @@ describe('property.endLease', () => {
     ]);
     // Le propriétaire peut aussi la demander, sur un autre bail.
     const other = await offered();
-    const otherId = (await lease(chloe.user, other.propertyId, 40)).body.data.leaseId as string;
+    const otherId = (await lease(chloe.user, other.propertyId, 15)).body.data.leaseId as string;
     expect((await endLease(other.user, otherId)).body.data).toMatchObject({
       requestedBy: 'landlord',
     });

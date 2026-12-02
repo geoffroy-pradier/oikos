@@ -181,7 +181,7 @@ describe('property.buyListed', () => {
       'INSUFFICIENT_FUNDS',
     );
     const landlord = await newOwner(KALLISTE);
-    expect((await offerLease(landlord.user, landlord.propertyId, 40)).status).toBe(200);
+    expect((await offerLease(landlord.user, landlord.propertyId, 15)).status).toBe(200);
     expect(codeOf(await buyListed(bob.user, landlord.propertyId, 40))).toBe(
       'PROPERTY_NOT_FOR_SALE',
     );

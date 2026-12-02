@@ -105,6 +105,8 @@ export function PropertyActions({
       gross: money(preview.gross),
       tax: money(preview.tax),
     });
+  const cap = confirming === 'offerLease' ? (size?.maxDailyRentOboles ?? null) : null;
+  const capHint = cap !== null && t('property.rentCap', { cost: money(cap) });
   const shown = controls(property, size, offer, leased);
   const renovation = shown.renovation;
   const renovationCost =
@@ -221,7 +223,7 @@ export function PropertyActions({
                   min={1}
                   value={price}
                   onValueChange={setPrice}
-                  hint={net ?? undefined}
+                  hint={net || capHint || undefined}
                   labels={{
                     decrement: t('controls.decrement'),
                     increment: t('controls.increment'),

@@ -46,3 +46,25 @@ export function settleRents<T extends RentDue>(
   }
   return { paid, unpaid, balances: after };
 }
+
+/**
+ * Loyer quotidien le plus haut qu'une offre de location entre maisons peut demander (4.5, 13 ; #1097) :
+ * `maxDailyRentBps` points de base du prix d'achat de la taille du bien, arrondi à l'obole inférieure. `null` sans
+ * plafond configuré ; 0 pour une taille absente de la configuration, qui ne loge personne et ne se loue plus. La base
+ * calcule le même plafond, dans la version en vigueur.
+ */
+export function maxDailyRentOboles(
+  purchasePriceOboles: number | undefined,
+  maxDailyRentBps: number | undefined,
+): number | null {
+  if (maxDailyRentBps === undefined) return null;
+  if (purchasePriceOboles === undefined) return 0;
+  for (const [name, value] of [
+    ['price', purchasePriceOboles],
+    ['rate', maxDailyRentBps],
+  ] as const)
+    if (!Number.isSafeInteger(value) || value < 0)
+      throw new RangeError(`${name} must be a non-negative integer`);
+  const product = BigInt(purchasePriceOboles) * BigInt(maxDailyRentBps);
+  return Number(product / 10_000n);
+}

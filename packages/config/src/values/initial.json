@@ -942,7 +942,8 @@
       "myrrhine": { "townhouse": 12, "tenement": 3 },
       "chalkeia": { "townhouse": 12, "tenement": 3 },
       "emporion": { "townhouse": 12, "tenement": 3 }
-    }
+    },
+    "maxDailyRentBps": 60
   },
   "goods": [
     { "id": "wheat", "tier": "raw", "referencePriceOboles": 6, "elasticity": 0.4 },

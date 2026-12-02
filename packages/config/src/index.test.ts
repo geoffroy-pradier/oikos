@@ -1722,6 +1722,14 @@ describe('immobilier (4.5)', () => {
     expect(fields(withSize({ shop: true }))).toEqual(['properties.sizes[0]']);
   });
 
+  it('plafond du loyer (#1097) : facultatif, en points de base entiers jusqu’à 10 000', () => {
+    const withCap = (maxDailyRentBps: unknown) =>
+      fields({ ...clone(), properties: { ...clone().properties, maxDailyRentBps } });
+    for (const value of [0, 10_000, undefined]) expect(withCap(value)).toEqual([]);
+    for (const value of [-1, 10_001, 0.5, '60'])
+      expect([value, withCap(value)]).toEqual([value, ['properties.maxDailyRentBps']]);
+  });
+
   it('rénovation : des biens connus, chacun une fois, en quantité positive', () => {
     const goods = (list: unknown[]) =>
       errorsOf(withSize({ renovation: { oboles: 10, goods: list } }));

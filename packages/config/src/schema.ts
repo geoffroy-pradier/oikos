@@ -534,6 +534,13 @@ export const propertiesSchema = z.strictObject({
    * cité grandit jusqu'à ce nombre ; le baisser ne retire aucun bien.
    */
   countsByCity: z.record(id, z.record(id, z.number().int().min(0).max(10_000))),
+  /**
+   * Plafond du loyer quotidien d'une offre de location entre maisons (4.5, 13 ; #1097), en points de base du prix
+   * d'achat de la taille du bien, arrondi à l'obole inférieure (`maxDailyRentOboles`, `@oikos/sim`) : sans lui, le
+   * loyer serait un canal de transfert libre entre maisons. L'API et la base le lisent dans la version en vigueur.
+   * Absent (versions publiées avant lui) : aucun plafond.
+   */
+  maxDailyRentBps: z.number().int().min(0).max(10_000).optional(),
 });
 
 /**
