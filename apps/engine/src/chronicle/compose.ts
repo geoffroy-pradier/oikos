@@ -37,6 +37,20 @@ export function isQuietDay(facts: ChronicleFacts): boolean {
   return lists.every((list) => list.length === 0) && facts.otherGoods === 0 && !facts.configChange;
 }
 
+const NUMBER_FORMATS = new Map<ChronicleLocale, Intl.NumberFormat>();
+const PLURAL_RULES = new Map<ChronicleLocale, Intl.PluralRules>();
+/** Les formateurs `Intl` coûtent cher à construire : un seul par langue, réutilisé à chaque composition. */
+function numberFormat(locale: ChronicleLocale): Intl.NumberFormat {
+  let format = NUMBER_FORMATS.get(locale);
+  if (format === undefined) NUMBER_FORMATS.set(locale, (format = new Intl.NumberFormat(locale)));
+  return format;
+}
+function pluralRules(locale: ChronicleLocale): Intl.PluralRules {
+  let rules = PLURAL_RULES.get(locale);
+  if (rules === undefined) PLURAL_RULES.set(locale, (rules = new Intl.PluralRules(locale)));
+  return rules;
+}
+
 function lookup(locale: ChronicleLocale, key: string): string | undefined {
   let node: Template | undefined = TEMPLATES[locale];
   for (const part of key.split('.'))
@@ -51,8 +65,8 @@ function render(
   vars: Record<string, string> = {},
   count?: number,
 ): string {
-  const number = new Intl.NumberFormat(locale);
-  const plural = count === undefined ? '' : `_${new Intl.PluralRules(locale).select(count)}`;
+  const number = numberFormat(locale);
+  const plural = count === undefined ? '' : `_${pluralRules(locale).select(count)}`;
   const template = lookup(locale, key + plural) ?? lookup(locale, `${key}_other`);
   if (template === undefined) throw new Error(`Missing chronicle template ${locale}:${key}`);
   const values = count === undefined ? vars : { ...vars, count: number.format(count) };
@@ -64,7 +78,7 @@ function render(
 }
 
 function compose(locale: ChronicleLocale, facts: ChronicleFacts, context: ChronicleContext) {
-  const number = (value: number) => new Intl.NumberFormat(locale).format(value);
+  const number = (value: number) => numberFormat(locale).format(value);
   const city = (slug: string) =>
     lookup(locale, `cities.${slug}`) ?? context.cityNames.get(slug) ?? slug;
   // Un bien ou un décret ajoutés sans traduction sont dits par leur identifiant.
