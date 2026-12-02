@@ -224,8 +224,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
-        shards: [2]
+        shard: [1, 2, 3]
+        shards: [3]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
