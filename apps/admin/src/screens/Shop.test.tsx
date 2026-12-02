@@ -66,7 +66,7 @@ const cells = (name: RegExp) =>
     .getAllByRole('cell')
     .map((cell) => cell.textContent);
 
-it('commandes, abonnements et remboursements, montants en euros, en français et en anglais', async () => {
+it('commandes, droits et avis sans effet, montants en euros, en français et en anglais', async () => {
   adminGet.mockResolvedValue({ ok: true, data: data(null) });
   render(<Shop accessToken="token" />);
   expect(await screen.findByRole('table', { name: '1 commande' })).toBeTruthy();
@@ -79,11 +79,18 @@ it('commandes, abonnements et remboursements, montants en euros, en français et
     expect.stringMatching(/^ouverte .*, payée .*, remboursée .*$/),
     expect.stringMatching(/^Demandé le .* : Achat en double$/),
   ]);
-  // Le tableau défile au clavier, dans une région nommée : lisible à 360 px.
-  expect(screen.getAllByRole('region').map((region) => region.tabIndex)).toEqual([0]);
+  expect(cells(/période de droit/)[3]).toMatch(/^\d/);
+  expect(cells(/avis encaissé/)).toEqual([
+    'Renouvellement',
+    'Aucune (inconnue ou effacée)',
+    expect.any(String),
+  ]);
+  // Chaque tableau défile au clavier, dans une région nommée : lisible à 360 px.
+  expect(screen.getAllByRole('region').map((region) => region.tabIndex)).toEqual([0, 0, 0]);
   await i18n.changeLanguage('en');
   expect(await screen.findByRole('table', { name: '1 order' })).toBeTruthy();
   expect(cells(/order/)[2]).toBe('€4.99');
+  expect(cells(/collected notice/)[0]).toBe('Renewal');
 });
 
 it('le filtre lit les achats d’un compte, refuse un identifiant incomplet, et revient à tous', async () => {

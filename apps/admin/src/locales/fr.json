@@ -883,7 +883,13 @@
       "amount": "Montant",
       "status": "État",
       "dates": "Dates",
-      "refund": "Remboursement"
+      "refund": "Remboursement",
+      "entitlement": "Droit",
+      "period": "Période",
+      "revoked": "Retiré le",
+      "notice": "Avis",
+      "kind": "Nature",
+      "received": "Reçu le"
     },
     "status": {
       "open": "Ouverte",
@@ -894,6 +900,23 @@
     "subscription": "abonnement",
     "cancelled": "résilié le {{at}}",
     "datesValue": "ouverte {{created}}, payée {{settled}}, remboursée {{refunded}}",
-    "refundRequested": "Demandé le {{at}} : {{reason}}"
+    "refundRequested": "Demandé le {{at}} : {{reason}}",
+    "entitlements_one": "{{count}} période de droit",
+    "entitlements_other": "{{count}} périodes de droit",
+    "notices_one": "{{count}} avis encaissé sans effet",
+    "notices_other": "{{count}} avis encaissés sans effet",
+    "noticesHint": "Avis d'argent encaissé ou rendu que la boutique n'a pas appliqués (commande inconnue, effacée avec son compte, déjà réglée ou d'un autre montant) : à régler chez le fournisseur, par l'identifiant de l'avis.",
+    "period": "du {{from}} au {{to}}",
+    "endless": "sans fin",
+    "kinds": {
+      "payment": {
+        "succeeded": "Paiement",
+        "refunded": "Remboursement"
+      },
+      "renewal": {
+        "succeeded": "Renouvellement"
+      }
+    },
+    "noOrder": "Aucune (inconnue ou effacée)"
   }
 }

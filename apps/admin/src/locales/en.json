@@ -883,7 +883,13 @@
       "amount": "Amount",
       "status": "Status",
       "dates": "Dates",
-      "refund": "Refund"
+      "refund": "Refund",
+      "entitlement": "Entitlement",
+      "period": "Period",
+      "revoked": "Revoked on",
+      "notice": "Notice",
+      "kind": "Kind",
+      "received": "Received on"
     },
     "status": {
       "open": "Open",
@@ -894,6 +900,23 @@
     "subscription": "subscription",
     "cancelled": "cancelled on {{at}}",
     "datesValue": "opened {{created}}, paid {{settled}}, refunded {{refunded}}",
-    "refundRequested": "Requested on {{at}}: {{reason}}"
+    "refundRequested": "Requested on {{at}}: {{reason}}",
+    "entitlements_one": "{{count}} entitlement period",
+    "entitlements_other": "{{count}} entitlement periods",
+    "notices_one": "{{count}} collected notice without effect",
+    "notices_other": "{{count}} collected notices without effect",
+    "noticesHint": "Notices of money collected or returned that the shop did not apply (unknown order, erased with its account, already settled or of another amount): settle them with the provider, by the notice ID.",
+    "period": "from {{from}} to {{to}}",
+    "endless": "no end",
+    "kinds": {
+      "payment": {
+        "succeeded": "Payment",
+        "refunded": "Refund"
+      },
+      "renewal": {
+        "succeeded": "Renewal"
+      }
+    },
+    "noOrder": "None (unknown or erased)"
   }
 }

@@ -11,9 +11,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const WRAP = 'overflow-x-auto rounded-xl border border-border-subtle bg-surface shadow-sm';
 
 /**
- * Module Boutique d'Olympe (15.1, #754) : commandes, abonnements et remboursements, d'un compte ou de tous. Lu par
- * l'API, qui le réserve au super-administrateur et au support. Comptes et commandes en entier : c'est par eux que le
- * support répond.
+ * Module Boutique d'Olympe (15.1, #754) : commandes, abonnements, remboursements et droits accordés, d'un compte ou de
+ * tous, et les avis d'argent que la boutique n'a pas appliqués, à régler chez le fournisseur. Lu par l'API, qui le
+ * réserve au super-administrateur et au support. Comptes et commandes en entier : c'est par eux que le support
+ * répond.
  */
 export function Shop({ accessToken }: { accessToken: string }) {
   const { t, i18n } = useTranslation();
@@ -125,6 +126,83 @@ export function Shop({ accessToken }: { accessToken: string }) {
                             })
                           : '—'}
                       </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <SectionTitle id="shop-entitlements" icon={<Store />}>
+            {t('shop.entitlements', { count: current.entitlements.length })}
+          </SectionTitle>
+          {current.entitlements.length > 0 && (
+            <div className={WRAP} role="region" aria-labelledby="shop-entitlements" tabIndex={0}>
+              <table aria-labelledby="shop-entitlements" className={TABLE}>
+                <thead>
+                  <tr>
+                    {['entitlement', 'accountColumn', 'order', 'period', 'revoked'].map((key) => (
+                      <th key={key} scope="col">
+                        {t(`shop.columns.${key}`)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {current.entitlements.map((row) => (
+                    <tr key={`${row.orderId}:${row.entitlement}:${row.startsAt}`}>
+                      <th scope="row" className="font-normal">
+                        {row.entitlement}
+                      </th>
+                      <td>
+                        <code className="break-all">{row.userId}</code>
+                      </td>
+                      <td>
+                        <code className="break-all">{row.orderId}</code>
+                      </td>
+                      <td>
+                        {t('shop.period', {
+                          from: when(row.startsAt),
+                          to: row.endsAt ? when(row.endsAt) : t('shop.endless'),
+                        })}
+                      </td>
+                      <td>{when(row.revokedAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <SectionTitle id="shop-notices" icon={<Store />}>
+            {t('shop.notices', { count: current.unappliedNotices.length })}
+          </SectionTitle>
+          <p className="text-sm text-muted-foreground">{t('shop.noticesHint')}</p>
+          {current.unappliedNotices.length > 0 && (
+            <div className={WRAP} role="region" aria-labelledby="shop-notices" tabIndex={0}>
+              <table aria-labelledby="shop-notices" className={TABLE}>
+                <thead>
+                  <tr>
+                    {['notice', 'kind', 'order', 'received'].map((key) => (
+                      <th key={key} scope="col">
+                        {t(`shop.columns.${key}`)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {current.unappliedNotices.map((notice) => (
+                    <tr key={notice.noticeId}>
+                      <th scope="row" className="font-normal">
+                        <code className="break-all">{notice.noticeId}</code>
+                      </th>
+                      <td>{t(`shop.kinds.${notice.kind}`)}</td>
+                      <td>
+                        {notice.orderId ? (
+                          <code className="break-all">{notice.orderId}</code>
+                        ) : (
+                          t('shop.noOrder')
+                        )}
+                      </td>
+                      <td>{when(notice.receivedAt)}</td>
                     </tr>
                   ))}
                 </tbody>
