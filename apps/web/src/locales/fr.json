@@ -647,6 +647,10 @@
   },
   "notifications": {
     "title": "Notifications",
+    "unread_one": "{{count}} non lue",
+    "unread_other": "{{count}} non lues",
+    "unreadAtLeast_one": "{{count}} non lues ou plus",
+    "unreadAtLeast_other": "{{count}} non lues ou plus",
     "intro": "Une notification ne part que vers un appareil abonné. Chaque type se coupe ici, pour tous vos appareils.",
     "typesLabel": "Types de notification",
     "types": {
@@ -694,6 +698,7 @@
       },
       "ship_arrived": "Votre navire est à quai à {{city}}.",
       "vote_opened": {
+        "other": "Un vote est ouvert dans l'assemblée de {{city}}.",
         "decree": "L'assemblée de {{city}} vote un décret.",
         "ostracism": "L'assemblée de {{city}} vote un ostracisme.",
         "election": "{{city}} élit son archonte : votre voix compte.",

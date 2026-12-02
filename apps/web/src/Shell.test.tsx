@@ -14,11 +14,16 @@ import { HouseProvider } from './house';
 import fr from './locales/fr.json';
 
 // Lectures simulées par vue ; sans message d'une autre maison, aucun non lu.
-const views = vi.hoisted(() => ({ rows: {} as Record<string, object[]> }));
+const views = vi.hoisted(() => ({
+  rows: {} as Record<string, object[]>,
+  failing: new Set<string>(),
+}));
 vi.mock('./data', () => ({
   useRows: (view: string) => ({
-    rows: views.rows[view] ?? (view === 'my_birth' ? [] : [{ balance: 600 }]),
-    failed: false,
+    rows: views.failing.has(view)
+      ? null
+      : (views.rows[view] ?? (view === 'my_birth' ? [] : [{ balance: 600 }])),
+    failed: views.failing.has(view),
     reload: () => Promise.resolve(null),
   }),
 }));
@@ -76,6 +81,7 @@ async function mount(path: string) {
 afterEach(() => {
   cleanup();
   views.rows = {};
+  views.failing.clear();
   window.localStorage.clear();
   delete document.documentElement.dataset['theme'];
 });
@@ -221,10 +227,38 @@ describe('coquille : non lus', () => {
     expect(within(nav()).getByRole('link', { name: 'Messages, 1 non lu' })).toBeTruthy();
   });
 
+  const unreadMessages = () => ({
+    my_channels: [
+      {
+        id: 'c',
+        kind: 'city',
+        world_id: 'w',
+        city_id: 'k',
+        other_house_id: null,
+        created_at: '2026-11-20T10:00:00Z',
+      },
+    ],
+    channel_messages: ['m1', 'm2'].map((id) => ({
+      id,
+      channel_id: 'c',
+      house_id: 'autre',
+      body: 'Salut',
+      created_at: '2026-11-20T10:00:00Z',
+      hidden_at: null,
+    })),
+  });
+
   it('une lecture des notifications en échec ne retire rien aux messages non lus (#760)', async () => {
-    views.rows = { my_notifications: [{ id: 'illisible' }] };
+    views.rows = unreadMessages();
+    views.failing.add('my_notifications');
     await mount('/');
-    expect(within(nav()).getByRole('link', { name: 'Messages' })).toBeTruthy();
+    expect(within(nav()).getByRole('link', { name: 'Messages, 2 non lus' })).toBeTruthy();
+  });
+
+  it('une ligne de notification illisible est ignorée : elle ne compte pas parmi les non lus (#760)', async () => {
+    views.rows = { ...unreadMessages(), my_notifications: [{ id: 'illisible' }] };
+    await mount('/');
+    expect(within(nav()).getByRole('link', { name: 'Messages, 2 non lus' })).toBeTruthy();
   });
 
   it('sans non lu, ni pastille ni texte', async () => {

@@ -127,7 +127,14 @@ export function notificationText(
         }),
       };
     case 'vote_opened':
-      return { title, body: body(`vote_opened.${text('kind')}`) };
+      return {
+        title,
+        // Un genre de vote que le client ne connaît pas se dit d'une phrase générale, jamais par sa clé.
+        body: t(`notifications.body.vote_opened.${text('kind')}`, {
+          city,
+          defaultValue: t('notifications.body.vote_opened.other', { city }),
+        }),
+      };
     case 'liturgy_assigned':
       return {
         title,

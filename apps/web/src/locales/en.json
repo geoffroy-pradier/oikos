@@ -647,6 +647,10 @@
   },
   "notifications": {
     "title": "Notifications",
+    "unread_one": "{{count}} unread",
+    "unread_other": "{{count}} unread",
+    "unreadAtLeast_one": "{{count}} or more unread",
+    "unreadAtLeast_other": "{{count}} or more unread",
     "intro": "A notification only goes to a subscribed device. Each type can be turned off here, for all your devices.",
     "typesLabel": "Notification types",
     "types": {
@@ -694,6 +698,7 @@
       },
       "ship_arrived": "Your ship has docked in {{city}}.",
       "vote_opened": {
+        "other": "A vote is open in the assembly of {{city}}.",
         "decree": "The assembly of {{city}} is voting on a decree.",
         "ostracism": "The assembly of {{city}} is voting on an ostracism.",
         "election": "{{city}} is electing its archon: your vote counts.",

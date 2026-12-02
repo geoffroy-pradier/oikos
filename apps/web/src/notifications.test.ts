@@ -115,6 +115,14 @@ describe('texte d’une notification (#760)', () => {
     }
   });
 
+  it("un genre de vote inconnu se dit d'une phrase de repli, pas par sa clé", async () => {
+    for (const lng of ['fr', 'en'] as const) {
+      const { body } = (await texts(lng))('vote_opened', { kind: 'referendum', city: 'ampelos' });
+      expect(body, lng).not.toMatch(/notifications\.|vote_opened|referendum/);
+      expect(body.length, lng).toBeGreaterThan(10);
+    }
+  });
+
   it('les noms de cité et de bien, les nombres de la langue et l’accord des jours', async () => {
     const french = await texts('fr');
     expect(french('order_executed', samples.order_executed)).toEqual({
