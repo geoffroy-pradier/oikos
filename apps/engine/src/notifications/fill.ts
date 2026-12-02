@@ -1,6 +1,7 @@
 import type { ConfigLoader } from '@oikos/config';
 import type { NotificationType } from '@oikos/contracts';
 import type { Db } from '@oikos/db';
+import { sql } from 'kysely';
 import { HOUSE_SOURCES, TRADE_SOURCE, type Recipient, type Source } from './sources';
 import { VOTE_SOURCES } from './votes';
 
@@ -111,11 +112,11 @@ interface Execution {
  * événements retombe sur la même clé.
  */
 export function groupExecutions(
-  executions: readonly { eventId: string; at: Date; recipient: Recipient }[],
+  executions: readonly { eventId: string; at: string; recipient: Recipient }[],
 ): { eventId: string; recipient: Recipient }[] {
   const groups = new Map<string, Execution>();
   for (const { eventId, at, recipient } of executions) {
-    const key = `${recipient.userId}|${recipient.order}|${at.getTime()}`;
+    const key = `${recipient.userId}|${recipient.order}|${at}`;
     const quantity = Number(recipient.params['quantity']);
     const value = quantity * Number(recipient.params['price']);
     const group = groups.get(key);
@@ -155,13 +156,15 @@ export async function fillNotifications(
       .executeTakeFirstOrThrow(() => new Error(`No event cursor ${CONSUMER}`));
     const events = await trx
       .selectFrom('game.domain_events')
-      .select(['id', 'seq', 'type', 'payload', 'created_at'])
+      // L'instant de la transaction, en texte à la microseconde : un `Date` le tronquerait à la milliseconde, et deux
+      // transactions de la même milliseconde se confondraient.
+      .select(['id', 'seq', 'type', 'payload', sql<string>`created_at::text`.as('at')])
       .where('seq', '>', cursor.seq)
       .orderBy('seq')
       .limit(batchSize)
       .execute();
     const summary = { read: events.length, created: 0, invalid: 0 };
-    const executions: { eventId: string; at: Date; recipient: Recipient }[] = [];
+    const executions: { eventId: string; at: string; recipient: Recipient }[] = [];
     for (const event of events) {
       const source = SOURCES[event.type];
       if (!source) continue;
@@ -172,7 +175,7 @@ export async function fillNotifications(
       if (recipients === null) summary.invalid += 1;
       else {
         for (const recipient of recipients.filter((one) => one.order !== undefined)) {
-          executions.push({ eventId: event.id, at: event.created_at, recipient });
+          executions.push({ eventId: event.id, at: event.at, recipient });
         }
         summary.created += await insertNotifications(
           trx,
