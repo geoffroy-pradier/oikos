@@ -34,10 +34,13 @@ describe('shop.checkout (#751)', () => {
     ).toBe(false);
   });
 
-  it('refuse un compte mineur ou sans déclaration, et un prix changé', () => {
-    expect(SHOP_CHECKOUT_ERROR_CODES).toEqual(
-      expect.arrayContaining(['ADULTS_ONLY', 'PRICE_CHANGED', 'OFFER_NOT_FOUND', 'SHOP_CLOSED']),
-    );
+  it('le contrat documente ses quatre refus, et eux seuls (le comportement est testé par l’API)', () => {
+    expect([...SHOP_CHECKOUT_ERROR_CODES].sort()).toEqual([
+      'ADULTS_ONLY',
+      'OFFER_NOT_FOUND',
+      'PRICE_CHANGED',
+      'SHOP_CLOSED',
+    ]);
   });
 
   it('événements de la boutique', () => {
