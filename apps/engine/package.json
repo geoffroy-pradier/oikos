@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./notifications-e2e": "./src/notifications/e2e-kit.ts",
     "./worlds.integration-fixtures": "./src/worlds.integration-fixtures.ts"
   },
   "scripts": {

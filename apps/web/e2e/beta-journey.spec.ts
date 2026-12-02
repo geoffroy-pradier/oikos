@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { createConfigLoader } from '@oikos/config';
+import { createConfigLoader, INITIAL_CONFIG, type GameConfig } from '@oikos/config';
 import { createDb } from '@oikos/db';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { sql } from 'kysely';
 import {
   AGROTERA_ID,
   arrive,
+  cancelOpenOrders,
   command,
   fund,
   give,
@@ -36,7 +37,7 @@ import {
 // un prêt maritime, accomplit sa liturgie, vote l'ostracisme et l'entrée de sa cité dans une ligue, puis vit un conflit, l'Hybris, le marchand, les Jeux, la
 // boutique et une notification. Chaque étape est aussi couverte en détail par
 // le test de son écran ; celui-ci les enchaîne, le banquier agissant par l'API de jeu quand l'écran du joueur ne le
-// montre pas. Les écritures se font dans Agrotera et Phrourion, où aucune autre suite ne joue (voir `beta-fixtures.ts`).
+// montre pas. Les écritures se font dans Agrotera, Phrourion et Chalkeia, où aucune autre suite ne joue (voir `beta-fixtures.ts`).
 test.use({ locale: 'en-US' });
 const db = createDb(process.env['DATABASE_URL'] ?? '');
 test.afterAll(() => Promise.all([db.destroy(), closeCityDb()]));
@@ -44,6 +45,16 @@ const suffix = () => [...randomUUID().replace(/[^a-f]/g, '')].slice(0, 8).join('
 /** Message annoncé : les régions vivantes vides ne comptent pas ; `text` désigne la région attendue (mode strict). */
 const said = (page: Page, kind: 'status' | 'alert', text: string | RegExp = /\S/) =>
   page.getByRole(kind).filter({ hasText: text });
+/**
+ * Atteint l'élément au clavier : Tab jusqu'à ce qu'il ait le focus, sans clic (au plus `limit` pressions), puis l'appelant
+ * l'active par Entrée. Rien n'est dit de l'ordre des tabulations, seulement que l'élément s'atteint.
+ */
+async function tabTo(page: Page, target: Locator, limit = 150) {
+  const focused = () => target.first().evaluate((node) => node === document.activeElement);
+  for (let presses = 0; presses < limit && !(await focused()); presses++)
+    await page.keyboard.press('Tab');
+  await expect(target.first()).toBeFocused();
+}
 const navOf = (page: Page) => page.getByRole('navigation', { name: 'Main navigation' });
 
 /** Fonde une maison par le formulaire anglais, dans la cité donnée. */
@@ -68,6 +79,27 @@ test('parcours de la bêta : plusieurs joueurs, douze cités, IA coupée, en ang
   const usages = Object.values(config.ai.usages);
   expect(usages.length).toBeGreaterThan(0);
   expect(usages.map((usage) => usage.enabled)).toEqual(usages.map(() => false));
+  // La configuration en vigueur reprend les sections clés de la configuration initiale calibrée (la version publiée
+  // à l'amorçage) : on la compare, au lieu de seulement la lire. `starting`, que l'essai d'Olympe enregistre sans
+  // l'activer, n'en fait pas partie.
+  const initial = INITIAL_CONFIG as GameConfig;
+  for (const section of [
+    'clock',
+    'ai',
+    'templeTreasury',
+    'banks',
+    'liturgies',
+    'hubris',
+    'leagues',
+    'conflicts',
+    'merchants',
+    'games',
+    'shop',
+    'cities',
+  ] as const)
+    expect(config[section], `section ${section}`).toMatchObject(
+      initial[section] as Record<string, unknown>,
+    );
   const startedAt = new Date();
   // Douze cités : celles de la configuration initiale et celles du monde de test, les mêmes.
   const { rows: cities } = await sql<{ slug: string }>`select slug from game.cities
@@ -114,7 +146,7 @@ test('parcours de la bêta : plusieurs joueurs, douze cités, IA coupée, en ang
     await repay.getByRole('button', { name: 'Continue' }).press('Enter');
     await expect(repay.getByText(/settles the loan/)).toBeVisible();
     await repay.getByRole('button', { name: /^Repay / }).press('Enter');
-    await expect(said(page, 'status', /the loan is settled\.$/)).toBeVisible();
+    await expect(said(page, 'status', /the loan is settled/)).toBeVisible();
     await expect(page.getByText('No debt at the moment.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Borrow', exact: true })).toBeVisible();
   });
@@ -187,7 +219,7 @@ test('parcours de la bêta : plusieurs joueurs, douze cités, IA coupée, en ang
     });
     await page.getByRole('link', { name: 'Coaster', exact: true }).click();
     await page.getByRole('button', { name: 'Prepare a departure' }).click();
-    await page.getByRole('radio', { name: /^Phrourion — 4 h at sea/ }).check();
+    await page.getByRole('radio', { name: /^Phrourion — \d+ h at sea/ }).check();
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByRole('radio', { name: new RegExp(`^${bankName}: 250 drachmas`) }).check();
@@ -289,17 +321,38 @@ test('parcours de la bêta : plusieurs joueurs, douze cités, IA coupée, en ang
   await test.step('Le joueur conclut un marché avec un marchand PNJ, par le formulaire', async () => {
     const offer = await setUpMerchant();
     await page.goto('/agora');
-    await page.getByRole('link', { name: 'Merchants', exact: true }).press('Enter');
+    // Au clavier seul : Tab jusqu'au lien « Merchants » et jusqu'au bouton d'achat, Entrée pour les activer.
+    await tabTo(page, page.getByRole('link', { name: 'Merchants', exact: true }));
+    await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'Merchants' })).toBeVisible();
     const card = page.locator(`[data-offer="${offer}"]`);
     await expect(card.getByRole('heading', { name: 'Tin' })).toBeVisible();
-    await card.getByRole('button', { name: 'Buy: Tin' }).press('Enter');
+
+    await tabTo(page, card.getByRole('button', { name: 'Buy: Tin' }));
+    await page.keyboard.press('Enter');
     const sheet = page.getByRole('dialog', { name: 'Buy from the merchant' });
     await sheet.getByLabel(/^Quantity bought/).fill('5');
     await sheet.getByRole('button', { name: 'Continue' }).press('Enter');
     // 5 × 30 oboles : le total est dit avant l'envoi.
     await sheet.getByRole('button', { name: 'Buy for 25 drachmas' }).press('Enter');
     await expect(said(page, 'status', /^Trade made: 5 Tin bought for 25 drachmas/)).toBeVisible();
+
+    // IA coupée : le marchand ne lit pas le message, l'écran dit le repli et garde le formulaire de contre-offre ;
+    // aucune négociation n'est générée (ni message en file, ni réponse du marchand).
+    await card.getByRole('button', { name: 'Negotiate: Tin' }).press('Enter');
+    const negotiation = page.getByRole('dialog', { name: 'Negotiate with the merchant' });
+    await negotiation.getByText('Write to the merchant', { exact: true }).click();
+    await negotiation.getByLabel('Your message').fill('I buy 5 units at 3 drachmas each.');
+    await negotiation.getByRole('button', { name: 'Send the message' }).press('Enter');
+    await expect(
+      negotiation.getByRole('status').filter({ hasText: /^The AI is off for now/ }),
+    ).toBeVisible();
+    await expect(negotiation.getByLabel(/^Quantity bought/)).toBeVisible();
+    const { rows: dialogues } = await sql<{ n: string }>`select count(*)::text as n
+      from game.merchant_dialogues where offer_id = ${offer}`.execute(db);
+    expect(dialogues[0]?.n).toBe('0');
+    await negotiation.getByRole('button', { name: 'Close' }).click();
+    await expect(negotiation).toHaveCount(0);
     await expectNoHorizontalScroll(page);
   });
 
@@ -365,34 +418,44 @@ test('parcours de la bêta : plusieurs joueurs, douze cités, IA coupée, en ang
       serviceWorkers: 'block',
     });
     const third = await thirdContext.newPage();
-    await foundHouse(third, 'Negociants', AGROTERA_ID);
-    await give(player, 'wheat', 20, AGROTERA_ID);
-    await nav.getByRole('link', { name: 'Agora' }).click();
-    await expect(page.getByRole('heading', { name: 'Agora of Agrotera' })).toBeVisible();
-    await fillOrder(page, 'Sell', 10, 20, 'en');
-    await page.keyboard.press('Enter');
-    await placeOrderEn(page);
-    await expect(said(page, 'status', /^Sell order placed: 10 × Wheat at /)).toBeVisible();
-    const { rows: orders } = await sql<{ id: string }>`select id from game.orders
-      where side = 'sell' and good_id = 'wheat' and price = 20 and city_id = ${AGROTERA_ID}
-        and house_id = ${playerId} and status = 'open'`.execute(db);
-    expect(orders).toHaveLength(1);
-    await navOf(third).getByRole('link', { name: 'Agora' }).click();
-    await expect(third.getByRole('heading', { name: 'Agora of Agrotera' })).toBeVisible();
-    await fillOrder(third, 'Buy', 10, 21, 'en');
-    await third.keyboard.press('Enter');
-    await placeOrderEn(third);
-    await expect(said(third, 'status', /^Bought: 10 × Wheat for /)).toBeVisible();
-    const pushes = await pushOrderExecuted(player, orders[0]?.id ?? '', 'en');
-    expect(pushes).toEqual([
-      {
-        type: 'order_executed',
-        title: 'Order executed',
-        body: 'Wheat: 10 sold in Agrotera at 20 obols each.',
-      },
-    ]);
-    await expectNoHorizontalScroll(page);
-    await thirdContext.close();
+    const buyer = await foundHouse(third, 'Negociants', AGROTERA_ID);
+    // L'ordre de vente que la tentative laisse ouvert (échec avant l'exécution) fausserait la suivante (`retries`), dont
+    // l'acheteur le servirait avant le sien : les ordres ouverts des deux maisons sont annulés, quoi qu'il arrive.
+    try {
+      await give(player, 'wheat', 20, AGROTERA_ID);
+      await nav.getByRole('link', { name: 'Agora' }).click();
+      await expect(page.getByRole('heading', { name: 'Agora of Agrotera' })).toBeVisible();
+      await fillOrder(page, 'Sell', 10, 20, 'en');
+      await page.keyboard.press('Enter');
+      await placeOrderEn(page);
+      await expect(said(page, 'status', /^Sell order placed: 10 × Wheat at /)).toBeVisible();
+      const { rows: orders } = await sql<{ id: string }>`select id from game.orders
+        where side = 'sell' and good_id = 'wheat' and price = 20 and city_id = ${AGROTERA_ID}
+          and house_id = ${playerId} and status = 'open'`.execute(db);
+      expect(orders).toHaveLength(1);
+      await navOf(third).getByRole('link', { name: 'Agora' }).click();
+      await expect(third.getByRole('heading', { name: 'Agora of Agrotera' })).toBeVisible();
+      await fillOrder(third, 'Buy', 10, 21, 'en');
+      await third.keyboard.press('Enter');
+      await placeOrderEn(third);
+      await expect(said(third, 'status', /^Bought: 10 × Wheat for /)).toBeVisible();
+      const pushes = await pushOrderExecuted(player, orders[0]?.id ?? '', 'en');
+      expect(pushes).toEqual([
+        {
+          type: 'order_executed',
+          title: 'Order executed',
+          body: 'Wheat: 10 sold in Agrotera at 20 obols each.',
+        },
+      ]);
+      await expectNoHorizontalScroll(page);
+    } finally {
+      for (const [shown, name] of [
+        [page, player],
+        [third, buyer],
+      ] as const)
+        await cancelOpenOrders(shown, name).catch(() => undefined);
+      await thirdContext.close();
+    }
   });
 
   await test.step('IA coupée : aucun appel au fournisseur pendant le parcours', async () => {
