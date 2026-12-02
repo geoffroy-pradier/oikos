@@ -645,6 +645,25 @@
       }
     }
   },
+  "notifications": {
+    "title": "Notifications",
+    "intro": "A notification only goes to a subscribed device. Each type can be turned off here, for all your devices.",
+    "typesLabel": "Notification types",
+    "types": {
+      "order_executed": "Order executed",
+      "ship_arrived": "Ship arrived",
+      "vote_opened": "Vote open",
+      "liturgy_assigned": "Liturgy assigned",
+      "loan_due": "Loan due",
+      "omen": "Omen"
+    },
+    "devices_one": "{{count}} device is subscribed to this account.",
+    "devices_other": "{{count}} devices are subscribed to this account.",
+    "noDevice": "No device is subscribed to this account: nothing is sent to you.",
+    "loadFailed": "Your notification settings cannot be read right now.",
+    "saved": "Setting saved.",
+    "saveFailed": "The setting could not be saved. Try again."
+  },
   "languages": {
     "fr": "Français",
     "en": "English"
