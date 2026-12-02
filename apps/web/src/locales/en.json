@@ -1933,7 +1933,8 @@
       "confirm": "Acquire for {{cost}}",
       "description_one": "Your house runs {{number}} of {{limit}} sites. The price is the one shown.",
       "description_other": "Your house runs {{number}} of {{limit}} sites. The price is the one shown.",
-      "inputs": "Inputs per cycle"
+      "inputs": "Inputs per cycle",
+      "retained": "Your previous request went unanswered: it is sent again at this price, the one you confirmed. If the rate has changed since, it will be refused without any charge, and the new price will be offered to you."
     },
     "production": {
       "open": "Change production…",
@@ -1950,7 +1951,8 @@
       "upkeep": "One day's upkeep",
       "wages": "One day's wages and lodging",
       "total": "To pay now",
-      "confirm": "Restart for {{cost}}"
+      "confirm": "Restart for {{cost}}",
+      "retained": "Your previous request went unanswered: it is sent again at this price, the one you confirmed. If the rate has changed since, it will be refused without any charge, and the new price will be offered to you."
     }
   },
   "steps": {

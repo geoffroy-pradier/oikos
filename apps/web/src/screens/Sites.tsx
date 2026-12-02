@@ -480,7 +480,20 @@ export function SitesCard({
   const watched = rows
     .map((site) => ({ site, alerts: stateOf(site).alerts }))
     .filter(({ alerts }) => alerts.length > 0);
-  const offers = (rules?.offers ?? []).filter(({ recipe }) => admits(house.cityId)(recipe));
+  /**
+   * Prix retenu avec la clé en attente d'une intention (`null` sans elle) : celui que le prochain essai renverra, même
+   * si le tarif relu a changé (#1113). La feuille l'affiche, pour que le joueur confirme le prix qui part.
+   */
+  const retainedPrice = (intent: string | null) => {
+    const input = intent === null ? undefined : pending.inputOf<unknown>(intent);
+    return typeof input === 'number' && Number.isSafeInteger(input) ? input : null;
+  };
+  const offers = (rules?.offers ?? [])
+    .filter(({ recipe }) => admits(house.cityId)(recipe))
+    .map((offer) => {
+      const retained = retainedPrice(acquireIntent(offer.recipe.id, sites.rows?.length ?? null));
+      return retained === null ? offer : { ...offer, costOboles: retained, retained: true };
+    });
   const full = rules !== null && sites.rows !== null && sites.rows.length >= rules.limit;
 
   /** Envoie une commande, relit ce qu'elle a pu changer, puis annonce son issue à l'endroit de l'action. */
@@ -953,6 +966,8 @@ export function SitesCard({
             rules && laborDays
               ? rules.restartCostOf(site.recipe_id, slug, day, unhousedOf?.get(site.id))
               : null;
+          // Sous une clé en attente, le prix qui repartira est celui retenu avec elle (#1113).
+          const retained = retainedPrice(restartIntent(site.id, site.halted_at ?? ''));
           return (
             <li
               key={site.id}
@@ -1013,7 +1028,8 @@ export function SitesCard({
                   {restartCost !== null && (
                     <SiteRestart
                       siteName={name}
-                      cost={restartCost}
+                      cost={retained ?? restartCost}
+                      retained={retained !== null}
                       upkeep={upkeep ?? 0}
                       busy={busy}
                       onConfirm={() => void restart(site, restartCost)}

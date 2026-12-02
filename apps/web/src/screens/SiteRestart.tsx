@@ -12,6 +12,8 @@ export function SiteRestart(props: {
   siteName: string;
   /** Prix d'une relance : entretien, salaires et hébergement d'un jour, au salaire du jour de la cité. */
   cost: number;
+  /** `cost` est le prix retenu avec la clé d'un essai resté sans réponse (#1113) : son détail n'est pas connu. */
+  retained?: boolean;
   upkeep: number;
   busy: boolean;
   onConfirm: () => void;
@@ -58,10 +60,15 @@ export function SiteRestart(props: {
         }
       >
         <dl className="divide-y divide-border-subtle text-sm">
-          {line(t('sites.restart.upkeep'), props.upkeep)}
-          {line(t('sites.restart.wages'), props.cost - props.upkeep)}
+          {!props.retained && line(t('sites.restart.upkeep'), props.upkeep)}
+          {!props.retained && line(t('sites.restart.wages'), props.cost - props.upkeep)}
           {line(t('sites.restart.total'), props.cost, true)}
         </dl>
+        {props.retained && (
+          <p className="mt-3 rounded-lg bg-warning-subtle p-3 text-sm font-semibold text-warning">
+            {t('sites.restart.retained')}
+          </p>
+        )}
       </Sheet>
     </>
   );

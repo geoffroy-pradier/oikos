@@ -41,7 +41,10 @@ export const siteRestart = defineCommand({
       message: 'This workshop waits for the next daily close.',
     },
   },
-  async handler({ trx, userId, emit, config }, input) {
+  async handler({ trx, userId, emit, configAt, now }, input) {
+    // Tarif de la version en vigueur à l'instant de la base, lu dans la transaction (#234) : une version activée par
+    // une clôture passée depuis le chargement de la configuration, à l'horloge de l'API, est celle qui fait foi.
+    const config = await configAt(now);
     const owned = await trx
       .selectFrom('game.sites')
       .innerJoin('game.cities', 'game.cities.id', 'game.sites.city_id')

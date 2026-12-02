@@ -206,19 +206,22 @@ describe('prix envoyés par la carte des sites', () => {
     api.restartSite.mockResolvedValueOnce(LOST).mockResolvedValueOnce(CHANGED);
     api.restartSite.mockResolvedValue(LOST);
     await show();
-    const restart = () => screen.getByRole('button', { name: /^Relancer : / });
     restartThrough(await screen.findByRole('button', { name: /^Relancer : .*5 drachmes/ }));
     await waitFor(() => expect(api.restartSite).toHaveBeenCalledTimes(1));
-    // Le tarif relu passe à 36 oboles (écran rouvert) : le bouton l'affiche, mais la clé en attente
-    // repart à 30.
+    // Le tarif relu passe à 36 oboles (écran rouvert) : la clé en attente repart à 30, et c'est ce prix
+    // que le bouton et la feuille affichent, sans le détail d'un tarif qui n'est plus le sien (#1113).
     state.rules = withPrices(600, 36);
     cleanup();
     await show();
-    await screen.findByRole('button', { name: /^Relancer : .*6 drachmes/ });
-    restartThrough(restart());
+    fireEvent.click(await screen.findByRole('button', { name: /^Relancer : .*5 drachmes/ }));
+    const sheet = screen.getByRole('dialog');
+    within(sheet).getByText(fr.sites.restart.retained);
+    expect(within(sheet).queryByText(fr.sites.restart.upkeep)).toBeNull();
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Relancer pour 5 drachmes/ }));
     await waitFor(() => expect(api.restartSite).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getAllByText(fr.errors.PRICE_CHANGED)).not.toHaveLength(0));
-    restartThrough(restart());
+    // Refusé, l'intention est réglée : le bouton affiche le nouveau tarif.
+    restartThrough(screen.getByRole('button', { name: /^Relancer : .*6 drachmes/ }));
     await waitFor(() => expect(api.restartSite).toHaveBeenCalledTimes(3));
     const [first, second, third] = sends(api.restartSite);
     expect([first?.price, second?.price, third?.price]).toEqual([30, 30, 36]);
@@ -241,13 +244,18 @@ describe('prix envoyés par la carte des sites', () => {
     state.rules = withPrices(660, 30);
     cleanup();
     await show();
-    // Le prix affiché dans la feuille est le nouveau ; l'essai suivant renvoie pourtant le prix envoyé.
+    // Le tarif relu passe à 660 : la feuille affiche le prix retenu avec la clé en attente, celui qui repart (#1113).
     fireEvent.click(await screen.findByRole('button', { name: fr.home.acquire }));
-    expect(screen.getByRole('radio', { name: /^Champ de blé.*110 drachmes/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: fr.shell.close }));
-    acquireThrough(/^Champ de blé/);
+    expect(screen.getByRole('radio', { name: /^Champ de blé.*100 drachmes/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: fr.steps.next }));
+    expect(screen.getByText(fr.sites.acquire.retained)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Acquérir pour 100 drachmes/ }));
     await waitFor(() => expect(api.acquireSite).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getAllByText(fr.errors.PRICE_CHANGED)).not.toHaveLength(0));
+    // Refusé, l'intention est réglée : la feuille propose le nouveau tarif.
+    fireEvent.click(screen.getByRole('button', { name: fr.home.acquire }));
+    expect(screen.getByRole('radio', { name: /^Champ de blé.*110 drachmes/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: fr.shell.close }));
     acquireThrough(/^Champ de blé/);
     await waitFor(() => expect(api.acquireSite).toHaveBeenCalledTimes(3));
     const [first, second, third] = sends(api.acquireSite);
