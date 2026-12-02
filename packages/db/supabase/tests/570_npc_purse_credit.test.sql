@@ -1,5 +1,5 @@
 begin;
-select plan(23);
+select plan(24);
 
 -- Une bourse des PNJ n'est créditée que par les salaires, l'hébergement et son propre revenu public (migration 1200 ;
 -- ticket 651). Chaque essai est joué sous le rôle de service, comme le moteur et l'API, puis les contrôles différés
@@ -19,13 +19,15 @@ insert into game.sites (id, world_id, house_id, city_id, recipe_id) values
   ('00000000-0000-7000-8000-0000000005b2', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000005b1', '01900000-0000-7000-8000-000000000101', 'grow_wheat'),
   ('00000000-0000-7000-8000-0000000005b3', '01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000005b1', '01900000-0000-7000-8000-000000000103', 'grow_wheat');
 
--- Compte par nom : clé d'un compte système, `bob`, `cleo`, `treasury` (de Kallistè), ou `purse:101`, `purse:103`.
+-- Compte par nom : clé d'un compte système, `bob`, `cleo`, `treasury` (de Kallistè), ou `purse:101`, `purse:103`,
+-- `purse:agora`.
 create function pg_temp.acc(name text) returns uuid language sql as $$
   select case
     when name = 'bob' then '00000000-0000-7000-8000-0000000005bb'::uuid
     when name = 'cleo' then '00000000-0000-7000-8000-0000000005cc'::uuid
     when name = 'treasury' then (select id from game.accounts where kind = 'treasury' and not npc_purse
                                    and city_id = '01900000-0000-7000-8000-000000000101')
+    when name = 'purse:agora' then (select account_id from game.npc_purses() where city_id = '0190000a-0000-7000-8000-0000000005a0')
     when name like 'purse:%' then (select account_id from game.npc_purses()
                                      where city_id = ('01900000-0000-7000-8000-000000000' || substr(name, 7))::uuid)
     else (select id from game.accounts where world_id = '01900000-0000-7000-8000-000000000001' and system_key = name)
@@ -103,13 +105,13 @@ select throws_like($$select pg_temp.post('npc.public_income', pg_temp.income('01
 select throws_ok($$select pg_temp.post('npc.public_income', '{}', array['faucet_npc_public_income', 'purse:101'], array[-1, 1])$$,
   '23514', 'new row for relation "ledger_entries" violates check constraint "ledger_entries_npc_public_income_meta"',
   'pas de revenu public sans cité ni jour de jeu');
--- Forme des clés : écritures qui ne créditent aucune bourse (le robinet paie Bob), pour que seule la contrainte de
--- `meta` puisse les refuser, et non la garde des bourses, qui lève le même code. Agora 570 : une cité dont
--- l'identifiant a des lettres, pour l'écrire aussi en majuscules.
+-- Forme des clés : écritures du robinet à la bourse d'Agora 570, une cité dont l'identifiant a des lettres, pour
+-- l'écrire aussi en majuscules. La contrainte de `meta` refuse une clé mal formée dès l'écriture, avant toute ligne :
+-- ni la garde des bourses ni celle de l'écriture entière (migration 3400), qui lèvent le même code, ne le peuvent.
 insert into game.cities (id, world_id, slug, name)
   values ('0190000a-0000-7000-8000-0000000005a0', '01900000-0000-7000-8000-000000000001', 'agora-570', 'Agora 570');
 create function pg_temp.shaped(city text, day jsonb) returns void language sql as $$
-  select pg_temp.post('npc.public_income', pg_temp.income(city, day), array['faucet_npc_public_income', 'bob'], array[-1, 1])
+  select pg_temp.post('npc.public_income', pg_temp.income(city, day), array['faucet_npc_public_income', 'purse:agora'], array[-1, 1])
 $$;
 select lives_ok($$select pg_temp.shaped('0190000a-0000-7000-8000-0000000005a0', '20771')$$,
   'sous sa forme unique, la clé d''Agora 570 passe la contrainte');
@@ -132,7 +134,8 @@ select throws_like($$select pg_temp.post_as_owner('voyage.departure', '{}', arra
 select ok((select not tgdeferrable and tgconstraint = 0 from pg_trigger where tgname = 'ledger_lines_npc_purse_credit'),
   'le contrôle n''est pas une contrainte différable');
 select is(array[pg_temp.balance('purse:101'), pg_temp.balance('purse:103'), pg_temp.balance('bob'), pg_temp.balance('cleo')],
-  array[113, 10, 973, 1000]::bigint[], 'aucun essai refusé n''a laissé de trace (Bob : l''obole d''Agora 570 en plus)');
+  array[113, 10, 972, 1000]::bigint[], 'aucun essai refusé n''a laissé de trace');
+select is(pg_temp.balance('purse:agora'), 1::bigint, 'la bourse d''Agora 570 a reçu l''obole de sa clé bien formée');
 select lives_ok($$select pg_temp.post('npc.public_income', pg_temp.income('01900000-0000-7000-8000-000000000103', '20771'),
   array['faucet_npc_public_income', 'purse:103'], array[-1, 1])$$, 'la bourse d''Elaia reçoit son propre revenu public');
 
