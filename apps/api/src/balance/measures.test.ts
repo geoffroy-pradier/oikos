@@ -6,6 +6,7 @@ import {
   excusedShareBps,
   giniSpan,
   laborCost,
+  lostCargoPerCarrier,
   median,
   netInputs,
   recipeMargins,
@@ -94,6 +95,26 @@ describe('templeNet', () => {
     // Le robinet est net du principal remboursé ; seul le monde compte, jamais une cité.
     expect(net).toEqual({ faucet: 6_000, interest: 200 });
     expect(templeNet([])).toEqual({ faucet: 0, interest: 0 });
+  });
+});
+
+describe('lostCargoPerCarrier', () => {
+  const losses = [
+    { day: 29, oboles: 5_000 },
+    { day: 30, oboles: 1_000 },
+    { day: 39, oboles: 1_346 },
+    { day: 40, oboles: 9_999 },
+  ];
+
+  it('ne compte que les pertes des dix derniers jours jusqu’au dernier, par armateur et par jour', () => {
+    // Jours 30 à 39 : 2 346 oboles, pour 29 armateurs sur 10 jours.
+    expect(lostCargoPerCarrier(losses, 39, 10, 29)).toBeCloseTo(2_346 / 290, 10);
+  });
+
+  it('rend zéro sans perte dans la fenêtre, sans armateur ou sans fenêtre', () => {
+    expect(lostCargoPerCarrier(losses, 20, 10, 29)).toBe(0);
+    expect(lostCargoPerCarrier(losses, 39, 10, 0)).toBe(0);
+    expect(lostCargoPerCarrier(losses, 39, 0, 29)).toBe(0);
   });
 });
 

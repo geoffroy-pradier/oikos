@@ -399,22 +399,33 @@ export async function seaBalance(city: City) {
 }
 
 /**
- * Voyages dont la cargaison s'est perdue en mer : cité de départ et cité d'arrivée (identifiants de la configuration), et
- * jour du banc de l'arrivée prévue (#764). Le banc n'exige pas la couverture des cités qu'une perte prive d'une
- * livraison ces jours-là (`excusedByLoss`).
+ * Voyages dont la cargaison s'est perdue en mer : cité de départ et cité d'arrivée (identifiants de la configuration),
+ * jour du banc de l'arrivée prévue (#764), et valeur de la cargaison perdue au prix de référence, en oboles (#1244). Le
+ * banc n'exige pas la couverture des cités qu'une perte prive d'une livraison ces jours-là (`excusedByLoss`), et ne
+ * compte pas la cargaison perdue dans la fortune de négoce des armateurs (`carrierWorthPerDay`).
  */
 export async function lostArrivals(city: City) {
   const { rows } = await sql<{
+    voyage_id: string;
     from_slug: string;
     to_slug: string;
     arrives_at: Date;
-  }>`select f.slug as from_slug, c.slug as to_slug, v.arrives_at
-    from game.voyages v join game.cities c on c.id = v.to_city_id join game.cities f on f.id = v.from_city_id
-    where v.world_id = ${city.worldId} and v.id in
-      (select voyage_id from game.stock_ledger where to_system = 'lost_at_sea')`.execute(city.db);
-  return rows.map((row) => ({
-    from: row.from_slug,
-    slug: row.to_slug,
-    day: gameDayAt(row.arrives_at, config.clock) - city.firstDay,
-  }));
+    good_id: string;
+    quantity: string;
+  }>`select v.id as voyage_id, f.slug as from_slug, c.slug as to_slug, v.arrives_at, s.good_id, s.quantity
+    from game.stock_ledger s join game.voyages v on v.id = s.voyage_id
+      join game.cities c on c.id = v.to_city_id join game.cities f on f.id = v.from_city_id
+    where v.world_id = ${city.worldId} and s.to_system = 'lost_at_sea'`.execute(city.db);
+  const lost = new Map<string, { from: string; slug: string; day: number; oboles: number }>();
+  for (const row of rows) {
+    const voyage = lost.get(row.voyage_id) ?? {
+      from: row.from_slug,
+      slug: row.to_slug,
+      day: gameDayAt(row.arrives_at, config.clock) - city.firstDay,
+      oboles: 0,
+    };
+    voyage.oboles += Number(row.quantity) * referenceOf(row.good_id);
+    lost.set(row.voyage_id, voyage);
+  }
+  return [...lost.values()];
 }

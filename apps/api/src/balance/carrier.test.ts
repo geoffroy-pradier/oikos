@@ -141,4 +141,10 @@ describe('stock visé à l’arrivée', () => {
   it('ne vise rien pour un bien que la cité ne demande pas', () => {
     expect(stockTarget(0.5, 0, 9)).toBe(0);
   });
+
+  it('ajoute une marge en jours entiers de demande, au prorata de la part de l’armateur (#1244)', () => {
+    expect(stockTarget(0.25, 480, 12, 1)).toBe(420);
+    expect(stockTarget(0.25, 480, 12, 0)).toBe(stockTarget(0.25, 480, 12));
+    expect(stockTarget(0.5, 0, 9, 1)).toBe(0);
+  });
 });

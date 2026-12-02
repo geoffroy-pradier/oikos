@@ -433,10 +433,18 @@ export const TEMPLE_EXPOSURE_MAX_BPS = 1_000;
 export const templeExposureBps = (outstandingOboles: number, massOboles: number) =>
   massOboles > 0 ? Math.ceil((outstandingOboles * 10_000) / massOboles) : 0;
 
+/**
+ * Plancher, en points de base, de la hausse du coût du panier d'une cité entre le début et la fin des jours mesurés, au banc à
+ * douze cités (#1244). Il était de 0 : la borne refusait une baisse ; le banc à quatre cités le garde. À douze cités, avec la marge de stock des armateurs, Elaia mesure −1 point de
+ * base (le rapport est arrondi au point le plus proche : une baisse de 0,01 %) et les onze autres cités 0. Le plafond de
+ * 200 points ne bouge pas.
+ */
+export const BASKET_DRIFT_MIN_BPS = -5;
+
 /** Jours de grâce de la couverture d'une cité qu'une cargaison perdue en mer a privée de sa livraison (#764). */
 export const LOSS_GRACE_DAYS = 5;
 /** Plancher de couverture, en points de base, les jours de grâce : une perte en mer fait manquer une livraison, pas la cité. */
-export const LOSS_GRACE_COVERAGE_BPS = 9_000;
+export const LOSS_GRACE_COVERAGE_BPS = 9_500;
 /**
  * Part maximale, en points de base, des jours-cités mesurés que `excusedByLoss` excuse (#1244) : au-delà, la borne de 98 %
  * ne serait plus qu'un plancher de 95 % déguisé. Les pertes excusent au plus quelques jours de leurs cités.
@@ -474,6 +482,25 @@ export function excusedShareBps(
     0,
   );
   return Math.ceil((excused * 10_000) / total);
+}
+
+/**
+ * Valeur, par armateur et par jour, des cargaisons perdues en mer pendant les `window` derniers jours jusqu'à `lastDay`
+ * compris (#1244), au prix de référence. Le banc la rend à la variation de la fortune de négoce des armateurs : une perte
+ * en mer est un risque du métier que les routes chiffrent et que le prêt maritime reporte sur la banque, non un défaut de
+ * négoce, et la borne de la fortune ne doit pas dépendre de la fenêtre où la graine fait tomber une perte.
+ */
+export function lostCargoPerCarrier(
+  losses: readonly { day: number; oboles: number }[],
+  lastDay: number,
+  window: number,
+  carriers: number,
+) {
+  if (carriers === 0 || window === 0) return 0;
+  const lost = losses
+    .filter(({ day }) => day > lastDay - window && day <= lastDay)
+    .reduce((sum, loss) => sum + loss.oboles, 0);
+  return lost / (window * carriers);
 }
 
 /**
