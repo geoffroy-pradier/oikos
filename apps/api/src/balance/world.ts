@@ -1,4 +1,10 @@
-import { GAMES_EVENTS, type GamesRules, type Merchants, type NpcHouses } from '@oikos/config';
+import {
+  GAMES_EVENTS,
+  type GamesRules,
+  type Merchants,
+  type NpcHouses,
+  type WorldEvents,
+} from '@oikos/config';
 import { bottomryArrivals, cityProperties, npcDemand, voyageArrivals } from '@oikos/engine';
 import { config, type City, type Role } from './city';
 import type { Seller } from './strategy';
@@ -148,6 +154,26 @@ const ofScenario = <T>(byCity: Record<string, T>): Record<string, T> =>
  * choix du banc, qui ne touche pas la configuration du jeu ; il suit le rang des voyages, que le calibrage peut changer.
  */
 export const LOSS_TRIAL = { cities: ['elaia', 'halos'], lossRiskBps: 48 } as const;
+
+/**
+ * Événements du banc des événements (#1310, 5.5) : une bonne année et une caravane, que le calendrier du jeu, tiré sur le
+ * jour de jeu absolu, ne place plus sur les jours mesurés du banc des quatre cités depuis #1188. Chaque modèle survient à
+ * peu près un jour sur quatre, de quoi en voir plusieurs en 40 jours sur la graine du banc, avec les durées et les
+ * ampleurs de la configuration. La caravane demande l'huile ou le vin, que les cités du banc produisent ou font porter.
+ * Un paramètre du banc : les probabilités du jeu restent celles de `packages/config`.
+ */
+export const EVENTS_TRIAL = ((): WorldEvents => {
+  const rules = config.worldEvents;
+  const [goodYear, caravan] = [rules?.models.good_year, rules?.models.caravan];
+  if (!rules || !goodYear || !caravan) throw new Error('Configuration has no good year or caravan');
+  return {
+    planningLeadDays: rules.planningLeadDays,
+    models: {
+      good_year: { ...goodYear, probabilityBps: 2_500 },
+      caravan: { ...caravan, probabilityBps: 2_500, goodIds: ['olive_oil', 'wine'] },
+    },
+  };
+})();
 
 /**
  * Configuration jouée : celle du banc, à la population près de chaque cité, à la dotation et aux prix des logements
@@ -473,6 +499,8 @@ export const NPC_HELD = SCENARIO.npcHeld;
  */
 export const STOCK_MARGIN_DAYS = SCENARIO.stockMarginDays;
 export const worldConfig = SCENARIO.config;
+/** Configuration du banc des événements (#1310) : celle des quatre cités, avec les événements d'`EVENTS_TRIAL`. */
+export const eventsConfig = { ...SCENARIOS.four.config, worldEvents: EVENTS_TRIAL };
 
 /** Une cité du banc et ses maisons scriptées. */
 export interface Settlement {

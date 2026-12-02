@@ -36,7 +36,7 @@ import { createApp } from '../app';
 import { unlimited } from '../rate-limit';
 import { createTelemetry } from '../telemetry';
 import { testVerifier } from '../test-config';
-import { yieldOf } from './events';
+import { yieldOf, type YieldTally } from './events';
 
 /*
  * Banc d'équilibrage de la cité prototype (#78), au service de `balance.integration.test.ts` : un monde
@@ -189,6 +189,8 @@ export interface City extends Bench {
   firstDay: number;
   /** Reste dû des prêts de chaque maison du monde (#764, `setOwedToLoans`) : partagé par ses cités, propre à ce monde. */
   owed: Map<string, number>;
+  /** Rendement des récoltes du monde, par `cité/modèle` d'événement (`yieldOf`, #1310) : partagé par ses cités, propre à ce monde. */
+  yields: Map<string, YieldTally>;
 }
 
 /** Graine de monde du banc à une cité (#78) ; celle du banc de plusieurs cités est dans `world.ts`. */
@@ -231,12 +233,13 @@ export async function createWorld(
   );
   const cities: City[] = [];
   const owed = new Map<string, number>();
+  const yields = new Map<string, YieldTally>();
   for (const slug of slugs) {
     const cityId = randomUUID();
     await sql`insert into game.cities (id, world_id, slug, name) values (${cityId}, ${worldId}, ${slug}, ${slug})`.execute(
       bench.owner,
     );
-    cities.push({ ...bench, worldId, cityId, slug, firstDay, owed });
+    cities.push({ ...bench, worldId, cityId, slug, firstDay, owed, yields });
   }
   return cities;
 }

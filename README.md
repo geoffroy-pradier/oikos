@@ -208,6 +208,7 @@ Les mesures, par jour mesuré, sont : par cité et pour le monde, la monnaie en 
 Le simulateur d'équilibrage (#284, spécification 15.2) rejoue ce même banc (`balance/run.ts`) avec une configuration candidate : `pnpm --filter @oikos/api simulate --candidate config.json [--days 30] [--seed graine] [--json rapport.json] [--markdown rapport.md]`, ou `--version <numéro>` pour une version enregistrée.
 Il joue la configuration initiale puis la candidate, en parallèle, chacune sur un monde neuf : la référence sur la base `DATABASE_URL` (comme le banc, sur une base locale), la candidate sur celle de `SIMULATE_CANDIDATE_DATABASE_URL` si elle est donnée, sinon sur la même.
 Deux bases vont plus vite qu'une (ADR 0012).
+Les événements du monde, l'horloge et les routes sont lus dans la configuration jouée (`world.played`) : dans le simulateur, chaque monde joue les siens (la référence ceux de la configuration initiale, la candidate les siens), et ils ne figurent pas parmi les champs « non simulés ».
 Le simulateur écrit le rapport en tableaux Markdown, avec l'écart de chaque indicateur ; une candidate que le schéma refuse l'est avant toute simulation.
 Le scénario du banc remplace certains champs par ses constantes (`worldConfig`, `world.ts`) : la dotation de départ, le prix d'achat et la rénovation des biens immobiliers, la population des cités.
 Un de ces champs qui diffère de la référence n'est pas simulé : la commande les liste sur la sortie d'erreur avant de jouer, et le rapport les porte dans sa section « non simulé ».

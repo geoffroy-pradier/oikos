@@ -8,7 +8,7 @@ import {
   yieldModelOf,
 } from '@oikos/sim';
 import { sql } from 'kysely';
-import { config, type City } from './city';
+import type { City } from './city';
 
 /*
  * Événements du monde joués par le banc (#668, docs/specs/07-dieux-faveur-evenements.md, 7.3 et 7.4). Le banc clôt
@@ -23,7 +23,8 @@ import { config, type City } from './city';
 
 /** Événements que la clôture du jour `day` planifie : ceux qui commencent `planningLeadDays` jours plus tard. */
 export async function planEvents(world: City, cities: readonly City[], day: number) {
-  const rules = config.worldEvents;
+  // La configuration jouée par le monde : celle du banc, qui règle ses événements (`EVENTS_TRIAL`) ou garde ceux du jeu.
+  const { worldEvents: rules, clock, ships } = world.played;
   if (!rules) return [];
   const gameDay = world.firstDay + day;
   const startDay = gameDay + rules.planningLeadDays;
@@ -44,7 +45,7 @@ export async function planEvents(world: City, cities: readonly City[], day: numb
     startDay,
     models: rules.models,
     cities: [...idOf.keys()],
-    routes: config.ships.routes
+    routes: ships.routes
       .map((route) => route.cities)
       .filter((pair) => pair.every((slug) => idOf.has(slug))),
   });
@@ -71,8 +72,8 @@ export async function planEvents(world: City, cities: readonly City[], day: numb
               planned_day: gameDay,
               start_day: event.startDay,
               end_day: event.endDay,
-              starts_at: dailyCloseAt(event.startDay, config.clock),
-              ends_at: dailyCloseAt(event.endDay, config.clock),
+              starts_at: dailyCloseAt(event.startDay, clock),
+              ends_at: dailyCloseAt(event.endDay, clock),
               magnitude_bps: event.magnitudeBps,
               seed: daySeed,
             })
@@ -86,6 +87,14 @@ export async function planEvents(world: City, cities: readonly City[], day: numb
   });
   return planned;
 }
+
+/** Rendement d'un monde du banc, par cité et modèle d'événement : ce que ses récoltes ont rendu, et ce qu'elles auraient rendu sans événement. */
+export interface YieldTally {
+  baseline: number;
+  actual: number;
+}
+/** Rendement des récoltes d'un monde (`yieldOf`), par `cité/modèle` : `drought` pour les champs, `good_year` pour les vergers. */
+export const yieldTally = (city: City) => city.yields;
 
 /**
  * Quantité que rendent `cycles` cycles d'un site d'extrant `outputPerCycle`, le premier commencé à `since`, avec les
@@ -108,7 +117,7 @@ export async function yieldOf(
     .where('ends_at', '>', since)
     .where('starts_at', '<=', until)
     .execute();
-  return cycleYield({
+  const { quantity } = cycleYield({
     since,
     ...input,
     effects: events.map((event) => ({
@@ -117,7 +126,14 @@ export async function yieldOf(
       endsAt: event.ends_at,
       deltaBps: yieldDeltaBps(model, event.magnitude_bps),
     })),
-  }).quantity;
+  });
+  const key = `${city.slug}/${model}`;
+  const before = city.yields.get(key) ?? { baseline: 0, actual: 0 };
+  city.yields.set(key, {
+    baseline: before.baseline + input.cycles * input.outputPerCycle,
+    actual: before.actual + quantity,
+  });
+  return quantity;
 }
 
 /**
