@@ -19,8 +19,10 @@ import {
  * Constantes de la stratégie scriptée : des choix du banc, pas de l'équilibrage du jeu, qui reste
  * entièrement dans `packages/config`.
  */
-/** Prix d'achat maximal des intrants, en multiple du prix de référence. */
-const INPUT_BID = 1.5;
+/** Prix d'achat maximal des intrants, en multiple du prix de référence, au marché comme à un marchand (#765). */
+export const INPUT_BID = 1.5;
+/** Part du stock libre d'un bien, en dénominateur, qu'une maison vend à un marchand en escale (#765). */
+export const MERCHANT_SOLD_SHARE = 2;
 /** Prix demandé plancher, en multiple du prix de référence : une maison garde son stock plutôt que de le brader. */
 const ASK_FLOOR = 0.7;
 /** Pas quotidien du prix demandé, à la hausse comme à la baisse (1 %). */

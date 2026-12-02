@@ -5,6 +5,8 @@ import { olympiadOfGameDay, planWorldEvents } from '@oikos/sim';
 import { benchFirstDay, config, recipeOf } from './city';
 import {
   benchGames,
+  benchMerchants,
+  POPULATION_DIVISOR,
   GAMES_REWARD_OBOLES,
   linkedCities,
   MEASURED,
@@ -226,5 +228,34 @@ describe('Jeux du banc (#1188)', () => {
       }).map((event) => `${startDay - benchFirstDay()}:${event.model}`);
     });
     expect(calendar).toEqual(['19:drought', '33:storm']);
+  });
+});
+
+describe('marchands du banc (#765)', () => {
+  it('ceux de la configuration, quantités divisées comme la population, arrondies au-dessus ; le reste tel quel', () => {
+    const played = benchMerchants(config.merchants);
+    const models = Object.entries(config.merchants?.models ?? {});
+    expect(models.length).toBeGreaterThan(0);
+    expect(played?.planningLeadDays).toBe(config.merchants?.planningLeadDays);
+    for (const [id, model] of models) {
+      const bench = played?.models[id];
+      expect(bench?.probabilityBps).toBe(model.probabilityBps);
+      expect([bench?.minDays, bench?.maxDays]).toEqual([model.minDays, model.maxDays]);
+      model.offers.forEach((offer, index) => {
+        const scaled = bench?.offers[index];
+        expect(scaled?.minQuantity).toBe(Math.ceil(offer.minQuantity / POPULATION_DIVISOR));
+        expect(scaled?.maxQuantity).toBe(Math.ceil(offer.maxQuantity / POPULATION_DIVISOR));
+        expect([scaled?.goodId, scaled?.side, scaled?.minPriceBps, scaled?.maxPriceBps]).toEqual([
+          offer.goodId,
+          offer.side,
+          offer.minPriceBps,
+          offer.maxPriceBps,
+        ]);
+      });
+    }
+    expect(benchMerchants(undefined)).toBeUndefined();
+    // Le scénario joue ces marchands.
+    expect(SCENARIOS.four.config.merchants).toEqual(played);
+    expect(SCENARIOS.twelve.config.merchants).toEqual(played);
   });
 });

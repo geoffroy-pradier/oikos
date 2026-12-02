@@ -494,7 +494,7 @@ Chaque marché est une écriture `merchant.trade` de deux lignes, la trésorerie
 Un marché conclu par contre-offre (#745, 8.1) est la même écriture, au prix convenu × la quantité ; la contre-offre acceptée qui la porte en garde le prix, et la base vérifie l'un par l'autre.
 Le prix convenu reste entre le prix affiché et celui de l'écart le plus haut (achat) ou le plus bas (vente) de la configuration en vigueur : la contre-offre n'élargit pas ces deux lignes au-delà de ce que les écarts permettent.
 Décision : un marché avec un marchand ne paie pas de taxe de marché, et le prix payé est le prix affiché, ou celui convenu par contre-offre (8.1) ; l'écart au prix de référence, que règle la configuration (`merchants`), est le levier de ces deux lignes.
-La configuration initiale tient les escales fermées : ces deux lignes ne bougent qu'une fois une probabilité ouverte.
+Depuis #765, la configuration initiale ouvre les escales (7.4) ; avant, elle les tenait fermées.
 La configuration refuse qu'un marchand revende un bien à un écart au plus égal à celui où il l'achète : les prix affichés étant arrondis contre la monnaie, une maison ne gagne rien à lui acheter un bien pour le lui revendre.
 Limite connue : deux marchands différents en escale dans la même cité ne sont pas comparés ; si l'un achète un bien plus cher que l'autre ne le vend, une maison peut faire sortir l'écart du robinet sans rien produire, dans la limite des quantités offertes.
 Le tableau de bord le montrerait sur ces deux lignes ; la configuration doit donc tenir les écarts d'achat de tous les marchands sous les écarts de vente de tous les autres pour un même bien.

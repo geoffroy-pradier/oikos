@@ -517,7 +517,7 @@
     },
     "models": {
       "phoenician": {
-        "probabilityBps": 0,
+        "probabilityBps": 2500,
         "minDays": 2,
         "maxDays": 4,
         "offers": [
@@ -536,6 +536,29 @@
             "maxQuantity": 80,
             "minPriceBps": 10000,
             "maxPriceBps": 13000
+          }
+        ]
+      },
+      "pontic": {
+        "probabilityBps": 2500,
+        "minDays": 2,
+        "maxDays": 3,
+        "offers": [
+          {
+            "goodId": "wheat",
+            "side": "sell",
+            "minQuantity": 400,
+            "maxQuantity": 1600,
+            "minPriceBps": 9000,
+            "maxPriceBps": 11000
+          },
+          {
+            "goodId": "wine",
+            "side": "buy",
+            "minQuantity": 40,
+            "maxQuantity": 160,
+            "minPriceBps": 9000,
+            "maxPriceBps": 11500
           }
         ]
       }

@@ -68,6 +68,14 @@ const ASK_MULTIPLE: Readonly<Record<string, number>> = { wine: 1.45 };
  */
 const postedPrice = (goodId: string, side: 'buy' | 'sell') =>
   Math.round(referenceOf(goodId) * (side === 'sell' ? (ASK_MULTIPLE[goodId] ?? 1) : 1));
+/** Biens que l'armateur livre à sa cité, et le prix au plus qu'il les paie à sa source : il les achète aussi aux marchands (#765). */
+export const resaleOf = (carrier: Carrier) =>
+  new Map(
+    [...(carrier.deliver.get(carrier.home.cityId)?.keys() ?? [])].map((goodId) => [
+      goodId,
+      postedPrice(goodId, 'buy'),
+    ]),
+  );
 /** Le navire part quand sa cargaison remplit cette part de la soute (en dénominateur), ou après cette attente, en heures. */
 const LOAD_SHARE = 2;
 const MAX_WAIT_HOURS = 7;

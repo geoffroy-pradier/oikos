@@ -16,15 +16,18 @@ const phoenician = () => {
 const withModel = (model: unknown) => fieldsOf({ ...merchants(), models: { phoenician: model } });
 
 describe('marchands PNJ (8.1, #744)', () => {
-  it('la configuration initiale décrit des escales qui n’arrivent jamais (paramètres neutres)', () => {
+  it('la configuration initiale ouvre deux marchands, qui achètent et vendent, et dont les écarts ne se croisent pas (#765)', () => {
     const result = validateConfig(INITIAL_CONFIG);
     if (!result.ok) throw new Error(result.errors.join('\n'));
-    const models = Object.values(result.config.merchants?.models ?? {});
-    expect(models.length).toBeGreaterThan(0);
-    for (const model of models) expect(model?.probabilityBps).toBe(0);
-    // Les deux sens sont décrits, pour qu'une version qui ouvre les escales n'ait qu'une probabilité à changer.
-    const sides = new Set(models.flatMap((model) => model?.offers.map((offer) => offer.side)));
-    expect([...sides].sort()).toEqual(['buy', 'sell']);
+    const models = result.config.merchants?.models ?? {};
+    expect(Object.keys(models).sort()).toEqual(['phoenician', 'pontic']);
+    // Une escale par marchand tous les quatre jours de jeu en moyenne, dans une cité tirée parmi celles du monde.
+    for (const model of Object.values(models)) expect(model?.probabilityBps).toBe(2_500);
+    const offers = Object.values(models).flatMap((model) => model?.offers ?? []);
+    expect([...new Set(offers.map((offer) => offer.side))].sort()).toEqual(['buy', 'sell']);
+    // Aucun bien n'est acheté par un marchand et vendu par un autre (5.5, limite connue des deux marchands).
+    const bought = new Set(offers.filter((o) => o.side === 'buy').map((o) => o.goodId));
+    expect(offers.filter((o) => o.side === 'sell' && bought.has(o.goodId))).toEqual([]);
   });
 
   it('une version publiée avant les marchands reste lisible, sans section', () => {

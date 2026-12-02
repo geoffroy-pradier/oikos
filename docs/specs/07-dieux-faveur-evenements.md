@@ -241,7 +241,8 @@ Elle tire sur la même graine du jour, mais avec un générateur par marchand (p
 Au délai `merchants.planningLeadDays`, chaque marchand tire s'il fait escale (probabilité par jour), sa cité parmi celles du monde connues de la configuration, sa durée, puis, offre par offre, sa quantité et son écart au prix de référence, uniformes entre leurs bornes.
 Le prix affiché est fixé à la planification (`merchantPostedPrice`), arrondi contre la monnaie en circulation : à l'obole inférieure quand le marchand achète, supérieure quand il vend ; un achat qui tomberait sous une obole n'est pas offert.
 Une escale commence à la clôture qui ouvre son premier jour et finit à celle qui ouvre le jour qui la suit ; au plus une par marchand et par jour de début, et ses offres naissent avec elle, immuables (garde de la base, comme pour les événements).
-Décision (paramètres neutres) : la configuration initiale décrit un marchand phénicien à probabilité nulle ; une version qui ouvre les escales n'a qu'une probabilité à changer.
+Décision (paramètres neutres, #744) : la configuration initiale décrivait un marchand phénicien à probabilité nulle.
+Depuis #765 (5.5), elle ouvre deux marchands, chacun avec une chance sur quatre par jour (2 500 points de base) : le phénicien, qui achète l'huile et vend l'étain, et le pontique, qui vend le blé de la mer Noire et achète le vin.
 Hors périmètre : déclenchement manuel et création depuis Olympe, maître du jeu par IA, événements mythiques, divins et personnels.
 
 ## 7.5 Calendrier sacré
