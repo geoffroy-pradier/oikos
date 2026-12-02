@@ -159,15 +159,15 @@ export const pushSubscribedSchema = z.strictObject({
 
 /**
  * Un abonnement a été retiré : par le compte (`unsubscribed`), parce que l'appareil a été abonné de nouveau, par ce
- * compte ou par un autre (`replaced`), ou parce que le compte a dépassé sa limite d'appareils (`evicted`).
- * `userId` est le compte qui le perd.
+ * compte ou par un autre (`replaced`), parce que le compte a dépassé sa limite d'appareils (`evicted`), ou parce que le
+ * service push l'a dit expiré à un envoi du moteur (`expired`, 404 ou 410, #759). `userId` est le compte qui le perd.
  */
 export const pushUnsubscribedSchema = z.strictObject({
   type: z.literal('PushUnsubscribed'),
   payload: z.strictObject({
     userId: z.uuid(),
     subscriptionId: z.uuid(),
-    reason: z.enum(['unsubscribed', 'replaced', 'evicted']),
+    reason: z.enum(['unsubscribed', 'replaced', 'evicted', 'expired']),
   }),
 });
 
