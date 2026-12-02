@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import i18next from 'i18next';
 import { useState } from 'react';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import en from '../locales/en.json';
 import fr from '../locales/fr.json';
 import { AgoraOrderSheet, type AgoraOrderSheetProps, type Side } from './AgoraOrderSheet';
 
@@ -35,11 +36,11 @@ function Harness(props: Partial<AgoraOrderSheetProps>) {
   );
 }
 
-async function show(props: Partial<AgoraOrderSheetProps> = {}) {
+async function show(props: Partial<AgoraOrderSheetProps> = {}, language: 'fr' | 'en' = 'fr') {
   const instance = i18next.createInstance();
   await instance.use(initReactI18next).init({
-    resources: { fr: { translation: fr } },
-    lng: 'fr',
+    resources: { fr: { translation: fr }, en: { translation: en } },
+    lng: language,
     interpolation: { escapeValue: false },
   });
   render(
@@ -185,5 +186,18 @@ describe('feuille d’achat', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir la vente' }));
     expect(quantity().value).toBe('');
+  });
+});
+
+// Onglet Agora, formats suivant la langue du compte (#757) : quantités, prix et montants de la feuille.
+describe('feuille d’ordre en anglais', () => {
+  it('stock, prix et récapitulatif à l’anglaise, sans mot français', async () => {
+    await show({ free: 12_345, cash: 7_404_001 }, 'en');
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir la vente' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'All' }));
+    const text = dialog.textContent ?? '';
+    expect(text).toContain('12,345');
+    expect(text).not.toMatch(/Stock libre|Quantité|\d\s\d{3}|oboles|Blé/);
   });
 });

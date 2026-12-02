@@ -4,6 +4,7 @@ import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HouseProvider } from '../house';
+import en from '../locales/en.json';
 import fr from '../locales/fr.json';
 
 // Trésor public de l'onglet Cité (#264) : lectures simulées vue par vue.
@@ -20,11 +21,11 @@ vi.mock('../data', () => ({
 }));
 const { CityTreasury } = await import('./CityTreasury');
 
-async function show() {
+async function show(language: 'fr' | 'en' = 'fr') {
   const instance = i18next.createInstance();
   await instance.use(initReactI18next).init({
-    resources: { fr: { translation: fr } },
-    lng: 'fr',
+    resources: { fr: { translation: fr }, en: { translation: en } },
+    lng: language,
     interpolation: { escapeValue: false },
   });
   const house = { id: 'h1', name: 'Test', cityId: 'c1', accessToken: 't', cityName: 'Kallistè' };
@@ -104,5 +105,21 @@ describe('trésor public de la cité (#264)', () => {
       [expect.stringMatching(/2025$/), '9 drachmes', '100 drachmes', '−91 drachmes'],
       [expect.stringMatching(/2025$/), '1 drachme', '0 obole', '1 drachme'],
     ]);
+  });
+
+  // Formats suivant la langue du compte (#757) : montants, pourcentage, coefficient et date du trésor.
+  it('en anglais : montants, pourcentage, coefficient et dates à l’anglaise', async () => {
+    state.views = {
+      city_treasury: [{ city_id: 'c1', balance: 7_404_001 }],
+      city_rates: rates,
+      city_treasury_flows: [{ city_id: 'c1', game_day: 20406, nature: 'market_tax', amount: 54 }],
+    };
+    await show('en');
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('1,234,000 drachmas 1 obol');
+    expect(text).toMatch(/8%/);
+    expect(text).toContain('coefficient 1.5');
+    expect(text).toMatch(/Nov \d+, 2025|[A-Z][a-z]{2} \d+, 2025/);
+    expect(text).not.toMatch(/drachmes|Solde|\d\s\d{3}|1,5\b/);
   });
 });

@@ -162,4 +162,20 @@ describe('onglet Messages (#274)', () => {
       window.matchMedia = wide;
     }
   });
+
+  // Format des dates suivant la langue du compte (#757).
+  it('en anglais : l’heure des messages suit la langue, non le français', async () => {
+    await show('en');
+    const label = (language: string) =>
+      new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'short' }).format(
+        new Date('2026-11-17T10:02:00.000Z'),
+      );
+    const times = screen.getAllByRole('listitem').flatMap((item) => {
+      const time = item.querySelector('time');
+      return time ? [time.textContent] : [];
+    });
+    expect(times).toContain(label('en'));
+    expect(label('en')).not.toBe(label('fr'));
+    expect(times).not.toContain(label('fr'));
+  });
 });

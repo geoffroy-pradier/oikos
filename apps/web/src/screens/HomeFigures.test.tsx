@@ -4,6 +4,7 @@ import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IncomeRow } from '../accounts';
+import en from '../locales/en.json';
 import fr from '../locales/fr.json';
 import { HomeFigures } from './HomeFigures';
 
@@ -20,9 +21,14 @@ const history = Array.from({ length: 14 }, (_, i) => ({
 const today = { sales: 48, purchases: 0, taxes: 0, upkeep: -30, operating_result: 18 } as IncomeRow;
 const sheet = { treasury: 600, escrow: 0, stockValue: 240, unpricedStocks: 2, total: 840 };
 
-async function show(props: Partial<Parameters<typeof HomeFigures>[0]> = {}) {
+async function show(
+  props: Partial<Parameters<typeof HomeFigures>[0]> = {},
+  language: 'fr' | 'en' = 'fr',
+) {
   const instance = i18next.createInstance();
-  await instance.use(initReactI18next).init({ resources: { fr: { translation: fr } }, lng: 'fr' });
+  await instance
+    .use(initReactI18next)
+    .init({ resources: { fr: { translation: fr }, en: { translation: en } }, lng: language });
   render(
     <I18nextProvider i18n={instance}>
       <HomeFigures
@@ -79,5 +85,13 @@ describe('chiffres clés du tableau de bord', () => {
     expect(screen.getByText(fr.home.figures.today).closest('section')?.textContent).toContain(
       '0 obole',
     );
+  });
+
+  // Formats suivant la langue du compte (#757) : séparateur de milliers, pluriel et unité de la monnaie.
+  it('en anglais : nombres et montants à l’anglaise, aucun mot français', async () => {
+    await show({ balance: 1_234_567, held: 0, orders: null }, 'en');
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('205,761 drachmas 1 obol');
+    expect(text).not.toMatch(/drachmes|obole\b|\d\s\d{3}/);
   });
 });
