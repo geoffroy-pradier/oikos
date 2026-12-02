@@ -30,6 +30,8 @@ export const cityProposeDecree = defineCommand({
   input: cityProposeDecreeInputSchema,
   output: cityProposeDecreeOutputSchema,
   errors: CITY_PROPOSE_DECREE_ERROR_CODES,
+  // Le nom de ligue refusé par le filtre (`league_found`) ne reste pas au journal des commandes (#1419).
+  redactOnRefusal: { code: 'MESSAGE_REJECTED', path: ['params', 'name'] },
   errorByConstraint: {
     decrees_archon_only: NOT_ARCHON,
     decrees_not_ostracized: OSTRACIZED,

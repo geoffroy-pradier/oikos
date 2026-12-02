@@ -78,6 +78,8 @@ export const bankFound = defineCommand({
   output: bankFoundOutputSchema,
   errors: BANK_FOUND_ERROR_CODES,
   moderation: 'chat',
+  // Le nom refusé par le filtre ne reste pas au journal des commandes, le reste de l'entrée y reste (#1419).
+  redactOnRefusal: { code: 'MESSAGE_REJECTED', path: ['name'] },
   // La base fait foi sous concurrence : une banque par maison, un nom par monde, ni découvert.
   errorByConstraint: {
     banks_one_per_house: EXISTS,
@@ -85,8 +87,7 @@ export const bankFound = defineCommand({
     accounts_no_overdraft: NO_FUNDS,
   },
   async handler({ trx, userId, emit, config }, input) {
-    // Filtre de vocabulaire de la discussion (#527) : le terme trouvé n'est pas rendu. L'entrée, nom refusé compris,
-    // reste en clair au journal des commandes, comme celle d'un décret de ligue, jusqu'à #1419.
+    // Filtre de vocabulaire de la discussion (#527) : le terme trouvé n'est ni rendu ni journalisé (`redactOnRefusal`).
     if (findBannedTerm(config.moderation.bannedTerms, input.name) !== null)
       return refuse('MESSAGE_REJECTED', 'The name contains a banned term.');
     // Verrous : la maison, puis l'agora du monde, la trésorerie, et le coffre par les lignes de l'écriture.
