@@ -1,7 +1,7 @@
 -- Don à la cité (docs/specs/09-monetisation.md ; ticket 753) : « financement d'un ornement visible par tous, signé du
--- donateur ». Un don est une commande de la boutique au montant libre (`city_donation`), sans droit ; il réserve un
--- ornement dans la cité de la maison du donateur, signé de son nom ou anonyme, que l'avis du fournisseur pose quand il
--- paie la commande. Tout joueur connecté lit les ornements posés des cités de son monde par `public.city_ornaments`,
+-- donateur ». Un don est une commande de la boutique au montant libre (`city_donation`), sans droit ni durée, seule
+-- commande sans droit ; il réserve un ornement dans la cité de la maison du donateur, signé de son nom ou anonyme, que
+-- l'avis du fournisseur pose quand il paie la commande. Tout joueur connecté lit les ornements posés des cités de son monde par `public.city_ornaments`,
 -- sans montant : le montant n'est que dans la commande, que seul le donateur lit. Rien ici ne touche le grand livre, le
 -- journal des stocks, la Timè, la Charis ni l'Hybris.
 -- Rejouable (`if not exists`, `create or replace` à signature inchangée, déclencheur et règles recréés, contrainte
@@ -14,7 +14,8 @@ begin
                    and conname = 'shop_orders_grants' and pg_get_constraintdef(oid) like '%''city_donation''%') then
     alter table game.shop_orders drop constraint if exists shop_orders_grants;
     alter table game.shop_orders add constraint shop_orders_grants
-      check ((cardinality(grants) >= 1 or offer_id = 'city_donation')
+      check ((offer_id = 'city_donation') = (cardinality(grants) = 0)
+             and (offer_id <> 'city_donation' or duration_days is null)
              and grants <@ array['patron', 'blazon_star', 'blazon_lyre', 'frame_laurel', 'frame_gilded']);
   end if;
 end $do$;

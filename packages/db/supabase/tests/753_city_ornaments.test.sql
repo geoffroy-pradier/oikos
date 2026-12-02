@@ -1,5 +1,5 @@
 begin;
-select plan(35);
+select plan(38);
 
 -- Don à la cité (#753) : deux mondes, une cité chacun. Alice et Bob ont une maison à Kallistè (monde un), Carole à
 -- Érétrie (monde deux). Alice donne en signant, Bob anonymement ; seul le don d'Alice est d'abord payé.
@@ -69,6 +69,13 @@ select throws_ok($$select * from pg_temp.donate('b', 'patron_month', '{}', 499)$
   'une autre offre sans droit est refusée');
 select throws_ok($$select * from pg_temp.donate('b', 'city_donation', '{charis}', 100)$$, '23514', null,
   'un don n''accorde aucun droit hors de la liste');
+select throws_ok($$select * from pg_temp.donate('b', 'city_donation', '{frame_laurel}', 100)$$, '23514', null,
+  'ni aucun droit de la liste');
+select throws_ok($$select * from pg_temp.as_service($s$insert into game.shop_orders (user_id, offer_id, price_cents, grants, duration_days, provider)
+  values ('00000000-0000-4000-8000-0000000753bb', 'city_donation', 100, '{}', 30, 'fake') returning id::text$s$)$$,
+  '23514', null, 'ni aucune durée');
+select lives_ok($$select * from pg_temp.donate('c', 'frame_laurel', '{frame_laurel}', 200)$$,
+  'une commande à droit reste admise');
 
 -- La réservation : dans la cité de la maison du donateur, signée d'elle ou anonyme, une par don.
 select throws_ok($$select * from pg_temp.pledge('a', '2', 'statue', null)$$, '23514', null, 'pas dans une cité d''un autre monde');
@@ -81,7 +88,7 @@ select throws_ok($$select * from pg_temp.pledge('a', '1', 'stele', null)$$, '235
 select lives_ok($$select * from pg_temp.pledge('b', '1', 'fountain', null)$$, 'Bob réserve une fontaine, anonyme');
 select throws_ok($$select * from pg_temp.as_service(format($s$insert into game.city_ornaments (order_id, world_id, city_id, ornament)
   values (%L, '01900000-0000-7000-8000-0000000753e1', '01900000-0000-7000-8000-0000000753d1', 'stele') returning id::text$s$,
-  (select id from game.shop_orders where offer_id = 'patron_month' limit 1)))$$, '23514', null, 'pas d''ornement sans don');
+  (select id from game.shop_orders where offer_id = 'frame_laurel')))$$, '23514', null, 'pas d''ornement sans don');
 select throws_ok($$select * from pg_temp.as_service($s$insert into game.city_ornaments (order_id, world_id, city_id, ornament)
   values (null, '01900000-0000-7000-8000-0000000753e1', '01900000-0000-7000-8000-0000000753d1', 'stele') returning id::text$s$)$$,
   '23514', null, 'ni sans commande');
