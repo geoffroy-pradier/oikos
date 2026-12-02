@@ -5,9 +5,67 @@ import {
   SHOP_CHECKOUT_ERROR_CODES,
   shopCancelSubscriptionInputSchema,
   shopCancelSubscriptionOutputSchema,
+  SHOP_RULES_COLUMNS,
   shopCheckoutInputSchema,
   shopCheckoutOutputSchema,
+  shopRulesRowSchema,
 } from './shop';
+
+describe('lecture public.shop_rules (#1398)', () => {
+  // La ligne que rend la vue pour la configuration initiale (pgTAP 1398_shop_rules).
+  const row = {
+    offers: [
+      { id: 'patron_month', priceCents: 499, grants: ['patron'], durationDays: 30 },
+      { id: 'blazon_star', priceCents: 300, grants: ['blazon_star'], durationDays: null },
+    ],
+    donation_min_cents: 100,
+    donation_max_cents: 10_000,
+  };
+
+  it('les offres en vigueur et les bornes du don, en centimes entiers', () => {
+    expect(shopRulesRowSchema.parse(row)).toEqual(row);
+    expect(SHOP_RULES_COLUMNS).toEqual(['offers', 'donation_min_cents', 'donation_max_cents']);
+  });
+
+  it('rien en vente et don fermé : liste vide, bornes nulles ensemble ; bornes égales admises', () => {
+    const closed = { offers: [], donation_min_cents: null, donation_max_cents: null };
+    expect(shopRulesRowSchema.parse(closed)).toEqual(closed);
+    expect(
+      shopRulesRowSchema.safeParse({ ...row, donation_min_cents: 1, donation_max_cents: 1 })
+        .success,
+    ).toBe(true);
+  });
+
+  it('une clé ajoutée plus tard par la base est ignorée, jamais rendue (ADR 0006)', () => {
+    const later = {
+      ...row,
+      offers: [{ ...row.offers[0], badge: 'new' }],
+      shop_note: 'later',
+    };
+    expect(shopRulesRowSchema.parse(later)).toEqual({ ...row, offers: [row.offers[0]] });
+  });
+
+  it('refuse un montant décimal, nul, en texte ou hors bornes, et des bornes incohérentes', () => {
+    const offer = row.offers[0];
+    for (const bad of [
+      { ...row, offers: [{ ...offer, priceCents: 4.99 }] },
+      { ...row, offers: [{ ...offer, priceCents: 0 }] },
+      { ...row, offers: [{ ...offer, priceCents: '499' }] },
+      { ...row, offers: [{ ...offer, priceCents: 100_001 }] },
+      { ...row, offers: [{ ...offer, durationDays: 0 }] },
+      { ...row, offers: [{ ...offer, durationDays: 30.5 }] },
+      { ...row, offers: [{ ...offer, grants: [] }] },
+      { ...row, offers: [{ ...offer, id: 'Patron month' }] },
+      { ...row, offers: null },
+      { ...row, donation_min_cents: 99.5 },
+      { ...row, donation_min_cents: null },
+      { ...row, donation_max_cents: null },
+      { ...row, donation_min_cents: 10_001 },
+      { ...row, donation_min_cents: 0 },
+    ])
+      expect(shopRulesRowSchema.safeParse(bad).success).toBe(false);
+  });
+});
 
 describe('shop.checkout (#751)', () => {
   it('une offre et le prix vu, en centimes entiers, et rien de plus', () => {

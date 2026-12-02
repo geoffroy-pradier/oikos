@@ -34,6 +34,48 @@ export const SHOP_CHECKOUT_ERROR_CODES = [
   'PRICE_CHANGED',
 ] as const;
 
+/** Un montant de la boutique en centimes d'euro entiers, dans les bornes de la configuration (`shop`). */
+const shopCentsSchema = z.number().int().min(1).max(100_000);
+
+/**
+ * Une offre en vente, lue dans `public.shop_rules` (#1398) : son identifiant, son prix en centimes d'euro, les droits
+ * qu'elle accorde et la durée de l'abonnement en jours, nulle pour un droit sans fin. Objet souple : une clé ajoutée
+ * plus tard par la base est ignorée par un client ancien (ADR 0006).
+ */
+export const shopRulesOfferSchema = z.object({
+  id: shopOfferIdSchema,
+  priceCents: shopCentsSchema,
+  grants: z.array(z.string().regex(/^[a-z][a-z_]{0,31}$/)).min(1),
+  durationDays: z.number().int().min(1).max(366).nullable(),
+});
+export type ShopRulesOffer = z.infer<typeof shopRulesOfferSchema>;
+
+/**
+ * Ligne de `public.shop_rules` (docs/specs/09-monetisation.md ; 12-modele-donnees.md ; #1398), lisible par tout joueur
+ * connecté : les offres de la configuration en vigueur, dans son ordre (liste vide : rien en vente), et les bornes du
+ * don à la cité en centimes d'euro, toutes deux nulles quand le don est fermé (`DONATION_CLOSED`). Aucune ligne sans
+ * configuration en vigueur. Le prix lu est celui que `shop.checkout` attend (`PRICE_CHANGED` s'il a changé depuis).
+ */
+export const shopRulesRowSchema = z
+  .object({
+    offers: z.array(shopRulesOfferSchema),
+    donation_min_cents: shopCentsSchema.nullable(),
+    donation_max_cents: shopCentsSchema.nullable(),
+  })
+  .refine(
+    (row) =>
+      row.donation_min_cents === null || row.donation_max_cents === null
+        ? row.donation_min_cents === row.donation_max_cents
+        : row.donation_min_cents <= row.donation_max_cents,
+    {
+      path: ['donation_max_cents'],
+      message: 'both bounds or none, the upper one not below the lower one',
+    },
+  );
+export type ShopRulesRow = z.infer<typeof shopRulesRowSchema>;
+/** Colonnes de `public.shop_rules`, dans l'ordre de la vue : la liste à passer à la lecture. */
+export const SHOP_RULES_COLUMNS = ['offers', 'donation_min_cents', 'donation_max_cents'] as const;
+
 /**
  * Commande `shop.cancelSubscription` (#752) : le compte résilie ses abonnements payés, chez le fournisseur et en base.
  * Le droit court jusqu'à la fin de la période payée, qu'elle rend ; aucun renouvellement ne le prolonge plus.
