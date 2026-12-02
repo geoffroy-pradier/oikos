@@ -15,9 +15,18 @@ const unguarded = (tables: string[], statement: ReturnType<typeof sql>) =>
       await sql`alter table ${sql.table(`game.${table}`)} disable trigger ${sql.ref(`${table}_guard`)}`.execute(
         trx,
       );
+    // Contrôle différé de l'hégémon (#1101), levé avec la garde des ligues ou des membres.
+    for (const table of tables.filter((name) => name === 'leagues' || name === 'league_members'))
+      await sql`alter table ${sql.table(`game.${table}`)} disable trigger ${sql.ref(`${table}_hegemon_member`)}`.execute(
+        trx,
+      );
     await statement.execute(trx);
     for (const table of tables)
       await sql`alter table ${sql.table(`game.${table}`)} enable trigger ${sql.ref(`${table}_guard`)}`.execute(
+        trx,
+      );
+    for (const table of tables.filter((name) => name === 'leagues' || name === 'league_members'))
+      await sql`alter table ${sql.table(`game.${table}`)} enable trigger ${sql.ref(`${table}_hegemon_member`)}`.execute(
         trx,
       );
   });

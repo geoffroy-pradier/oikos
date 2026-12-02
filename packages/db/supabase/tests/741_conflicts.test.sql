@@ -66,7 +66,7 @@ create function pg_temp.camps(key text) returns text language sql as $$
 $$;
 
 -- Ligues du jeu d'essai, posées gardes levées.
-alter table game.leagues disable trigger leagues_guard;
+alter table game.leagues disable trigger leagues_guard, disable trigger leagues_hegemon_member;
 alter table game.league_members disable trigger league_members_guard;
 select pg_temp.decree('fl', '101', 'league_found', '{"name": "Ligue de Délos"}', 'applied');
 select pg_temp.decree('fm', '122', 'league_found', '{"name": "Ligue de Rhodes"}', 'applied');
@@ -82,7 +82,7 @@ insert into game.league_members (league_id, world_id, city_id, entry_decree_id) 
   (pg_temp.l('L'), '01900000-0000-7000-8000-000000000001', pg_temp.c('104'), pg_temp.d('al')),
   (pg_temp.l('M'), '01900000-0000-7000-8000-000000000001', pg_temp.c('122'), pg_temp.d('fm')),
   (pg_temp.l('M'), '01900000-0000-7000-8000-000000000001', pg_temp.c('123'), pg_temp.d('am'));
-alter table game.leagues enable trigger leagues_guard;
+alter table game.leagues enable trigger leagues_guard, enable trigger leagues_hegemon_member;
 alter table game.league_members enable trigger league_members_guard;
 
 select ok(relrowsecurity, format('règles par ligne actives sur game.%s', relname))

@@ -22,6 +22,7 @@ begin
   foreach t in array array['elections', 'offices', 'decrees', 'leagues', 'league_members', 'hegemon_elections', 'hegemon_ballots'] loop
     execute format('alter table game.%I %s trigger %I', t, state, t || '_guard');
   end loop;
+  execute format('alter table game.leagues %s trigger leagues_hegemon_member', state);
 end $$;
 select pg_temp.guards('disable');
 insert into game.elections (id, world_id, city_id, office, candidacy_opens_at, voting_opens_at, voting_closes_at, term_ends_at, tallied_at)

@@ -115,7 +115,7 @@ async function pastTerm({ worldId, kalliste }: World, ago: number, houseId: stri
         id: string;
       }>`insert into game.elections (world_id, city_id, office, candidacy_opens_at, voting_opens_at, voting_closes_at, term_ends_at)
         values (${worldId}, ${kalliste}, 'archon', now() - ${`${end + 35} days`}::interval, now() - ${`${end + 31} days`}::interval,
-          now() - ${`${end + 28} days`}::interval, now() - ${`${end} days`}::interval + interval '1 hour')
+          now() - ${`${end + 28} days`}::interval + interval '1 hour', now() - ${`${end} days`}::interval + interval '1 hour')
         returning id`.execute(trx)
     ).rows;
     await sql`update game.elections set tallied_at = now() where id = ${election?.id ?? ''}`.execute(

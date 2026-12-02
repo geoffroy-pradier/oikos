@@ -48,14 +48,15 @@ export async function newWorld() {
       );
     return { user, houseId };
   };
-  /** Charge d'archonte de Kallistè pour la maison, en cours ou finie depuis un jour. */
+  /** Charge d'archonte de Kallistè pour la maison, en cours, ou finie au début de celle d'Alice. */
   const archon = (houseId: string, ended = false) =>
     owner.transaction().execute(async (trx) => {
       await sql`alter table game.elections disable trigger elections_guard`.execute(trx);
       await sql`alter table game.offices disable trigger offices_guard`.execute(trx);
-      const end = ended ? sql`now() - interval '1 day'` : sql`now() + interval '27 days'`;
+      const shift = sql.raw(ended ? "interval '58 days'" : "interval '0 days'");
       await sql`with e as (insert into game.elections (world_id, city_id, office, candidacy_opens_at, voting_opens_at, voting_closes_at, term_ends_at, tallied_at)
-          values (${worldId}, ${kalliste}, 'archon', now() - interval '40 days', now() - interval '35 days', now() - interval '30 days', ${end}, now())
+          values (${worldId}, ${kalliste}, 'archon', now() - interval '40 days' - ${shift}, now() - interval '35 days' - ${shift},
+            now() - interval '30 days' - ${shift}, now() + interval '27 days' - ${shift}, now())
           returning *)
         insert into game.offices (world_id, city_id, office, house_id, election_id, starts_at, ends_at)
         select world_id, city_id, office, ${houseId}, id, voting_closes_at, term_ends_at from e`.execute(

@@ -191,8 +191,8 @@ describe('Timè des mandats d’archonte (#704)', () => {
     const { worldId, houseIds, officeIds } = await newWorld(
       1,
       [
+        [0, TODAY - 29],
         [0, TODAY - 1],
-        [0, TODAY - 1, 27],
       ],
       false,
     );

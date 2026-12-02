@@ -52,9 +52,11 @@ create function pg_temp.refused() returns text language sql as $$
 $$;
 
 -- Ouverture : à la fondation, par la base, dans la cité fondatrice, à zéro, jamais débiteur.
-select lives_ok(pg_temp.svc(format('insert into game.leagues (world_id, name, hegemon_city_id, founding_decree_id) values (%L, %L, %L, %L)',
-  '01900000-0000-7000-8000-000000000001', 'Ligue de Délos', '01900000-0000-7000-8000-000000000101', md5('decree-738-f1')::uuid)),
-  'Kallistè fonde la ligue de Délos');
+select lives_ok(pg_temp.svc(format('insert into game.leagues (world_id, name, hegemon_city_id, founding_decree_id) values (%L, %L, %L, %L); '
+  'insert into game.league_members (league_id, world_id, city_id, entry_decree_id) '
+  'select id, world_id, hegemon_city_id, founding_decree_id from game.leagues where founding_decree_id = %L',
+  '01900000-0000-7000-8000-000000000001', 'Ligue de Délos', '01900000-0000-7000-8000-000000000101', md5('decree-738-f1')::uuid,
+  md5('decree-738-f1')::uuid)), 'Kallistè fonde la ligue de Délos, et en est membre');
 select is((select kind || ':' || city_id || ':' || balance || ':' || allow_negative || ':' || npc_purse || ':' || (bank_id is null)
            from game.accounts where league_id = pg_temp.league()),
   'treasury:01900000-0000-7000-8000-000000000101:0:false:false:true', 'son trésor est ouvert, dans sa cité fondatrice, vide');

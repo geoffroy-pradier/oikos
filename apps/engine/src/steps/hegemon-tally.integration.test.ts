@@ -75,7 +75,8 @@ describe('dépouillement de l’élection de l’hégémon', () => {
     const c2 = league.cities[2] ?? '';
     await owner.transaction().execute(async (trx) => {
       await sql`alter table game.decrees disable trigger decrees_guard`.execute(trx);
-      await sql`alter table game.league_members disable trigger league_members_guard`.execute(trx);
+      await sql`alter table game.league_members disable trigger league_members_guard,
+        disable trigger league_members_hegemon_member`.execute(trx);
       await sql`update game.league_members set left_at = now() - interval '1 hour', exit_reason = 'dissolved'
         where city_id = ${c2}`.execute(trx);
       await sql`with d as (insert into game.decrees (world_id, city_id, model, params, office_id, proposed_by, proposed_at,
@@ -88,7 +89,8 @@ describe('dépouillement de l’élection de l’hégémon', () => {
         trx,
       );
       await sql`alter table game.decrees enable trigger decrees_guard`.execute(trx);
-      await sql`alter table game.league_members enable trigger league_members_guard`.execute(trx);
+      await sql`alter table game.league_members enable trigger league_members_guard,
+        enable trigger league_members_hegemon_member`.execute(trx);
     });
     await tally(league.worldId);
     expect(await league.read()).toMatchObject({ hegemon: 'c2', events: ['elected:c2:c0:2:3'] });

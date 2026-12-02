@@ -43,13 +43,13 @@ from unnest(array['101', '103', '105']) city;
 alter table game.decrees enable trigger decrees_guard;
 insert into game.leagues (world_id, name, hegemon_city_id, founding_decree_id)
 values ('01900000-0000-7000-8000-000000000001', 'Ligue de Délos', '01900000-0000-7000-8000-000000000101', md5('decree-7383-101')::uuid);
-alter table game.league_members disable trigger league_members_guard;
+alter table game.league_members disable trigger league_members_guard, disable trigger league_members_hegemon_member;
 insert into game.league_members (league_id, world_id, city_id, entry_decree_id)
 select l.id, l.world_id, ('01900000-0000-7000-8000-000000000' || city)::uuid, md5('decree-7383-' || city)::uuid
 from game.leagues l, unnest(array['101', '103', '105']) city where l.founding_decree_id = md5('decree-7383-101')::uuid;
 update game.league_members set left_at = now(), exit_reason = 'left', exit_decree_id = md5('decree-7383-105')::uuid
 where city_id = '01900000-0000-7000-8000-000000000105';
-alter table game.league_members enable trigger league_members_guard;
+alter table game.league_members enable trigger league_members_guard, enable trigger league_members_hegemon_member;
 create function pg_temp.league() returns uuid language sql as $$
   select id from game.leagues where founding_decree_id = md5('decree-7383-101')::uuid
 $$;
