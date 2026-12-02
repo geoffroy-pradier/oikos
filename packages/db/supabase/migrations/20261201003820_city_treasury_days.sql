@@ -16,9 +16,9 @@
 -- n'est modifié que sous le verrou de son trésor, si bien qu'il n'ajoute ni attente ni interblocage.
 -- Les lignes du grand livre ne changent jamais (migration 4) : un cumul ne se défait pas.
 --
--- Rejouable : table, index et fonctions créés ou remplacés, déclencheur recréé ; le cumul est recalculé depuis le grand
--- livre, valeurs remplacées, dans la transaction qui crée le déclencheur, dont le verrou suspend les écritures du grand
--- livre jusqu'à la validation. Compatible avec le code précédent : la fonction garde son type (ADR 0006), et le moteur
+-- Rejouable : table, index et fonctions créés ou remplacés, déclencheur recréé ; le cumul est vidé puis recalculé depuis
+-- le grand livre, avec l'horloge en vigueur au rejeu, dans la transaction qui crée le déclencheur, dont le verrou
+-- suspend les écritures du grand livre jusqu'à la validation. Compatible avec le code précédent : la fonction garde son type (ADR 0006), et le moteur
 -- et l'API d'avant écrivent des lignes que le déclencheur cumule. Les joueurs ne lisent la table que par la fonction ;
 -- le service la lit sans l'écrire.
 
@@ -65,6 +65,12 @@ begin
   if tg_relid <> 'game.ledger_lines'::regclass then
     raise exception '% only runs on game.ledger_lines', tg_name using errcode = 'insufficient_privilege';
   end if;
+  -- La plupart des instructions n'écrivent aucune ligne de trésor : sortie avant de lire l'horloge.
+  if not exists (select 1 from new_lines l join game.accounts a on a.id = l.account_id
+                 where a.kind = 'treasury' and not a.npc_purse and a.bank_id is null and a.league_id is null
+                   and a.city_id is not null) then
+    return null;
+  end if;
   insert into game.city_treasury_days (city_id, world_id, game_day, nature, amount)
   select a.city_id, a.world_id,
          ((e.created_at at time zone c.timezone) - make_interval(hours => c.daily_close_hour))::date - date '1970-01-01',
@@ -86,7 +92,9 @@ create trigger ledger_lines_city_treasury_flows after insert on game.ledger_line
   referencing new table as new_lines
   for each statement execute function game.apply_city_treasury_flows();
 
--- Cumul des lignes déjà écrites, recalculé en entier.
+-- Cumul des lignes déjà écrites, recalculé en entier : vidé d'abord, pour qu'aucune ligne d'un calcul précédent (jour
+-- compté sans horloge, par exemple) ne reste à côté du nouveau.
+delete from game.city_treasury_days;
 insert into game.city_treasury_days (city_id, world_id, game_day, nature, amount)
 select a.city_id, a.world_id,
        ((e.created_at at time zone c.timezone) - make_interval(hours => c.daily_close_hour))::date - date '1970-01-01',
@@ -96,8 +104,7 @@ join game.ledger_lines l on l.account_id = a.id
 join game.ledger_entries e on e.id = l.entry_id
 left join game.clock_rules() c on true
 where a.kind = 'treasury' and not a.npc_purse and a.bank_id is null and a.league_id is null and a.city_id is not null
-group by 1, 2, 3, 4
-on conflict on constraint city_treasury_days_key do update set amount = excluded.amount;
+group by 1, 2, 3, 4;
 
 -- Lecture des joueurs connectés : le cumul des cités de leurs mondes, un net nul sans ligne (type inchangé).
 create or replace function game.city_treasury_flows()
