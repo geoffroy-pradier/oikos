@@ -60,6 +60,8 @@ export function createFakeProvider({
       `The fake payment secret must have at least ${FAKE_SECRET_MIN_LENGTH} characters`,
     );
   const base = new URL(publicUrl);
+  /** Commandes déjà remboursées par ce fournisseur, le temps du processus. */
+  const refunded = new Set<string>();
   const signNotice = (notice: PaymentNotice, now: Date) => {
     const body = JSON.stringify(notice);
     const seconds = String(Math.floor(now.getTime() / 1000));
@@ -77,7 +79,9 @@ export function createFakeProvider({
     async cancelSubscription() {},
     // Le remboursement est accepté aussitôt ; son avis part après coup, sans que la demande l'attende (#754).
     async refundOrder({ orderId, amountCents }) {
-      if (!deliver) return;
+      // Idempotent par commande : une demande répétée ne rembourse pas deux fois, et n'envoie pas d'autre avis.
+      if (!deliver || refunded.has(orderId)) return;
+      refunded.add(orderId);
       const notice: PaymentNotice = {
         id: `evt_${randomUUID()}`,
         kind: 'payment.refunded',

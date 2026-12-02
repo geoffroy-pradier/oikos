@@ -127,6 +127,10 @@ describe('fournisseur factice (ADR 0015, #751)', () => {
         currency: 'EUR',
       },
     });
+    // Une demande répétée pour la même commande ne rembourse pas deux fois : aucun autre avis.
+    await sending.refundOrder({ orderId: notice.orderId, amountCents: 499 });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(deliver).toHaveBeenCalledOnce();
     // Sans remise, le factice des tests n'envoie rien.
     await expect(
       provider.refundOrder({ orderId: notice.orderId, amountCents: 499 }),
