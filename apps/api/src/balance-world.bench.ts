@@ -12,6 +12,7 @@ import {
   EXCUSED_SHARE_MAX_BPS,
   excusedByLoss,
   excusedShareBps,
+  lostCargoPerCarrier,
   LOSS_GRACE_COVERAGE_BPS,
   sinkShares,
   TEMPLE_EXPOSURE_MAX_BPS,
@@ -296,6 +297,11 @@ it(
         sea.expectedLost,
         'voyages que les risques font attendre perdus',
       ).toBeGreaterThanOrEqual(1);
+    // Le banc à quatre cités joue une perte réelle (#1244, `LOSS_TRIAL`) : sans elle, le plancher de couverture après une perte,
+    // la marge de stock des armateurs et la borne des jours excusés ne seraient pas éprouvés. Un calibrage qui change le rang
+    // des voyages fait tomber la perte ailleurs, ou nulle part : le banc le dit, il faut alors choisir un autre risque d'essai.
+    if (SCENARIO === SCENARIOS.four)
+      expect(sea.lost, 'cargaisons perdues en mer (perte d’essai)').toBeGreaterThanOrEqual(1);
 
     // Armateurs (#1026, 4.6), sans dotation de banc : trésorerie de chacun à la fin de chaque jour, variation sur les
     // dix derniers jours mesurés.
@@ -315,6 +321,9 @@ it(
       carrierResults.reduce((sum, result) => sum + result.perDay, 0) / carrierResults.length;
     const carrierWorthPerDay =
       carrierResults.reduce((sum, result) => sum + result.worthPerDay, 0) / carrierResults.length;
+    // La cargaison que la mer a prise pendant la fenêtre n'est pas une perte de négoce (#1244, `lostCargoPerCarrier`).
+    const lostPerDay = lostCargoPerCarrier(lostAt, lastDay, WINDOW, carriers.length);
+    const carrierWorthKeptPerDay = carrierWorthPerDay + lostPerDay;
 
     // Cités qu'une cargaison perdue en mer laisse manquer : celle d'arrivée et celles que sa cité de départ approvisionne.
     const excused = lostAt.flatMap(({ from, slug, day }) =>
@@ -392,6 +401,7 @@ it(
       carriers: {
         perDay: Math.round(carrierPerDay),
         worthPerDay: Math.round(carrierWorthPerDay),
+        lostPerDay: Math.round(lostPerDay),
         results: carrierResults.map((result) => ({
           ...result,
           perDay: Math.round(result.perDay),
@@ -445,8 +455,8 @@ it(
     // versées remises en compte : un devoir civique n'est pas une perte de négoce, #1058) ne baisse pas, en moyenne. La trésorerie seule varie de centaines d'oboles par jour selon le stock du soir : la
     // fortune est la mesure juste du gain, pas une borne plus lâche. La trésorerie reste publiée dans le rapport.
     expect(
-      carrierWorthPerDay,
-      'armateurs : variation moyenne de la fortune de négoce par jour',
+      carrierWorthKeptPerDay,
+      'armateurs : variation moyenne de la fortune de négoce par jour, cargaisons perdues rendues',
     ).toBeGreaterThanOrEqual(0);
 
     // Marges des ateliers (#285, 4.3), borne écrite à la main : aux prix du monde des dix derniers jours, la marge nette

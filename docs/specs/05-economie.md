@@ -948,17 +948,32 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   À 0,1 % par heure, une partie à douze cités a perdu 12 voyages et fait tomber celle de Chalkeia à 95,9 % au vingt-troisième jour, quatre jours après une livraison perdue vers Myrrhine.
   À 0,03 % par heure, elle en a perdu deux, dont une livraison vers Myrrhine, et la couverture de Chalkeia est tombée à 97,0 % deux jours après : les armateurs de Myrrhine et de Chalkeia achètent à Phrourion les mêmes biens, et ceux de Myrrhine rachètent ce que la perte leur a ôté.
   Décision : une cité privée d'une livraison par une perte en mer, celle d'arrivée ou une que la cité de départ de la cargaison approvisionne par ses armateurs (`linkedCities`), n'est exigée qu'à 90 % de couverture le jour prévu de l'arrivée et les cinq suivants (`excusedByLoss`) ; les autres jours, la borne de 98 % reste entière.
-  Les approvisionnements du banc n'ont aucune marge (5.5, « Armateurs ») : une cargaison de 300 unités perdue vers Halos ou Chalkeia manque pendant le trajet suivant.
+  #1244 resserre ce plancher à 95 % (voir « Suites de la relecture »).
+  Jusqu'à #1244, les approvisionnements du banc n'avaient aucune marge (5.5, « Armateurs ») : une cargaison de 300 unités perdue vers Halos ou Chalkeia manquait pendant le trajet suivant.
   Un joueur s'en couvre par un stock plus grand, une galère d'escorte, qui réduit le risque, ou un prêt maritime, qui reporte la perte sur la banque.
   En CI, le banc à quatre cités est ensuite tombé deux fois sous ce plancher de 90 % après une perte (Halos, 85,1 % au jour 22 puis 86,6 % au jour 15), une exécution sur deux environ.
   Décision provisoire (#1272) : jusqu'au tirage reproductible des pertes (#1268), le banc à quatre cités de la CI a joué une mer sans pertes.
   #1268 lui rend les risques de la configuration, et le simulateur aussi : à graine égale, une partie rejoue les mêmes pertes.
   À la graine du banc (`banc-equilibrage-281`), 938 voyages, dont 187 d'escorte, font attendre 0,78 perte et n'en perdent aucune, à chaque exécution, si bien qu'aucun des 101 prêts maritimes ne s'éteint : la couverture la plus basse est celle des hippeis de Kallistè, 98,3 % au dixième jour, comme avant les pertes (#283).
-  La partie de la CI ne joue donc pas le cas où une perte fait tomber Halos sous 90 % ; une autre graine, ou un calibrage qui change l'ordre des départs, peut le jouer, et le fera alors à chaque exécution.
+  La partie de la CI ne jouait donc pas le cas où une perte fait tomber Halos sous 90 % ; une autre graine, ou un calibrage qui change l'ordre des départs, pouvait le jouer, et le faisait alors à chaque exécution.
+  #1244 le joue (voir « Suites de la relecture »).
 - **Suites de la relecture (#1244).**
   L'état du banc n'est plus celui du module : le reste dû des prêts de chaque maison est tenu par le monde joué (`City.owed`), si bien que deux mondes d'un même processus ne se voient pas.
   Le banc borne la part des jours-cités qu'une perte en mer excuse de la borne de 98 % à 10 % (`EXCUSED_SHARE_MAX_BPS`), pour que la grâce ne vide pas la borne sans que rien ne le signale.
   Il borne aussi à 10 % de la masse de fin de partie le principal du temple encore dû (`TEMPLE_EXPOSURE_MAX_BPS`, voir « Défaut sans perte de Timè » plus bas).
+  Perte jouée à quatre cités : le banc relève de 24 à 48 points de base le risque de la route d'Elaia à Halos (`LOSS_TRIAL`) ; la configuration du jeu ne change pas.
+  À la graine du banc, le voyage de rang 523, d'Elaia à Halos, est tiré à 46 sur 10 000 : il perd sa cargaison au 23e jour, seule perte de la partie (1,23 attendue).
+  Le banc exige désormais une perte jouée à quatre cités : un calibrage qui change le rang des voyages le dit, et le risque d'essai se choisit alors de nouveau sur les tirages de la graine.
+  Sans marge de stock, cette perte arrête au 32e jour le site d'un fermier d'Elaia, dont l'entretien n'est pas payé, et le banc échoue.
+  Marge de stock : les armateurs visent un jour de demande de plus à l'arrivée à Halos, et à Chalkeia à douze cités (`STOCK_MARGIN_DAYS`, `stockTarget`) ; c'est un choix du banc, comme `TARGET_DAYS`, que le joueur fait par un stock plus grand (plus haut).
+  Avec elle, la même perte n'arrête rien : la couverture de Halos reste à 100 % chaque jour, un prêt maritime est éteint et 1 328 oboles sont passés en pertes à la banque.
+  Mesures à quatre cités avec la perte et la marge : masse du monde à +16,2 % sur les 30 jours mesurés (+17,5 % sans perte ni marge), fortune de négoce des armateurs de +43 oboles par jour, besoins vitaux couverts à 98,3 % au moins (hippeis de Kallistè, au 10e jour), exposition du temple de 535 points de base.
+  À douze cités, avec la marge, la graine joue deux pertes, de Myrrhinè vers Chalkeia au 14e jour et de Gamelia vers Emporion au 31e, et aucune cité ne passe sous 98,1 % de couverture : la marge les absorbe, et la grâce n'y sert pas.
+  Plancher de la grâce : de 90 % à 95 % (`LOSS_GRACE_COVERAGE_BPS`).
+  Le pire creux mesuré, 95,5 % à Chalkeia, l'était à 0,2 % de risque par heure, vingt fois le risque retenu (0,03 %), et sans marge de stock ; les deux parties mesurées à douze cités avec la marge et le risque retenu restent au-dessus de 98 %.
+  Part des jours excusés : 10,0 % à quatre cités (une perte excuse Halos et Kallistè six jours chacun, sur 120 jours-cités) et 6,7 % à douze cités (deux pertes) ; une seconde perte à quatre cités dépasse la borne, et le banc échoue plutôt que de la laisser vider.
+  Fortune de négoce des armateurs : la cargaison perdue dans les dix derniers jours est rendue à la variation de leur fortune (`lostCargoPerCarrier`).
+  À douze cités, la perte de Gamelia vers Emporion (2 346 oboles au prix de référence, au 31e jour) coûte 8,1 oboles par jour en moyenne aux 29 armateurs : la variation est de −3,7 oboles par jour avec la perte et de +4,4 sans elle ; la borne de 0 la refuserait, pour un risque du métier que les routes chiffrent et que le prêt maritime reporte sur la banque.
 - **Limites connues.**
   Le banc ne joue aucune demande de crédit : ses maisons empruntent quel que soit le taux, si bien qu'il mesure ce que le taux directeur coûte et détruit, et non ce qu'il retient d'emprunteurs (l'effet du taux sur l'inflation passe par cette demande, que seuls de vrais joueurs montrent).
   Aucune maison du banc ne se met en défaut : la saisie d'un gage, le défaut d'un prêt maritime et la ruée sur une banque restent couverts par les tests d'intégration, non par le banc.

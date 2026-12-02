@@ -141,6 +141,15 @@ const ofScenario = <T>(byCity: Record<string, T>): Record<string, T> =>
   );
 
 /**
+ * Route dont le banc des quatre cités relève le risque de perte (#1244). À la graine du banc (`WORLD_SEED`), ses 1 081
+ * voyages, aux risques de la configuration, ne perdent aucune cargaison : le plancher de couverture après une perte
+ * (`LOSS_GRACE_COVERAGE_BPS`) n'y serait jamais éprouvé. Doublé, le risque d'Elaia à Halos (de 0,03 % à 0,06 % par heure
+ * de route : 24 points de base à 48) fait perdre le voyage de rang 523, tiré à 46 sur 10 000, le vingt-troisième jour. C'est un
+ * choix du banc, qui ne touche pas la configuration du jeu ; il suit le rang des voyages, que le calibrage peut changer.
+ */
+export const LOSS_TRIAL = { cities: ['elaia', 'halos'], lossRiskBps: 48 } as const;
+
+/**
  * Configuration jouée : celle du banc, à la population près de chaque cité, à la dotation et aux prix des logements
  * du scénario. Salaires, marché du travail, transport, événements et grâces sont ceux de la configuration (#668).
  * Depuis #706, la configuration initiale compte douze cités : le banc n'en joue que quatre et retire les huit autres
@@ -152,9 +161,13 @@ const fourConfig = {
   staff: { ...config.staff, dailyWageOboles: ofScenario(config.staff.dailyWageOboles) },
   ships: {
     ...config.ships,
-    routes: config.ships.routes.filter(({ cities }) =>
-      cities.every((id) => (FOUR_SLUGS as readonly string[]).includes(id)),
-    ),
+    routes: config.ships.routes
+      .filter(({ cities }) => cities.every((id) => (FOUR_SLUGS as readonly string[]).includes(id)))
+      .map((route) =>
+        LOSS_TRIAL.cities.every((id) => route.cities.includes(id))
+          ? { ...route, lossRiskBps: LOSS_TRIAL.lossRiskBps }
+          : route,
+      ),
     portDues: {
       ...config.ships.portDues,
       cityCoefficientBps: ofScenario(config.ships.portDues.cityCoefficientBps),
@@ -420,7 +433,8 @@ export interface NpcHeld {
 /**
  * Un scénario du banc : ses cités, leurs maisons, ses armateurs, sa configuration, les filières que tiennent ses
  * maisons PNJ (`npcHeld` ; toutes les autres doivent s'être retirées pendant la mise en route), et les durées
- * maximales, en minutes, du banc et du test du simulateur (`simulate.bench.ts`).
+ * maximales, en minutes, du banc et du test du simulateur (`simulate.bench.ts`), et la marge de stock des armateurs
+ * (`stockMarginDays`, #1244) vers les cités que le banc protège d'une perte en mer.
  */
 export const SCENARIOS = {
   four: {
@@ -430,6 +444,7 @@ export const SCENARIOS = {
     carriers: FOUR_CARRIERS,
     config: fourConfig,
     npcHeld: [] as readonly NpcHeld[],
+    stockMarginDays: { halos: 1 } as Readonly<Record<Slug, number>>,
     maxMinutes: 15,
     simulatorMinutes: 10,
   },
@@ -440,6 +455,7 @@ export const SCENARIOS = {
     carriers: TWELVE_CARRIERS,
     config: twelveConfig,
     npcHeld: [{ slug: 'emporion', chainId: 'salt' }] as readonly NpcHeld[],
+    stockMarginDays: { halos: 1, chalkeia: 1 } as Readonly<Record<Slug, number>>,
     maxMinutes: 45,
     simulatorMinutes: 30,
   },
@@ -451,6 +467,11 @@ export const SLUGS = SCENARIO.slugs;
 export const SETTLEMENTS = SCENARIO.settlements;
 export const CARRIERS = SCENARIO.carriers;
 export const NPC_HELD = SCENARIO.npcHeld;
+/**
+ * Jours de demande de plus que les armateurs visent à l'arrivée, dans les cités que leur éloignement expose le plus à une
+ * cargaison perdue : Halos, au bout de la route la plus longue des quatre cités, et Chalkeia, desservie par un relais (#1244).
+ */
+export const STOCK_MARGIN_DAYS = SCENARIO.stockMarginDays;
 export const worldConfig = SCENARIO.config;
 
 /** Une cité du banc et ses maisons scriptées. */

@@ -21,6 +21,7 @@ import { stormyDuration } from './events';
 import { dateLoan, offerBottomry, syncLoans, type Finance } from './finance';
 import { assertAdmitted, place, upkeepOf, type Seller } from './strategy';
 import { stewardPrice } from './steward';
+import { STOCK_MARGIN_DAYS } from './world';
 
 /*
  * Armateurs du banc des quatre cités (#283) : une maison qui arme un caboteur et fait la navette entre sa cité
@@ -351,10 +352,15 @@ async function depart(carrier: Carrier, from: City, to: City, cargo: CargoLine[]
  * Stock que l'armateur vise à son arrivée dans une cité, pour sa part `share` de la demande quotidienne `dailyDemand` :
  * `TARGET_DAYS` jours de demande, plus ce que la cité consomme pendant la traversée, `tripHours` heures (#1058). Sans
  * cette avance, le stock du quai à l'arrivée est celui de la décision moins la consommation de la traversée : à neuf heures
- * de mer, Halos tombait à zéro quelques heures avant chaque navire.
+ * de mer, Halos tombait à zéro quelques heures avant chaque navire. `marginDays` (`STOCK_MARGIN_DAYS`, #1244) ajoute des jours
+ * de demande vers une cité qu'une cargaison perdue en mer priverait de sa livraison : le stock qui reste couvre le trajet suivant.
  */
-export const stockTarget = (share: number, dailyDemand: number, tripHours: number) =>
-  Math.ceil(share * dailyDemand * (TARGET_DAYS + tripHours / HOURS_PER_DAY));
+export const stockTarget = (
+  share: number,
+  dailyDemand: number,
+  tripHours: number,
+  marginDays = 0,
+) => Math.ceil(share * dailyDemand * (TARGET_DAYS + marginDays + tripHours / HOURS_PER_DAY));
 
 /** Durée de la traversée de `from` à `to`, par l'escale s'il y en a une, en heures de la configuration (4.6). */
 function tripHours(carrier: Carrier, from: City, to: City) {
@@ -375,7 +381,11 @@ async function needsOf(carrier: Carrier, from: City, target: City, demandOf: Dem
   for (const [goodId, share] of carrier.deliver.get(target.cityId) ?? [])
     needs.set(
       goodId,
-      Math.max(0, stockTarget(share, demand.get(goodId) ?? 0, hours) - (there.get(goodId) ?? 0)),
+      Math.max(
+        0,
+        stockTarget(share, demand.get(goodId) ?? 0, hours, STOCK_MARGIN_DAYS[target.slug] ?? 0) -
+          (there.get(goodId) ?? 0),
+      ),
     );
   return needs;
 }

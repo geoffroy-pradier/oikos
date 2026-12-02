@@ -9,6 +9,7 @@ import {
   POPULATION_DIVISOR,
   GAMES_REWARD_OBOLES,
   linkedCities,
+  LOSS_TRIAL,
   MEASURED,
   SCENARIOS,
   WARMUP,
@@ -156,6 +157,33 @@ describe('cités liées par une ligne d’armateurs (#764)', () => {
     ]);
     // Une cité qu'aucune ligne ne touche n'en lie aucune.
     expect(linkedCities(carriers, 'inconnue')).toEqual([]);
+  });
+});
+
+describe('pertes en mer du banc (#1244)', () => {
+  type Routes = readonly { cities: readonly string[]; lossRiskBps?: number | undefined }[];
+  const riskIn = (routes: Routes, a: string, b: string) =>
+    routes.find(({ cities }) => cities.includes(a) && cities.includes(b))?.lossRiskBps;
+
+  it('le banc des quatre cités relève le risque d’une seule route, au-delà de celui de la configuration', () => {
+    const [a, b] = LOSS_TRIAL.cities;
+    const played = SCENARIOS.four.config.ships.routes;
+    expect(riskIn(played, a, b)).toBe(LOSS_TRIAL.lossRiskBps);
+    expect(LOSS_TRIAL.lossRiskBps).toBeGreaterThan(riskIn(config.ships.routes, a, b) ?? Infinity);
+    for (const route of played) {
+      const [from, to] = route.cities as [string, string];
+      if (from === a && to === b) continue;
+      expect(route.lossRiskBps, `${from}-${to}`).toBe(riskIn(config.ships.routes, from, to));
+    }
+  });
+
+  it('le banc des douze cités joue les risques de la configuration', () => {
+    expect(SCENARIOS.twelve.config.ships.routes).toEqual(config.ships.routes);
+  });
+
+  it('les armateurs ont une marge de stock vers Halos, et vers Chalkeia à douze cités seulement', () => {
+    expect(SCENARIOS.four.stockMarginDays).toEqual({ halos: 1 });
+    expect(SCENARIOS.twelve.stockMarginDays).toEqual({ halos: 1, chalkeia: 1 });
   });
 });
 
