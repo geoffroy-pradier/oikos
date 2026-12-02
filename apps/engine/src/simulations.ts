@@ -36,6 +36,8 @@ export const SIMULATOR_ENV = [
   'NODE_ENV',
   'BALANCE_SCENARIO',
 ];
+/** Groupes de processus des simulateurs lancés, arrêtés avec le moteur (`stopSimulations`). */
+const running = new Set<number>();
 /** Arrête un groupe de processus ; un groupe déjà fini (`ESRCH`) n'est pas une erreur. */
 function killGroup(pid: number) {
   try {
@@ -43,6 +45,10 @@ function killGroup(pid: number) {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
   }
+}
+/** Arrête tout simulateur en cours, à l'arrêt du moteur : sa simulation sera notée interrompue au passage suivant. */
+export function stopSimulations() {
+  for (const pid of running) killGroup(pid);
 }
 
 export interface SimulationTaskRequest {
@@ -109,6 +115,7 @@ async function play(
       detached: true,
     });
     const pid = child.pid;
+    if (pid) running.add(pid);
     let stderr = '';
     child.stderr.on('data', (chunk: Buffer) => {
       stderr = (stderr + chunk.toString()).slice(-STDERR_TAIL);
@@ -120,7 +127,10 @@ async function play(
     const code = await new Promise<number | null>((resolve, reject) => {
       child.on('error', reject);
       child.on('close', resolve);
-    }).finally(() => clearTimeout(timer));
+    }).finally(() => {
+      clearTimeout(timer);
+      if (pid) running.delete(pid);
+    });
     if (code !== 0) throw new Error(`Simulator exited with code ${code}:\n${stderr.trim()}`);
     return JSON.parse(await readFile(output, 'utf8')) as unknown;
   } finally {
