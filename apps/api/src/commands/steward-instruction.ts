@@ -4,8 +4,9 @@ import {
   stewardSubmitInstructionInputSchema,
   stewardSubmitInstructionOutputSchema,
 } from '@oikos/contracts';
-import { dailyCloseAt, gameDayAt } from '@oikos/sim';
+import { aiDailyQuota, dailyCloseAt, gameDayAt } from '@oikos/sim';
 import { sql } from 'kysely';
+import { isPatron } from '../patron';
 import { defineCommand, type CommandResult } from '../registry';
 import { lockSteward } from './steward';
 
@@ -21,7 +22,8 @@ const PENDING = { code: 'INSTRUCTION_PENDING', message: 'An instruction is still
  * jamais l'IA (11) et ne donne aucune règle : le joueur valide la proposition par `steward.setRules`.
  * Refusée (`AI_UNAVAILABLE`) quand l'usage `steward` est coupé, quand son plafond du mois est atteint selon la règle
  * de la passerelle (`isCapped`), ou quand la maison a donné toutes ses consignes du jour de jeu
- * (`ai.stewardDailyQuotaPerHouse`, intendants renvoyés compris) : le formulaire des règles reste la voie du jeu.
+ * (`ai.stewardDailyQuotaPerHouse`, intendants renvoyés compris, relevé pour un compte Mécène, #752) : le formulaire
+ * des règles reste la voie du jeu.
  * Une seule consigne en attente par intendant. Le texte n'entre pas au journal des commandes (ADR 0002).
  */
 export const stewardSubmitInstruction = defineCommand({
@@ -52,7 +54,13 @@ export const stewardSubmitInstruction = defineCommand({
       .where('s.house_id', '=', steward.house_id)
       .where('i.created_at', '>=', dayStart)
       .executeTakeFirstOrThrow();
-    if (Number(given.count) >= ai.stewardDailyQuotaPerHouse) return unavailable;
+    // Quota relevé pour un compte Mécène (#752), sans changer le plafond mensuel de l'usage.
+    const quota = aiDailyQuota(
+      ai.stewardDailyQuotaPerHouse,
+      await isPatron(trx, userId),
+      config.shop?.patronAiQuotaBps,
+    );
+    if (Number(given.count) >= quota) return unavailable;
     const pending = await trx
       .selectFrom('game.steward_instructions')
       .select('id')

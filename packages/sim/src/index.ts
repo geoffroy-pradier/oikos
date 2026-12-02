@@ -25,6 +25,7 @@ export * from './ledger';
 export * from './nemesis';
 export * from './npc-retreat';
 export * from './orderbook';
+export * from './patron';
 export * from './population';
 export * from './price-index';
 export * from './production';

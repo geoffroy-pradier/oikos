@@ -39,3 +39,4 @@ La résiliation est effective en fin de période : le droit court jusqu'à la fi
 Elle refuse un compte sans abonnement en cours (`NO_SUBSCRIPTION`) et une boutique sans fournisseur (`SHOP_CLOSED`) ; un compte suspendu ou exclu peut résilier (13).
 Résiliation et renouvellement d'une même commande s'ordonnent par son verrou : un renouvellement arrivé après la résiliation est ignoré.
 Un avis arrivé après l'effacement du compte, ou après la résiliation, reste gardé `ignored` : le remboursement de l'argent encaissé relève de #754.
+Quotas d'IA relevés : tant que le droit court, les quotas quotidiens de l'intendant et du marchand de la maison du compte sont multipliés par `shop.patronAiQuotaBps`, 20 000 dans la configuration initiale, sans changer le plafond mensuel de l'usage (8.4).

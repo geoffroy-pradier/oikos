@@ -35,8 +35,13 @@ export const shopOfferSchema = z
   );
 export type ShopOffer = z.infer<typeof shopOfferSchema>;
 
-/** Boutique (9, #751) : les offres en vente, chacune une fois. */
+/**
+ * Boutique (9, #751) : les offres en vente, chacune une fois. `patronAiQuotaBps` (#752) relève, en points de base, les
+ * quotas d'IA par maison et par jour d'un compte Mécène (8.4) ; jamais en dessous de 10 000, qui les laisse tels quels,
+ * valeur d'une version publiée avant lui.
+ */
 export const shopSchema = z.strictObject({
+  patronAiQuotaBps: z.number().int().min(10_000).max(100_000).default(10_000),
   offers: z
     .array(shopOfferSchema)
     .max(50)
