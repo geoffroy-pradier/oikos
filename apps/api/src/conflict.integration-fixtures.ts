@@ -18,9 +18,11 @@ export const open = (config: GameConfig): GameConfig => ({
   conflicts: { supplyGoodIds: ['wheat'], tributeShareBps: 1000, honorGain: 3 },
   ships: {
     ...config.ships,
+    // La configuration initiale porte déjà une galère d'escorte (#764) : elle est remplacée, jamais doublée.
     classes: [
-      ...config.ships.classes,
+      ...config.ships.classes.filter((row) => row.id !== 'galley'),
       {
+        ...config.ships.classes.find((row) => row.id === 'galley'),
         id: 'galley',
         capacityUnits: 0,
         speedBps: 8_000,

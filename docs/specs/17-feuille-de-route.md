@@ -52,6 +52,7 @@ Vérification du critère de la phase 2, le 19 novembre 2026 :
   La borne de −5 % à +25 % de la masse monétaire passe en phase 3, avec les liturgies.
   Depuis #721 (21 novembre 2026), le banc à douze cités tient cette borne.
   Le fonds de roulement de 2 000 oboles par armateur que #721 avait ajouté comme quatrième paramètre de scénario est retiré par #1026 : les armateurs du banc partent à moitié pleins, et le banc reste à trois paramètres (5.5).
+  Depuis #764 (1er décembre 2026), le banc à douze cités joue aussi les prêts du temple, les banques, les dépôts, les prêts gagés, les prêts maritimes, la galère d'escorte et les pertes en mer, et tient la même borne (5.5, « Calibrage de la phase 3 »).
 - Pilotage : le tableau de bord d'Olympe porte chaque robinet et chaque puits du catalogue des comptes système, un test le compare au catalogue de la base et nomme ceux de la phase 2 (#670).
   Le simulateur (`pnpm --filter @oikos/api simulate`, #284) compare sur 30 jours une configuration candidate à la configuration de référence : inflation, masse monétaire, robinets et puits, couverture des besoins, population et marges par filière ; son module dans Olympe attend le serveur.
 - Communauté : chaque étape d'un signalement est vérifiée contre la base, signalement, file d'Olympe, masquage, classement, sanction graduée, double validation d'une exclusion, appel et décision (#275 à #277), et l'écran de modération l'est au clavier.

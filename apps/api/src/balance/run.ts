@@ -27,6 +27,7 @@ import { actAfterTick, hireSteward, type Steward } from './steward';
 import {
   carrierMorning,
   carrierStep,
+  seaRoles,
   newVoyageCosts,
   liturgiesPaid,
   shipUpkeepDue,
@@ -96,6 +97,8 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
   // Armateurs : des maisons de leur cité d'attache, avec le site de départ de la cité ; chacun porte une part de la
   // demande de chaque bien vers chaque port, partagée entre tous ceux qui l'y portent.
   const carriers: Carrier[] = [];
+  // Finance (#764) : prêts du temple, banques, dépôts, prêts gagés et prêts maritimes ; les armateurs en tiennent les rôles de mer.
+  const finance = newFinance();
   const carriedBy = new Map<string, number>();
   for (const spec of CARRIERS)
     for (const [slug, goods] of [
@@ -113,7 +116,9 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
     const [home, source] = [cityOf(spec.home), cityOf(spec.source)];
     const shares = (city: City, goods: readonly string[]) =>
       new Map(goods.map((goodId) => [goodId, 1 / (carriedBy.get(`${city.slug}/${goodId}`) ?? 1)]));
-    for (const house of await foundHouses(home, [{ ...CARRIER, count: spec.count }])) {
+    for (const [line, house] of (
+      await foundHouses(home, [{ ...CARRIER, count: spec.count }])
+    ).entries()) {
       carriers.push({
         ...seller(house),
         home,
@@ -125,6 +130,8 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
         ]),
         waitedHours: 0,
         paid: newVoyageCosts(),
+        ...seaRoles(spec.count, line),
+        finance,
       });
     }
   }
@@ -167,8 +174,7 @@ export async function playWorld(bench: Bench, options: PlayOptions = {}) {
   // Liturgies (#721) : ce que les maisons ont payé, accomplies ou prélevées d'office, et celles que la stratégie a déjà vues.
   const liturgies = newLiturgies();
   const seenLiturgies = new Set<string>();
-  // Finance (#764) : prêts du temple, banques, dépôts et prêts gagés ; les maisons qui ont déjà déposé ; leur rang parmi toutes les maisons du banc désigne leurs rôles de finance.
-  const finance = newFinance();
+  // Dépôts (#764) : les maisons qui ont déjà déposé ; leur rang parmi toutes les maisons du banc désigne leurs rôles de finance.
   const deposited = new Set<string>();
   const rankOf = new Map(residents.map(({ house }, rank) => [house.houseId, rank]));
   // Maisons PNJ de secours (#717), que fonde la clôture : récoltées par le banc, leurs flux comptés après chaque clôture.
