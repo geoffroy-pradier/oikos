@@ -52,6 +52,15 @@ const reply = (fr: string, en: string) => ({
   outputTokens: 5,
 });
 const GOOD = reply('Le ciel se taira.', 'The sky will fall silent.');
+// Une réécriture conforme nomme, dans chaque langue, le bien d'une caravane que porte la requête (#1104).
+const answer = (data: string) => {
+  const good = /"good":\{"fr":"([^"]*)","en":"([^"]*)"\}/.exec(data);
+  return good
+    ? reply(`Le ciel se taira : ${good[1]}.`, `The sky will fall silent: ${good[2]}.`)
+    : GOOD;
+};
+// Réponse valide quel que soit l'oracle essayé : le premier est tiré d'une graine aléatoire, caravane ou non.
+const GOOD_FOR_ANY = (request: { data: string }) => answer(request.data);
 
 async function newWorld() {
   const worldId = randomUUID();
@@ -129,7 +138,7 @@ describe('réécriture des oracles après la clôture (#270)', () => {
     const worldId = await newWorld();
     const before = await oraclesOf(worldId);
     const first = run(worldId, [
-      GOOD,
+      GOOD_FOR_ANY,
       reply('Dans 3 jours, la terre aura soif.', 'In three days the earth will thirst.'),
       reply('La mer de Kallistè grondera.', 'The sea will roar.'),
       new Error('provider down'),
@@ -142,9 +151,14 @@ describe('réécriture des oracles après la clôture (#270)', () => {
       'error',
     ]);
     const after = await oraclesOf(worldId);
+    // La réponse figée du premier oracle, telle que `answer` la compose pour sa requête.
+    const expected = JSON.parse(answer(first.provider.requests[0]?.data ?? '').text) as {
+      fr: string;
+      en: string;
+    };
     expect(after[0]).toMatchObject({
-      text_fr: 'Le ciel se taira.',
-      text_en: 'The sky will fall silent.',
+      text_fr: expected.fr,
+      text_en: expected.en,
       source: 'ai',
       rewrite_outcome: 'ok',
     });
@@ -164,6 +178,26 @@ describe('réécriture des oracles après la clôture (#270)', () => {
     expect(await oraclesOf(worldId)).toEqual(after);
   });
 
+  it('une réécriture qui ne nomme pas le bien d’une caravane est rejetée : le repli reste (#1104)', async () => {
+    const worldId = await newWorld();
+    const before = await oraclesOf(worldId);
+    // Toujours la même réponse, sans bien : valide pour les oracles sans bien, rejetée pour ceux d'une caravane.
+    const unnamed = run(worldId, [GOOD]);
+    expect(await unnamed.done).toMatchObject({ attempted: 4 });
+    const named = unnamed.provider.requests.map((request) => /"good":\{/.test(request.data));
+    expect(named).toContain(true);
+    expect(unnamed.store.calls.map((call) => call.outcome)).toEqual(
+      named.map((hasGood) => (hasGood ? 'invalid' : 'ok')),
+    );
+    const after = await oraclesOf(worldId);
+    expect(after.filter((oracle) => oracle.source === 'ai')).toHaveLength(
+      named.filter((hasGood) => !hasGood).length,
+    );
+    for (const [index, oracle] of after.entries())
+      if (oracle.source === 'fallback')
+        expect(oracle).toEqual({ ...before[index], rewrite_outcome: 'invalid' });
+  });
+
   it('un événement commencé n’est plus essayé', async () => {
     const worldId = await newWorld();
     // Les événements du monde commencent dans quelques jours : la base est avancée en les déplaçant, garde levée.
@@ -181,13 +215,6 @@ describe('réécriture des oracles après la clôture (#270)', () => {
 
   it('deux moteurs ensemble n’appellent l’IA qu’une fois par oracle', async () => {
     const worldId = await newWorld();
-    // Une réécriture conforme nomme, dans chaque langue, le bien d'une caravane que porte la requête (#1104).
-    const answer = (data: string) => {
-      const good = /"good":\{"fr":"([^"]*)","en":"([^"]*)"\}/.exec(data);
-      return good
-        ? reply(`Le ciel se taira : ${good[1]}.`, `The sky will fall silent: ${good[2]}.`)
-        : GOOD;
-    };
     const slow = (data: string) =>
       new Promise<typeof GOOD>((resolve) => setTimeout(() => resolve(answer(data)), 100));
     const engines = [run(worldId, []), run(worldId, [])];
