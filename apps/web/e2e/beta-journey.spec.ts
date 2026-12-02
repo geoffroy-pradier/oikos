@@ -3,14 +3,26 @@ import { createConfigLoader } from '@oikos/config';
 import { createDb } from '@oikos/db';
 import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'kysely';
-import { AGROTERA_ID, arrive, command, fund, give, houseId, PHROURION_ID } from './beta-fixtures';
-import { closeCityDb, WORLD_ID } from './city-fixtures';
-import { expectNoHorizontalScroll, foundHouseForm, signIn } from './helpers';
+import {
+  AGROTERA_ID,
+  arrive,
+  command,
+  fund,
+  give,
+  houseId,
+  naturalize,
+  PHROURION_ID,
+  setUpBetaTowns,
+  setUpLiturgy,
+  TARGET_NAME,
+} from './beta-fixtures';
+import { closeCityDb, inTransaction, WORLD_ID } from './city-fixtures';
+import { citySection, expectNoHorizontalScroll, foundHouseForm, signIn } from './helpers';
 
 // Parcours de la bêta (#766), critère de sortie de la phase 3, point 1 : plusieurs joueurs dans un monde de douze cités,
 // à 360 px, l'interface en anglais, IA coupée (configuration initiale calibrée) et aucun appel journalisé. Le joueur
 // emprunte au Trésor du temple et rembourse, dépose dans la banque d'un autre, en obtient un prêt gagé, part en mer avec
-// un prêt maritime ; la suite du parcours vient dans les parties suivantes. Chaque étape est aussi couverte en détail par
+// un prêt maritime, accomplit sa liturgie, vote l'ostracisme et l'entrée de sa cité dans une ligue ; la suite du parcours vient dans les parties suivantes. Chaque étape est aussi couverte en détail par
 // le test de son écran ; celui-ci les enchaîne, le banquier agissant par l'API de jeu quand l'écran du joueur ne le
 // montre pas. Les écritures se font dans Agrotera et Phrourion, où aucune autre suite ne joue (voir `beta-fixtures.ts`).
 test.use({ locale: 'en-US' });
@@ -52,6 +64,7 @@ test('parcours de la bêta : plusieurs joueurs, douze cités, IA coupée, en ang
   expect(cities.map((city) => city.slug)).toEqual(config.cities.map((city) => city.id).sort());
 
   // Joueur : maison d'Agrotera. Banquier : maison de Phrourion, sur un second appareil.
+  await setUpBetaTowns();
   const player = await foundHouse(page, 'Armateurs', AGROTERA_ID);
   const context = await browser.newContext({
     baseURL: baseURL ?? '',
@@ -65,6 +78,8 @@ test('parcours de la bêta : plusieurs joueurs, douze cités, IA coupée, en ang
   await fund(banker, 17_000);
   const nav = navOf(page);
   const playerId = await houseId(player);
+  // Citoyen d'Agrotera, comme à la clôture qui promeut un métèque : liturgie, ostracisme et assemblée en dépendent.
+  await inTransaction((trx) => naturalize(trx, playerId));
   const bankName = `Trapeza ${suffix()}`;
 
   await test.step('Le joueur emprunte au Trésor du temple, puis rembourse', async () => {
@@ -178,7 +193,51 @@ test('parcours de la bêta : plusieurs joueurs, douze cités, IA coupée, en ang
     await expectNoHorizontalScroll(page);
   });
 
-  // Suite du parcours (liturgie, ostracisme, ligue, conflit, Hybris, marchand, Jeux, boutique, push) : parties suivantes.
+  await test.step('Le joueur accomplit sa liturgie', async () => {
+    await setUpLiturgy(player);
+    await page.goto('/');
+    const alert = page.getByRole('link', {
+      name: /^Liturgy entrusted to your house: Festival\. Due: 100 drachmas, to be performed before /,
+    });
+    await alert.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'Liturgy' })).toBeVisible();
+    await page.getByRole('button', { name: 'Perform my liturgy' }).press('Enter');
+    const sheet = page.getByRole('dialog', { name: 'Perform my liturgy' });
+    await sheet.getByRole('button', { name: 'Continue' }).press('Enter');
+    await sheet.getByLabel(/^Splendor/).fill('0');
+    await sheet.getByRole('button', { name: 'Continue' }).press('Enter');
+    await sheet.getByRole('button', { name: 'Pay 100 drachmas' }).press('Enter');
+    await expect(said(page, 'status', /^Liturgy performed: 100 drachmas paid/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Perform my liturgy' })).toHaveCount(0);
+    await expectNoHorizontalScroll(page);
+  });
+
+  await test.step('Le joueur, citoyen, vote l’ostracisme et l’entrée de sa cité dans la ligue', async () => {
+    await page.goto('/cite');
+    await citySection(page, 'Ostracism');
+    const panel = page.getByRole('tabpanel', { name: 'Ostracism' });
+    await panel.getByRole('button', { name: 'Write a name' }).press('Enter');
+    const sheet = page.getByRole('dialog', { name: 'Write a name' });
+    await sheet.getByLabel('Search for a citizen').fill(TARGET_NAME.slice(0, 6).toLowerCase());
+    await sheet.getByRole('radio', { name: TARGET_NAME }).check();
+    await sheet.getByRole('button', { name: 'Continue' }).press('Enter');
+    await expect(sheet.getByText(`You are writing the name of ${TARGET_NAME}.`)).toBeVisible();
+    await sheet.getByRole('button', { name: 'Write this name' }).press('Enter');
+    await expect(said(page, 'status', 'Your ballot is cast. The vote is secret.')).toBeVisible();
+    await expect(panel.getByText(/^Your house voted on /)).toBeVisible();
+    await expect(panel).not.toContainText(TARGET_NAME);
+
+    await citySection(page, 'Assembly');
+    const assembly = page.getByRole('heading', { name: 'Assembly', level: 2 }).locator('..');
+    await assembly
+      .getByRole('button', { name: /^Vote for: Ask to join a league$/ })
+      .first()
+      .click();
+    await expect(assembly.getByRole('status').filter({ hasText: 'Vote recorded.' })).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  });
+
+  // Suite du parcours (conflit, Hybris, marchand, Jeux, boutique, push) : parties suivantes.
 
   await test.step('IA coupée : aucun appel au fournisseur pendant le parcours', async () => {
     const calls = await sql<{ n: string }>`select count(*)::text as n from telemetry.ai_calls

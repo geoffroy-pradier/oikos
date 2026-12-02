@@ -359,6 +359,73 @@ it('le tableau des cumuls montre chaque robinet et chaque puits du catalogue, m�
   }
 });
 
+/**
+ * Les robinets et les puits ajoutés pendant la phase 3 (#766, critère 3), nommés à la main : un compte
+ * oublié du catalogue, de `SYSTEM_ACCOUNT_KEYS` ou des libellés fait échouer ce test, et un libellé de repli
+ * (la clé brute) aussi. Libellés `fr` et `en` écrits ici, non lus dans les fichiers de traduction.
+ */
+const PHASE_3_ACCOUNTS = [
+  [
+    'faucet_npc_house_grant',
+    'Dotation des maisons PNJ de secours (robinet)',
+    'Rescue NPC house grant (faucet)',
+  ],
+  [
+    'sink_npc_house_surplus',
+    'Surplus des maisons PNJ de secours (puits)',
+    'Rescue NPC house surplus (sink)',
+  ],
+  ['sink_liturgies', 'Liturgies (puits)', 'Liturgies (sink)'],
+  ['faucet_temple_loans', 'Prêts du Trésor du temple (robinet)', 'Temple Treasury loans (faucet)'],
+  [
+    'sink_temple_interest',
+    'Intérêts du Trésor du temple (puits)',
+    'Temple Treasury interest (sink)',
+  ],
+  ['sink_bank_charter', 'Droit de fondation des banques (puits)', 'Bank charter fees (sink)'],
+  ['sink_nemesis', 'Sanctions de Némésis (puits)', 'Nemesis sanctions (sink)'],
+  [
+    'sink_conflict_contributions',
+    'Contributions aux conflits (mercenaires) (puits)',
+    'Conflict contributions (mercenaries) (sink)',
+  ],
+  [
+    'faucet_merchant_purchases',
+    'Achats des marchands étrangers en escale (robinet)',
+    'Purchases of visiting foreign merchants (faucet)',
+  ],
+  [
+    'sink_merchant_sales',
+    'Ventes des marchands étrangers en escale (puits)',
+    'Sales of visiting foreign merchants (sink)',
+  ],
+  [
+    'faucet_games_rewards',
+    "Récompenses des Jeux de l'Olympiade (robinet)",
+    'Olympiad Games rewards (faucet)',
+  ],
+] as const;
+
+it('le tableau de bord nomme chaque robinet et chaque puits de la phase 3, en français et en anglais (#766)', async () => {
+  expect(PHASE_3_ACCOUNTS).toHaveLength(11);
+  for (const [key] of PHASE_3_ACCOUNTS) expect(SYSTEM_ACCOUNT_KEYS).toContain(key);
+  const accounts = PHASE_3_ACCOUNTS.map(([key]) => ({
+    key,
+    kind: key.startsWith('faucet_') ? ('faucet' as const) : ('sink' as const),
+    total: '0',
+    days: [],
+  }));
+  await showAll([{ ...WORLD, systemAccounts: accounts }]);
+  for (const [language, column] of [
+    ['fr', 1],
+    ['en', 2],
+  ] as const) {
+    await i18n.changeLanguage(language);
+    const shown = rows(/^(Robinets et puits|Faucets and sinks)/).map((row) => row[0]);
+    expect(shown).toEqual(PHASE_3_ACCOUNTS.map((account) => account[column]));
+  }
+});
+
 it('robinets et puits par jour : dessin résumé, doublé d’un tableau ; part de chaque puits écrite', async () => {
   await show();
   expect(screen.getByRole('img').getAttribute('aria-label')?.replace(/\s/g, ' ')).toBe(
