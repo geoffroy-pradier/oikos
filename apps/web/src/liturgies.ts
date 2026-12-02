@@ -114,12 +114,14 @@ export function openLiturgy(liturgies: readonly MyLiturgy[], now: number): MyLit
   return liturgies.find((liturgy) => liturgyState(liturgy, now) === 'assigned') ?? null;
 }
 
-/** Règles publiques des liturgies (vue `liturgy_rules`, 12) : gains, perte de Timè et borne du faste. */
+/** Règles publiques des liturgies (vue `liturgy_rules`, 12) : gains, perte de Timè, borne du faste et de la Timè. */
 export interface LiturgyRules {
   honorGain: number;
   charisGain: number;
   evasionHonorLoss: number;
   maxSplendorBps: number;
+  /** Borne haute de la Timè, qui rogne le gain (#1105) ; absente : version sans section `honor`, ou base antérieure. */
+  honorMax?: number | null;
 }
 
 const count = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -128,6 +130,7 @@ const rulesSchema = z.object({
   charisGain: count,
   evasionHonorLoss: count,
   maxSplendorBps: count.max(10_000),
+  honorMax: count.nullish().transform((value) => value ?? null),
 });
 
 /** Règles lues dans la colonne `rules` ; `null` si la ligne est illisible ou absente (aucune configuration en vigueur). */
@@ -140,26 +143,38 @@ export function parseLiturgyRules(row: unknown): LiturgyRules | null {
 export interface LiturgyQuote {
   /** Oboles payées : le dû et le faste. */
   total: number;
+  /** Timè réellement gagnée : rognée à la borne de la Timè quand la Timè de la maison est donnée. */
   honor: number;
   charis: number;
+  /** Le gain de Timè est rogné : un faste plus grand n'en rapporte pas plus. */
+  capped: boolean;
 }
 
 /** Faste le plus haut permis pour un dû : zéro sans borne publiée. */
 export const splendorLimit = (due: number, rules: LiturgyRules): number =>
   Number(maxSplendor(BigInt(due), rules.maxSplendorBps));
 
-/** Dû et faste payés, Timè et Charis gagnées, par les formules de `packages/sim` ; `null` si le faste sort de [0, borne]. */
+/**
+ * Dû et faste payés, Timè et Charis gagnées, par les formules de `packages/sim` ; `null` si le faste sort de [0, borne].
+ * Avec la Timè de la maison (`honor`), la Timè gagnée est rognée à la borne de la Timè comme le fait l'API (`honorChange`,
+ * #1105) : l'écran annonce ce que la maison gagnera, pas le gain de la formule.
+ */
 export function quoteLiturgy(
   due: number,
   splendor: number,
   rules: LiturgyRules,
+  honor: number | null = null,
 ): LiturgyQuote | null {
   if (!Number.isSafeInteger(splendor) || splendor < 0 || splendor > splendorLimit(due, rules))
     return null;
+  const gain = liturgyGain(rules.honorGain, BigInt(due), BigInt(splendor));
+  const room = honor === null || rules.honorMax == null ? gain : rules.honorMax - honor;
+  const gained = Math.max(0, Math.min(gain, room));
   return {
     total: due + splendor,
-    honor: liturgyGain(rules.honorGain, BigInt(due), BigInt(splendor)),
+    honor: gained,
     charis: liturgyGain(rules.charisGain, BigInt(due), BigInt(splendor)),
+    capped: gained < gain,
   };
 }
 

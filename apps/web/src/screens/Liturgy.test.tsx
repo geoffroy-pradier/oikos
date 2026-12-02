@@ -117,6 +117,30 @@ describe('liturgie de la maison (#723)', () => {
     ]);
   });
 
+  it('Timè près de sa borne : la feuille annonce la Timè réellement gagnée, et que le faste n’en rapporte pas plus (#1105)', async () => {
+    state.views.liturgy_rules = [{ rules: { ...rules, honorMax: 1000 } }];
+    state.views.house_honor = [{ honor: 990 }];
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: 'Accomplir ma liturgie' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Accomplir ma liturgie' }));
+    next();
+    const quote = plain(sheet.getByText(/^Vous gagneriez/));
+    expect(quote).toContain('Vous gagneriez 10 de Timè et 25 de Charis');
+    expect(quote).toContain(
+      'Votre Timè atteint sa borne (1 000) : un faste plus grand ne vous en rapporterait pas davantage.',
+    );
+    next();
+    expect(plain(sheet.getByText('Timè gagnée').closest('div'))).toContain('+10');
+    expect(sheet.getByText(/^Votre Timè atteint sa borne/)).toBeTruthy();
+  });
+
+  it('une Timè de la maison illisible n’annonce aucun gain : l’écran propose de relire', async () => {
+    state.views.house_honor = null;
+    await show();
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Accomplir ma liturgie' })).toBeNull();
+  });
+
   it('prélevée d’office : le dit, avec la Timè perdue du journal, sans bouton', async () => {
     state.views.my_liturgies = [liturgy({ status: 'levied' })];
     state.views.my_honor_entries = [

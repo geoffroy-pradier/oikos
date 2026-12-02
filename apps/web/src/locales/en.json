@@ -1909,6 +1909,7 @@
       "outOfBounds": "Splendor must be a whole number of obols, from 0 to {{max}}.",
       "quote": "You would earn {{honor}} Timè and {{charis}} Charis with {{god}}.",
       "quoteNoGod": "You would earn {{honor}} Timè. The city has no patron god: no Charis.",
+      "capped": "Your Timè reaches its cap ({{max}}): a greater splendor would not earn you any more of it.",
       "recap": "You perform your liturgy ({{genre}}) by paying:",
       "recapDue": "Due as seen",
       "recapSplendor": "Splendor",

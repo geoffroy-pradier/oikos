@@ -1909,6 +1909,7 @@
       "outOfBounds": "Le faste doit être un nombre entier d'oboles, de 0 à {{max}}.",
       "quote": "Vous gagneriez {{honor}} de Timè et {{charis}} de Charis envers {{god}}.",
       "quoteNoGod": "Vous gagneriez {{honor}} de Timè. La cité n'a pas de dieu protecteur : aucune Charis.",
+      "capped": "Votre Timè atteint sa borne ({{max}}) : un faste plus grand ne vous en rapporterait pas davantage.",
       "recap": "Vous accomplissez votre liturgie ({{genre}}) en payant :",
       "recapDue": "Dû vu",
       "recapSplendor": "Faste",

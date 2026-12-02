@@ -56,6 +56,7 @@ async function show(props: { rules?: LiturgyRules; godName?: string | null } = {
         <LiturgySheet
           liturgy={liturgy}
           rules={props.rules ?? rules}
+          honor={null}
           godName={props.godName === undefined ? 'Athéna' : props.godName}
           open
           {...callbacks}

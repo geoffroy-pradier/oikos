@@ -212,6 +212,7 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    Dépouillé, le vote montre l'ostracisé et jusqu'à quand, les bulletins et les citoyens, et le décompte par nom ; égalité ou quorum manqué : personne n'est ostracisé.
    Le tableau de bord de la maison alerte d'une liturgie désignée et pas encore échue (genre, dû en drachmes et oboles, échéance), avec le lien vers l'écran de la liturgie (`/cite/liturgie`, rattaché à l'onglet Cité).
    Cet écran dit le dû, l'échéance et l'état ; une liturgie désignée s'accomplit dans une feuille de trois étapes : le dû vu, le faste (boutons ± et raccourcis, borné par la configuration lue dans `liturgy_rules`) avec la Timè et la Charis annoncées, puis le récapitulatif dont la confirmation envoie le dû vu.
+   La Timè annoncée est celle que la maison gagnera, rognée à la borne de la Timè, et la feuille dit quand un faste plus grand n'en rapporte pas plus (#1105).
    Échue sans être réglée, la liturgie annonce son prélèvement d'office et la perte de Timè ; prélevée, elle le dit avec la Timè perdue lue dans le journal de la Timè de la maison.
    Sans configuration (`liturgy_rules` vide), l'état à accomplir dit pourquoi aucun bouton n'est offert, et l'état échu n'annonce aucune perte chiffrée.
    La Timè gagnée ou perdue ne s'affiche qu'une fois le journal lu : jamais de « 0 » transitoire.

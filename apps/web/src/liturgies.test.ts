@@ -80,10 +80,12 @@ describe('liturgies de la cité', () => {
 
 describe('annonce de l’accomplissement', () => {
   it('lit les règles publiques, ou refuse une ligne qui n’en a pas la forme', () => {
-    expect(parseLiturgyRules({ rules })).toEqual(rules);
+    expect(parseLiturgyRules({ rules })).toEqual({ ...rules, honorMax: null });
     expect(parseLiturgyRules(null)).toBeNull();
     expect(parseLiturgyRules({ rules: { ...rules, maxSplendorBps: 10_001 } })).toBeNull();
     expect(parseLiturgyRules({ rules: { honorGain: 1 } })).toBeNull();
+    expect(parseLiturgyRules({ rules: { ...rules, honorMax: 800 } })?.honorMax).toBe(800);
+    expect(parseLiturgyRules({ rules: { ...rules, honorMax: null } })?.honorMax).toBeNull();
   });
 
   it('borne le faste à la part du dû, arrondie à l’obole inférieure ; zéro sans borne', () => {
@@ -96,15 +98,43 @@ describe('annonce de l’accomplissement', () => {
       total: 6000,
       honor: 40,
       charis: 25,
+      capped: false,
     });
     expect(quoteLiturgy(6000, 6000, { ...rules, maxSplendorBps: 10_000 })).toEqual({
       total: 12_000,
       honor: 80,
       charis: 50,
+      capped: false,
     });
     expect(quoteLiturgy(6000, 3001, rules)).toBeNull();
     expect(quoteLiturgy(6000, -1, rules)).toBeNull();
     expect(quoteLiturgy(6000, 1.5, rules)).toBeNull();
+  });
+
+  it('annonce la Timè réellement gagnée, rognée à la borne de la Timè comme par l’API (#1105)', () => {
+    const bounded = { ...rules, maxSplendorBps: 10_000, honorMax: 1000 };
+    // Timè à 970, borne à 1 000 : le gain de 40 est rogné à 30, et un faste égal au dû n'y ajoute aucune Timè.
+    expect(quoteLiturgy(6000, 0, bounded, 970)).toEqual({
+      total: 6000,
+      honor: 30,
+      charis: 25,
+      capped: true,
+    });
+    expect(quoteLiturgy(6000, 6000, bounded, 970)).toEqual({
+      total: 12_000,
+      honor: 30,
+      charis: 50,
+      capped: true,
+    });
+    // Loin de la borne, rien n'est rogné ; à la borne, ou au-delà d'une borne abaissée, rien n'est gagné.
+    expect(quoteLiturgy(6000, 6000, bounded, -500)).toMatchObject({ honor: 80, capped: false });
+    expect(quoteLiturgy(6000, 0, bounded, 960)).toMatchObject({ honor: 40, capped: false });
+    expect(quoteLiturgy(6000, 0, bounded, 1000)).toMatchObject({ honor: 0, capped: true });
+    expect(quoteLiturgy(6000, 0, bounded, 1200)).toMatchObject({ honor: 0, capped: true });
+    // Sans borne publiée, ou sans la Timè de la maison : le gain de la formule.
+    const free = { ...bounded, honorMax: null };
+    expect(quoteLiturgy(6000, 0, free, 970)).toMatchObject({ honor: 40, capped: false });
+    expect(quoteLiturgy(6000, 0, bounded)).toMatchObject({ honor: 40, capped: false });
   });
 });
 
