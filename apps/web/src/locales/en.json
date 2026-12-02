@@ -835,6 +835,12 @@
     "start": "First site: {{recipe}}",
     "missing": "This city's identity is not known to the configuration in force."
   },
+  "cosmetics": {
+    "blazon_star": "Sixteen-rayed star",
+    "blazon_lyre": "Apollo's lyre",
+    "frame_laurel": "Laurel wreath",
+    "frame_gilded": "Gilded ring"
+  },
   "gods": {
     "demeter": "Demeter",
     "athena": "Athena",

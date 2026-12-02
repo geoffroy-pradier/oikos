@@ -8,6 +8,10 @@ import {
   Card,
   CITY_VIGNETTE_IDS,
   CityVignette,
+  COSMETIC_EMBLEM_IDS,
+  COSMETIC_FRAME_IDS,
+  CosmeticEmblem,
+  CosmeticFrame,
   EMPTY_ILLUSTRATION_IDS,
   EmptyIllustration,
   GOD_EMBLEM_IDS,
@@ -89,6 +93,34 @@ function Gods() {
   );
 }
 
+/** Cosmétiques de la boutique (#753) : emblèmes d'apparat, sur un disque de l'accent, et cadres de profil. */
+function Cosmetics() {
+  const drawn = [
+    ...[...COSMETIC_EMBLEM_IDS, 'unknown'].map((id) => [id, 'emblem'] as const),
+    ...[...COSMETIC_FRAME_IDS, 'unknown'].map((id) => [id, 'frame'] as const),
+  ];
+  return (
+    <ul className="grid grid-cols-3 gap-x-2 gap-y-4 sm:grid-cols-6">
+      {drawn.map(([id, kind]) => (
+        <li key={`${kind}-${id}`} className="flex flex-col items-center gap-1.5 text-center">
+          {kind === 'emblem' ? (
+            <span className="grid size-12 place-items-center rounded-full bg-primary text-white">
+              <CosmeticEmblem
+                cosmetic={id}
+                label={nameOf(texts.cosmetics, id)}
+                className="size-7"
+              />
+            </span>
+          ) : (
+            <CosmeticFrame cosmetic={id} label={nameOf(texts.cosmetics, id)} />
+          )}
+          <span className="text-xs text-muted-foreground">{nameOf(texts.cosmetics, id)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Cities() {
   return (
     <ul className="flex flex-col gap-4">
@@ -135,6 +167,9 @@ function Catalogue() {
       </Section>
       <Section title="GodEmblem · 48 · 24">
         <Gods />
+      </Section>
+      <Section title="CosmeticEmblem · 24 · CosmeticFrame · 48">
+        <Cosmetics />
       </Section>
       <Section title="CityVignette · 240 × 160 · 120 × 80">
         <Cities />

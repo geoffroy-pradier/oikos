@@ -2,10 +2,11 @@ import { IconButton, Settings, Skeleton } from '@oikos/ui';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { COMMAND_SUCCEEDED_EVENT } from './api';
-import { Blazon } from './Blazon';
+import { useHouseCosmetics } from './cosmetics';
 import { useRows } from './data';
 import { usePatron } from './patron';
 import { formatTime, useGameTime } from './game-time';
+import { HouseBlazon } from './HouseBlazon';
 import { useHouse } from './house';
 import { useMoney } from './money';
 
@@ -14,6 +15,7 @@ export function HouseCard() {
   const { t } = useTranslation();
   const house = useHouse();
   const money = useMoney();
+  const cosmetics = useHouseCosmetics(house.id);
   const treasury = useRows<{ balance: number }>('my_treasury', 'balance', 'house_id');
   const patron = usePatron();
   const { reload } = treasury;
@@ -34,7 +36,9 @@ export function HouseCard() {
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface-raised p-3 [overflow-wrap:anywhere]">
       <div className="flex items-center gap-3">
-        {house.blazon && <Blazon blazon={house.blazon} animated={patron} />}
+        {house.blazon && (
+          <HouseBlazon blazon={house.blazon} cosmetics={cosmetics} animated={patron} />
+        )}
         <div className="min-w-0">
           <p className="leading-tight font-semibold">{t('shell.house', { name: house.name })}</p>
           <p className="text-sm text-muted-foreground">
@@ -70,9 +74,17 @@ export function CompactHeader({
   const house = useHouse();
   const now = useGameTime();
   const patron = usePatron();
+  const cosmetics = useHouseCosmetics(house.id);
   return (
     <header className="flex items-center gap-3 border-b border-border-subtle bg-surface px-4 py-2 lg:hidden">
-      {house.blazon && <Blazon blazon={house.blazon} className="size-9" animated={patron} />}
+      {house.blazon && (
+        <HouseBlazon
+          blazon={house.blazon}
+          cosmetics={cosmetics}
+          className="size-9"
+          animated={patron}
+        />
+      )}
       <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <p className="leading-tight font-semibold">{t('shell.house', { name: house.name })}</p>
         <p className="text-sm text-muted-foreground">

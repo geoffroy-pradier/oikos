@@ -15,3 +15,10 @@ export {
   WelcomeScene,
 } from './scenes';
 export { Archipelago, ARCHIPELAGO_HEIGHT, ARCHIPELAGO_WIDTH } from './archipelago';
+export {
+  COSMETIC_EMBLEM_IDS,
+  COSMETIC_FRAME_IDS,
+  CosmeticEmblem,
+  CosmeticFrame,
+  type CosmeticProps,
+} from './cosmetics';

@@ -7,9 +7,16 @@ import { useHouse } from './house';
 /**
  * Vues publiques que la fiche d'une maison lit, et elles seules (6.6) : le nom, le blason, la cité et le statut
  * (`houses`), la Timè (`house_honor`), les mandats (`offices`), la nature d'une maison PNJ de secours (`npc_houses`,
- * 8.3). Aucune vue `my_*`, aucune table du schéma `game`.
+ * 8.3), les cosmétiques choisis (`house_cosmetics`, #753). Aucune vue `my_*`, aucune table du schéma `game`.
  */
-export const PROFILE_VIEWS = ['houses', 'house_honor', 'offices', 'npc_houses', 'titles'] as const;
+export const PROFILE_VIEWS = [
+  'houses',
+  'house_honor',
+  'offices',
+  'npc_houses',
+  'titles',
+  'house_cosmetics',
+] as const;
 
 const id = z.string().min(1);
 const instant = z.string().transform((value, ctx) => {

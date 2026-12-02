@@ -8,15 +8,16 @@ import { COMMAND_SUCCEEDED_EVENT } from './api';
 import { HouseProvider } from './house';
 import fr from './locales/fr.json';
 
-// Chaque relecture rend le solde suivant de la file.
+// Chaque relecture de la trésorerie rend le solde suivant de la file ; les cosmétiques (#753) se relisent à part.
 const reads = vi.hoisted(() => ({ queue: [] as number[], count: 0 }));
 vi.mock('./data', () => ({
-  useRows: () => {
+  useRows: (view: string) => {
     const [balance, setBalance] = useState(500);
     return {
       rows: [{ balance }],
       failed: false,
       reload: () => {
+        if (view !== 'my_treasury') return Promise.resolve(null);
         reads.count += 1;
         const next = reads.queue.shift();
         if (next !== undefined) setBalance(next);
