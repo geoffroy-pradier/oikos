@@ -1,11 +1,13 @@
-import type { AdminShopData } from '@oikos/contracts';
-import { Button, EmptyState, Field, FilterX, PageHeader, Search, Store } from '@oikos/ui';
-import { useRef, useState, type FormEvent } from 'react';
+import type { AdminShopData, AdminShopOrder } from '@oikos/contracts';
+import { Button, EmptyState, Field, FilterX, PageHeader, Search, Store, Undo2 } from '@oikos/ui';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoadError } from '../LoadError';
 import { TABLE } from '../table';
 import { useAdmin } from '../useAdmin';
+import { Notice } from './Moderation';
 import { SectionTitle } from './SectionTitle';
+import { ShopRefund } from './ShopRefund';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const WRAP = 'overflow-x-auto rounded-xl border border-border-subtle bg-surface shadow-sm';
@@ -13,8 +15,8 @@ const WRAP = 'overflow-x-auto rounded-xl border border-border-subtle bg-surface 
 /**
  * Module Boutique d'Olympe (15.1, #754) : commandes, abonnements, remboursements et droits accordés, d'un compte ou de
  * tous, et les avis d'argent que la boutique n'a pas appliqués, à régler chez le fournisseur. Lu par l'API, qui le
- * réserve au super-administrateur et au support. Comptes et commandes en entier : c'est par eux que le support
- * répond.
+ * réserve au super-administrateur et au support ; une commande payée s'y rembourse (`ShopRefund`). Comptes et
+ * commandes en entier : c'est par eux que le support répond.
  */
 export function Shop({ accessToken }: { accessToken: string }) {
   const { t, i18n } = useTranslation();
@@ -29,6 +31,14 @@ export function Shop({ accessToken }: { accessToken: string }) {
   const euros = new Intl.NumberFormat(i18n.language, { style: 'currency', currency: 'EUR' });
   // Le filtre n'est appliqué qu'à la réponse de ce compte : une réponse d'avant ne s'affiche pas sous lui.
   const current = data && data.userId === shown ? data : null;
+  /** Commande dont le remboursement se demande dans la feuille ; résultat de la dernière demande. */
+  const [refunding, setRefunding] = useState<AdminShopOrder | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
+  // Demande faite : le foyer va au titre, après la fermeture de la feuille qui le rendrait sinon à son bouton.
+  const [toTitle, setToTitle] = useState(0);
+  useEffect(() => {
+    if (toTitle > 0) title.current?.focus();
+  }, [toTitle]);
 
   function filter(event: FormEvent) {
     event.preventDefault();
@@ -124,7 +134,16 @@ export function Shop({ accessToken }: { accessToken: string }) {
                               reason: order.refund.reason,
                               at: when(order.refund.requestedAt),
                             })
-                          : '—'}
+                          : order.status === 'paid' && (
+                              <Button
+                                icon={<Undo2 aria-hidden="true" />}
+                                variant="secondary"
+                                aria-haspopup="dialog"
+                                onClick={() => (setNotice(null), setRefunding(order))}
+                              >
+                                {t('shop.refund', { order: order.id.slice(0, 8) })}
+                              </Button>
+                            )}
                       </td>
                     </tr>
                   ))}
@@ -211,6 +230,18 @@ export function Shop({ accessToken }: { accessToken: string }) {
           )}
         </>
       )}
+      <Notice notice={notice} />
+      <ShopRefund
+        order={refunding}
+        accessToken={accessToken}
+        onClose={() => setRefunding(null)}
+        onDone={() => {
+          setRefunding(null);
+          setNotice({ kind: 'status', text: t('shop.refundDone') });
+          setToTitle((count) => count + 1);
+          void reload();
+        }}
+      />
     </>
   );
 }

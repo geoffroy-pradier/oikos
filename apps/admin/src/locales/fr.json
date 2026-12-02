@@ -917,6 +917,26 @@
         "succeeded": "Renouvellement"
       }
     },
-    "noOrder": "Aucune (inconnue ou effacée)"
+    "noOrder": "Aucune (inconnue ou effacée)",
+    "refund": "Rembourser la commande {{order}}",
+    "refundTitle": "Demander le remboursement",
+    "refundConfirm": "Le fournisseur rembourse en entier la commande {{order}} du compte {{account}}, soit {{amount}}. Son avis retirera ensuite les droits de la commande, l'abonnement finira aussitôt et l'ornement d'un don sera retiré.",
+    "refundReason": "Motif",
+    "refundHint": "Obligatoire, gardé au journal d'audit : la demande écrite du joueur, l'erreur constatée.",
+    "refundReasonInvalid": "Saisissez le motif du remboursement.",
+    "refundSubmit": "Demander le remboursement",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "refundDone": "Remboursement demandé au fournisseur : son avis retirera les droits.",
+    "refundErrors": {
+      "SHOP_CLOSED": "Aucun fournisseur de paiement n'est configuré.",
+      "ORDER_NOT_FOUND": "Cette commande n'existe plus.",
+      "ORDER_NOT_PAID": "Cette commande n'est pas payée : rien à rembourser.",
+      "ALREADY_REFUNDED": "Cette commande est déjà remboursée.",
+      "REFUND_REQUESTED": "Un remboursement de cette commande est déjà demandé.",
+      "SELF_REFUND": "Vous ne remboursez pas vos propres commandes.",
+      "FORBIDDEN": "Votre rôle ne permet pas de rembourser.",
+      "INTERNAL": "La demande n'a pas abouti ; réessayez."
+    }
   }
 }
