@@ -1,6 +1,6 @@
 import { createConfigLoader } from '@oikos/config';
 import { createDb, type GameDatabase } from '@oikos/db';
-import { dailyCloseAt, gameDayAt } from '@oikos/sim';
+import { dailyCloseAt, gameDayAt, olympiadGameDays, olympiadOfGameDay } from '@oikos/sim';
 import { sql, type Transaction } from 'kysely';
 import { KALLISTE_ID } from './helpers';
 
@@ -196,4 +196,56 @@ export const setUpForeignHouse = () =>
     );
     await sql`insert into game.citizenships (house_id, city_id) values (${FOREIGN_HOUSE_ID}, ${city})
       on conflict do nothing`.execute(trx);
+  });
+
+/**
+ * Palmarès d'une Olympiade passée (#749) : la maison s'y classe, titre de vainqueur compris, récompense nulle (aucune
+ * écriture au grand livre). Un rang naît à la clôture qui conclut l'Olympiade : on pose donc la clôture du premier jour
+ * de la suivante (déjà passée), et l'on lève les gardes de création le temps de la transaction, comme pour la charge
+ * d'archonte. Le rang est le premier libre de la dernière Olympiade conclue : le palmarès garde ce que d'autres
+ * passages y ont posé, qu'un rang pris ne peut plus changer. Rend le numéro affiché de l'Olympiade.
+ */
+export const setUpGamesResult = (houseName: string) =>
+  inTransaction(async (trx) => {
+    await sql`select pg_advisory_xact_lock(hashtext('e2e:games-result'))`.execute(trx);
+    const { id: versionId, config } = await createConfigLoader(trx).at(new Date());
+    const days = config.games?.olympiadDays;
+    if (!days) throw new Error('la configuration doit avoir une section games');
+    // Dernière Olympiade conclue dont un des dix rangs de l'épreuve est libre : les rangs pris ne changent plus.
+    let olympiad = olympiadOfGameDay(gameDayAt(new Date(), config.clock), days) - 1;
+    let rank = 11;
+    for (; olympiad >= 0; olympiad -= 1) {
+      const taken = await sql<{ next: number }>`select coalesce(max(rank), 0) + 1 as next
+        from game.games_results
+        where world_id = ${WORLD_ID} and olympiad = ${olympiad} and event = 'operating_result'`.execute(
+        trx,
+      );
+      rank = taken.rows[0]?.next ?? 1;
+      if (rank <= 10) break;
+    }
+    if (olympiad < 0) throw new Error('aucune Olympiade passée avec un rang libre');
+    const { first, last } = olympiadGameDays(olympiad, days);
+    const concluded = last + 1;
+    await sql`set local role oikos_service`.execute(trx);
+    await sql`insert into game.daily_closes (world_id, game_day, close_at, config_version_id)
+      values (${WORLD_ID}, ${concluded}, ${dailyCloseAt(concluded, config.clock)}, ${versionId})
+      on conflict do nothing`.execute(trx);
+    await sql`reset role`.execute(trx);
+    const house = await sql<{ id: string }>`select id from game.houses
+      where world_id = ${WORLD_ID} and name = ${houseName}`.execute(trx);
+    const houseId = house.rows[0]?.id;
+    if (!houseId) throw new Error(`maison ${houseName} introuvable`);
+    await sql`alter table game.games_results disable trigger games_results_guard`.execute(trx);
+    await sql`alter table game.titles disable trigger titles_guard`.execute(trx);
+    const result = await sql<{ id: string }>`insert into game.games_results
+      (world_id, olympiad, first_day, last_day, concluded_day, event, rank, house_id, score, reward)
+      values (${WORLD_ID}, ${olympiad}, ${first}, ${last}, ${concluded}, 'operating_result', ${rank},
+        ${houseId}, 1, 0) returning id`.execute(trx);
+    // La clé vers la clôture est différée : on la vérifie ici, sans quoi `enable trigger` échoue (événements en attente).
+    await sql`set constraints game.games_results_played_close immediate`.execute(trx);
+    await sql`insert into game.titles (world_id, result_id, title)
+      values (${WORLD_ID}, ${result.rows[0]?.id ?? null}, 'victor')`.execute(trx);
+    await sql`alter table game.games_results enable trigger games_results_guard`.execute(trx);
+    await sql`alter table game.titles enable trigger titles_guard`.execute(trx);
+    return { number: olympiad + 1, rank };
   });
