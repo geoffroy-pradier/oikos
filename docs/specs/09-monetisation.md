@@ -26,7 +26,8 @@ Un prix changé (`PRICE_CHANGED`) ou une offre retirée (`OFFER_NOT_FOUND`) fait
 Une boutique fermée ou un compte non majeur sont dits dans la feuille, qui reste ouverte sans ouvrir de paiement.
 La section Mes achats de l'écran liste les droits en cours, avec leur fin, et l'abonnement Mécène avec la fin de sa période payée ; sa résiliation demande une confirmation, passe par `shop.cancelSubscription` et laisse le droit courir jusqu'à cette fin.
 Un refus de la résiliation ferme la boîte de confirmation et se lit sur l'écran, jamais caché dessous.
-Il porte aussi l'export des comptes du Mécène (écran Comptes, #752).
+Il porte aussi l'export des comptes du Mécène (écran Comptes, #752) et, par emplacement, le choix du cosmétique porté parmi ceux dont le droit court (`profile.setCosmetic`), ou le dessin de la fondation.
+L'écran se partage en onglets (ADR 0011), panneaux gardés montés : Offres et Mes achats.
 Une offre dont le contrat est refusé (identifiant nul) fait échouer la lecture entière : l'écran propose de relire, il ne montre pas une boutique vide.
 L'écran Boutique (#755) lit les offres et les bornes du don dans `public.shop_rules` (#1398), qui ne rend rien d'autre de la configuration.
 Une offre est en vente tant que la version en vigueur de la configuration la porte.

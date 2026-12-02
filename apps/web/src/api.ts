@@ -65,6 +65,8 @@ import {
   type SiteRestartOutput,
   type SiteSetRecipeOutput,
   type ShipAcquireOutput,
+  type ProfileSetCosmeticInput,
+  type ProfileSetCosmeticOutput,
   type ShopCancelSubscriptionOutput,
   type ShopCheckoutInput,
   type ShopCheckoutOutput,
@@ -482,3 +484,7 @@ export const cancelShopSubscription = (accessToken: string, idempotencyKey: stri
     accessToken,
     idempotencyKey,
   );
+
+/** Fait porter à la maison un cosmétique dont le compte a le droit, ou ramène son dessin de fondation (`null`). */
+export const setHouseCosmetic = (input: ProfileSetCosmeticInput, accessToken: string) =>
+  sendCommand<ProfileSetCosmeticOutput>('profile.setCosmetic', input, accessToken);

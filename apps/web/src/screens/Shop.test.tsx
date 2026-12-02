@@ -16,7 +16,10 @@ const state = vi.hoisted(() => ({
   order: [] as unknown[],
   checkout: vi.fn(),
 }));
-vi.mock('../api', () => ({ checkoutShop: state.checkout }));
+vi.mock('../api', () => ({
+  checkoutShop: state.checkout,
+  COMMAND_SUCCEEDED_EVENT: 'oikos:command-succeeded',
+}));
 vi.mock('../data', () => ({
   useShopRules: () => ({
     rules: state.rules,
@@ -150,5 +153,13 @@ describe('écran Boutique (#755)', () => {
     await show();
     expect(screen.getByRole('button', { name: fr.app.retry })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Acheter/ })).toBeNull();
+  });
+
+  it('Mes achats est un onglet : ses droits ne se lisent qu’une fois ouvert', async () => {
+    stocked();
+    await show();
+    expect(screen.queryByRole('heading', { name: fr.shop.mine.rights })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: fr.shop.tabs.mine }));
+    expect(screen.getByRole('heading', { name: fr.shop.mine.rights })).toBeTruthy();
   });
 });
