@@ -57,7 +57,7 @@ test('non lus sur l’onglet, liste en feuille au clavier, écran concerné, pui
   await expect(nav.getByRole('link', { name: /^Messages\s*, 2 non lus$/ })).toBeVisible();
   await nav.getByRole('link', { name: 'Messages' }).click();
   const entry = page.getByRole('button', { name: /^Notifications/ });
-  await expect(entry).toContainText('2 non lus');
+  await expect(entry).toContainText('2 non lues');
 
   // Au clavier : Entrée ouvre la feuille, le foyer y entre.
   await entry.focus();

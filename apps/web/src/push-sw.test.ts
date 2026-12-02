@@ -111,8 +111,13 @@ describe('service worker : notifications push (#760)', () => {
 
   it('sans page du jeu ouverte, le clic ouvre une fenêtre ; une adresse hors du jeu est ignorée', async () => {
     const world = load([elsewhere]);
-    for (const data of [{ path: '/cite/liturgie' }, { path: 'https://evil.test/' }, null])
+    for (const data of [
+      { path: '/cite/liturgie' },
+      { path: 'https://evil.test/' },
+      { path: '//evil.test' },
+      null,
+    ])
       await click(world, data);
-    expect(world.opened).toEqual(['/cite/liturgie', '/', '/']);
+    expect(world.opened).toEqual(['/cite/liturgie', '/', '/', '/']);
   });
 });

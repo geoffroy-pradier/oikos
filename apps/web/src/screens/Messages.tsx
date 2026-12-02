@@ -254,8 +254,8 @@ export function MessagesScreen() {
                     <Badge tone="primary" className="whitespace-normal">
                       {t(
                         inbox.unread.atLeast
-                          ? 'tabs.messages.unreadAtLeast'
-                          : 'tabs.messages.unread',
+                          ? 'notifications.unreadAtLeast'
+                          : 'notifications.unread',
                         { count: inbox.unread.count },
                       )}
                     </Badge>

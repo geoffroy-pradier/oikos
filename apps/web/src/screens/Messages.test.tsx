@@ -220,7 +220,7 @@ describe('notifications de l’onglet Messages (#760)', () => {
     const events: string[] = [];
     window.addEventListener('oikos:notifications-read', () => events.push('vue'));
     await show();
-    expect(entry().textContent).toBe('Notifications2 non lus');
+    expect(entry().textContent).toBe('Notifications2 non lues');
     entry().focus();
     fireEvent.click(entry());
     const sheet = screen.getByRole('dialog', { name: 'Notifications' });

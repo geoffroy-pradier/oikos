@@ -15,7 +15,10 @@ const PATHS = {
   // Envoi regroupé : plusieurs notifications, la liste est dans l'onglet Messages.
   grouped: '/messages',
 };
-/** Message du service worker à la page qui reste ouverte : elle ouvre elle-même l'écran, sans recharger. */
+/**
+ * Message du service worker à la page qui reste ouverte : elle ouvre elle-même l'écran, sans recharger.
+ * Même valeur que `OPEN_SCREEN_MESSAGE` d'`apps/web/src/open-screen.ts` : à changer des deux côtés.
+ */
 const OPEN_MESSAGE = 'oikos:open-screen';
 
 function readPayload(event) {
@@ -44,7 +47,14 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data;
-  const path = data && typeof data.path === 'string' && data.path.startsWith('/') ? data.path : '/';
+  // Un chemin du jeu commence par un seul « / » : `//hote` est une adresse d'un autre site.
+  const path =
+    data &&
+    typeof data.path === 'string' &&
+    data.path.startsWith('/') &&
+    !data.path.startsWith('//')
+      ? data.path
+      : '/';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
       const open = windows.find((client) => new URL(client.url).origin === self.location.origin);

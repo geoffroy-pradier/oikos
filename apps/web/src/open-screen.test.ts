@@ -18,6 +18,7 @@ describe('clic sur une notification (#760)', () => {
       [...listeners].forEach((listener) => listener({ data } as MessageEvent));
     send({ type: OPEN_SCREEN_MESSAGE, path: '/agora' });
     send({ type: OPEN_SCREEN_MESSAGE, path: 'https://evil.test/' });
+    send({ type: OPEN_SCREEN_MESSAGE, path: '//evil.test' });
     send({ type: 'autre', path: '/cite' });
     send(null);
     expect(opened).toEqual(['/agora']);
