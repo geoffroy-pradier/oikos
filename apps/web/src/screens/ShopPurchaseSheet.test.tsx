@@ -35,6 +35,7 @@ const offer: ShopOffer = {
 };
 const calls = { onClose: vi.fn(), onStale: vi.fn(), onChanged: vi.fn() };
 async function toPending() {
+  state.checkout.mockReset();
   state.checkout.mockResolvedValue({
     ok: true,
     data: { orderId: 'o1', checkoutUrl: 'https://pay.example/o1' },
