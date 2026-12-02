@@ -1,6 +1,15 @@
 import { domainEventSchema, type DomainEvent } from '@oikos/contracts';
 import type { Db } from '@oikos/db';
-import type { PaymentNotice, PaymentProvider, PaymentProviderName } from '@oikos/payments';
+import { randomUUID } from 'node:crypto';
+import {
+  fakeCheckoutPage,
+  fakeResultPage,
+  isFakeProvider,
+  pageLocale,
+  type PaymentNotice,
+  type PaymentProvider,
+  type PaymentProviderName,
+} from '@oikos/payments';
 import type { Env, Hono, MiddlewareHandler } from 'hono';
 import { sql } from 'kysely';
 import type { Telemetry } from './telemetry';
@@ -124,5 +133,52 @@ export function registerPaymentNotices<E extends Env>(
     }
     const outcome = await applyPaymentNotice(deps.db, payments.name, verified.notice);
     return c.json({ ok: true, data: { outcome } });
+  });
+}
+
+const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const AMOUNT = /^[1-9]\d{0,5}$/;
+
+/**
+ * Page de paiement du fournisseur factice (ADR 0015), servie par l'API en local : le montant de la commande, payer ou
+ * refuser. Le bouton signe un avis du montant affiché et le remet à la route d'avis, par la même application, comme le
+ * ferait le fournisseur réel ; un montant changé dans l'adresse n'est donc pas accepté. Aucun argent ne circule.
+ */
+export function registerFakeCheckout<E extends Env>(
+  app: Hono<E>,
+  payments: PaymentProvider | undefined,
+  limit: MiddlewareHandler,
+) {
+  if (!payments || !isFakeProvider(payments)) return;
+  const path = '/api/payments/fake/checkout/:orderId';
+  app.get(path, (c) => {
+    const amount = c.req.query('amountCents') ?? '';
+    if (!ORDER_ID.test(c.req.param('orderId')) || !AMOUNT.test(amount)) return c.notFound();
+    return c.html(fakeCheckoutPage(pageLocale(c.req.header('accept-language')), Number(amount)));
+  });
+  app.post(path, limit, async (c) => {
+    const orderId = c.req.param('orderId');
+    const form = await c.req.parseBody();
+    const [outcome, amount] = [form['outcome'], form['amountCents']];
+    if (!ORDER_ID.test(orderId) || typeof amount !== 'string' || !AMOUNT.test(amount))
+      return c.notFound();
+    if (outcome !== 'succeeded' && outcome !== 'failed') return c.notFound();
+    const notice: PaymentNotice = {
+      id: `evt_${randomUUID()}`,
+      kind: `payment.${outcome}`,
+      orderId,
+      amountCents: Number(amount),
+      currency: 'EUR',
+    };
+    const { body, signature } = payments.signNotice(notice, new Date());
+    const delivered = await app.request('/api/payments/fake/notices', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', [payments.signatureHeader]: signature },
+      body,
+    });
+    const reply = (await delivered.json()) as { data?: { outcome?: NoticeOutcome } };
+    const result =
+      reply.data?.outcome === 'applied' ? (outcome === 'succeeded' ? 'paid' : 'failed') : 'error';
+    return c.html(fakeResultPage(pageLocale(c.req.header('accept-language')), result));
   });
 }

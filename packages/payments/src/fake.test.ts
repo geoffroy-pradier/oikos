@@ -1,9 +1,15 @@
 import { createHmac, randomBytes } from 'node:crypto';
+import { translationGaps } from '@oikos/contracts';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  FAKE_PAGE_TEXTS,
   FAKE_SIGNATURE_TOLERANCE_SECONDS,
   createFakeProvider,
+  fakeCheckoutPage,
+  fakeResultPage,
+  isFakeProvider,
+  pageLocale,
   paymentProviderFromEnv,
   type PaymentNotice,
 } from './index';
@@ -97,6 +103,17 @@ describe('fournisseur factice (ADR 0015, #751)', () => {
         NODE_ENV: 'production',
       }),
     ).toThrow(/production/);
+  });
+
+  it('page en français et en anglais, mêmes textes, montant affiché en euros', () => {
+    expect(translationGaps(FAKE_PAGE_TEXTS)).toEqual([]);
+    expect(pageLocale('en-GB,en;q=0.9')).toBe('en');
+    expect(pageLocale('fr-FR,en;q=0.5')).toBe('fr');
+    expect(pageLocale(undefined)).toBe('fr');
+    expect(fakeCheckoutPage('fr', 499)).toContain('4,99');
+    expect(fakeCheckoutPage('en', 499)).toContain('€4.99');
+    expect(fakeResultPage('en', 'paid')).toContain(FAKE_PAGE_TEXTS.en.paid);
+    expect(isFakeProvider(provider)).toBe(true);
   });
 });
 

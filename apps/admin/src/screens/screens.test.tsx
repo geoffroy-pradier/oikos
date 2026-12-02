@@ -157,6 +157,7 @@ describe('Vigie', () => {
     expect(await figure('Requêtes au-delà du débit (24 h)')).toBe('17');
     expect(await figure('Requêtes trop volumineuses (24 h)')).toBe('4');
     expect(await figure('Lectures du back-office refusées (24 h)')).toBe('6');
+    expect(await figure('Avis de paiement mal signés (24 h)')).toBe('2');
     expect(await figure('Lectures du back-office (24 h)')).toBe('58');
     expect(await figure('Double validation des paramètres')).toBe('Exigée');
     expect(screen.queryByText(/^Double validation levée/)).toBeNull();

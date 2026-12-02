@@ -73,6 +73,8 @@ interface VigieData {
     payloadTooLarge: number;
     rateLimited: number;
     forbidden: number;
+    /** Avis de paiement mal signés (#751) ; absent d'une API antérieure : rien n'est affiché. */
+    badPaymentNotices?: number;
   };
   adminReads24h: number;
   /**
@@ -254,6 +256,13 @@ export function Vigie({ accessToken }: { accessToken: string }) {
               number.format(data.refusals24h.forbidden),
               refusing(data.refusals24h.forbidden),
             ],
+            ...some<Figure>(data.refusals24h.badPaymentNotices !== undefined, [
+              [
+                t('vigie.refusedPaymentNotices'),
+                number.format(data.refusals24h.badPaymentNotices ?? 0),
+                refusing(data.refusals24h.badPaymentNotices ?? 0),
+              ],
+            ]),
             [t('vigie.adminReads'), number.format(data.adminReads24h)],
           ],
         },
