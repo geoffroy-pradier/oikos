@@ -283,6 +283,7 @@ Les lectures du back-office passent par des routes `GET /api/admin/*` de l'API, 
 journal d'audit pour le super-administrateur et l'observateur.
 Le calendrier des événements du monde (`GET /api/admin/events`) se lit par la même voie, pour le super-administrateur, le concepteur de jeu, le responsable communauté et l'observateur, et chacune de ses lectures est tracée comme les autres, sous sa route, refusée ou non.
 La file de la modération (`GET /api/admin/reports`, #276) se lit par la même voie, pour les rôles de la modération, et ses lectures sont tracées de même.
+Les simulations (`GET /api/admin/simulations` et `GET /api/admin/simulations/:id`, #761) se lisent par la même voie, pour le super-administrateur et le concepteur de jeu seuls, et leurs lectures sont tracées de même.
 Elle rend une entrée par message qui a des signalements ouverts, la plus ancienne d'abord, puis la plus signalée (au plus 200), avec la maison signalée et son compte, le message, même masqué, ses signalements (motif et date, jamais la maison qui signale) et les cinq messages qui le précèdent et les cinq qui le suivent dans son canal ;
 un signalement dont la purge a emporté le message fait son entrée seul, sans texte ni contexte.
 Avec le pré-tri de l'IA (#763), chaque entrée porte aussi `triage`, et la file montre d'abord les violations probables, puis les douteux, les messages sans catégorie et les probablement infondés, dans l'ordre ci-dessus au sein de chacun (15.1).
