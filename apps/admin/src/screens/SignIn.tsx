@@ -5,7 +5,7 @@ import { supabase } from '../supabase';
 
 /** `sessionEnded` : la session précédente a été fermée sur un refus de l'API (#565) ; l'écran dit pourquoi. */
 export function SignIn({ sessionEnded = false }: { sessionEnded?: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const noticeId = useId();
   const emailId = useId();
   // Après une session fermée, le foyer va au champ : la page a changé sous l'utilisateur. Posé par un effet, car
@@ -21,7 +21,8 @@ export function SignIn({ sessionEnded = false }: { sessionEnded?: boolean }) {
     setState('sending');
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: window.location.origin },
+      // La langue du courriel : celle de l'écran, que le gabarit de Supabase Auth lit dans `locale` (#757).
+      options: { emailRedirectTo: window.location.origin, data: { locale: i18n.language } },
     });
     setState(error ? 'failed' : 'sent');
   }

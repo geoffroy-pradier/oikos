@@ -16,6 +16,19 @@ export interface LanguageTarget {
   changeLanguage(language: string): unknown;
 }
 
+/**
+ * Recopie la langue du compte dans ses métadonnées de Supabase Auth (`locale`), que lit le gabarit du courriel de
+ * connexion (#757, `packages/db/supabase/templates`) : le prochain lien arrive dans la langue du compte. Au mieux : un
+ * échec ne change rien, la langue du compte reste celle de `game.account_locales`.
+ */
+async function mirrorLanguage(language: Language): Promise<void> {
+  try {
+    await supabase.auth.updateUser({ data: { locale: language } });
+  } catch {
+    // Au mieux : le courriel suivant partira dans la langue de l'écran de connexion.
+  }
+}
+
 /** Nombre de choix faits sur cet appareil : une lecture du compte partie avant le dernier ne le défait pas. */
 let choices = 0;
 /** Envois en file : l'API reçoit les langues dans l'ordre où elles ont été choisies. */
@@ -36,6 +49,7 @@ export function sendLanguage(language: Language, accessToken: string): Promise<v
     );
     if (response.ok && choices === choice && pendingLanguage() === language)
       storePendingLanguage(null);
+    if (response.ok) await mirrorLanguage(language);
   });
   queue = sent;
   return sent;
@@ -86,6 +100,7 @@ export async function syncAccountLanguage(
     storeLanguage(account);
     void target.changeLanguage(account);
   }
+  if (account) await mirrorLanguage(account);
 }
 
 /**

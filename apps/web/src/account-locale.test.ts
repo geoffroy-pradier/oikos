@@ -15,9 +15,19 @@ const reads = vi.hoisted(() => ({
   /** Lecture en attente : le test la libère quand il veut. */
   gate: null as Promise<void> | null,
   count: 0,
+  /** Métadonnées envoyées à Supabase Auth (`locale`, lue par le gabarit du courriel de connexion, #757). */
+  mirrored: [] as unknown[],
+  mirrorFails: false,
 }));
 vi.mock('./supabase', () => ({
   supabase: {
+    auth: {
+      updateUser: async (attributes: unknown) => {
+        reads.mirrored.push(attributes);
+        if (reads.mirrorFails) throw new Error('offline');
+        return { data: {}, error: null };
+      },
+    },
     from: (table: string) => {
       if (table !== 'my_locale') throw new Error(`unexpected read of ${table}`);
       const query = {
@@ -65,7 +75,13 @@ function device(language: string): LanguageTarget & { changes: string[] } {
 
 beforeEach(() => {
   window.localStorage.clear();
-  Object.assign(reads, { result: { data: null, error: null }, gate: null, count: 0 });
+  Object.assign(reads, {
+    result: { data: null, error: null },
+    gate: null,
+    count: 0,
+    mirrored: [],
+    mirrorFails: false,
+  });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -134,6 +150,34 @@ describe('ouverture de session', () => {
     await sync;
     expect(target.language).toBe('en');
     expect(sent).toEqual(['en']);
+  });
+});
+
+describe('langue des courriels de connexion (#757)', () => {
+  it('la langue du compte est recopiée dans ses métadonnées de Supabase Auth', async () => {
+    api();
+    reads.result = { data: { locale: 'en' }, error: null };
+    await syncAccountLanguage('jeton', device('fr'));
+    expect(reads.mirrored).toEqual([{ data: { locale: 'en' } }]);
+  });
+
+  it('un choix reçu par le compte l’est aussi ; un envoi refusé ne recopie rien', async () => {
+    api();
+    await chooseLanguage('en', 'jeton', device('fr'));
+    expect(reads.mirrored).toEqual([{ data: { locale: 'en' } }]);
+    reads.mirrored = [];
+    api(500);
+    await chooseLanguage('fr', 'jeton', device('en'));
+    expect(reads.mirrored).toEqual([]);
+  });
+
+  it('une recopie en échec ne défait rien', async () => {
+    api();
+    reads.mirrorFails = true;
+    reads.result = { data: { locale: 'en' }, error: null };
+    const target = device('fr');
+    await syncAccountLanguage('jeton', target);
+    expect(target.changes).toEqual(['en']);
   });
 });
 
