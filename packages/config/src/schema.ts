@@ -4,6 +4,7 @@ import { decreesIssues, decreesSchema } from './decrees';
 import { leaguesSchema } from './leagues';
 import { conflictsIssues, conflictsSchema } from './conflicts';
 import { gamesSchema } from './games';
+import { shopSchema } from './shop';
 import { graceSchema, gracesIssues } from './graces';
 import { honorSchema } from './honor';
 import { hubrisSchema } from './hubris';
@@ -1110,6 +1111,8 @@ export const gameConfigSchema = z
     merchants: merchantsSchema.optional(),
     /** Absent des versions publiées avant les Jeux de l'Olympiade (#748) : aucune Olympiade ne se conclut. */
     games: gamesSchema.optional(),
+    /** Absent des versions publiées avant la boutique (#751) : aucune offre en vente. */
+    shop: shopSchema.optional(),
     /** Absent des versions publiées avant les maisons PNJ de secours (#715) : aucune maison PNJ n'est fondée. */
     npcHouses: npcHousesSchema.default({}),
     /** Absent des versions publiées avant le retrait (#717) : aucune maison PNJ ne se retire devant les joueurs. */

@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { INITIAL_CONFIG, SHOP_ENTITLEMENTS, validateConfig } from './index';
+
+const base = () => structuredClone(INITIAL_CONFIG) as Record<string, unknown>;
+const fieldsOf = (shop: unknown) => {
+  const result = validateConfig({ ...base(), shop });
+  return result.ok ? [] : [...new Set(result.errors.map((error) => error.split(':')[0]))];
+};
+const offer = (overrides: Record<string, unknown> = {}) => ({
+  id: 'patron_month',
+  priceCents: 499,
+  grants: ['patron'],
+  durationDays: 30,
+  ...overrides,
+});
+
+describe('Boutique (9, #751)', () => {
+  it('la configuration initiale : l’abonnement Mécène à 4,99 € pour 30 jours', () => {
+    const result = validateConfig(INITIAL_CONFIG);
+    if (!result.ok) throw new Error(result.errors.join('\n'));
+    expect(result.config.shop?.offers).toEqual([offer()]);
+  });
+
+  it('une version publiée avant la boutique reste lisible, sans offre', () => {
+    const older = base();
+    delete older['shop'];
+    const result = validateConfig(older);
+    if (!result.ok) throw new Error(result.errors.join('\n'));
+    expect(result.config.shop).toBeUndefined();
+  });
+
+  it('prix en centimes entiers, dans des bornes', () => {
+    expect(fieldsOf({ offers: [offer({ priceCents: 1 })] })).toEqual([]);
+    expect(fieldsOf({ offers: [offer({ priceCents: 100_000 })] })).toEqual([]);
+    for (const priceCents of [0, -499, 4.99, 100_001, '499', null])
+      expect(fieldsOf({ offers: [offer({ priceCents })] })).toEqual(['shop.offers[0].priceCents']);
+  });
+
+  it('refuse un droit hors de la liste fermée, un droit en double ou aucun droit', () => {
+    expect(SHOP_ENTITLEMENTS).toEqual(['patron']);
+    for (const grants of [['drachmas'], ['charis'], ['patron', 'speed_up']])
+      expect(fieldsOf({ offers: [offer({ grants })] })[0]).toMatch(/^shop\.offers\[0\]\.grants/);
+    expect(fieldsOf({ offers: [offer({ grants: ['patron', 'patron'] })] })).toEqual([
+      'shop.offers[0].grants',
+    ]);
+    expect(fieldsOf({ offers: [offer({ grants: [] })] })).toEqual(['shop.offers[0].grants']);
+  });
+
+  it('refuse tout tirage au hasard : ni clé de chance, ni lot pondéré à la place d’un droit', () => {
+    for (const extra of [
+      { random: true },
+      { odds: [5000, 5000] },
+      { lootTable: [{ grant: 'patron', weightBps: 10 }] },
+      { pick: 1 },
+    ])
+      expect(fieldsOf({ offers: [offer(extra)] })).toEqual(['shop.offers[0]']);
+    expect(
+      fieldsOf({ offers: [offer({ grants: [{ grant: 'patron', weightBps: 5000 }] })] }),
+    ).toEqual(['shop.offers[0].grants[0]']);
+    expect(fieldsOf({ offers: [], gacha: true })).toEqual(['shop']);
+  });
+
+  it('un abonnement a une durée, d’un jour à un an ; un droit sans fin n’est pas un abonnement', () => {
+    expect(fieldsOf({ offers: [offer({ durationDays: null })] })).toEqual([
+      'shop.offers[0].durationDays',
+    ]);
+    for (const durationDays of [0, 367, 1.5])
+      expect(fieldsOf({ offers: [offer({ durationDays })] })).toEqual([
+        'shop.offers[0].durationDays',
+      ]);
+    expect(fieldsOf({ offers: [offer({ durationDays: 366 })] })).toEqual([]);
+  });
+
+  it('chaque offre une fois, sous un identifiant court', () => {
+    expect(fieldsOf({ offers: [offer(), offer()] })).toEqual(['shop.offers']);
+    expect(fieldsOf({ offers: [offer({ id: 'Patron' })] })).toEqual(['shop.offers[0].id']);
+    expect(fieldsOf({ offers: [] })).toEqual([]);
+  });
+});

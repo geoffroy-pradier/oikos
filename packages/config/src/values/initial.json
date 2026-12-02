@@ -568,6 +568,11 @@
       }
     ]
   },
+  "shop": {
+    "offers": [
+      { "id": "patron_month", "priceCents": 499, "grants": ["patron"], "durationDays": 30 }
+    ]
+  },
   "ships": {
     "classes": [
       {
