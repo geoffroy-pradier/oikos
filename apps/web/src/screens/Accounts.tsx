@@ -24,6 +24,7 @@ import { useHouse } from '../house';
 import { HouseNav } from '../HouseNav';
 import { formatMoney } from '../money';
 import { ScreenHeader } from '../ScreenHeader';
+import { AccountsExport } from './AccountsExport';
 import { CashFlows } from './CashFlows';
 import { IncomeStatement, type IncomeView } from './IncomeStatement';
 import { Loading } from './LoadProblem';
@@ -139,6 +140,7 @@ export function AccountsScreen() {
       {stocks && <ValuedStocks stocks={stocks} />}
       <IncomeStatement rows={incomeRows.failed ? null : income} view={view} onView={setView} />
       <CashFlows />
+      <AccountsExport />
     </div>
   );
 }

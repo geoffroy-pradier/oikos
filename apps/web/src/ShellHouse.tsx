@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { COMMAND_SUCCEEDED_EVENT } from './api';
 import { Blazon } from './Blazon';
 import { useRows } from './data';
+import { usePatron } from './patron';
 import { formatTime, useGameTime } from './game-time';
 import { useHouse } from './house';
 import { useMoney } from './money';
@@ -14,6 +15,7 @@ export function HouseCard() {
   const house = useHouse();
   const money = useMoney();
   const treasury = useRows<{ balance: number }>('my_treasury', 'balance', 'house_id');
+  const patron = usePatron();
   const { reload } = treasury;
   // La trésorerie se relit après une commande réussie et au retour du foyer sur l'onglet (clôture quotidienne).
   useEffect(() => {
@@ -32,7 +34,7 @@ export function HouseCard() {
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface-raised p-3 [overflow-wrap:anywhere]">
       <div className="flex items-center gap-3">
-        {house.blazon && <Blazon blazon={house.blazon} />}
+        {house.blazon && <Blazon blazon={house.blazon} animated={patron} />}
         <div className="min-w-0">
           <p className="leading-tight font-semibold">{t('shell.house', { name: house.name })}</p>
           <p className="text-sm text-muted-foreground">
@@ -67,9 +69,10 @@ export function CompactHeader({
   const { t, i18n } = useTranslation();
   const house = useHouse();
   const now = useGameTime();
+  const patron = usePatron();
   return (
     <header className="flex items-center gap-3 border-b border-border-subtle bg-surface px-4 py-2 lg:hidden">
-      {house.blazon && <Blazon blazon={house.blazon} className="size-9" />}
+      {house.blazon && <Blazon blazon={house.blazon} className="size-9" animated={patron} />}
       <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <p className="leading-tight font-semibold">{t('shell.house', { name: house.name })}</p>
         <p className="text-sm text-muted-foreground">
