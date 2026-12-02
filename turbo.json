@@ -5,7 +5,10 @@
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
     "typecheck": { "dependsOn": ["^typecheck"] },
     "test": { "dependsOn": ["^typecheck"] },
-    "test:integration": { "cache": false, "passThroughEnv": ["DATABASE_URL"] },
+    "test:integration": {
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL", "SIMULATOR_DATABASE_URL"]
+    },
     "test:balance": {
       "cache": false,
       "passThroughEnv": ["DATABASE_URL", "BALANCE_REPORT", "BALANCE_SCENARIO"]

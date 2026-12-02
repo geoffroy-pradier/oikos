@@ -9,13 +9,16 @@ import {
   incompleteAddress,
   runNextSimulation,
   SIMULATOR_ENV,
+  stopSimulations,
 } from './simulations';
 
 // Simulations d'Olympe (#761), côté moteur, contre Supabase local. La base vide `empty`, créée ici, sert de base de
-// simulation distincte ; un simulateur factice y tient lieu de la commande réelle.
+// simulation distincte sans schéma : la simulation y échoue. La simulation menée à son terme demande une base de
+// simulation migrée, désignée par `SIMULATOR_DATABASE_URL` ; sans elle, ce seul test est sauté.
 const DATABASE_URL =
   process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-/** Simulateur factice : il rend ce qu'il a reçu. */
+const SIMULATOR_DATABASE_URL = process.env['SIMULATOR_DATABASE_URL'];
+/** Simulateur factice : il rend ce qu'il a reçu, ou attend qu'on l'arrête. */
 const FAKE = fileURLToPath(new URL('./simulator.integration-fixtures.ts', import.meta.url));
 const db = createDb(serviceRoleUrl(DATABASE_URL));
 const owner = createDb(DATABASE_URL);
@@ -170,4 +173,35 @@ describe('tâche de fond', () => {
     expect(report.args).toMatchObject({ days: '2', seed });
     expect(report.args['candidate']).toMatch(/candidate\.json$/);
   }, 60_000);
+
+  it('à l’arrêt du moteur, le simulateur est arrêté avec son groupe, et l’échec noté', async () => {
+    const id = await queue(2, 'attente-de-l-arret-du-moteur');
+    let settled = false;
+    const run = runNextSimulation(db, {
+      simulatorUrl: at(DATABASE_URL, EMPTY),
+      script: FAKE,
+    }).finally(() => (settled = true));
+    // Le simulateur est arrêté dès qu'il est lancé ; avant, l'arrêt ne fait rien.
+    await expect
+      .poll(() => (stopSimulations(), settled), { timeout: 30_000, interval: 100 })
+      .toBe(true);
+    expect(await run).toMatchObject({ id, state: 'failed' });
+    expect((await simulation(id)).error).toMatch(/^Simulator exited with code null/);
+  }, 60_000);
+
+  it.skipIf(!SIMULATOR_DATABASE_URL)(
+    'menée à son terme sur la base de simulation, rapport gardé, rien joué dans la base du jeu',
+    async () => {
+      const [id, before] = [await queue(2), await worlds()];
+      const run = await runNextSimulation(db, { simulatorUrl: SIMULATOR_DATABASE_URL });
+      expect(run).toEqual({ id, state: 'done' });
+      const done = await simulation(id);
+      expect(done).toMatchObject({ state: 'done', error: null });
+      const report = done.report as { seed: string; days: number; deltas: Record<string, unknown> };
+      expect([report.seed, report.days]).toEqual(['graine-du-moteur-761', 2]);
+      expect(Object.keys(report.deltas).length).toBeGreaterThan(50);
+      expect(await worlds()).toBe(before);
+    },
+    20 * 60_000,
+  );
 });

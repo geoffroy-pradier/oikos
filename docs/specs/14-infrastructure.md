@@ -26,6 +26,8 @@ Tout tourne en conteneurs Docker Compose derrière un proxy Caddy qui gère le H
 | Prometheus, Grafana, Loki | Métriques et journaux | 1,5 Go |
 | Uptime Kuma, GlitchTip | Disponibilité, erreurs applicatives | 1 Go |
 
+La base du jeu est unique ; seul le simulateur d'Olympe joue, en local, sur une seconde base distincte (`SIMULATOR_DATABASE_URL`, ADR 0016), que le serveur n'a pas encore.
+
 Les services Supabase inutiles au jeu (analytique Logflare, transformation d'images, fonctions Edge) sont désactivés pour économiser la mémoire. La logique métier vit dans l'API de jeu, pas dans des fonctions Edge.
 
 ## 14.3 Ce que l'auto-hébergement vous laisse à charge

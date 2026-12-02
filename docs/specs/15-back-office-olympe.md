@@ -131,7 +131,19 @@ Déclenchement manuel, création d'événements et propositions du maître du je
    Mêmes graine et configuration, même rapport.
    Le premier jour d'un monde du banc est fixé (le lundi 5 janvier 2026, dans l'horloge de la configuration), et non tiré de l'heure réelle du lancement : deux parties jouent les mêmes jours de jeu.
    Une demande de fusion ou une note de version qui change l'équilibrage joint le rapport du simulateur (30 jours, la graine par défaut).
-   Le module Simulateur d'Olympe, sur une copie du monde réel, attend le serveur ; le temps de progression n'est pas encore mesuré.
+   Le module Simulateur d'Olympe (#761) lance ce même simulateur sur des mondes neufs d'une base de simulation distincte de celle du jeu (`SIMULATOR_DATABASE_URL`, `.env.example`).
+   `POST /api/admin/simulations` (commande `admin.requestSimulation`, journalisée et rejouable par sa clé d'idempotence) demande une simulation d'une version enregistrée ou d'une configuration complète, de 2 à 30 jours mesurés (30 par défaut), avec une graine (celle du banc par défaut).
+   Elle est réservée au super-administrateur et au concepteur de jeu, à second facteur.
+   Le schéma juge la candidate à la demande, avant toute simulation, et désigne chaque champ fautif (`CANDIDATE_INVALID`) ; la réponse dit les champs que le banc ne simule pas.
+   Décision (#761) : les cités et recettes que joue le scénario du banc ne sont jugées qu'au départ de la simulation, dans le moteur, car l'API ne charge pas le banc ; une candidate qui leur manque y échoue, son erreur notée.
+   Une seule simulation à la fois : la base n'admet qu'une demande en attente ou en cours (`SIMULATION_BUSY`).
+   Le moteur la joue en tâche de fond, dans un processus à part, puis garde son rapport JSON ou son erreur dans `admin.simulations`, que seul le service lit et écrit.
+   Il refuse de jouer si `SIMULATOR_DATABASE_URL` manque, ne nomme pas explicitement son hôte, son port, son utilisateur et sa base, ou désigne la base du jeu, comparée par la base réellement atteinte et non par le texte de l'adresse, et note l'échec.
+   Une simulation restée en cours sans moteur est notée interrompue ; une simulation de plus de deux heures est arrêtée.
+   `GET /api/admin/simulations` liste les 50 dernières demandes, sans rapport ; `GET /api/admin/simulations/:id` rend une demande et son rapport.
+   Le moteur ne transmet au simulateur qu'une liste fermée de variables d'environnement, où `DATABASE_URL` est la base de simulation, et l'arrête avec lui.
+   Le moteur lit le simulateur dans les sources de l'API : il ne tourne que là où elles sont, pas dans l'image empaquetée du serveur (ADR 0016).
+   La copie du monde réel attend le serveur, l'écran du module vient avec le ticket suivant, et le temps de progression n'est pas encore mesuré.
 3. **Revue** : une seconde personne approuve le différentiel.
 4. **Programmation** : activation à la prochaine clôture quotidienne, annoncée aux joueurs dans la chronique.
 5. **Suivi** : alerte automatique si un indicateur sort de sa plage dans les 72 heures ; retour arrière en un clic.
