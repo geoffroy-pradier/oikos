@@ -823,10 +823,15 @@
       "empty": "Ce rapport ne contient aucun indicateur.",
       "reference": "Référence",
       "candidate": "Candidate",
+      "delta": "Écart",
+      "deltaPercent": "Écart (%)",
+      "indicator": "Indicateur",
       "none": "n/d",
       "world": "Monde",
-      "summary_one": "Graphique, {{group}} : {{count}} indicateur, référence et candidate côte à côte.",
-      "summary_other": "Graphique, {{group}} : {{count}} indicateurs, référence et candidate côte à côte.",
+      "values_one": "Valeurs du tableau ({{count}} indicateur)",
+      "values_other": "Valeurs du tableau ({{count}} indicateurs)",
+      "summary_one": "Graphique, {{group}} : {{count}} indicateur, référence et candidate côte à côte. Les valeurs sont dans le tableau qui suit.",
+      "summary_other": "Graphique, {{group}} : {{count}} indicateurs, référence et candidate côte à côte. Les valeurs sont dans le tableau qui suit.",
       "groups": {
         "inflation": "Inflation",
         "supply": "Masse monétaire",
@@ -848,7 +853,15 @@
       "gini": {
         "first": "premier jour",
         "last": "dernier jour"
-      }
-    }
+      },
+      "title": "Rapport"
+    },
+    "open": "Ouvrir le rapport de {{candidate}}",
+    "back": "Retour aux simulations",
+    "reportTitle": "Rapport de {{candidate}}",
+    "requestedOn": "Demandée le {{date}}",
+    "waiting": "Le moteur joue la simulation : le rapport paraîtra ici.",
+    "failed": "La simulation a échoué : {{error}}",
+    "unreadable": "Le rapport de cette simulation est illisible."
   }
 }

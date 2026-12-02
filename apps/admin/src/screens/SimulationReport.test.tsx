@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { SimulationReport } from '@oikos/contracts';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, expect, it } from 'vitest';
 import { initI18n } from '../i18n';
 import { SimulationReportView } from './SimulationReport';
@@ -52,7 +52,13 @@ afterEach(async () => {
 });
 const plain = (text: string | null) =>
   (text ?? '').replace(/[\u202f\u00a0]/g, ' ').replace(/\u2212/g, '-');
-it('montre un groupe par famille d’indicateurs, chacun avec son graphique', () => {
+const tableRows = (name: string) =>
+  within(screen.getByRole('table', { name, hidden: true }))
+    .getAllByRole('row', { hidden: true })
+    .slice(1)
+    .map((row) => Array.from(row.children, (cell) => plain(cell.textContent)));
+
+it('montre un groupe par famille d’indicateurs, chacun avec son graphique et son tableau', () => {
   render(<SimulationReportView report={REPORT} />);
   const titles = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
   expect(titles).toEqual([
@@ -64,8 +70,9 @@ it('montre un groupe par famille d’indicateurs, chacun avec son graphique', ()
     'Marges par filière',
     'Inégalité des fortunes (Gini)',
   ]);
-  // Chaque graphique est une image au résumé.
+  // Chaque graphique est une image au résumé qui renvoie au tableau, et chaque groupe a son tableau.
   expect(screen.getAllByRole('img')).toHaveLength(7);
+  expect(screen.getAllByRole('table', { hidden: true })).toHaveLength(7);
   expect(
     screen.getByRole('img', {
       name: /Graphique, Masse monétaire : 1 indicateur, référence et candidate/,
@@ -73,35 +80,41 @@ it('montre un groupe par famille d’indicateurs, chacun avec son graphique', ()
   ).toBeTruthy();
 });
 
-it('écrit les valeurs de chaque ligne dans son unité, et « n/d » quand un côté manque', () => {
+it('écrit chaque chiffre dans son unité, avec l’écart de la candidate à la référence', () => {
   render(<SimulationReportView report={REPORT} />);
-  const text = (name: RegExp) => plain(screen.getByRole('img', { name }).textContent);
-  expect(text(/Inflation/)).toContain('athenes2,5 % → 4 %');
-  expect(text(/Masse monétaire/)).toContain('Monde20 000 → 21 000');
-  expect(text(/Couverture/)).toContain('athenes · poor90 % → n/d');
-  // Le Gini se lit de 0 à 1 ; les robinets et les puits ont leur libellé.
-  expect(text(/Gini/)).toContain('Monde · dernier jour0,410 → 0,430');
-  expect(text(/Robinets et puits/)).toContain('Récompenses de quêtes et de Jeux');
+  expect(tableRows('Inflation')).toEqual([['athenes', '2,5 %', '4 %', '+1,5 %', 'n/d']]);
+  expect(tableRows('Masse monétaire')).toEqual([['Monde', '20 000', '21 000', '+1 000', '+5 %']]);
+  expect(tableRows('Marges par filière')).toEqual([['Monde · bake', '12', '9', '-3', '-25 %']]);
+  // Une valeur absente d’un côté reste « n/d », jamais zéro ; le Gini se lit de 0 à 1.
+  expect(tableRows('Couverture des besoins vitaux')).toEqual([
+    ['athenes · poor', '90 %', 'n/d', 'n/d', 'n/d'],
+  ]);
+  expect(tableRows('Inégalité des fortunes (Gini)')).toEqual([
+    ['Monde · premier jour', '0,300', '0,300', 'n/d', 'n/d'],
+    ['Monde · dernier jour', '0,410', '0,430', '+0,020', 'n/d'],
+  ]);
 });
 
-it('dessine la barre de chaque côté sur la même échelle, la candidate au-delà de la référence', () => {
+it('nomme les robinets et les puits par leur libellé, et rend un écart nul sans signe', () => {
   render(<SimulationReportView report={REPORT} />);
-  const chart = screen.getByRole('img', { name: /Masse monétaire/ });
-  const bars = Array.from(chart.querySelectorAll<HTMLElement>('span.rounded-full')).map(
-    (bar) => bar.style.width,
-  );
-  expect(bars).toEqual(['95.2381%', '100%']);
+  const flow = tableRows('Robinets et puits');
+  expect(flow.map((row) => row[0])).toEqual([
+    expect.stringContaining('Récompenses de quêtes et de Jeux'),
+    expect.stringContaining('Monde · '),
+  ]);
+  expect(flow[0]?.slice(1)).toEqual(['500', '500', '0', 'n/d']);
 });
 
-it('dit les champs non simulés, et se lit en anglais', async () => {
+it('dit les champs non simulés, et se lit en anglais ; le tableau se déplie au clavier', async () => {
   render(<SimulationReportView report={REPORT} />);
   expect(screen.getByText('Champs de la candidate non simulés')).toBeTruthy();
   expect(screen.getByText('clock.dayLengthSeconds')).toBeTruthy();
+  const summary = screen.getAllByText(/^Valeurs du tableau/)[0] as HTMLElement;
+  fireEvent.click(summary);
+  expect((summary.closest('details') as HTMLDetailsElement).open).toBe(true);
   await i18n.changeLanguage('en');
   expect(screen.getByText('Candidate fields that are not simulated')).toBeTruthy();
-  expect(plain(screen.getByRole('img', { name: /Money supply/ }).textContent)).toContain(
-    'World20,000 → 21,000',
-  );
+  expect(tableRows('Money supply')).toEqual([['World', '20,000', '21,000', '+1,000', '+5%']]);
 });
 
 it('dit qu’un rapport sans indicateur est vide', () => {

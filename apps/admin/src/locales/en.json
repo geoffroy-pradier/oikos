@@ -823,10 +823,15 @@
       "empty": "This report holds no indicator.",
       "reference": "Reference",
       "candidate": "Candidate",
+      "delta": "Gap",
+      "deltaPercent": "Gap (%)",
+      "indicator": "Indicator",
       "none": "n/a",
       "world": "World",
-      "summary_one": "Chart, {{group}}: {{count}} indicator, reference and candidate side by side.",
-      "summary_other": "Chart, {{group}}: {{count}} indicators, reference and candidate side by side.",
+      "values_one": "Table values ({{count}} indicator)",
+      "values_other": "Table values ({{count}} indicators)",
+      "summary_one": "Chart, {{group}}: {{count}} indicator, reference and candidate side by side. The values are in the table that follows.",
+      "summary_other": "Chart, {{group}}: {{count}} indicators, reference and candidate side by side. The values are in the table that follows.",
       "groups": {
         "inflation": "Inflation",
         "supply": "Money supply",
@@ -848,7 +853,15 @@
       "gini": {
         "first": "first day",
         "last": "last day"
-      }
-    }
+      },
+      "title": "Report"
+    },
+    "open": "Open the report of {{candidate}}",
+    "back": "Back to simulations",
+    "reportTitle": "Report of {{candidate}}",
+    "requestedOn": "Requested {{date}}",
+    "waiting": "The engine is playing the simulation: the report will appear here.",
+    "failed": "The simulation failed: {{error}}",
+    "unreadable": "This simulation's report cannot be read."
   }
 }

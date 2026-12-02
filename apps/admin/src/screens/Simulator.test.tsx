@@ -191,3 +191,70 @@ it('se lit en anglais', async () => {
   expect(screen.getByRole('heading', { name: 'Simulator', level: 1 })).toBeTruthy();
   expect(rows()[2]).toEqual(['Version 1', 'Done', '30']);
 });
+
+const REPORT = {
+  seed: 'banc-equilibrage-281',
+  days: 30,
+  unsimulated: [],
+  reference: { 'supply/world': 20000 },
+  candidate: { 'supply/world': 21000 },
+  deltas: { 'supply/world': 1000 },
+  deltaPercents: { 'supply/world': 5 },
+};
+const serveDetail = (detail: Record<string, unknown>) =>
+  adminGet.mockImplementation((path: string) =>
+    Promise.resolve({
+      ok: true,
+      data:
+        path === 'simulations'
+          ? { simulations: SIMULATIONS }
+          : path === 'config/versions'
+            ? VERSIONS
+            : detail,
+    }),
+  );
+
+it('ouvre le rapport d’une simulation terminée, foyer sur son titre ; « Retour » rend le foyer à son bouton', async () => {
+  serveDetail({ ...SIMULATIONS[2], report: REPORT });
+  render(<Simulator accessToken="token" />);
+  await screen.findByRole('table');
+  // Seule une simulation terminée a un rapport à ouvrir.
+  expect(screen.getAllByRole('button', { name: /Ouvrir le rapport/ })).toHaveLength(1);
+  const open = screen.getByRole('button', { name: 'Ouvrir le rapport de Version 1' });
+  fireEvent.click(open);
+  const heading = await screen.findByRole('heading', { name: 'Rapport de Version 1', level: 2 });
+  expect(adminGet).toHaveBeenCalledWith(`simulations/${SIMULATIONS[2]?.id}`, 'token');
+  expect(document.activeElement).toBe(heading);
+  expect(await screen.findByRole('heading', { name: 'Masse monétaire', level: 3 })).toBeTruthy();
+  expect(screen.queryByRole('table', { name: /simulations, de la plus récente/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Retour aux simulations' }));
+  expect((await screen.findAllByRole('table'))[0]).toBeTruthy();
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: 'Ouvrir le rapport de Version 1' }),
+  );
+});
+
+it('dit une simulation qui tourne, la relit, puis montre son rapport', async () => {
+  vi.useFakeTimers();
+  serveDetail({ ...SIMULATIONS[2], state: 'running', report: null });
+  render(<Simulator accessToken="token" />);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le rapport de Version 1' }));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(screen.getByText(/Le moteur joue la simulation/)).toBeTruthy();
+  serveDetail({ ...SIMULATIONS[2], report: REPORT });
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect(screen.queryByText(/Le moteur joue la simulation/)).toBeNull();
+  expect(screen.getByRole('heading', { name: 'Masse monétaire', level: 3 })).toBeTruthy();
+});
+
+it('ne dessine pas un rapport que le schéma refuse, et le dit', async () => {
+  serveDetail({ ...SIMULATIONS[2], report: { seed: 3 } });
+  render(<Simulator accessToken="token" />);
+  await screen.findByRole('table');
+  fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le rapport de Version 1' }));
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Le rapport de cette simulation est illisible.',
+  );
+  expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+});
