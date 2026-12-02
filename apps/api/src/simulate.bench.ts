@@ -60,21 +60,25 @@ const indicators = async (seed: string): Promise<Indicators> => {
   return indicatorsOf(run.days, margins, SLUGS, WINDOW);
 };
 
+/**
+ * Graine des deux parties. Le tirage des pertes suit la graine (#1268) et, depuis #1107, passe par un HMAC de clé la
+ * graine du monde : à `graine-simulateur-a`, la partie ne perd plus rien. À cette graine, le voyage de rang 41, chargé,
+ * à 24 points de risque, tire 21 et perd sa cargaison.
+ */
+const SEED = 'graine-simulateur-c';
+
 /** Durée maximale du test, selon le scénario : 10 minutes à quatre cités, 30 à douze. */
 const TIMEOUT = SCENARIO.simulatorMinutes * 60_000;
 
 it('mêmes graine et configuration : même rapport', { timeout: TIMEOUT }, async () => {
   // En parallèle, comme la commande joue ses deux parties (ADR 0012) : sur une même base, deux mondes neufs, même graine.
-  const [first, second] = await Promise.all([
-    indicators('graine-simulateur-a'),
-    indicators('graine-simulateur-a'),
-  ]);
+  const [first, second] = await Promise.all([indicators(SEED), indicators(SEED)]);
   expect(Object.keys(first).length).toBeGreaterThan(50);
   // Les ordres et les échanges d'abord, dans leur ordre : la première divergence nomme sa cause mieux qu'un écart de rapport.
   const [a = [], b = []] = traces;
   expect(a.length).toBeGreaterThan(0);
   // La mer de la configuration, pertes comprises (#1268) : des voyages, chacun à son risque, et ce qu'ils ont perdu.
-  // La partie est déterministe : à cette graine, 141 voyages et une cargaison perdue en mer, que la seconde partie
+  // La partie est déterministe : à cette graine (`SEED`), 141 voyages et une cargaison perdue en mer, que la seconde partie
   // doit perdre aussi. Un changement du banc qui n'en perd plus doit choisir une autre graine, qui en perd une.
   const voyages = a.filter((line) => line.startsWith('voyage '));
   const lost = voyages.filter((line) => line.endsWith(' lost'));
@@ -88,6 +92,6 @@ it('mêmes graine et configuration : même rapport', { timeout: TIMEOUT }, async
     at < 0 && a.length === b.length ? 'same' : `first difference at ${at}: ${a[at]} | ${b[at]}`,
   ).toBe('same');
   expect(second).toEqual(first);
-  const report = compare(first, second, { seed: 'graine-simulateur-a', days: 4 });
+  const report = compare(first, second, { seed: SEED, days: 4 });
   expect(Object.values(report.deltas).every((delta) => delta === null || delta === 0)).toBe(true);
 });
