@@ -1,0 +1,189 @@
+import { randomUUID } from 'node:crypto';
+import { createConfigLoader } from '@oikos/config';
+import { createDb } from '@oikos/db';
+import { expect, test, type Page } from '@playwright/test';
+import { sql } from 'kysely';
+import { AGROTERA_ID, arrive, command, fund, give, houseId, PHROURION_ID } from './beta-fixtures';
+import { closeCityDb, WORLD_ID } from './city-fixtures';
+import { expectNoHorizontalScroll, foundHouseForm, signIn } from './helpers';
+
+// Parcours de la bêta (#766), critère de sortie de la phase 3, point 1 : plusieurs joueurs dans un monde de douze cités,
+// à 360 px, l'interface en anglais, IA coupée (configuration initiale calibrée) et aucun appel journalisé. Le joueur
+// emprunte au Trésor du temple et rembourse, dépose dans la banque d'un autre, en obtient un prêt gagé, part en mer avec
+// un prêt maritime ; la suite du parcours vient dans les parties suivantes. Chaque étape est aussi couverte en détail par
+// le test de son écran ; celui-ci les enchaîne, le banquier agissant par l'API de jeu quand l'écran du joueur ne le
+// montre pas. Les écritures se font dans Agrotera et Phrourion, où aucune autre suite ne joue (voir `beta-fixtures.ts`).
+test.use({ locale: 'en-US' });
+const db = createDb(process.env['DATABASE_URL'] ?? '');
+test.afterAll(() => Promise.all([db.destroy(), closeCityDb()]));
+const suffix = () => [...randomUUID().replace(/[^a-f]/g, '')].slice(0, 8).join('');
+/** Message annoncé : les régions vivantes vides ne comptent pas ; `text` désigne la région attendue (mode strict). */
+const said = (page: Page, kind: 'status' | 'alert', text: string | RegExp = /\S/) =>
+  page.getByRole(kind).filter({ hasText: text });
+const navOf = (page: Page) => page.getByRole('navigation', { name: 'Main navigation' });
+
+/** Fonde une maison par le formulaire anglais, dans la cité donnée. */
+async function foundHouse(page: Page, prefix: string, cityId: string) {
+  const name = `${prefix} ${suffix()}`;
+  await signIn(page, `e2e-${randomUUID()}@example.test`);
+  await foundHouseForm(page, name, page.locator(`input[value="${cityId}"]`), 'en');
+  await expect(page.getByRole('heading', { name: `House ${name}` })).toBeVisible();
+  return name;
+}
+
+test('parcours de la bêta : plusieurs joueurs, douze cités, IA coupée, en anglais', async ({
+  page,
+  browser,
+  baseURL,
+  viewport,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile-360', 'parcours joué à 360 px');
+  test.setTimeout(300_000);
+  const { config } = await createConfigLoader(db).at(new Date());
+  // IA coupée : chaque usage est désactivé par la configuration initiale (08), et le journal des appels reste vide.
+  const usages = Object.values(config.ai.usages);
+  expect(usages.length).toBeGreaterThan(0);
+  expect(usages.map((usage) => usage.enabled)).toEqual(usages.map(() => false));
+  const startedAt = new Date();
+  // Douze cités : celles de la configuration initiale et celles du monde de test, les mêmes.
+  const { rows: cities } = await sql<{ slug: string }>`select slug from game.cities
+    where world_id = ${WORLD_ID} order by slug`.execute(db);
+  expect(cities).toHaveLength(12);
+  expect(cities.map((city) => city.slug)).toEqual(config.cities.map((city) => city.id).sort());
+
+  // Joueur : maison d'Agrotera. Banquier : maison de Phrourion, sur un second appareil.
+  const player = await foundHouse(page, 'Armateurs', AGROTERA_ID);
+  const context = await browser.newContext({
+    baseURL: baseURL ?? '',
+    viewport,
+    locale: 'en-US',
+    serviceWorkers: 'block',
+  });
+  const other = await context.newPage();
+  const banker = await foundHouse(other, 'Banquiers', PHROURION_ID);
+  await fund(player, 9000);
+  await fund(banker, 17_000);
+  const nav = navOf(page);
+  const playerId = await houseId(player);
+  const bankName = `Trapeza ${suffix()}`;
+
+  await test.step('Le joueur emprunte au Trésor du temple, puis rembourse', async () => {
+    await page.goto('/finances');
+    await expect(page.getByRole('heading', { level: 1, name: 'Finances' })).toBeVisible();
+    await expect(page.getByText('No debt at the moment.')).toBeVisible();
+    await page.getByRole('button', { name: 'Borrow', exact: true }).press('Enter');
+    const sheet = page.getByRole('dialog', { name: 'Borrow from the Temple Treasury' });
+    await sheet.getByLabel(/^Amount borrowed/).fill('600');
+    await sheet.getByRole('button', { name: 'Continue' }).press('Enter');
+    await sheet.getByRole('radio', { name: '7 days' }).check();
+    await sheet.getByRole('button', { name: 'Continue' }).press('Enter');
+    await sheet.getByRole('button', { name: /^Borrow 100 drachmas at / }).press('Enter');
+    await expect(said(page, 'status', /^Loan granted: 100 drachmas/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Borrow', exact: true })).toHaveCount(0);
+    await expectNoHorizontalScroll(page);
+    await page.getByRole('button', { name: /^Repay: Temple Treasury$/ }).press('Enter');
+    const repay = page.getByRole('dialog', { name: 'Repay a loan' });
+    await repay.getByRole('button', { name: 'All' }).click();
+    await repay.getByRole('button', { name: 'Continue' }).press('Enter');
+    await expect(repay.getByText(/settles the loan/)).toBeVisible();
+    await repay.getByRole('button', { name: /^Repay / }).press('Enter');
+    await expect(said(page, 'status', /the loan is settled\.$/)).toBeVisible();
+    await expect(page.getByText('No debt at the moment.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Borrow', exact: true })).toBeVisible();
+  });
+
+  await test.step('Le banquier fonde sa banque ; le joueur y dépose et en obtient un prêt gagé', async () => {
+    const { banks } = config;
+    if (!banks) throw new Error('banks attendu dans la configuration initiale');
+    const bank = await command<{ bankId: string }>(other, 'bank.found', {
+      name: bankName,
+      // Le capital minimal reste en réserve : 3 000 oboles de plus couvrent le prêt gagé (1 200) et le prêt
+      // maritime (1 500), le dépôt du joueur s'y ajoutant.
+      capital: banks.minCapitalOboles + 3000,
+      expectedCharterFee: banks.charterFeeOboles,
+    });
+    await page.goto('/agora');
+    await page.getByRole('link', { name: 'Banks', exact: true }).press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'Banks' })).toBeVisible();
+    const card = page.locator(`[data-bank="${bank.bankId}"]`);
+    await expect(card.getByRole('heading', { name: bankName })).toBeVisible();
+    await card.getByRole('button', { name: `Deposit: ${bankName}` }).press('Enter');
+    const deposit = page.getByRole('dialog', { name: 'Deposit in a bank' });
+    await deposit.getByLabel(/^Amount deposited/).fill('600');
+    await deposit.getByRole('button', { name: 'Continue' }).press('Enter');
+    await deposit.getByRole('button', { name: 'Deposit 100 drachmas' }).press('Enter');
+    await expect(said(page, 'status', `Deposited 100 drachmas in ${bankName}`)).toBeVisible();
+
+    // Prêt gagé par du blé du joueur à Agrotera : offert par la banque, accepté aux conditions vues.
+    await give(player, 'wheat', 100, AGROTERA_ID);
+    const offer = await command<{ offerId: string }>(other, 'bank.offerLoan', {
+      borrowerHouseId: playerId,
+      principal: 1200,
+      rateBps: banks.loanRateBps.min,
+      termDays: 10,
+      collateral: { kind: 'stock', cityId: AGROTERA_ID, goodId: 'wheat', quantity: 100 },
+    });
+    await page.reload();
+    const received = page.locator(`[data-offer="${offer.offerId}"]`);
+    await expect(received.getByText(/100 Wheat from your stock in Agrotera/)).toBeVisible();
+    await received.getByRole('button', { name: /^Accept the offer from / }).press('Enter');
+    const accept = page.getByRole('dialog', { name: 'Accept a loan offer' });
+    await accept.getByRole('button', { name: 'Borrow 200 drachmas' }).press('Enter');
+    await expect(said(page, 'status', /^Loan granted: 200 drachmas/)).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  });
+
+  await test.step('Le joueur arme un navire et part en mer avec le prêt maritime de la banque', async () => {
+    await nav.getByRole('link', { name: 'Map' }).click();
+    await page.getByRole('button', { name: 'Buy — 400 drachmas' }).focus();
+    await page.keyboard.press('Enter');
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Confirm the purchase — 400 drachmas' })
+      .click();
+    await expect(said(page, 'status', 'Coaster bought for 400 drachmas.')).toBeVisible();
+    const { rows: ships } = await sql<{ id: string }>`select id from game.ships
+      where house_id = ${playerId}`.execute(db);
+    expect(ships).toHaveLength(1);
+    // Prêt maritime : gagé par ce voyage d'Agrotera à Phrourion, accepté au départ (`voyage.depart`).
+    await command(other, 'bank.offerLoan', {
+      borrowerHouseId: playerId,
+      principal: 1500,
+      rateBps: config.banks?.loanRateBps.min,
+      termDays: 10,
+      collateral: {
+        kind: 'voyage',
+        shipId: ships[0]?.id,
+        fromCityId: AGROTERA_ID,
+        toCityId: PHROURION_ID,
+      },
+    });
+    await page.getByRole('link', { name: 'Coaster', exact: true }).click();
+    await page.getByRole('button', { name: 'Prepare a departure' }).click();
+    await page.getByRole('radio', { name: /^Phrourion — 4 h at sea/ }).check();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('radio', { name: new RegExp(`^${bankName}: 250 drachmas`) }).check();
+    await page.getByRole('button', { name: /^Sail to Phrourion/ }).click();
+    await expect(
+      said(page, 'status', /Maritime loan accepted: 250 drachmas paid out/),
+    ).toBeVisible();
+    await arrive(player);
+    await page.getByRole('button', { name: 'Reload the fleet' }).click();
+    await expect(said(page, 'status', /^Ship arrived at Phrourion/)).toBeVisible();
+    // L'arrivée règle le prêt maritime sur la trésorerie du joueur.
+    const { rows: loans } = await sql<{ status: string }>`select status from game.loans
+      where borrower_house_id = ${playerId} and voyage_id is not null`.execute(db);
+    expect(loans.map((loan) => loan.status)).toEqual(['repaid']);
+    await expectNoHorizontalScroll(page);
+  });
+
+  // Suite du parcours (liturgie, ostracisme, ligue, conflit, Hybris, marchand, Jeux, boutique, push) : parties suivantes.
+
+  await test.step('IA coupée : aucun appel au fournisseur pendant le parcours', async () => {
+    const calls = await sql<{ n: string }>`select count(*)::text as n from telemetry.ai_calls
+      where called_at >= ${startedAt}`.execute(db);
+    expect(calls.rows[0]?.n).toBe('0');
+  });
+  await context.close();
+});
