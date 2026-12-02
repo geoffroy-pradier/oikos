@@ -1230,7 +1230,8 @@
       "league_admit": "Admettre une cité dans la ligue",
       "league_leave": "Quitter la ligue",
       "league_contribution": "Verser au trésor de la ligue",
-      "conflict_declare": "Déclarer un conflit"
+      "conflict_declare": "Déclarer un conflit",
+      "conflict_peace": "Faire la paix"
     },
     "rate": "Taux, en pour cent",
     "factor": "Coefficient du droit de port",
@@ -1265,7 +1266,8 @@
       "joinDecreeId": "Demande d'entrée",
       "kind": "Genre du conflit",
       "targetCityId": "Cité visée",
-      "targetLeagueId": "Ligue visée"
+      "targetLeagueId": "Ligue visée",
+      "conflictId": "Conflit"
     },
     "about": {
       "market_tax_rate": "La part que la cité garde sur chaque échange de son agora.",
@@ -1277,7 +1279,8 @@
       "league_admit": "La cité hégémon admet une cité qui a demandé à entrer dans la ligue.",
       "league_leave": "La cité quitte sa ligue ; une ligue réduite à une cité se dissout.",
       "league_contribution": "Une dépense du trésor de la cité, versée au trésor de sa ligue.",
-      "conflict_declare": "La cité déclare un embargo, un blocus ou une guerre de course à une cité ou à une ligue ; leurs ligues y entrent avec elles."
+      "conflict_declare": "La cité déclare un embargo, un blocus ou une guerre de course à une cité ou à une ligue ; leurs ligues y entrent avec elles.",
+      "conflict_peace": "La cité propose la paix dans un conflit en cours ; il finit quand chaque camp l'a appliquée."
     },
     "leagueName": "Nom de la ligue",
     "leagueNameHint": "Sous la forme d'un nom de maison ; deux ligues en activité n'ont pas le même nom.",
@@ -1289,16 +1292,19 @@
       "league_join": "Ligue à rejoindre",
       "league_admit": "Demande à admettre",
       "conflict_kind": "Genre du conflit",
-      "conflict_target": "Cité ou ligue visée"
+      "conflict_target": "Cité ou ligue visée",
+      "conflict_peace": "Conflit où faire la paix"
     },
     "noChoice": {
       "league_join": "Aucune ligue en activité dans ce monde.",
-      "league_admit": "Aucune demande d'entrée à votre ligue."
+      "league_admit": "Aucune demande d'entrée à votre ligue.",
+      "conflict_peace": "Votre cité n'est dans aucun conflit en cours."
     },
     "targetCity": "Cité de {{city}}",
     "targetLeague": "Ligue « {{league}} »",
     "declareRules_one": "Le conflit dure {{count}} jour de jeu ; un embargo majore le droit de port de {{embargo}}, une guerre de course allonge les trajets de {{delay}}.",
-    "declareRules_other": "Le conflit dure {{count}} jours de jeu ; un embargo majore le droit de port de {{embargo}}, une guerre de course allonge les trajets de {{delay}}."
+    "declareRules_other": "Le conflit dure {{count}} jours de jeu ; un embargo majore le droit de port de {{embargo}}, une guerre de course allonge les trajets de {{delay}}.",
+    "conflictLine": "{{kind}} : {{declarer}} contre {{target}}"
   },
   "chronicle": {
     "title": "Chronique de la cité",

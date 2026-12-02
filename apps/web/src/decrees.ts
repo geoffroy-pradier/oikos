@@ -133,6 +133,7 @@ const boundsSchemas = {
     embargoSurchargeBps: count,
     privateeringDelayBps: count,
   }),
+  conflict_peace: z.object({}),
   league_contribution: range('minOboles', 'maxOboles'),
   festival: z.object({
     minOboles: count,

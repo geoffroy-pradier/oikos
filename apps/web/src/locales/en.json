@@ -1230,7 +1230,8 @@
       "league_admit": "Admit a city into the league",
       "league_leave": "Leave the league",
       "league_contribution": "Pay into the league treasury",
-      "conflict_declare": "Declare a conflict"
+      "conflict_declare": "Declare a conflict",
+      "conflict_peace": "Make peace"
     },
     "rate": "Rate, in percent",
     "factor": "Port dues coefficient",
@@ -1265,7 +1266,8 @@
       "joinDecreeId": "Request to join",
       "kind": "Kind of conflict",
       "targetCityId": "Target city",
-      "targetLeagueId": "Target league"
+      "targetLeagueId": "Target league",
+      "conflictId": "Conflict"
     },
     "about": {
       "market_tax_rate": "The share the city keeps on every trade at its agora.",
@@ -1277,7 +1279,8 @@
       "league_admit": "The hegemon city admits a city that asked to join the league.",
       "league_leave": "The city leaves its league; a league reduced to one city is dissolved.",
       "league_contribution": "A treasury spending, paid into the treasury of the city's league.",
-      "conflict_declare": "The city declares an embargo, a blockade or privateering on a city or a league; their leagues join in with them."
+      "conflict_declare": "The city declares an embargo, a blockade or privateering on a city or a league; their leagues join in with them.",
+      "conflict_peace": "The city proposes peace in a conflict in progress; it ends once each camp has applied it."
     },
     "leagueName": "League name",
     "leagueNameHint": "In the form of a house name; two active leagues cannot share a name.",
@@ -1289,16 +1292,19 @@
       "league_join": "League to join",
       "league_admit": "Request to admit",
       "conflict_kind": "Kind of conflict",
-      "conflict_target": "Target city or league"
+      "conflict_target": "Target city or league",
+      "conflict_peace": "Conflict to make peace in"
     },
     "noChoice": {
       "league_join": "No league is active in this world.",
-      "league_admit": "No request to join your league."
+      "league_admit": "No request to join your league.",
+      "conflict_peace": "Your city is in no conflict in progress."
     },
     "targetCity": "City of {{city}}",
     "targetLeague": "League “{{league}}”",
     "declareRules_one": "The conflict lasts {{count}} game day; an embargo raises port dues by {{embargo}}, privateering lengthens voyages by {{delay}}.",
-    "declareRules_other": "The conflict lasts {{count}} game days; an embargo raises port dues by {{embargo}}, privateering lengthens voyages by {{delay}}."
+    "declareRules_other": "The conflict lasts {{count}} game days; an embargo raises port dues by {{embargo}}, privateering lengthens voyages by {{delay}}.",
+    "conflictLine": "{{kind}}: {{declarer}} against {{target}}"
   },
   "chronicle": {
     "title": "City chronicle",

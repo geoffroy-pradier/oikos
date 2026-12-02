@@ -28,6 +28,7 @@ const model = (name: string, bounds: object) => ({
   spending_cap_share_bps: 2500,
 });
 const rules = [
+  model('conflict_peace', {}),
   model('conflict_declare', {
     kinds: ['embargo', 'blockade'],
     days: 5,
@@ -35,6 +36,20 @@ const rules = [
     privateeringDelayBps: 5000,
   }),
 ];
+const K1 = '0190cccc-0000-7000-8000-000000000001';
+const conflict = (id: string, ended: string | null) => ({
+  id,
+  kind: 'blockade',
+  declaring_city_id: C2,
+  declaring_league_id: null,
+  target_city_id: C1,
+  target_league_id: null,
+  effect_bps: 0,
+  start_day: 100,
+  end_day: 105,
+  ended_at: ended,
+  outcome: ended ? 'expired' : null,
+});
 const archon = {
   house_id: 'h1',
   office: 'archon',
@@ -86,6 +101,8 @@ beforeEach(() => {
     decree_rules: rules,
     offices: [archon],
     leagues: [{ id: L1, name: 'Mer commune', dissolved_at: null }],
+    conflict_sides: [{ conflict_id: K1, city_id: C1, side: 'target' }],
+    conflicts: [conflict(K1, null), conflict('ended', '2026-11-30T00:00:00Z')],
   };
 });
 afterEach(cleanup);
@@ -119,6 +136,22 @@ describe('décrets de conflit de l’archonte (#743)', () => {
       model: 'conflict_declare',
       params: { kind: 'blockade', targetLeagueId: L1 },
     });
+  });
+
+  it('paix : les conflits en cours de la cité, jamais un conflit fini', async () => {
+    await show();
+    pick(fr.decreeForm.models.conflict_peace);
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('radio', { name: 'Blocus : Thalassa contre Kallistè' }));
+    expect(await submit()).toEqual({ model: 'conflict_peace', params: { conflictId: K1 } });
+  });
+
+  it('sans conflit en cours, le dit', async () => {
+    state.views['conflict_sides'] = [];
+    state.views['conflicts'] = [];
+    await show();
+    pick(fr.decreeForm.models.conflict_peace);
+    expect(screen.getByText(fr.decreeForm.noChoice.conflict_peace)).toBeTruthy();
   });
 
   it('lecture des ligues en échec annoncée ; en anglais, sans mot français', async () => {

@@ -1,5 +1,7 @@
 import { CONFLICT_KINDS, type ConflictKind } from '@oikos/contracts';
 import { useTranslation } from 'react-i18next';
+import { useRows } from '../data';
+import { CONFLICT_COLUMNS, parseConflicts, parseConflictSides, type Conflict } from '../conflicts';
 import { useHouse } from '../house';
 import type { LeagueChoices } from './DecreeLeagueFields';
 
@@ -7,8 +9,52 @@ const CHOICE =
   'flex cursor-pointer gap-3 rounded-xl border border-border-subtle p-3 transition-colors duration-(--motion-fast) hover:bg-muted has-[:checked]:border-primary has-[:checked]:bg-primary-subtle';
 const BPS = 10_000;
 
-/** Paramètres saisis d'une déclaration de conflit (champs `kind` et `target`), avant le jugement des schémas. */
-export function conflictParams(fields: Record<string, string | undefined>): unknown {
+/** Conflits en cours où la cité est dans un camp (vues `conflict_sides` puis `conflicts`), pour le décret de paix (6.5). */
+export function useOwnConflicts() {
+  const house = useHouse();
+  const sideRows = useRows<unknown>('conflict_sides', 'conflict_id, city_id, side', 'conflict_id', {
+    city_id: house.cityId,
+  });
+  const sides = sideRows.rows === null ? null : parseConflictSides(sideRows.rows);
+  const ids = sides?.map((side) => side.conflictId) ?? null;
+  const conflictRows = useRows<unknown>(
+    'conflicts',
+    CONFLICT_COLUMNS,
+    'start_day',
+    ids && ids.length > 0 ? { id: ids } : null,
+  );
+  const conflicts = conflictRows.rows === null ? null : parseConflicts(conflictRows.rows);
+  return {
+    conflicts: (conflicts ?? []).filter((conflict) => conflict.endedAt === null),
+    failed:
+      sideRows.failed ||
+      conflictRows.failed ||
+      (sideRows.rows !== null && !sides) ||
+      (conflictRows.rows !== null && !conflicts),
+    reload: () => Promise.all([sideRows.reload(), conflictRows.reload()]),
+  };
+}
+
+/** Termes de la ligne d'un conflit (genre, cité qui déclare, cible) : cités et ligues nommées, ou leur identifiant. */
+export function conflictLineParams(
+  conflict: Conflict | undefined,
+  t: (key: string) => string,
+  cityNames: Readonly<Record<string, string>>,
+  leagues: readonly { id: string; name: string }[],
+) {
+  const city = (id: string) => cityNames[id] ?? id;
+  return {
+    kind: conflict ? t(`conflicts.kinds.${conflict.kind}`) : '',
+    declarer: conflict ? city(conflict.declaringCityId) : '',
+    target: conflict?.targetCityId
+      ? city(conflict.targetCityId)
+      : (leagues.find((l) => l.id === conflict?.targetLeagueId)?.name ?? ''),
+  };
+}
+
+/** Paramètres saisis d'un décret de conflit (champs `kind`, `target` et `conflict`), avant le jugement des schémas. */
+export function conflictParams(model: string, fields: Record<string, string | undefined>): unknown {
+  if (model === 'conflict_peace') return { conflictId: fields['conflict'] ?? '' };
   const [type, id] = (fields['target'] ?? '').split(':');
   return {
     kind: fields['kind'] ?? '',
@@ -16,11 +62,13 @@ export function conflictParams(fields: Record<string, string | undefined>): unkn
   };
 }
 
-/** Paramètres d'une déclaration de conflit : son genre parmi ceux que la configuration ouvre, sa cité ou sa ligue visée (6.5). */
+/** Paramètres d'un décret de conflit : genre et cible d'une déclaration, ou le conflit où faire la paix (6.5). */
 export function DecreeConflictFields(props: {
+  model: 'conflict_declare' | 'conflict_peace';
   kinds: readonly ConflictKind[];
   rules: { days: number; embargoSurchargeBps: number; privateeringDelayBps: number } | undefined;
   leagues: LeagueChoices;
+  conflicts: Conflict[];
   value: Record<string, string>;
   onChange: (name: string, value: string) => void;
 }) {
@@ -30,9 +78,16 @@ export function DecreeConflictFields(props: {
     style: 'percent',
     maximumFractionDigits: 2,
   });
-  const group = (legend: string, name: string, options: { id: string; label: string }[]) => (
+  const city = (id: string | null) => (id ? (house.cityNames[id] ?? id) : '');
+  const group = (
+    legend: string,
+    name: string,
+    options: { id: string; label: string }[],
+    empty?: string,
+  ) => (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1 font-medium">{legend}</legend>
+      {options.length === 0 && empty && <p className="text-sm text-muted-foreground">{empty}</p>}
       {options.map((option) => (
         <label key={option.id} className={`${CHOICE} min-h-11 items-center`}>
           <input
@@ -47,15 +102,28 @@ export function DecreeConflictFields(props: {
       ))}
     </fieldset>
   );
+  if (props.model === 'conflict_peace')
+    return group(
+      t('decreeForm.pick.conflict_peace'),
+      'conflict',
+      props.conflicts.map((c) => ({
+        id: c.id,
+        label: t(
+          'decreeForm.conflictLine',
+          conflictLineParams(c, t, house.cityNames, props.leagues.leagues),
+        ),
+      })),
+      t('decreeForm.noChoice.conflict_peace'),
+    );
   const targets = [
-    ...Object.entries(house.cityNames)
-      .filter(([id]) => id !== house.cityId)
-      .map(([id, city]) => ({ id: `city:${id}`, label: t('decreeForm.targetCity', { city }) })),
+    ...Object.keys(house.cityNames)
+      .filter((id) => id !== house.cityId)
+      .map((id) => ({ id: `city:${id}`, label: t('decreeForm.targetCity', { city: city(id) }) })),
     ...props.leagues.leagues
-      .filter((league) => league.id !== props.leagues.own)
-      .map((league) => ({
-        id: `league:${league.id}`,
-        label: t('decreeForm.targetLeague', { league: league.name }),
+      .filter((l) => l.id !== props.leagues.own)
+      .map((l) => ({
+        id: `league:${l.id}`,
+        label: t('decreeForm.targetLeague', { league: l.name }),
       })),
   ];
   return (
