@@ -916,6 +916,33 @@
     "frame_laurel": "Couronne de laurier",
     "frame_gilded": "Anneau doré"
   },
+  "shop": {
+    "title": "Boutique",
+    "link": "Boutique",
+    "linkHint": "Mécénat, blasons et cadres d'apparat, dons à la cité.",
+    "noAdvantage": {
+      "title": "Aucun achat ne donne d'avantage de jeu",
+      "text": "Ni drachmes, ni Charis, ni accélération de production : la boutique ne vend que du confort, de l'apparence et du mécénat. Le jeu reste entièrement jouable sans rien acheter. Prix en euros, toutes taxes comprises."
+    },
+    "offers": {
+      "label": "Offres",
+      "none": "Aucune offre n'est en vente pour le moment.",
+      "patron_month": {
+        "name": "Abonnement Mécène"
+      }
+    },
+    "gives": {
+      "patron": "Export des comptes en CSV, quotas d'IA relevés et blason animé, tant que l'abonnement court.",
+      "blazon": "Un blason d'apparat qui remplace celui de votre maison, vu de tous les joueurs.",
+      "frame": "Un cadre de profil qui entoure le blason de votre maison, vu de tous les joueurs.",
+      "other": "Un droit de la boutique."
+    },
+    "subscription_one": "Renouvelé à la fin de chaque période de {{count}} jour, jusqu'à votre résiliation.",
+    "subscription_other": "Renouvelé à la fin de chaque période de {{count}} jours, jusqu'à votre résiliation.",
+    "price": "Prix :",
+    "perPeriod_one": "par période de {{count}} jour",
+    "perPeriod_other": "par période de {{count}} jours"
+  },
   "gods": {
     "demeter": "Déméter",
     "athena": "Athéna",

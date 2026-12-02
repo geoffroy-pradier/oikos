@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { SHOP_RULES_COLUMNS } from '@oikos/contracts';
 import { parseClockRules } from './clock-rules';
 import { parseShipRules } from './ship-rules';
+import { parseShopRules } from './shop';
 import { parseSiteRules } from './site-rules';
 import { supabase } from './supabase';
 import { parseTempleRules } from './temple';
@@ -128,3 +130,7 @@ export const useShipRules = () => useRulesRow('ship_rules', 'ships', parseShipRu
 /** Règles des temples de la configuration en vigueur (vue `temple_rules`, une ligne). */
 export const useTempleRules = () =>
   useRulesRow('temple_rules', 'gods, graces, oracle', parseTempleRules);
+
+/** Offres en vigueur et bornes du don (vue `shop_rules`, une ligne) ; une ligne refusée est une lecture en échec. */
+export const useShopRules = () =>
+  useRulesRow('shop_rules', SHOP_RULES_COLUMNS.join(', '), parseShopRules);
