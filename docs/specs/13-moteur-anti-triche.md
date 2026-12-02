@@ -59,6 +59,9 @@ Le nombre d'essais et l'attente entre deux essais sont des réglages techniques 
 Au-delà, la commande rend `INTERNAL`, avec une seule trace sans clé au journal : la clé reste utilisable.
 Limite assumée : PostgreSQL ne cherche un interblocage qu'après `deadlock_timeout` (1 s par défaut), si bien qu'une commande rejouée dépasse le budget de 150 ms ; c'est rare, et préférable à une erreur.
 Le moteur ne rejoue pas : un tick annulé est repris au passage suivant, hors de son intervalle.
+Une transaction en cours garde son rang d'événement de domaine (`domain_events.seq`) invisible jusqu'à sa validation ; une transaction annulée laisse ce rang manquant pour toujours.
+Le curseur des notifications (#759) attend donc un rang manquant `notifications.gapSeconds` (dix minutes au moins) avant de le tenir pour annulé : une clôture, la plus longue transaction du moteur, dure moins de cinq minutes (budget ci-dessous), et un rang qu'elle tient encore n'est pas passé.
+L'attente écoulée, il passe d'un coup tous les rangs qui manquaient déjà à son début : une clôture annulée qui laisse plusieurs trous entrelacés ne retient les notifications qu'une fois `gapSeconds`, et le moteur journalise le nombre de rangs passés.
 
 ## Budgets de performance
 
@@ -87,6 +90,7 @@ Dans un jeu à économie ouverte, la triche principale est le transfert de riche
   Le choix de la langue du compte (`account.setLocale`, #756) n'y est pas soumis non plus : un compte suspendu lit ses sanctions dans sa langue.
   Les réglages des notifications (`notifications.subscribe`, `notifications.unsubscribe`, `notifications.setPreferences`, #758) non plus : un compte suspendu doit pouvoir couper ce qui arrive sur ses appareils.
   La résiliation d'un abonnement (`shop.cancelSubscription`, #752) n'y est pas soumise non plus : un compte suspendu ou exclu doit pouvoir cesser de payer.
+  Décision (#759) : le moteur ne pousse rien vers un compte suspendu ou exclu ; ses notifications restent dans sa liste, et une suspension finie ne retient plus rien.
   Le refus est un refus métier, journalisé, qui consomme la clé d'idempotence comme `FORBIDDEN` ; une commande déjà validée se rejoue toujours.
   Une sanction validée pendant qu'une commande s'exécute ne la refuse pas : elle agit dès la commande suivante.
   Une sanction levée (appel accueilli, #276) finit à l'instant de sa levée, et cesse d'agir dès la commande suivante.
