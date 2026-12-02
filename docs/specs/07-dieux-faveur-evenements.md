@@ -91,6 +91,8 @@ La Charis dépensée est une ligne `grace` du journal de la Charis (12), dans la
 La commande verrouille la maison, puis sa Charis envers le dieu, comme une offrande ; elle ne prend pas l'agora.
 Une récolte admise d'un site de matière première consomme une récolte bénie en attente de la maison, une récolte d'atelier un atelier inspiré.
 Le surplus vient de l'extrémité `production` du journal des stocks, par des mouvements `grace.surplus` rattachés à la grâce, vers le stock où entre la récolte ; un atelier n'y consomme aucun intrant de plus.
+La base le vérifie à chaque mouvement (#1104) : un surplus est la part, arrondie vers le bas à l'ampleur de la grâce, d'un extrant que la récolte de la même transaction verse au même stock, du même bien.
+Limite connue : la base reconnaît la récolte à sa nature, son extrémité, son stock, son bien et l'instant de sa transaction ; deux récoltes d'un même bien vers un même stock dans une transaction (un tick d'intendants) répondent chacune pour l'autre, le surplus restant la part d'un extrant réel, une fois par bien.
 La réponse et l'événement `SiteCollected` le portent à part (`grace`), hors des extrants de la recette.
 Une récolte verrouille les grâces en attente de sa maison après ses stocks : de deux récoltes concurrentes, une seule consomme une grâce en attente, et l'autre se fait sans elle.
 Un départ admis d'un navire (4.6) consomme un vent favorable en attente de la maison, quel que soit le navire ; un départ refusé ne consomme rien.
@@ -200,6 +202,7 @@ Ses oboles vont au puits `sink_offerings` par une écriture `temple.oracle` (nat
 Le tout se fait dans une transaction, avec les verrous d'une offrande, et la commande émet `OracleConsulted`.
 Un autre prix en vigueur est refusé (`PRICE_CHANGED`), et une version publiée avant la Pythie ne se consulte pas (`ORACLE_UNAVAILABLE`) : rien n'est payé.
 Décision : une consultation est payée même quand aucun événement ne s'annonce ; la refuser dirait gratuitement que rien ne vient.
+Une consultation se paie en monnaie seulement : la base refuse, à leur écriture et dans quelque ordre que ce soit, des biens rattachés à l'offrande qui la paie (#1104).
 Décision : un joueur relit les oracles qu'il a consultés (`public.my_oracles`) dans leur dernier texte : un oracle consulté en repli, puis réécrit, se relit réécrit.
 Il n'y lit ni l'événement qu'un oracle annonce, ni son jour ; un autre joueur, même de la même cité, ne les lit pas sans consulter à son tour.
 Un oracle a un identifiant aléatoire : un identifiant horodaté dirait la clôture qui a planifié son événement, donc son premier jour.
