@@ -23,6 +23,8 @@ import {
   type CityVoteDecreeInput,
   type CityWithdrawCandidacyInput,
   type CommandError,
+  type ConflictContributeInput,
+  type ConflictContributeOutput,
   type HouseCreateInput,
   type HouseCreateOutput,
   type LeagueVoteHegemonInput,
@@ -288,6 +290,18 @@ export const performLiturgy = (
   accessToken: string,
   idempotencyKey: string,
 ) => sendCommand<LiturgyPerformOutput>('liturgy.perform', input, accessToken, idempotencyKey);
+
+/**
+ * Contribue à un conflit en cours (6.5, #742) : oboles, vivres et galères, pour la valeur vue (`expectedValueOboles`), que
+ * l'API refuse (`VALUE_CHANGED`) plutôt que d'en verser une autre. `idempotencyKey` : la même clé tant que cette
+ * intention n'a pas reçu de réponse.
+ */
+export const contributeToConflict = (
+  input: ConflictContributeInput,
+  accessToken: string,
+  idempotencyKey: string,
+) =>
+  sendCommand<ConflictContributeOutput>('conflict.contribute', input, accessToken, idempotencyKey);
 
 /**
  * Rembourse une part d'un prêt de la maison (5.4, #724), intérêts d'abord. `idempotencyKey` : la même clé tant que

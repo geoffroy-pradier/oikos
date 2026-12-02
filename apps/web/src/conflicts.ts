@@ -1,5 +1,13 @@
-import { CONFLICT_KINDS, CONFLICT_OUTCOMES, CONFLICT_SIDES } from '@oikos/contracts';
+import {
+  CONFLICT_KINDS,
+  CONFLICT_OUTCOMES,
+  CONFLICT_SIDES,
+  type ConflictContributeInput,
+} from '@oikos/contracts';
+import { contributionValue } from '@oikos/sim';
 import { z } from 'zod';
+import type { ShipRow } from './fleet';
+import type { ShipClassRule } from './ship-rules';
 
 const id = z.string().min(1);
 const day = z.number().int().nonnegative();
@@ -142,3 +150,115 @@ export function parseResolutions(rows: unknown): Map<string, Resolution> | null 
     ]),
   );
 }
+
+/** Règles publiques de la contribution (vue `conflict_rules`, #1287) : vivres acceptés, chacun à son prix de référence. */
+export interface ConflictRules {
+  tributeShareBps: number;
+  honorGain: number;
+  supplies: { goodId: string; referencePriceOboles: number }[];
+}
+
+const rulesRow = z.object({
+  tribute_share_bps: z.number().int().min(0).max(10_000),
+  honor_gain: z.number().int().nonnegative(),
+  supplies: z.array(
+    z.object({
+      goodId: id,
+      referencePriceOboles: z.number().int().nonnegative(),
+    }),
+  ),
+});
+
+/**
+ * Règles lues dans la vue `conflict_rules` : aucune ligne, la configuration n'ouvre aucune contribution (`open: false`) ;
+ * `null` si la ligne est illisible, l'écran annonce alors un échec.
+ */
+export function parseConflictRules(
+  rows: unknown,
+): { open: false } | { open: true; rules: ConflictRules } | null {
+  if (Array.isArray(rows) && rows.length === 0) return { open: false };
+  const parsed = z.array(rulesRow).length(1).safeParse(rows);
+  const row = parsed.success ? parsed.data[0] : undefined;
+  return row
+    ? {
+        open: true,
+        rules: {
+          tributeShareBps: row.tribute_share_bps,
+          honorGain: row.honor_gain,
+          supplies: row.supplies,
+        },
+      }
+    : null;
+}
+
+/** Une galère de la maison que la feuille propose : à quai dans sa cité, en service, sans cargaison (6.5). */
+export interface EligibleGalley {
+  ship: ShipRow;
+  /** Valeur au score : le prix d'achat de sa classe, lu dans `ship_rules`. */
+  valueOboles: number;
+}
+
+/** Galères que la maison peut engager. Celles déjà engagées ne se lisent pas côté client : l'API les refuse. */
+export function eligibleGalleys(
+  ships: readonly ShipRow[],
+  classes: readonly ShipClassRule[],
+  cityId: string,
+): EligibleGalley[] {
+  return ships.flatMap((ship) => {
+    const shipClass = classes.find((candidate) => candidate.id === ship.class_id);
+    return shipClass?.capacityUnits === 0 && ship.docked_city_id === cityId && !ship.laid_up_at
+      ? [{ ship, valueOboles: shipClass.purchaseCostOboles }]
+      : [];
+  });
+}
+
+/** Ce que la maison s'apprête à verser : oboles, quantité par vivre, galères choisies. */
+export interface ContributionDraft {
+  oboles: number;
+  supplies: Readonly<Record<string, number>>;
+  galleys: readonly EligibleGalley[];
+}
+
+/** Vivres versés, un seul par bien, dans l'ordre des identifiants, sans quantité nulle. */
+const suppliesOf = (draft: ContributionDraft) =>
+  Object.entries(draft.supplies)
+    .filter(([, quantity]) => quantity > 0)
+    .map(([goodId, quantity]) => ({ goodId, quantity }))
+    .sort((a, b) => (a.goodId < b.goodId ? -1 : a.goodId > b.goodId ? 1 : 0));
+
+/**
+ * Valeur de la contribution, calculée comme l'API (`contributionValue`) au prix de référence de chaque vivre et au prix
+ * d'achat de chaque galère. `null` si un vivre n'est pas accepté ou si la valeur sort des entiers sûrs.
+ */
+export function quoteContribution(draft: ContributionDraft, rules: ConflictRules) {
+  const supplies = suppliesOf(draft).map(({ goodId, quantity }) => ({
+    quantity,
+    referencePriceOboles: rules.supplies.find((row) => row.goodId === goodId)?.referencePriceOboles,
+  }));
+  if (supplies.some((row) => row.referencePriceOboles === undefined)) return null;
+  try {
+    return contributionValue({
+      oboles: draft.oboles,
+      supplies: supplies.map((row) => ({
+        quantity: row.quantity,
+        referencePriceOboles: row.referencePriceOboles ?? 0,
+      })),
+      galleys: draft.galleys.map((galley) => ({ purchaseCostOboles: galley.valueOboles })),
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Entrée de `conflict.contribute` : la valeur vue accompagne la saisie, l'API refuse une autre valeur en vigueur. */
+export const contributionInput = (
+  conflictId: string,
+  draft: ContributionDraft,
+  valueOboles: number,
+): ConflictContributeInput => ({
+  conflictId,
+  oboles: draft.oboles,
+  supplies: suppliesOf(draft),
+  galleyShipIds: draft.galleys.map((galley) => galley.ship.id),
+  expectedValueOboles: valueOboles,
+});
