@@ -172,6 +172,7 @@ beforeAll(async () => {
       await sql`alter table ${sql.table(`game.${table}`)} disable trigger ${sql.ref(`${table}_guard`)}`.execute(
         trx,
       );
+    await sql`alter table game.leagues disable trigger leagues_hegemon_member`.execute(trx);
     await sql`with e as (insert into game.elections (world_id, city_id, office, candidacy_opens_at, voting_opens_at,
           voting_closes_at, term_ends_at, tallied_at)
         values (${WORLD}, ${CITY}, 'archon', now() - interval '9 days', now() - interval '8 days', now() - interval '7 days',
@@ -189,6 +190,7 @@ beforeAll(async () => {
       await sql`alter table ${sql.table(`game.${table}`)} enable trigger ${sql.ref(`${table}_guard`)}`.execute(
         trx,
       );
+    await sql`alter table game.leagues enable trigger leagues_hegemon_member`.execute(trx);
     // Trésor de la ligue, au jour -1 : la garde des trésors de ligue levée le temps de cette transaction.
     await sql`alter table game.ledger_lines disable trigger ledger_lines_league_treasury`.execute(
       trx,

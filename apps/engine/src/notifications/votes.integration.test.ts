@@ -106,10 +106,12 @@ describe('votes ouverts (#759)', () => {
     expect(await fill()).toMatchObject({ created: 1 });
     expect(await notified([archon])).toEqual(['0:hegemon@c0']);
     // Sa cité sortie de la ligue, l'archonte n'est plus prévenu d'une élection nouvelle.
-    await sql`alter table game.league_members disable trigger league_members_guard`.execute(owner);
+    await sql`alter table game.league_members disable trigger league_members_guard,
+        disable trigger league_members_hegemon_member`.execute(owner);
     await sql`update game.league_members set left_at = now(), exit_reason = 'left', exit_decree_id = entry_decree_id
       where city_id = ${league.cities[0]}`.execute(owner);
-    await sql`alter table game.league_members enable trigger league_members_guard`.execute(owner);
+    await sql`alter table game.league_members enable trigger league_members_guard,
+        enable trigger league_members_hegemon_member`.execute(owner);
     await emit('ElectionVotingOpened', {
       office: 'hegemon',
       electionId: randomUUID(),

@@ -27,6 +27,7 @@ async function league(world: Awaited<ReturnType<typeof newWorld>>) {
       await sql`alter table ${sql.table(`game.${table}`)} disable trigger ${sql.ref(`${table}_guard`)}`.execute(
         trx,
       );
+    await sql`alter table game.leagues disable trigger leagues_hegemon_member`.execute(trx);
     await sql`insert into game.decrees (id, world_id, city_id, model, params, office_id, proposed_by, proposed_at,
         voting_closes_at, quorum_bps, status, tallied_at, electorate, votes_for, votes_against, applied_at)
       select d.id, ${world.worldId}, d.city, d.model, d.params, o.id, o.house_id, now() - interval '3 days',
@@ -45,13 +46,16 @@ async function league(world: Awaited<ReturnType<typeof newWorld>>) {
       await sql`alter table ${sql.table(`game.${table}`)} enable trigger ${sql.ref(`${table}_guard`)}`.execute(
         trx,
       );
+    await sql`alter table game.leagues enable trigger leagues_hegemon_member`.execute(trx);
   });
   return async () => {
     await owner.transaction().execute(async (trx) => {
-      await sql`alter table game.league_members disable trigger league_members_guard`.execute(trx);
+      await sql`alter table game.league_members disable trigger league_members_guard,
+        disable trigger league_members_hegemon_member`.execute(trx);
       await sql`update game.league_members set left_at = now(), exit_reason = 'left', exit_decree_id = ${entry}
         where city_id = ${world.elaia}`.execute(trx);
-      await sql`alter table game.league_members enable trigger league_members_guard`.execute(trx);
+      await sql`alter table game.league_members enable trigger league_members_guard,
+        enable trigger league_members_hegemon_member`.execute(trx);
     });
   };
 }

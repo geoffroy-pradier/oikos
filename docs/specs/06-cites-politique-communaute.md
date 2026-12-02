@@ -82,6 +82,7 @@ Décision (ambiguïté de cette section) : le vote est secret ; un joueur lit qu
 La charge va à la candidature maintenue qui a le plus de bulletins.
 Décision (ticket 260) : une égalité, à zéro bulletin comme ailleurs, est départagée par l'ancienneté de la candidature ; un candidat seul est donc élu même sans voix.
 Une élection sans candidat laisse la charge vacante jusqu'au mandat suivant.
+Décision (#1101) : la base n'admet pas, dans une cité, deux charges non quittées aux mandats recouvrants (contrainte d'exclusion) ; un seul archonte au plus est en charge à chaque instant, même sous le service.
 Une maison qui a tenu la charge aux `maxConsecutiveTerms` derniers mandats de sa cité (2) ne se présente pas au suivant ; un mandat vacant ou tenu par une autre maison interrompt la suite.
 Une maison ostracisée (6.4) ne se présente à aucune élection jusqu'à la fin de son ostracisme (`OSTRACIZED`), et le dépouillement d'une élection l'écarte même candidate d'avant : la charge va alors à la candidature suivante.
 Archonte en charge, elle la quitte à la clôture qui l'ostracise, et la charge est vacante jusqu'au mandat suivant.
@@ -238,6 +239,7 @@ Les identifiants des paramètres d'un décret de ligue sont rendus en minuscules
 Une ligue a au plus `maxCities` cités (`decrees.models.league_admit`, de deux à cinq, la base n'en admettant jamais plus de cinq) : une admission au-delà est caduque.
 Une cité quitte sa ligue par un décret `league_leave` ; une ligue réduite à une seule cité se dissout, et cette dernière en sort avec elle.
 Décision : une ligue qui n'a encore que sa fondatrice ne se dissout pas d'elle-même ; elle se dissout quand sa fondatrice la quitte.
+Décision (#1101) : à la validation de toute transaction qui fonde une ligue ou en fait sortir une cité, la base vérifie que chaque ligue en activité a son hégémon parmi ses membres, donc qu'une ligue sans membre est dissoute.
 Décision (paramètres neutres) : les quatre modèles étaient fermés au départ ; un décret adopté dont le modèle a été fermé depuis devient caduc, comme une dépense (6.3).
 Depuis #765, la configuration initiale les ouvre, une ligue allant jusqu'à cinq cités (`maxCities`).
 La clôture règle ces décrets avant l'entretien, sans monnaie ni stock, dans l'ordre de la fin de leur vote, contre la configuration et les ligues du moment.

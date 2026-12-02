@@ -22,7 +22,7 @@ where a.world_id = '01900000-0000-7000-8000-0000007423f0'
   and (a.system_key = 'faucet_npc_purchases' or (a.kind = 'treasury' and not a.npc_purse and a.city_id = '01900000-0000-7000-8000-0000007423f2'));
 alter table game.elections disable trigger user; alter table game.offices disable trigger user; alter table game.decrees disable trigger user;
 alter table game.conflicts disable trigger user; alter table game.conflict_contributions disable trigger user;
-alter table game.leagues disable trigger leagues_guard; alter table game.banks disable trigger banks_guard, disable trigger banks_chartered;
+alter table game.leagues disable trigger leagues_guard, disable trigger leagues_hegemon_member; alter table game.banks disable trigger banks_guard, disable trigger banks_chartered;
 insert into game.elections (id, world_id, city_id, office, candidacy_opens_at, voting_opens_at, voting_closes_at, term_ends_at, tallied_at)
 values (md5('office-7423')::uuid, '01900000-0000-7000-8000-0000007423f0', '01900000-0000-7000-8000-0000007423f1', 'archon',
   now() - interval '8 days', now() - interval '4 days', now() - interval '1 day', now() + interval '27 days', now());
@@ -53,7 +53,7 @@ insert into game.banks (world_id, city_id, house_id, name, deposit_rate_bps, loa
   ('01900000-0000-7000-8000-0000007423f0', '01900000-0000-7000-8000-0000007423f1', '00000000-0000-7000-8000-0000007423a1', 'Banque', 100, 500, 0);
 alter table game.elections enable trigger user; alter table game.offices enable trigger user; alter table game.decrees enable trigger user;
 alter table game.conflicts enable trigger user; alter table game.conflict_contributions enable trigger user;
-alter table game.leagues enable trigger leagues_guard; alter table game.banks enable trigger banks_guard, enable trigger banks_chartered;
+alter table game.leagues enable trigger leagues_guard, enable trigger leagues_hegemon_member; alter table game.banks enable trigger banks_guard, enable trigger banks_chartered;
 
 create function pg_temp.as_service(statement text) returns void language plpgsql as $$
 begin

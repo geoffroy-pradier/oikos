@@ -21,7 +21,7 @@ create function pg_temp.id(key text) returns uuid language sql as $$ select md5(
 alter table game.elections disable trigger elections_guard;
 alter table game.offices disable trigger offices_guard;
 alter table game.decrees disable trigger decrees_guard;
-alter table game.leagues disable trigger leagues_guard;
+alter table game.leagues disable trigger leagues_guard, disable trigger leagues_hegemon_member;
 alter table game.league_members disable trigger league_members_guard;
 alter table game.hegemon_elections disable trigger hegemon_elections_guard;
 alter table game.hegemon_ballots disable trigger hegemon_ballots_guard;
@@ -57,7 +57,7 @@ from (values ('h1', '101', '103'), ('h1', '103', '103'), ('h2', '101', '101')) a
 alter table game.elections enable trigger elections_guard;
 alter table game.offices enable trigger offices_guard;
 alter table game.decrees enable trigger decrees_guard;
-alter table game.leagues enable trigger leagues_guard;
+alter table game.leagues enable trigger leagues_guard, enable trigger leagues_hegemon_member;
 alter table game.league_members enable trigger league_members_guard;
 alter table game.hegemon_elections enable trigger hegemon_elections_guard;
 alter table game.hegemon_ballots enable trigger hegemon_ballots_guard;

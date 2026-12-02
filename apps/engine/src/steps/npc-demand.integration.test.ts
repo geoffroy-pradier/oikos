@@ -288,10 +288,13 @@ async function festival(
           values (${world.worldId}, ${world.cityId}, 'archon', now() - interval '9 days', now() - interval '8 days',
             now() - interval '7 days', now() + interval '20 days', now()) returning *)
         insert into game.offices (id, world_id, city_id, office, house_id, election_id, starts_at, ends_at)
-        select ${officeId}, world_id, city_id, office, ${houseId}, id, voting_closes_at, term_ends_at from e`,
+        select ${officeId}, world_id, city_id, office, ${houseId}, id, voting_closes_at, term_ends_at from e
+        on conflict do nothing`,
+      // Une seule charge en cours par cité (#1101) : une fête suivante reprend celle de la première.
       sql`insert into game.decrees (world_id, city_id, model, params, office_id, proposed_by, proposed_at,
           voting_closes_at, quorum_bps, status, tallied_at, electorate, votes_for, votes_against, applied_at, settled_day)
-        values (${world.worldId}, ${cityId}, 'festival', ${JSON.stringify(params)}::jsonb, ${officeId}, ${houseId},
+        values (${world.worldId}, ${cityId}, 'festival', ${JSON.stringify(params)}::jsonb,
+          (select o.id from game.offices o where o.city_id = ${world.cityId} and o.ends_at > now()), ${houseId},
           now() - interval '3 days', now() - interval '1 day', 0, 'applied', now(), 0, 0, 0, now(), ${settledDay})`,
       ...guards(true),
     ])
