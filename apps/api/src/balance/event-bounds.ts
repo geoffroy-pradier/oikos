@@ -21,8 +21,16 @@ export interface CaravanSpan {
  * Mesuré sur la graine du banc, le volume acheté monte de 100 % à 150 % de l'ampleur selon le stock de la cité.
  */
 export const CARAVAN_LIFT_FLOOR_SHARE = 0.5;
-/** Plafond : la demande du jour ne dépasse pas une fois et demie le volume de base relevé de la plus forte ampleur. */
-export const CARAVAN_LIFT_CAP_RATIO = 1.5;
+/**
+ * Plafond : le volume ne dépasse pas la base relevée d'une fois et demie la plus forte ampleur, `1 + 1,5 × ampleur`. Une
+ * caravane comptée deux fois (deux hausses pour un seul événement) le franchirait. Mesuré : de 0,81 à 0,90 de ce plafond.
+ */
+export const CARAVAN_LIFT_CAP_SHARE = 1.5;
+/**
+ * Jours mesurés, au début du banc, où les stocks des cités finissent de se garnir (le vin de Kallistè n'y atteint pas encore
+ * sa demande) : la comparaison de la caravane à sa base ne les compte pas. C'est la première fenêtre de moyenne du banc.
+ */
+export const STOCK_SETTLING_DAYS = 10;
 
 /** Volume qu'achètent les PNJ d'une cité pour un bien, par jour mesuré : les échanges moins ceux des ordres d'achat de maisons. */
 export const npcVolumes = (days: readonly DayMeasure[], slug: string, goodId: string) =>
@@ -85,7 +93,7 @@ export function caravanLifts(days: readonly DayMeasure[], spans: readonly Carava
 /** Plage de volume moyen des PNJ que tient une caravane : `[plancher, plafond]` (`CARAVAN_LIFT_*`). */
 export const caravanRange = (lift: CaravanLift) => ({
   floor: lift.baseMean * (1 + (lift.minBps * CARAVAN_LIFT_FLOOR_SHARE) / 10_000),
-  cap: lift.baseMean * (1 + lift.maxBps / 10_000) * CARAVAN_LIFT_CAP_RATIO,
+  cap: lift.baseMean * (1 + (lift.maxBps * CARAVAN_LIFT_CAP_SHARE) / 10_000),
 });
 
 /** Gain de rendement d'une cité sous un modèle, en points de base de ce qu'elle aurait récolté sans événement. */

@@ -93,9 +93,8 @@ export interface YieldTally {
   baseline: number;
   actual: number;
 }
-const yields = new Map<string, Map<string, YieldTally>>();
 /** Rendement des récoltes d'un monde (`yieldOf`), par `cité/modèle` : `drought` pour les champs, `good_year` pour les vergers. */
-export const yieldTally = (worldId: string) => yields.get(worldId) ?? new Map<string, YieldTally>();
+export const yieldTally = (city: City) => city.yields;
 
 /**
  * Quantité que rendent `cycles` cycles d'un site d'extrant `outputPerCycle`, le premier commencé à `since`, avec les
@@ -128,14 +127,12 @@ export async function yieldOf(
       deltaBps: yieldDeltaBps(model, event.magnitude_bps),
     })),
   });
-  const world = yields.get(city.worldId) ?? new Map<string, YieldTally>();
   const key = `${city.slug}/${model}`;
-  const before = world.get(key) ?? { baseline: 0, actual: 0 };
-  world.set(key, {
+  const before = city.yields.get(key) ?? { baseline: 0, actual: 0 };
+  city.yields.set(key, {
     baseline: before.baseline + input.cycles * input.outputPerCycle,
     actual: before.actual + quantity,
   });
-  yields.set(city.worldId, world);
   return quantity;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CARAVAN_LIFT_CAP_RATIO,
+  CARAVAN_LIFT_CAP_SHARE,
   caravanLifts,
   caravanRange,
   npcVolumes,
@@ -53,7 +53,7 @@ describe('mesures du banc des événements (#1310)', () => {
       maxBps: 4000,
     };
     expect(caravanRange(lift).floor).toBeCloseTo(22);
-    expect(caravanRange(lift).cap).toBeCloseTo(20 * 1.4 * CARAVAN_LIFT_CAP_RATIO);
+    expect(caravanRange(lift).cap).toBeCloseTo(20 * (1 + 0.4 * CARAVAN_LIFT_CAP_SHARE));
   });
 
   it('le gain de rendement est l’écart à la récolte sans événement, nul sans récolte', () => {

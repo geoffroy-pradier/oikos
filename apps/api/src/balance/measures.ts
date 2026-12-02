@@ -433,6 +433,10 @@ export const TEMPLE_EXPOSURE_MAX_BPS = 1_000;
 export const templeExposureBps = (outstandingOboles: number, massOboles: number) =>
   massOboles > 0 ? Math.ceil((outstandingOboles * 10_000) / massOboles) : 0;
 
+/** Couverture minimale des besoins vitaux de chaque classe, chaque jour mesuré, en points de base (#283, 5.5) : celle des bancs de plusieurs cités. */
+export const VITAL_COVERAGE_BPS = 9_800;
+/** Plafond, en points de base, de la hausse du coût du panier d'une cité entre le début et la fin des jours mesurés (#283, 5.5). */
+export const BASKET_DRIFT_MAX_BPS = 200;
 /**
  * Plancher, en points de base, de la hausse du coût du panier d'une cité entre le début et la fin des jours mesurés, au banc à
  * douze cités (#1244). Il était de 0 : la borne refusait une baisse ; le banc à quatre cités le garde. À douze cités, avec la marge de stock des armateurs, Elaia mesure −1 point de
