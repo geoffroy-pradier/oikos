@@ -5,12 +5,13 @@ import { useTranslation } from 'react-i18next';
 import { cancelShopSubscription } from '../api';
 import { useCommandRun } from '../command-run';
 import { useHouse } from '../house';
-import { patronOf, running, type Order, type Period } from '../shop';
+import { ownedCosmetics, patronOf, running, type Order, type Period } from '../shop';
 import { AccountsExport } from './AccountsExport';
+import { ShopCosmeticChoice } from './ShopCosmeticChoice';
 
 /**
  * Mes achats (9, #755) : les droits en cours, l'abonnement Mécène avec sa fin et sa résiliation (effective à la fin de
- * la période payée), l'export des comptes du Mécène. `onChanged` relit droits et
+ * la période payée), l'export des comptes du Mécène et le choix du cosmétique porté. `onChanged` relit droits et
  * commandes après une résiliation.
  */
 export function ShopMine(props: {
@@ -30,6 +31,7 @@ export function ShopMine(props: {
       : t('shop.mine.noEnd');
   const current = props.periods.filter((p) => running(p, now));
   const patron = patronOf(props.periods, props.orders, now);
+  const owned = ownedCosmetics(props.periods, now);
 
   async function cancel() {
     const result = await run({}, (key) => cancelShopSubscription(house.accessToken, key));
@@ -85,6 +87,11 @@ export function ShopMine(props: {
           <AccountsExport />
         </Card>
       )}
+      <Card className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{t('shop.mine.cosmetics')}</h2>
+        <ShopCosmeticChoice slot="blazon" owned={owned} />
+        <ShopCosmeticChoice slot="frame" owned={owned} />
+      </Card>
       <Dialog
         open={confirming}
         onClose={() => !busy && setConfirming(false)}

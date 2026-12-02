@@ -975,7 +975,9 @@
       "SHOP_CLOSED": "La boutique est fermée pour l'instant : aucun paiement n'est ouvert.",
       "OFFER_NOT_FOUND": "Cette offre n'est plus en vente. Relisez la boutique.",
       "PRICE_CHANGED": "Le prix a changé depuis l'affichage : rien n'a été payé. Relisez la boutique puis réessayez.",
-      "NO_SUBSCRIPTION": "Ce compte n'a aucun abonnement à résilier."
+      "NO_SUBSCRIPTION": "Ce compte n'a aucun abonnement à résilier.",
+      "NOT_OWNED": "Ce cosmétique n'est plus à vous : relisez vos achats.",
+      "UNKNOWN_COSMETIC": "Ce cosmétique n'existe pas."
     },
     "mine": {
       "rights": "Droits en cours",
@@ -991,7 +993,22 @@
       "cancelText": "Le droit Mécène court jusqu'au {{date}}, fin de la période payée ; ensuite, plus aucun renouvellement ni prélèvement.",
       "keep": "Garder l'abonnement",
       "cancelConfirm": "Résilier",
-      "right": "{{name}} : {{end}}"
+      "right": "{{name}} : {{end}}",
+      "cosmetics": "Cosmétique porté",
+      "foundation": "Dessin de la fondation",
+      "choose": {
+        "blazon": "Blason de la maison",
+        "frame": "Cadre de profil"
+      },
+      "none": {
+        "blazon": "Aucun blason d'apparat possédé : achetez-en un dans les offres.",
+        "frame": "Aucun cadre de profil possédé : achetez-en un dans les offres."
+      }
+    },
+    "tabs": {
+      "label": "Sections de la boutique",
+      "offers": "Offres",
+      "mine": "Mes achats"
     }
   },
   "gods": {

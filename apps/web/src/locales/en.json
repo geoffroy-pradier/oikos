@@ -975,7 +975,9 @@
       "SHOP_CLOSED": "The shop is closed for now: no payment can be opened.",
       "OFFER_NOT_FOUND": "This offer is no longer on sale. Reload the shop.",
       "PRICE_CHANGED": "The price has changed since it was shown: nothing was paid. Reload the shop and try again.",
-      "NO_SUBSCRIPTION": "This account has no subscription to cancel."
+      "NO_SUBSCRIPTION": "This account has no subscription to cancel.",
+      "NOT_OWNED": "You no longer own this cosmetic: reload your purchases.",
+      "UNKNOWN_COSMETIC": "This cosmetic does not exist."
     },
     "mine": {
       "rights": "Current entitlements",
@@ -991,7 +993,22 @@
       "cancelText": "The Patron entitlement runs until {{date}}, the end of the paid period; after that, no renewal and no charge.",
       "keep": "Keep the subscription",
       "cancelConfirm": "Cancel it",
-      "right": "{{name}}: {{end}}"
+      "right": "{{name}}: {{end}}",
+      "cosmetics": "Worn cosmetics",
+      "foundation": "Founding design",
+      "choose": {
+        "blazon": "House blazon",
+        "frame": "Profile frame"
+      },
+      "none": {
+        "blazon": "No ornate blazon owned: buy one in the offers.",
+        "frame": "No profile frame owned: buy one in the offers."
+      }
+    },
+    "tabs": {
+      "label": "Shop sections",
+      "offers": "Offers",
+      "mine": "My purchases"
     }
   },
   "gods": {

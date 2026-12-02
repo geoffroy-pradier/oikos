@@ -10,13 +10,21 @@ import fr from '../locales/fr.json';
 const state = vi.hoisted(() => ({
   cancel: vi.fn(),
   rights: [] as unknown[],
+  setCosmetic: vi.fn(),
+  worn: null as string | null,
 }));
 vi.mock('../api', () => ({
+  COMMAND_SUCCEEDED_EVENT: 'oikos:command-succeeded',
   cancelShopSubscription: state.cancel,
+  setHouseCosmetic: state.setCosmetic,
 }));
 // Le vrai bouton d'export lit les droits Mécène par `useRows` : seule la lecture est simulée.
 vi.mock('../data', () => ({
-  useRows: () => ({ rows: state.rights, failed: false, reload: () => Promise.resolve([]) }),
+  useRows: (view: string) => ({
+    rows: view === 'house_cosmetics' ? [{ blazon: state.worn, frame: null }] : state.rights,
+    failed: false,
+    reload: () => Promise.resolve([]),
+  }),
 }));
 const { ShopMine } = await import('./ShopMine');
 
@@ -54,6 +62,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   state.rights = [];
+  state.worn = null;
 });
 
 describe('Mes achats (#755)', () => {
@@ -105,5 +114,30 @@ describe('Mes achats (#755)', () => {
     state.rights = [{ starts_at: '2026-01-01T00:00:00Z', ends_at: FAR }];
     await show([period('patron', FAR, 'o1')], [order(null)]);
     expect(exportButton()).not.toBeNull();
+  });
+
+  it('le choix du blason ne propose que les cosmétiques possédés et envoie l’emplacement', async () => {
+    state.setCosmetic.mockResolvedValue({ ok: true, data: {}, replayed: false });
+    await show([period('blazon_star', null), period('frame_laurel', '2026-02-01T00:00:00Z')]);
+    expect(screen.getByRole('radio', { name: fr.cosmetics.blazon_star })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: fr.cosmetics.blazon_lyre })).toBeNull();
+    expect(screen.getByText(fr.shop.mine.none.frame)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: fr.cosmetics.blazon_star }));
+    await waitFor(() =>
+      expect(state.setCosmetic).toHaveBeenCalledWith(
+        { slot: 'blazon', cosmetic: 'blazon_star' },
+        'jeton',
+      ),
+    );
+  });
+
+  it('revenir au dessin de la fondation envoie un cosmétique nul', async () => {
+    state.worn = 'blazon_star';
+    state.setCosmetic.mockResolvedValue({ ok: true, data: {}, replayed: false });
+    await show([period('blazon_star', null)]);
+    fireEvent.click(screen.getByRole('radio', { name: fr.shop.mine.foundation }));
+    await waitFor(() =>
+      expect(state.setCosmetic).toHaveBeenCalledWith({ slot: 'blazon', cosmetic: null }, 'jeton'),
+    );
   });
 });

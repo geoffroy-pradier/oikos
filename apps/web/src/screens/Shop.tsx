@@ -1,4 +1,4 @@
-import { Button, Card, Info, ShieldCheck, ShoppingCart } from '@oikos/ui';
+import { Button, Card, Info, PillTabs, ShieldCheck, ShoppingCart } from '@oikos/ui';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../ScreenHeader';
@@ -48,44 +48,72 @@ export function ShopScreen() {
           <p className="text-sm text-muted-foreground">{t('shop.noAdvantage.text')}</p>
         </div>
       </Card>
-      {closed && (
-        <Card className="flex items-start gap-3" role="note" aria-label={t('shop.closed.title')}>
-          <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-info" />
-          <div className="flex flex-col gap-1">
-            <p className="font-semibold">{t('shop.closed.title')}</p>
-            <p className="text-sm">{t(`shop.closed.${buyer}`)}</p>
-          </div>
-        </Card>
-      )}
-      {shop.failed && <LoadProblem onRetry={shop.reload} />}
-      {shop.rules === null && !shop.failed && <Loading />}
-      {buyerState === 'failed' && <LoadProblem onRetry={reloadBuyer} />}
-      {rights.state === 'failed' && <LoadProblem onRetry={rights.reload} />}
-      {offers?.length === 0 && (
-        <p className="rounded-lg bg-muted p-3 text-sm">{t('shop.offers.none')}</p>
-      )}
-      {offers && offers.length > 0 && (
-        <ShopOffers
-          offers={offers}
-          owned={owned}
-          action={
-            canBuy
-              ? (offer) => (
-                  <Button
-                    icon={<ShoppingCart aria-hidden="true" />}
-                    onClick={() => setBuying(offer.id)}
-                    aria-label={t('shop.buyNamed', { name: nameOf(offer) })}
+      <PillTabs
+        label={t('shop.tabs.label')}
+        keepMounted
+        items={[
+          {
+            id: 'offers',
+            label: t('shop.tabs.offers'),
+            content: (
+              <div className="flex flex-col gap-4">
+                {closed && (
+                  <Card
+                    className="flex items-start gap-3"
+                    role="note"
+                    aria-label={t('shop.closed.title')}
                   >
-                    {t('shop.buy')}
-                  </Button>
-                )
-              : undefined
-          }
-        />
-      )}
-      {rights.periods && orders && (
-        <ShopMine periods={rights.periods} orders={orders} onChanged={reloadRights} />
-      )}
+                    <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-info" />
+                    <div className="flex flex-col gap-1">
+                      <p className="font-semibold">{t('shop.closed.title')}</p>
+                      <p className="text-sm">{t(`shop.closed.${buyer}`)}</p>
+                    </div>
+                  </Card>
+                )}
+                {shop.failed && <LoadProblem onRetry={shop.reload} />}
+                {shop.rules === null && !shop.failed && <Loading />}
+                {buyerState === 'failed' && <LoadProblem onRetry={reloadBuyer} />}
+                {rights.state === 'failed' && <LoadProblem onRetry={rights.reload} />}
+                {offers?.length === 0 && (
+                  <p className="rounded-lg bg-muted p-3 text-sm">{t('shop.offers.none')}</p>
+                )}
+                {offers && offers.length > 0 && (
+                  <ShopOffers
+                    offers={offers}
+                    owned={owned}
+                    action={
+                      canBuy
+                        ? (offer) => (
+                            <Button
+                              icon={<ShoppingCart aria-hidden="true" />}
+                              onClick={() => setBuying(offer.id)}
+                              aria-label={t('shop.buyNamed', { name: nameOf(offer) })}
+                            >
+                              {t('shop.buy')}
+                            </Button>
+                          )
+                        : undefined
+                    }
+                  />
+                )}
+              </div>
+            ),
+          },
+          {
+            id: 'mine',
+            label: t('shop.tabs.mine'),
+            content: (
+              <div className="flex flex-col gap-4">
+                {rights.state === 'failed' && <LoadProblem onRetry={rights.reload} />}
+                {rights.state === 'loading' && <Loading />}
+                {rights.periods && orders && (
+                  <ShopMine periods={rights.periods} orders={orders} onChanged={reloadRights} />
+                )}
+              </div>
+            ),
+          },
+        ]}
+      />
       {buyingOffer && (
         <ShopPurchaseSheet
           offer={buyingOffer}
