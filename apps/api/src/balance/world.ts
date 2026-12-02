@@ -100,7 +100,8 @@ const fourConfig = {
   ships: {
     ...config.ships,
     // Mer sans pertes jusqu'au tirage reproductible (#1268) : tirée de l'identifiant aléatoire du voyage, une perte
-    // rend le banc de la CI différent d'une exécution à l'autre. Le banc de nuit à douze cités garde les pertes.
+    // rend le banc de la CI différent d'une exécution à l'autre. Le banc de nuit à douze cités garde les pertes ; #1268 les
+    // rend ici.
     routes: config.ships.routes
       .filter(({ cities }) => cities.every((id) => (FOUR_SLUGS as readonly string[]).includes(id)))
       .map(

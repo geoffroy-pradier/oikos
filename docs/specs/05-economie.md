@@ -928,6 +928,9 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   Décision : une cité privée d'une livraison par une perte en mer, celle d'arrivée ou une que la cité de départ de la cargaison approvisionne par ses armateurs (`linkedCities`), n'est exigée qu'à 90 % de couverture le jour prévu de l'arrivée et les cinq suivants (`excusedByLoss`) ; les autres jours, la borne de 98 % reste entière.
   Les approvisionnements du banc n'ont aucune marge (5.5, « Armateurs ») : une cargaison de 300 unités perdue vers Halos ou Chalkeia manque pendant le trajet suivant.
   Un joueur s'en couvre par un stock plus grand, une galère d'escorte, qui réduit le risque, ou un prêt maritime, qui reporte la perte sur la banque.
+  En CI, le banc à quatre cités est ensuite tombé deux fois sous ce plancher de 90 % après une perte (Halos, 85,1 % au jour 22 puis 86,6 % au jour 15), une exécution sur deux environ.
+  Décision provisoire : jusqu'au tirage reproductible des pertes (#1268), le banc à quatre cités de la CI joue une mer sans pertes ; ses escortes et ses prêts maritimes restent exigés, et le banc de nuit à douze cités garde les pertes.
+  #1268 rend les pertes au banc à quatre cités.
 - **Limites connues.**
   Le banc ne joue aucune demande de crédit : ses maisons empruntent quel que soit le taux, si bien qu'il mesure ce que le taux directeur coûte et détruit, et non ce qu'il retient d'emprunteurs (l'effet du taux sur l'inflation passe par cette demande, que seuls de vrais joueurs montrent).
   Aucune maison du banc ne se met en défaut : la saisie d'un gage, le défaut d'un prêt maritime et la ruée sur une banque restent couverts par les tests d'intégration, non par le banc.
