@@ -141,8 +141,8 @@ const ofScenario = <T>(byCity: Record<string, T>): Record<string, T> =>
   );
 
 /**
- * Route dont le banc des quatre cités relève le risque de perte (#1244). À la graine du banc (`WORLD_SEED`), ses 1 081
- * voyages, aux risques de la configuration, ne perdent aucune cargaison : le plancher de couverture après une perte
+ * Route dont le banc des quatre cités relève le risque de perte (#1244). À la graine du banc (`WORLD_SEED`), ses 945 voyages des jours mesurés (938 à l'époque de #1268, avant #765),
+ * aux risques de la configuration, ne perdent aucune cargaison : le plancher de couverture après une perte
  * (`LOSS_GRACE_COVERAGE_BPS`) n'y serait jamais éprouvé. Doublé, le risque d'Elaia à Halos (de 0,03 % à 0,06 % par heure
  * de route : 24 points de base à 48) fait perdre le voyage de rang 523, tiré à 46 sur 10 000, le vingt-troisième jour. C'est un
  * choix du banc, qui ne touche pas la configuration du jeu ; il suit le rang des voyages, que le calibrage peut changer.
