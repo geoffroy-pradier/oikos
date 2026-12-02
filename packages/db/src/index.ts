@@ -157,6 +157,56 @@ export interface GameDatabase {
     enabled: ColumnType<boolean, boolean, boolean>;
   };
 
+  /**
+   * Notification d'un compte (#759), née d'un événement de domaine, une fois par compte : le compte la lit par
+   * `public.my_notifications` ; le service n'en change que l'état de la poussée, et ne la retire que par la purge.
+   */
+  'game.notifications': {
+    id: ColumnType<string, never, never>;
+    user_id: ColumnType<string, string, never>;
+    type: ColumnType<string, string, never>;
+    event_id: ColumnType<string, string, never>;
+    /** `jsonb` : lu désérialisé, écrit sous forme de texte JSON. */
+    params: ColumnType<Record<string, unknown>, string, never>;
+    created_at: ColumnType<Date, never, never>;
+    read_at: ColumnType<Date | null, never, never>;
+    push_status: ColumnType<'pending' | 'pushed' | 'skipped', never, 'pushed' | 'skipped'>;
+    push_id: ColumnType<string | null, never, string>;
+  };
+
+  /** Envoi à un compte (#759) : une notification, ou plusieurs regroupées. */
+  'game.notification_pushes': {
+    id: ColumnType<string, never, never>;
+    user_id: ColumnType<string, string, never>;
+    notifications: ColumnType<number, number, never>;
+    created_at: ColumnType<Date, never, never>;
+  };
+
+  /** Envoi vers un appareil (#759), avec ses essais ; retiré avec l'abonnement. */
+  'game.push_deliveries': {
+    id: ColumnType<string, never, never>;
+    push_id: ColumnType<string, string, never>;
+    subscription_id: ColumnType<string, string, never>;
+    status: ColumnType<
+      'pending' | 'sent' | 'failed' | 'refused',
+      never,
+      'sent' | 'failed' | 'refused'
+    >;
+    attempts: ColumnType<number, never, number>;
+    next_attempt_at: ColumnType<Date, never, Date>;
+    updated_at: ColumnType<Date, never, Date>;
+  };
+
+  /** Curseur d'une tâche du moteur sur `domain_events.seq` (#759), posé par sa migration. */
+  'game.event_cursors': {
+    consumer: ColumnType<string, never, never>;
+    /** `bigint` : lu en texte. */
+    seq: ColumnType<string, never, string>;
+    stuck_since: ColumnType<Date | null, never, Date | null>;
+    /** Plus haut rang lu au passage qui a posé `stuck_since` (`bigint`, lu en texte). */
+    stuck_seq: ColumnType<string | null, never, string | null>;
+  };
+
   'game.command_log': {
     id: Generated<string>;
     user_id: string;

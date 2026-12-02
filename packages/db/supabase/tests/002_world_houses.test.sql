@@ -74,7 +74,7 @@ select is(
     || 'merchant_memories(created_at,fact,game_day,house_id,id,model,offer_id,world_id) '
     || 'merchant_offers(good_id,id,price_oboles,quantity,side,visit_id,world_id) merchant_visits(city_id,end_day,ends_at,id,model,start_day,starts_at,world_id) '
     || 'messages(channel_id,created_at,hidden_at,house_id,id,visible_body) '
-    || 'notification_preferences(enabled,type,user_id) '
+    || 'notification_preferences(enabled,type,user_id) notifications(created_at,id,params,read_at,type,user_id) '
     || 'npc_houses(city_id,house_id,world_id) npc_population(city_id,class_id,closed_day,coverage_bps,population) '
     || 'observed_prices(city_id,good_id,observed_at,price,volume,window_seconds) '
     || 'offices(city_id,election_id,ends_at,house_id,id,office,starts_at,vacated_at,world_id) '
