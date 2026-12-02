@@ -45,7 +45,10 @@ describe('fournisseur factice (ADR 0015, #751)', () => {
     expect(
       provider.verifyNotice(body, signature, at(FAKE_SIGNATURE_TOLERANCE_SECONDS + 1)),
     ).toEqual(refused);
-    for (const bad of [undefined, '', 'v1=00', signature.toUpperCase(), `${signature},v0=ab`])
+    // Hexadécimal en majuscules : la signature exacte attendue est en minuscules.
+    const upper = signature.replace(/v1=(\w+)$/, (_, hex: string) => `v1=${hex.toUpperCase()}`);
+    expect(upper).not.toBe(signature);
+    for (const bad of [undefined, '', 'v1=00', upper, `${signature},v0=ab`])
       expect(provider.verifyNotice(body, bad, now)).toEqual(refused);
     const other = createFakeProvider({ secret: `${secret}x`, publicUrl: 'http://127.0.0.1:8787' });
     expect(provider.verifyNotice(body, other.signNotice(notice, now).signature, now)).toEqual(
