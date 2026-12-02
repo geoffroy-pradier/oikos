@@ -113,7 +113,7 @@ export async function laborWorld(owner: Db, spec: LaborWorldSpec) {
     await sql`alter table game.sites enable trigger sites_guard`.execute(trx);
     await sql`alter table game.properties enable trigger properties_guard`.execute(trx);
   });
-  // Les baux, signés maintenant par le chemin des commandes : une offre de location, le bail, l'offre close.
+  // Les baux, signés par le chemin des commandes : une offre de location, le bail, l'offre close.
   await owner.transaction().execute(async (trx) => {
     for (const lease of spec.leases ?? []) {
       const landlord = houses[lease.landlord]?.houseId;
@@ -133,17 +133,21 @@ export async function laborWorld(owner: Db, spec: LaborWorldSpec) {
       await sql`update game.property_listings set outcome = 'leased' where id = ${listingId}`.execute(
         trx,
       );
-      if (!lease.late) {
-        await sql`set constraints all immediate`.execute(trx);
-        await sql`alter table game.leases disable trigger leases_guard`.execute(trx);
-        await sql`update game.leases set started_at = now() - interval '1 day' where listing_id = ${listingId}`.execute(
-          trx,
-        );
-        await sql`alter table game.leases enable trigger leases_guard`.execute(trx);
-        await sql`set constraints all deferred`.execute(trx);
-      }
     }
   });
+  // Puis antidatés à la veille, sauf ceux signés après l'instant de la clôture (`late`), garde levée dans une
+  // transaction à part : celle des baux a des contrôles différés en attente, et la table ne s'y modifie pas.
+  const early = (spec.leases ?? []).filter((lease) => !lease.late);
+  if (early.length > 0)
+    await owner.transaction().execute(async (trx) => {
+      await sql`alter table game.leases disable trigger leases_guard`.execute(trx);
+      for (const lease of early)
+        await sql`update game.leases set started_at = now() - interval '1 day'
+          where property_id = ${houses[lease.landlord]?.propertyIds[lease.property]} and ended_at is null`.execute(
+          trx,
+        );
+      await sql`alter table game.leases enable trigger leases_guard`.execute(trx);
+    });
   for (const [index, house] of spec.houses.entries())
     if (house.oboles > 0)
       await sql`with entry as (insert into game.ledger_entries (world_id, kind) values (${worldId}, 'test.seed') returning id)
