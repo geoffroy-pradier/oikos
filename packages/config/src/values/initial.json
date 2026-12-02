@@ -581,7 +581,11 @@
   "shop": {
     "patronAiQuotaBps": 20000,
     "offers": [
-      { "id": "patron_month", "priceCents": 499, "grants": ["patron"], "durationDays": 30 }
+      { "id": "patron_month", "priceCents": 499, "grants": ["patron"], "durationDays": 30 },
+      { "id": "blazon_star", "priceCents": 300, "grants": ["blazon_star"], "durationDays": null },
+      { "id": "blazon_lyre", "priceCents": 300, "grants": ["blazon_lyre"], "durationDays": null },
+      { "id": "frame_laurel", "priceCents": 200, "grants": ["frame_laurel"], "durationDays": null },
+      { "id": "frame_gilded", "priceCents": 200, "grants": ["frame_gilded"], "durationDays": null }
     ]
   },
   "ships": {

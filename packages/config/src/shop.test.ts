@@ -21,10 +21,18 @@ const offer = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('Boutique (9, #751)', () => {
-  it('la configuration initiale : l’abonnement Mécène à 4,99 € pour 30 jours', () => {
+  it('la configuration initiale : l’abonnement Mécène à 4,99 € pour 30 jours, puis les cosmétiques', () => {
     const result = validateConfig(INITIAL_CONFIG);
     if (!result.ok) throw new Error(result.errors.join('\n'));
-    expect(result.config.shop?.offers).toEqual([offer()]);
+    const cosmetic = (id: string, priceCents: number) =>
+      offer({ id, priceCents, grants: [id], durationDays: null });
+    expect(result.config.shop?.offers).toEqual([
+      offer(),
+      cosmetic('blazon_star', 300),
+      cosmetic('blazon_lyre', 300),
+      cosmetic('frame_laurel', 200),
+      cosmetic('frame_gilded', 200),
+    ]);
   });
 
   it('une version publiée avant la boutique reste lisible, sans offre', () => {
