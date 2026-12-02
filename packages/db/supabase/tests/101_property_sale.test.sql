@@ -1,10 +1,12 @@
 begin;
-select plan(37);
+select plan(39);
 
 -- Jeu d'essai : un monde à lui, sa cité, trois maisons (Alice possède trois biens, Bob et Chloé n'en ont
 -- pas), un bien encore à la cité. Achats posés par le propriétaire de la base, garde des biens levée.
 -- Offres, baux, ventes et loyers sont posés sous le rôle de service, comme par l'API et le moteur.
 insert into config.versions (id, payload) values ('00000000-0000-7000-8000-0000000101c1', '{}');
+-- En vigueur, sans plafond du loyer : le test ne dépend pas de la version qu'une base porterait déjà (#1097).
+insert into config.activations (version_id, activate_at) values ('00000000-0000-7000-8000-0000000101c1', now());
 insert into game.worlds (id, slug, name) values ('01900000-0000-7000-8000-0000000101f0', 'reventes', 'Reventes');
 insert into game.cities (id, world_id, slug, name) values
   ('01900000-0000-7000-8000-0000000101f1', '01900000-0000-7000-8000-0000000101f0', 'kalliste', 'Kallistè');
@@ -161,6 +163,27 @@ select throws_ok($$select pg_temp.kickback('late'); set constraints all immediat
 set constraints all deferred;
 select throws_ok($$select pg_temp.kickback('late', 'b'); set constraints all immediate$$, '23001',
   'a sale entry debits only its buyer, of the price', 'ni en débitant une autre maison que l''acheteur');
+set constraints all deferred;
+-- Une ligne ajoutée après le contrôle forcé de la vente (`set constraints all immediate`) le relance, par le
+-- déclencheur différé de chaque ligne du grand livre : le vendeur qui rend 100 à l'acheteur, ou un robinet qui lui
+-- verse 100, après coup.
+create function pg_temp.after_check(payer text) returns void language plpgsql as $$
+declare
+  sale uuid;
+begin
+  perform pg_temp.kickback('none');
+  set constraints all immediate;
+  select ledger_entry_id into sale from game.property_listings where property_id = pg_temp.p(3)::uuid and outcome = 'sold';
+  perform pg_temp.as_service(format('insert into game.ledger_lines (entry_id, account_id, amount) values (%L, %L, -100), (%L, %L, 100)',
+    sale, (select id from game.accounts where world_id = '01900000-0000-7000-8000-0000000101f0'
+             and (house_id::text = pg_temp.h(payer) or system_key = payer)),
+    sale, (select id from game.accounts where house_id = pg_temp.h('c')::uuid)));
+end $$;
+select throws_ok($$select pg_temp.after_check('a')$$, '23001', 'a sale entry debits only its buyer, of the price',
+  'après le contrôle forcé de la vente, une ligne du vendeur le relance');
+set constraints all deferred;
+select throws_ok($$select pg_temp.after_check('faucet_starting_grant')$$, '23001', 'a sale entry debits only its buyer, of the price',
+  'comme celle d''un robinet');
 set constraints all deferred;
 select lives_ok($$select pg_temp.kickback('none'); set constraints all immediate; set constraints all deferred$$,
   'la vente sans ligne de plus tient à la validation');

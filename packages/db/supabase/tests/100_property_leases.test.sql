@@ -5,6 +5,8 @@ select plan(39);
 -- pas), un bien encore à la cité. Achats posés par le propriétaire de la base, garde des biens levée.
 -- Offres, baux et écritures sont posés sous le rôle de service, comme par l'API et le moteur.
 insert into config.versions (id, payload) values ('00000000-0000-7000-8000-0000000100c1', '{}');
+-- En vigueur, sans plafond du loyer : le test ne dépend pas de la version qu'une base porterait déjà (#1097).
+insert into config.activations (version_id, activate_at) values ('00000000-0000-7000-8000-0000000100c1', now());
 insert into game.worlds (id, slug, name) values ('01900000-0000-7000-8000-0000000100f0', 'baux', 'Baux');
 insert into game.cities (id, world_id, slug, name) values
   ('01900000-0000-7000-8000-0000000100f1', '01900000-0000-7000-8000-0000000100f0', 'kalliste', 'Kallistè');
