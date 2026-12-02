@@ -662,7 +662,24 @@
     "noDevice": "Aucun appareil n'est abonné à ce compte : rien ne vous est envoyé.",
     "loadFailed": "Impossible de lire vos réglages de notification pour le moment.",
     "saved": "Réglage enregistré.",
-    "saveFailed": "Le réglage n'a pas pu être enregistré. Réessayez."
+    "saveFailed": "Le réglage n'a pas pu être enregistré. Réessayez.",
+    "device": {
+      "state": {
+        "unsupported": "Ce navigateur ne gère pas les notifications.",
+        "unconfigured": "Les notifications ne sont pas disponibles sur ce serveur.",
+        "denied": "Le navigateur refuse les notifications d'OIKOS : autorisez-les dans ses réglages, puis rechargez la page.",
+        "off": "Cet appareil n'est pas abonné.",
+        "on": "Cet appareil est abonné."
+      },
+      "enable": "Activer sur cet appareil",
+      "enabled": "Cet appareil est maintenant abonné.",
+      "errors": {
+        "notGranted": "L'autorisation n'a pas été donnée : l'appareil n'est pas abonné.",
+        "noWorker": "L'application n'est pas encore prête : rechargez la page et réessayez.",
+        "PUSH_SERVICE_NOT_ALLOWED": "Le service de notification de ce navigateur n'est pas admis.",
+        "failed": "L'abonnement n'a pas pu être modifié. Réessayez."
+      }
+    }
   },
   "languages": {
     "fr": "Français",

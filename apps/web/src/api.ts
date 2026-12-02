@@ -47,6 +47,10 @@ import {
   type MerchantTradeOutput,
   type NotificationsSetPreferencesInput,
   type NotificationsSetPreferencesOutput,
+  type NotificationsSubscribeInput,
+  type NotificationsSubscribeOutput,
+  type NotificationsUnsubscribeInput,
+  type NotificationsUnsubscribeOutput,
   type ModerationAppealOutput,
   type PropertyBuyInput,
   type PropertyBuyListedInput,
@@ -142,6 +146,12 @@ export const setNotificationPreferences = (
     input,
     accessToken,
   );
+
+export const subscribeDevice = (input: NotificationsSubscribeInput, accessToken: string) =>
+  sendCommand<NotificationsSubscribeOutput>('notifications.subscribe', input, accessToken);
+
+export const unsubscribeDevice = (input: NotificationsUnsubscribeInput, accessToken: string) =>
+  sendCommand<NotificationsUnsubscribeOutput>('notifications.unsubscribe', input, accessToken);
 
 export const correctBirth = (input: AccountCorrectBirthInput, accessToken: string) =>
   sendCommand<AccountCorrectBirthOutput>('account.correctBirth', input, accessToken);

@@ -25,6 +25,7 @@ vi.mock('./api', () => ({
     return Promise.resolve(state.answers.shift());
   },
 }));
+vi.mock('./DeviceSubscription', () => ({ DeviceSubscription: () => null }));
 const { NotificationSettings } = await import('./NotificationSettings');
 
 async function mount(lng: 'fr' | 'en' = 'fr') {
