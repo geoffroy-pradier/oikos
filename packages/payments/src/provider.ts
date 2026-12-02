@@ -1,0 +1,44 @@
+import { z } from 'zod';
+
+/** Fournisseurs de paiement connus, ceux de la contrainte `shop_orders_provider` (ADR 0015). */
+export const PAYMENT_PROVIDERS = ['fake'] as const;
+export type PaymentProviderName = (typeof PAYMENT_PROVIDERS)[number];
+
+/** Une commande à payer : son identifiant, l'offre et le montant en centimes d'euro. */
+export interface CheckoutRequest {
+  orderId: string;
+  offerId: string;
+  amountCents: number;
+}
+
+/**
+ * Avis du fournisseur sur une commande : payée (`payment.succeeded`) ou en échec (`payment.failed`). Son identifiant
+ * est celui de l'avis chez le fournisseur : un avis rejoué porte le même.
+ */
+export const paymentNoticeSchema = z.strictObject({
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,255}$/),
+  kind: z.enum(['payment.succeeded', 'payment.failed']),
+  orderId: z.uuid(),
+  amountCents: z.number().int().min(1).max(100_000),
+  currency: z.literal('EUR'),
+});
+export type PaymentNotice = z.infer<typeof paymentNoticeSchema>;
+
+/** Avis vérifié, ou refusé : signature absente, fausse ou périmée, ou avis signé mais illisible. */
+export type NoticeVerification =
+  { ok: true; notice: PaymentNotice } | { ok: false; reason: 'bad_signature' | 'malformed' };
+
+/**
+ * Interface d'un fournisseur de paiement (ADR 0015) : l'API de jeu seule l'appelle. Elle ouvre la page de paiement
+ * d'une commande et authentifie les avis que le fournisseur envoie, sans rien écrire : la base n'est touchée que par
+ * l'API, qui accorde les droits dans sa propre transaction.
+ */
+export interface PaymentProvider {
+  readonly name: PaymentProviderName;
+  /** Adresse de la page de paiement de la commande. */
+  checkoutUrl(request: CheckoutRequest): Promise<string>;
+  /** Vérifie un avis reçu (corps brut, en-tête de signature) à l'instant donné. Ne lève jamais. */
+  verifyNotice(body: string, signature: string | undefined, now: Date): NoticeVerification;
+  /** En-tête HTTP qui porte la signature d'un avis. */
+  readonly signatureHeader: string;
+}
