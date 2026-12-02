@@ -78,6 +78,16 @@ export interface GameDatabase {
     kind: Generated<'player' | 'npc'>;
   };
   /**
+   * Cosmétiques choisis par une maison (#753), au plus un par emplacement, parmi les droits en cours de son compte ;
+   * nul : le dessin de la fondation. Daté par la base.
+   */
+  'game.house_cosmetics': {
+    house_id: string;
+    blazon: ColumnType<string | null, string | null | undefined, string | null>;
+    frame: ColumnType<string | null, string | null | undefined, string | null>;
+    updated_at: ColumnType<Date, never, never>;
+  };
+  /**
    * Citoyenneté d'une maison : elle naît métèque, maintenant, et la clôture la fait citoyenne (garde de
    * la base). Le service n'écrit à la fondation que la maison et la cité.
    */

@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { COSMETIC_IDS, isCosmetic } from './cosmetics';
 
 /**
  * Droits que la boutique accorde (docs/specs/09-monetisation.md ; #751), liste fermée que la base reprend
  * (`entitlements_entitlement`) : aucun ne touche le grand livre, le journal des stocks ni une valeur d'équilibrage.
- * `patron` : l'abonnement Mécène, dont #752 livre le contenu. Les cosmétiques (#753) l'allongeront.
+ * `patron` : l'abonnement Mécène, dont #752 livre le contenu ; puis les cosmétiques (`COSMETIC_IDS`, #753).
  */
-export const SHOP_ENTITLEMENTS = ['patron'] as const;
+export const SHOP_ENTITLEMENTS = ['patron', ...COSMETIC_IDS] as const;
 export type ShopEntitlement = (typeof SHOP_ENTITLEMENTS)[number];
 
 /** Droits qui ne s'accordent que pour une durée : une offre qui en accorde un a une durée d'abonnement. */
@@ -32,7 +33,12 @@ export const shopOfferSchema = z
       offer.durationDays !== null ||
       !offer.grants.some((grant) => SHOP_SUBSCRIPTION_ENTITLEMENTS.includes(grant)),
     { path: ['durationDays'], message: 'a subscription has a duration' },
-  );
+  )
+  // Un cosmétique est sans fin (#753) : son droit ne s'éteint pas sous un dessin choisi.
+  .refine((offer) => offer.durationDays === null || !offer.grants.some(isCosmetic), {
+    path: ['durationDays'],
+    message: 'a cosmetic has no duration',
+  });
 export type ShopOffer = z.infer<typeof shopOfferSchema>;
 
 /**

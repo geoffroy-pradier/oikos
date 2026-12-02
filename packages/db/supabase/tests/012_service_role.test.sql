@@ -46,7 +46,7 @@ select is(
     || 'decrees.votes_against decrees.votes_for elections.tallied_at event_cursors.seq event_cursors.stuck_seq event_cursors.stuck_since favor.charis '
     || 'graces_used.consumed_at graces_used.saved_seconds graces_used.site_id graces_used.voyage_id '
     || 'hegemon_elections.ballots hegemon_elections.hegemon_city_id hegemon_elections.outcome hegemon_elections.tallied_at '
-    || 'houses.name inventories.quantity league_members.exit_decree_id league_members.exit_reason league_members.left_at '
+    || 'house_cosmetics.blazon house_cosmetics.frame houses.name inventories.quantity league_members.exit_decree_id league_members.exit_reason league_members.left_at '
     || 'leagues.dissolved_at leagues.hegemon_city_id leases.end_reason leases.end_requested_by leases.ended_day '
     || 'liturgies.charis_gained liturgies.god_id liturgies.ledger_entry_id liturgies.paid liturgies.settled_day liturgies.splendor '
     || 'liturgies.status loans.defaulted_day loans.status '
