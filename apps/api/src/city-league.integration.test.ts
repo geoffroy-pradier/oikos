@@ -131,6 +131,21 @@ describe('city.proposeDecree : décrets de ligue', () => {
       'NOT_HEGEMON',
       'NOT_IN_LEAGUE',
     ]);
+    // Le journal des commandes ne garde pas le nom refusé, et garde le reste de l'entrée ; après un succès, l'entrée est complète (#1419).
+    const logs = await rows(sql<{
+      status: string;
+      input: unknown;
+    }>`select status, input from game.command_log
+      where user_id = ${world.alice.user} and command = 'city.proposeDecree' and input @> '{"model":"league_found"}'
+      order by id`);
+    expect(JSON.stringify(logs.filter((log) => log.status === 'rejected'))).not.toMatch(/maudit/i);
+    expect(logs.filter((log) => log.status === 'rejected').map((log) => log.input)).toContainEqual({
+      model: 'league_found',
+      params: {},
+    });
+    expect(logs.filter((log) => log.status === 'ok').map((log) => log.input)).toEqual([
+      found('Ligue de Paros'),
+    ]);
     // La demande, faite avec l'identifiant en majuscules, est enregistrée en minuscules.
     const [asked] = await rows(sql<{ params: unknown }>`select params from game.decrees
       where world_id = ${world.worldId} and model = 'league_join' and status = 'proposed'`);

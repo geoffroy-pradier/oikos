@@ -40,6 +40,14 @@ const codeOf = (reply: { body: { error?: { code: string } } }) => reply.body.err
 const freshName = () => `Trapeza ${[...randomUUID().replace(/[^a-f]/g, '')].slice(0, 10).join('')}`;
 const found = (user: string, capital: number, name = freshName(), fee = 500, via = app) =>
   send(user, 'bank.found', { name, capital, expectedCharterFee: fee }, undefined, via);
+/** Entrées du journal des commandes de `bank.found` pour ce compte, selon l'état. */
+const logOf = async (user: string, status: 'ok' | 'rejected') =>
+  (
+    await sql<{ input: unknown }>`select input from game.command_log
+      where user_id = ${user} and command = 'bank.found' and status = ${status} order by id`.execute(
+      owner,
+    )
+  ).rows.map((row) => row.input);
 const move = (user: string, direction: 'in' | 'out', amount: number, via = app) =>
   send(user, 'bank.moveCapital', { direction, amount }, undefined, via);
 /** Banques de la maison et leur coffre, lus par le propriétaire : le service ne voit pas les coffres. */
@@ -187,9 +195,18 @@ describe('bank.found', () => {
       GRANT,
     ]);
     expect(await balanceOf('sink_bank_charter')).toBe(sink);
+    // Le journal des commandes ne garde pas le nom refusé, mais le reste de l'entrée (#1419).
+    const refused = await logOf(player.user, 'rejected');
+    expect(refused).toHaveLength(2);
+    expect(JSON.stringify(refused)).not.toMatch(/maudit|chien/i);
+    expect(refused).toEqual(Array(2).fill({ capital: 1_500, expectedCharterFee: 500 }));
     // Le terme interdit au sein d'un mot plus long n'est pas reconnu : « Maudits » passe.
     const name = `Maudits ${freshName().slice(8)}`;
     expect((await found(player.user, 1_500, name, 500, filtered)).status).toBe(200);
+    // Après un succès, l'entrée est complète.
+    expect(await logOf(player.user, 'ok')).toEqual([
+      { name, capital: 1_500, expectedCharterFee: 500 },
+    ]);
   });
 });
 

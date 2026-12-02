@@ -6,6 +6,7 @@ import {
   retryFromEnv,
   storableInput,
   storableJson,
+  withoutPath,
 } from './registry';
 
 it('ne dépend pas de l’ordre des clés, à tous les niveaux', () => {
@@ -77,4 +78,20 @@ it('journalInput retire du journal les données personnelles d’un objet, et se
   expect(canonicalJson(journalInput({ birth: 1, a: 2 }, ['birth']))).toBe(
     canonicalJson(journalInput({ a: 2, birth: 9 }, ['birth'])),
   );
+});
+
+it('withoutPath retire le seul champ du chemin, sans toucher à l’entrée (#1419)', () => {
+  const input = { name: 'Abc', capital: 1_500, params: { name: 'Ligue', other: 1 } };
+  expect(withoutPath(input, ['name'])).toEqual({ capital: 1_500, params: input.params });
+  expect(withoutPath(input, ['params', 'name'])).toEqual({
+    name: 'Abc',
+    capital: 1_500,
+    params: { other: 1 },
+  });
+  expect(input.params.name).toBe('Ligue');
+  // Chemin absent, ou entrée qui n'est pas un objet : rien à retirer.
+  expect(withoutPath(input, ['params', 'x'])).toEqual(input);
+  expect(withoutPath(input, ['x', 'y'])).toBe(input);
+  for (const other of [null, 'name', 3, [{ name: 1 }]])
+    expect(withoutPath(other, ['name'])).toBe(other);
 });

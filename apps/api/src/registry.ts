@@ -110,6 +110,13 @@ export interface CommandDefinition<I = unknown, O = unknown> {
    */
   redactInput?: boolean;
   /**
+   * Champ que le journal ne garde pas quand la commande est refusée avec ce code (#1419) : le nom qu'un filtre de
+   * vocabulaire (`MESSAGE_REJECTED`) a refusé. Le reste de l'entrée (capital, droit) y reste, et après un succès l'entrée
+   * est complète : le nom y est aussi dans la table du jeu. `path` va du premier niveau de l'entrée au champ. Le rejeu
+   * d'une clé accepte l'entrée sans ce champ : la même clé, envoyée de nouveau avec un autre nom, rend le premier refus.
+   */
+  redactOnRefusal?: { code: string; path: readonly string[] };
+  /**
    * Données personnelles de l'entrée (#750) : ces clés de premier niveau sont retirées de l'entrée avant le journal, qui
    * ne les garde ni en clair ni dans l'empreinte (celle d'un mois et d'une année de naissance se devinerait en quelques
    * milliers d'essais). La réponse ne doit pas les porter non plus. Le rejeu d'une clé compare l'entrée sans elles :
@@ -208,6 +215,18 @@ export function journalInput(input: unknown, personalFields: readonly string[] =
   return Object.fromEntries(Object.entries(input).filter(([key]) => !personalFields.includes(key)));
 }
 
+/** Copie de l'entrée sans le champ du chemin donné (`redactOnRefusal`) ; l'entrée elle-même si le chemin n'y est pas. */
+export function withoutPath(input: unknown, path: readonly string[]): unknown {
+  const [head, ...rest] = path;
+  if (head === undefined || typeof input !== 'object' || input === null || Array.isArray(input))
+    return input;
+  if (!Object.hasOwn(input, head)) return input;
+  const record = input as Record<string, unknown>;
+  if (rest.length === 0)
+    return Object.fromEntries(Object.entries(record).filter(([k]) => k !== head));
+  return { ...record, [head]: withoutPath(record[head], rest) };
+}
+
 const forbiddenResponse = () =>
   failure('FORBIDDEN', 'Administrator role and two-factor session required.');
 
@@ -279,6 +298,19 @@ async function attemptCommand(
     sha256: createHash('sha256').update(canonicalInput).digest('hex'),
   });
   let authorized = !command.admin;
+  // Entrée d'un refus qui doit taire le nom refusé (`redactOnRefusal`) : sans ce champ, et rien d'autre en moins.
+  const refusal = command.redactOnRefusal;
+  const refusedStorable = refusal
+    ? storableInput(withoutPath(journalInput(input, command.personalFields), refusal.path))
+    : null;
+  const refusedInput = refusedStorable?.text ?? loggedInput;
+  const replayInputs = [loggedInput, redactedInput, refusedInput];
+  const inputLogged = (code?: string) =>
+    !authorized || command.redactInput
+      ? redactedInput
+      : code !== undefined && code === refusal?.code
+        ? refusedInput
+        : loggedInput;
   let trx: ControlledTransaction<GameDatabase> | undefined;
   // Contexte porté au journal, que la commande réussisse, soit refusée ou tombe en panne.
   const context: {
@@ -322,9 +354,7 @@ async function attemptCommand(
       .executeTakeFirst();
     if (previous) {
       await trx.rollback().execute();
-      const sameInput = [loggedInput, redactedInput].some((text) =>
-        sameJson(previous.input, JSON.parse(text)),
-      );
+      const sameInput = replayInputs.some((text) => sameJson(previous.input, JSON.parse(text)));
       if (previous.command !== command.name || !sameInput) {
         const message = 'This idempotency key was already used for another command or input.';
         return { response: failure('IDEMPOTENCY_KEY_REUSED', message), replayed: false };
@@ -380,7 +410,7 @@ async function attemptCommand(
         user_id: userId,
         command: command.name,
         idempotency_key: idempotencyKey,
-        input: authorized && !command.redactInput ? loggedInput : redactedInput,
+        input: inputLogged(response.ok ? undefined : response.error.code),
         status: response.ok ? 'ok' : 'rejected',
         error_code: response.ok ? null : response.error.code,
         response: JSON.stringify(response),
@@ -421,7 +451,7 @@ async function attemptCommand(
             user_id: userId,
             command: command.name,
             idempotency_key: idempotencyKey,
-            input: authorized && !command.redactInput ? loggedInput : redactedInput,
+            input: inputLogged(mapped.code),
             status: 'rejected',
             error_code: mapped.code,
             response: JSON.stringify(rejected),
@@ -440,9 +470,7 @@ async function attemptCommand(
           .where('user_id', '=', userId)
           .where('idempotency_key', '=', idempotencyKey)
           .executeTakeFirstOrThrow();
-        const sameInput = [loggedInput, redactedInput].some((text) =>
-          sameJson(stored.input, JSON.parse(text)),
-        );
+        const sameInput = replayInputs.some((text) => sameJson(stored.input, JSON.parse(text)));
         if (stored.command !== command.name || !sameInput) {
           const message = 'This idempotency key was already used for another command or input.';
           return { response: failure('IDEMPOTENCY_KEY_REUSED', message), replayed: false };

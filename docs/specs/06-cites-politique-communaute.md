@@ -265,6 +265,7 @@ La clôture règle ces décrets avant l'entretien, sans monnaie ni stock, dans l
 Un décret de ligue devient caduc quand son modèle est fermé (`model_closed`), sa cité déjà dans une ligue (`in_league`) ou hors de toute ligue (`not_in_league`), le nom pris (`name_taken`), la ligue inconnue de son monde ou dissoute (`league_inactive`), la demande introuvable (`no_request`) ou dépassée (`request_stale`), la cité qui admet n'est pas l'hégémon (`not_hegemon`) ou la ligue pleine (`league_full`).
 À la proposition, l'API refuse déjà ce que les ligues ne permettent plus : `IN_LEAGUE`, `NOT_IN_LEAGUE`, `LEAGUE_NOT_FOUND`, `LEAGUE_REQUEST_NOT_FOUND`, `NOT_HEGEMON` et `LEAGUE_NAME_TAKEN`.
 Le nom d'une ligue est un texte public, filtré comme un nom de maison : un terme interdit est refusé (`MESSAGE_REJECTED`), comme un compte réduit au silence (`SILENCED`).
+Le nom refusé n'est pas gardé au journal des commandes (#1419, 15.4) ; le reste de l'entrée y reste.
 Événements : `LeagueFounded`, `LeagueJoined` et `LeagueLeft` (sortie par décret ou par dissolution, hégémon après la sortie), que la chronique de la cité concernée annonce.
 Une demande d'entrée appliquée n'a pas d'événement propre : elle se lit dans `decrees`, et son dépouillement est annoncé comme celui de tout décret.
 Les joueurs connectés lisent les ligues de leur monde et leurs membres, présents et passés (12).

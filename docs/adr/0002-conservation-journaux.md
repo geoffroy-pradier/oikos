@@ -76,6 +76,10 @@ fin, ni être purgé au hasard.
   Il en va de même d'un message à un marchand (`merchant.submitDialogue`, #746) : le journal des commandes ne garde de `{offerId, text}` que la taille et l'empreinte, et son texte ne vit que dans `game.merchant_dialogues`, jusqu'à la réponse du moteur qui l'efface.
   Il est envoyé au fournisseur de la passerelle IA comme donnée, jamais écrit au journal de ses appels.
   Le mois et l'année de naissance (#750) se devineraient par leur empreinte en quelques milliers d'essais : une commande nomme ses données personnelles (`personalFields`), que le registre retire de l'entrée avant le journal, de sa forme en clair comme de son empreinte ; le rejeu d'une clé compare l'entrée sans elles.
+  Un nom de banque ou de ligue refusé par le filtre de vocabulaire (`MESSAGE_REJECTED`) n'entre pas non plus au journal des commandes (#1419).
+  L'option `redactOnRefusal` du registre en retire le seul champ du nom (`bank.found`, décret `league_found`), et seulement pour ce refus ; `redactInput` effacerait toute l'entrée.
+  Le reste de l'entrée (capital, droit) reste au journal, et après un succès l'entrée est complète, le nom étant dans la table du jeu.
+  Le rejeu d'une clé refusée compare l'entrée sans le nom.
 
 ## Conséquences
 
