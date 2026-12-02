@@ -1,5 +1,6 @@
 import type { Blazon as BlazonValue } from '@oikos/contracts';
 import { Amphora, Bird, Leaf, Ship, Sun, Waves, type Icon } from '@oikos/ui';
+import type { ComponentType } from 'react';
 
 const EMBLEMS: Record<BlazonValue['emblem'], Icon> = {
   owl: Bird,
@@ -25,18 +26,21 @@ const SHAPES: Record<BlazonValue['shape'], string> = {
 /**
  * Blason d'une maison : forme, couleur et emblème choisis à la fondation. Décoratif, le nom l'accompagne. `animated` :
  * variante du Mécène (9, #752), l'emblème qui se soulève et un liseré d'ocre qui luit ; rien ne bouge sous
- * `prefers-reduced-motion` (`motion-safe`), où le liseré reste éteint.
+ * `prefers-reduced-motion` (`motion-safe`), où le liseré reste éteint. Un blason d'apparat (#753) remplace l'emblème
+ * (`emblem`, dessiné à la couleur et avec le mouvement que l'emblème aurait eus).
  */
 export function Blazon({
   blazon,
   className = 'size-10',
   animated = false,
+  emblem,
 }: {
   blazon: BlazonValue;
   className?: string;
   animated?: boolean;
+  emblem?: ComponentType<{ className: string; strokeWidth: number }>;
 }) {
-  const Emblem = EMBLEMS[blazon.emblem];
+  const Emblem = emblem ?? EMBLEMS[blazon.emblem];
   return (
     <span
       aria-hidden="true"

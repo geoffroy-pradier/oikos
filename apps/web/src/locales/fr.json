@@ -835,6 +835,12 @@
     "start": "Premier site : {{recipe}}",
     "missing": "L'identité de cette cité n'est pas connue de la configuration en vigueur."
   },
+  "cosmetics": {
+    "blazon_star": "Étoile à seize rais",
+    "blazon_lyre": "Lyre d'Apollon",
+    "frame_laurel": "Couronne de laurier",
+    "frame_gilded": "Anneau doré"
+  },
   "gods": {
     "demeter": "Déméter",
     "athena": "Athéna",

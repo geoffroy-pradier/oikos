@@ -15,7 +15,8 @@ import {
 import { useParams, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Blazon } from '../Blazon';
+import { useHouseCosmetics } from '../cosmetics';
+import { HouseBlazon } from '../HouseBlazon';
 import { useHouse } from '../house';
 import { useHouseProfile } from '../house-profile';
 import { DAY_MS } from '../loans';
@@ -36,6 +37,8 @@ export function HouseProfileScreen() {
   const { profile } = read;
   const title = useRef<HTMLHeadingElement>(null);
   const shown = profile !== null && profile !== 'unknown';
+  // Lus une fois la maison reconnue dans le monde du joueur ; sans eux, le blason de la fondation (#753).
+  const cosmetics = useHouseCosmetics(shown ? profile.id : null);
   // L'écran s'ouvre depuis un lien : le foyer va au titre de la fiche dès qu'elle est lue.
   const ready = shown && !read.loading && !read.failed;
   useEffect(() => {
@@ -85,7 +88,9 @@ export function HouseProfileScreen() {
       {shown && ready && (
         <>
           <header className="flex items-center gap-4">
-            {profile.blazon && <Blazon blazon={profile.blazon} className="size-16" />}
+            {profile.blazon && (
+              <HouseBlazon blazon={profile.blazon} cosmetics={cosmetics} className="size-16" />
+            )}
             <div className="flex min-w-0 flex-col gap-1.5">
               <h1 ref={title} tabIndex={-1} className="text-[1.625rem] leading-tight font-bold">
                 {profile.name}
