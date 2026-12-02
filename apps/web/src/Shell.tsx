@@ -151,9 +151,12 @@ export function Shell() {
                       {/* Virgule : le nom de l'onglet et le compte ne se collent pas à la lecture. */}
                       <span className="sr-only">
                         {', '}
-                        {t(unread.atLeast ? 'messages.unreadAtLeast' : 'messages.unread', {
-                          count: unread.count,
-                        })}
+                        {t(
+                          unread.atLeast ? 'tabs.messages.unreadAtLeast' : 'tabs.messages.unread',
+                          {
+                            count: unread.count,
+                          },
+                        )}
                       </span>
                     </>
                   )}

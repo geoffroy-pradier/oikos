@@ -22,6 +22,12 @@ export const CLIENT_SETTINGS = Object.freeze({
    * Realtime changée), le message n'est alors manqué que jusqu'à cette relecture (ADR 0008).
    */
   chatSafetyRereadSeconds: 120,
+  /**
+   * Notifications lues d'un coup pour la liste de l'onglet Messages et le nombre de non lus (les plus récentes
+   * d'abord). Au-delà, le compte de non lus est un minimum (« 50 et plus »). La conservation, elle, est
+   * `notifications.retentionDays`.
+   */
+  notificationsListed: 50,
 });
 
 const permille = z.number().int().min(0).max(1000);

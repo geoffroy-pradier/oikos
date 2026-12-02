@@ -188,9 +188,43 @@ describe('coquille : non lus', () => {
       })),
     };
     await mount('/');
-    const link = within(nav()).getByRole('link', { name: 'Messages, 2 messages non lus' });
+    const link = within(nav()).getByRole('link', { name: 'Messages, 2 non lus' });
     expect(link.textContent).toContain('2');
     expect(window.localStorage.length).toBe(0);
+  });
+
+  const alert = (id: string, created: string, readAt: string | null = null) => ({
+    id,
+    type: 'omen',
+    params: { days: 2 },
+    created_at: created,
+    read_at: readAt,
+  });
+
+  it('les notifications pas encore vues comptent avec les messages, une fois vues elles ne comptent plus (#760)', async () => {
+    views.rows = {
+      my_notifications: [
+        alert('a', '2026-12-01T10:00:00Z'),
+        alert('b', '2026-12-01T11:00:00Z'),
+        alert('c', '2026-12-01T12:00:00Z', '2026-12-01T12:01:00Z'),
+      ],
+    };
+    await mount('/');
+    expect(within(nav()).getByRole('link', { name: 'Messages, 2 non lus' })).toBeTruthy();
+    cleanup();
+    // La liste a été montrée sur cet appareil après la première : seule la seconde reste non lue.
+    window.localStorage.setItem(
+      'oikos.notifications.read.h',
+      String(Date.parse('2026-12-01T10:30:00Z')),
+    );
+    await mount('/');
+    expect(within(nav()).getByRole('link', { name: 'Messages, 1 non lu' })).toBeTruthy();
+  });
+
+  it('une lecture des notifications en échec ne retire rien aux messages non lus (#760)', async () => {
+    views.rows = { my_notifications: [{ id: 'illisible' }] };
+    await mount('/');
+    expect(within(nav()).getByRole('link', { name: 'Messages' })).toBeTruthy();
   });
 
   it('sans non lu, ni pastille ni texte', async () => {

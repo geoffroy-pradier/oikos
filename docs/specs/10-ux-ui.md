@@ -334,7 +334,10 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    Une annonce qui nomme une maison pas encore lue attend son nom, au plus `chatPollSeconds` secondes, puis la dit « Maison inconnue ».
    Les messages arrivent par Realtime (ADR 0008) ; quand Realtime ne répond pas, l'écran relit toutes les `chatPollSeconds` secondes (15, réglage du client dans `packages/config`) et le dit.
    L'écran relit aussi dès que ses abonnements sont établis, et toutes les `chatSafetyRereadSeconds` secondes (120) en direct, sans le dire.
-   Hors de l'onglet Messages, rien n'est encore signalé : le nombre de non lus sur l'onglet viendra avec les notifications.
+   Hors de l'onglet Messages, la navigation porte le nombre de non lus (#760) : les messages des canaux, plus les notifications que le compte n'a pas lues et que cet appareil n'a pas encore montrées.
+  Le nombre est dit « n non lus » (« n non lus ou plus » quand une lecture est pleine : `UNREAD_SCAN` messages, `notificationsListed` notifications, 50 au départ, dans `packages/config`).
+  Une lecture en échec ne retire rien à l'autre : sans les notifications, le nombre est celui des messages, et inversement.
+  Les notifications sont lues par `public.my_notifications` avec les mêmes relectures que les messages : à chaque changement d'écran, au retour sur l'onglet du navigateur et toutes les `chatSafetyRereadSeconds` secondes.
    Sous chaque message visible d'une autre maison, « Signaler » (#275) ouvre au clavier le choix d'un motif, foyer sur ce choix, puis l'envoi ; un message déjà signalé par la maison est dit tel, et ni ses propres messages ni un message masqué ne se signalent.
    Un motif ajouté par Olympe sans traduction s'affiche sous son identifiant.
    Le choix du motif se fait dans une feuille, comme l'ouverture d'une conversation, lancée par « Nouvelle conversation » en tête de l'onglet (#698).
