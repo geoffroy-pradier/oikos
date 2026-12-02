@@ -329,6 +329,29 @@ describe('opérations des intendants', () => {
     ]);
   });
 
+  it('refus après une écriture : le point de sauvegarde n’en laisse rien, seules restent la trace et son événement', async () => {
+    const player = await newPlayer();
+    const id = await steward(player.user, player.mill, [collect]);
+    await age(player.mill, 1);
+    // La récolte du moulin ouvre le stock de farine, vide, avant de constater qu'il n'a pas de blé à moudre.
+    const stocks = () =>
+      db
+        .selectFrom('game.inventories')
+        .select(['good_id', 'quantity', 'reserved'])
+        .where('house_id', '=', player.houseId)
+        .orderBy('good_id')
+        .execute();
+    const before = await stocks();
+    expect(before.filter((row) => row.good_id === 'flour')).toEqual([]);
+    expect(await stock(player.houseId, 'wheat')).toEqual({ quantity: 0, reserved: 0 });
+
+    expect(await runStewards(db, tick())).toMatchObject({ acted: 0, refused: 1, failed: 0 });
+    const [refused] = await operationsOf(id);
+    expect(refused).toMatchObject({ status: 'rejected', error_code: 'MISSING_INPUTS' });
+    expect(await eventTypes(refused?.command_id ?? '')).toEqual(['StewardActionFailed']);
+    expect(await stocks()).toEqual(before);
+  });
+
   it('refus durable (#621) : la règle refusée se repose sans rien inscrire, la file continue, des règles nouvelles la retentent', async () => {
     const alice = await newPlayer();
     const rules = [
@@ -399,7 +422,9 @@ describe('opérations des intendants', () => {
       [t4.index, 0, 0, 'rejected'],
       [t5.index, 0, 1, 'ok'],
     ]);
-    // Des règles nouvelles, même identiques, repartent de la première sans repos.
+    // Des règles nouvelles, même identiques, repartent de la première sans repos : données pendant t6, alors que le
+    // refus de t4 se repose encore (t6 = t4 + 2), elles sont menées au passage suivant du moteur sur ce même tick.
+    expect(t6.index).toBe(t4.index + 2);
     expect(code(await send(alice.user, 'steward.setRules', { stewardId: id, rules }))).toBe('ok');
     // Le dernier refus est d'une autre révision : la fiche n'annonce plus de repos.
     expect(await refusalSeenBy(alice.user, id)).toEqual({
@@ -408,16 +433,15 @@ describe('opérations des intendants', () => {
       current: 2,
       tickMinutes: minutes,
     });
-    const t7 = rested();
-    expect(await runStewards(db, t7)).toMatchObject({ refused: 1 });
-    // Sept ticks, quatre opérations, chacune avec sa ligne du journal et sa clé ; un événement par refus.
+    expect(await runStewards(db, t6)).toMatchObject({ refused: 1 });
+    // Six ticks, quatre opérations, chacune avec sa ligne du journal et sa clé ; un événement par refus.
     const after = await trace();
     expect(after).toEqual({
       operations: [
         [t1.index, 0, 0, 'rejected'],
         [t4.index, 0, 0, 'rejected'],
         [t5.index, 0, 1, 'ok'],
-        [t7.index, 0, 0, 'rejected'],
+        [t6.index, 0, 0, 'rejected'],
       ],
       commands: '4',
       failures: '3',
@@ -429,7 +453,7 @@ describe('opérations des intendants', () => {
       .orderBy('created_at')
       .execute();
     expect(keys.map((row) => row.idempotency_key)).toEqual(
-      [t1, t4, t5, t7].map((t) => `steward:${id}:${t.index}:0`),
+      [t1, t4, t5, t6].map((t) => `steward:${id}:${t.index}:0`),
     );
   });
 
@@ -648,6 +672,31 @@ describe('opérations des intendants', () => {
     await lift(suspension, author);
     await runStewards(db, tick());
     expect((await operationsOf(id)).map((op) => op.status)).toEqual(['ok']);
+  });
+
+  it('renvoyé ou impayé pendant que l’intendant attend l’agora : relu sous ce verrou, il ne récolte pas', async () => {
+    // Comme `steward.dismiss` (qui tient l'agora pour annuler ses ordres) ou une clôture qui ne le paie plus.
+    for (const column of ['dismissed_at', 'unpaid_since'] as const) {
+      const player = await newPlayer();
+      const id = await steward(player.user, player.field, [collect]);
+      if (column === 'dismissed_at')
+        hired.splice(
+          hired.findIndex((entry) => entry.id === id),
+          1,
+        );
+      await age(player.field, 1);
+      const before = await stock(player.houseId, 'wheat');
+      const run = await whileAgoraHeld(() =>
+        sql`update game.stewards set ${sql.ref(column)} = now() where id = ${id}`.execute(owner),
+      );
+      // Ni opération, ni récolte, ni panne : relu sous le verrou, l'intendant n'a plus rien à faire.
+      expect(run).toEqual({ acted: 0, refused: 0, failed: 0 });
+      expect(await operationsOf(id)).toEqual([]);
+      expect(await stock(player.houseId, 'wheat')).toEqual(before);
+      const { rows } = await sql`select status from game.command_log
+        where steward_id = ${id}`.execute(db);
+      expect(rows).toEqual([]);
+    }
   });
 
   it('une même condition décide pour la commande du joueur et pour son intendant (#563)', async () => {

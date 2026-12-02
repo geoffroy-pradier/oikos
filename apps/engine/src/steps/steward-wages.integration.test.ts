@@ -220,6 +220,25 @@ describe('salaires des intendants à la clôture (#278)', () => {
     ]);
   });
 
+  it('salaire nul d’une maison qui ne doit rien d’autre : l’intendant embauché devient actif quand même', async () => {
+    const house = await newHouse(0, ['new']);
+    // Le champ ne coûte rien non plus : rien n'est dû, rien ne s'arrête, seul l'intendant change d'état.
+    const free = paying(0, (config) => ({
+      ...config,
+      sites: {
+        ...config.sites,
+        upkeep: { coefficientBps: 10_000, dailyOboles: { ...dailyOboles, field: 0 } },
+      },
+    }));
+    expect(await close(house.worldId, TODAY, free)).toEqual([TODAY]);
+    expect(await balances(house)).toEqual([0, 0, 0]);
+    expect(await entriesOf(house)).toEqual([]);
+    expect(await activeOf(house)).toEqual([true]);
+    expect((await stewardsEvent(house)).map(([, stewards]) => stewards)).toEqual([
+      settled(0, [], [], [], house.stewardIds),
+    ]);
+  });
+
   it('version sans intendants (retour arrière) : rien n’est prélevé, et aucun intendant n’agit', async () => {
     const house = await newHouse(100, ['new', 'active']);
     const [fresh, active] = house.stewardIds;
