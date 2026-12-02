@@ -521,6 +521,7 @@ Voyages, dans la phase 2 (#252) :
   Elle est refusée sans rien payer ni charger si le navire est en mer, à quai ailleurs, désarmé, d'une classe retirée de la configuration, sans route vers la destination, si un bien est inconnu, si la cargaison dépasse sa capacité ou le stock libre, si la trésorerie ne couvre pas le coût, ou si le coût en vigueur n'est pas celui que le joueur a vu (« le prix a changé »).
   Dans une seule transaction, le voyage part (arrivée prévue : le départ plus la durée du trajet), la cargaison sort du stock vers l'extrémité système `in_transit` du journal des stocks, rattachée au voyage, le navire quitte le quai, et provisions et droit de port sont payés par une écriture `voyage.departure` (nature `transport`, 4.1) ; un montant nul n'a pas de ligne, et un départ qui ne coûte rien n'a pas d'écriture.
   Un événement de domaine `VoyageDeparted` l'annonce.
+  La base refuse, à la validation, une ligne de cargaison sans son chargement, même écrite après un contrôle du voyage forcé plus tôt dans la transaction : l'arrivée ne pourrait pas la décharger, et chaque tick du monde échouerait (#1107).
   La commande prend le verrou d'agora du monde, puis la trésorerie, le navire et les stocks dans l'ordre des biens : elle ne s'intercale pas dans l'entretien d'une clôture, qui prend le même verrou d'abord.
   Prêt maritime (5.4, #731) : le départ peut accepter une offre de banque garantie par ce voyage (`bottomryLoan`) ; le principal est versé dans la même transaction et compte pour payer le départ.
   La maison et sa Timè sont alors verrouillées avant l'agora, comme par `loan.acceptOffer`, puis l'offre et le coffre après les stocks.
@@ -571,6 +572,7 @@ Pertes en mer, dans la phase 3 (#730) :
   Décision : la graine du monde reste dans le tirage, car le rang seul, qu'un joueur pourrait estimer, lui ferait prévoir l'issue.
   Les voyages en mer lors de la migration 20261201002100 tirent sur le rang qu'elle leur donne, et non plus sur leur identifiant : leur issue, encore cachée, a pu changer, sans rien de perdu ni de rendu.
   Risque nul, jamais de perte ; risque plein, toujours ; la perte emporte toute la cargaison ou rien.
+  La base le garantit à chaque mouvement, dans les deux ordres d'écriture, sans contrôle différé qu'une transaction pourrait forcer entre deux d'entre eux (#1107).
 - À l'arrivée, dans la transaction du tick, une cargaison perdue passe en entier de `in_transit` au puits `lost_at_sea` du journal des stocks (mouvements `voyage.loss`), sans ouvrir de stock dans la cité d'arrivée, et le navire y accoste à vide.
   `VoyageArrived` ne porte alors rien de déchargé ; un événement de domaine `CargoLostAtSea` dit, après lui, le risque et la cargaison perdue.
   Un navire sur lest n'a rien à perdre : ni tirage utile, ni `CargoLostAtSea`.

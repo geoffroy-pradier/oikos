@@ -58,8 +58,8 @@ $$;
 
 -- Le risque est une colonne du voyage, nulle par défaut (un départ du code précédent ne la donne pas), bornée.
 select col_default_is('game', 'voyages', 'loss_risk_bps', '0', 'un voyage est sans risque par défaut');
-select is((select tgdeferrable and tginitdeferred from pg_trigger where tgname = 'stock_ledger_voyage_loss'), true,
-  'une perte est contrôlée à la validation, ligne par ligne');
+select ok((select not tgdeferrable and tgconstraint = 0 from pg_trigger where tgname = 'stock_ledger_voyage_guard'),
+  'une perte est contrôlée avant chaque mouvement, sans contrôle différé à forcer (#1107)');
 select throws_ok($$select pg_temp.as_service($q$insert into game.voyages (world_id, house_id, ship_id, from_city_id, to_city_id, arrives_at, loss_risk_bps)
   values ('01900000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000730a01', '00000000-0000-7000-8000-000000730a05',
           '01900000-0000-7000-8000-000000000101', '01900000-0000-7000-8000-000000000103', now() + interval '1 hour', 10001)$q$)$$,
@@ -137,8 +137,8 @@ select is((select coalesce(sum(quantity) filter (where to_system = 'in_transit')
 select is((select bool_and(ok) from game.inventory_quantity_check where world_id = '01900000-0000-7000-8000-000000000001'),
   true, 'chaque stock égale toujours ses entrées moins ses sorties');
 select throws_ok(pg_temp.out_of_transit(5, 'wheat', 30), '23505', null, 'une cargaison ne se perd qu''une fois');
-select throws_ok(pg_temp.out_of_transit(5, 'oil', 10, '00000000-0000-7000-8000-000000730e02'), '23505', null,
-  'et ne se décharge plus après sa perte, même plus tard');
+select throws_ok(pg_temp.out_of_transit(5, 'oil', 10, '00000000-0000-7000-8000-000000730e02'), '23001',
+  'a voyage loses all its cargo or none', 'et ne se décharge plus après sa perte, même plus tard');
 
 -- Lecture et écriture : Alice lit le risque de ses voyages, Bob ne lit ni n'écrit rien de tout cela.
 set local role anon;
