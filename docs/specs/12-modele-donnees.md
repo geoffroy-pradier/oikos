@@ -547,6 +547,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   `payment_notices` admet deux natures de plus, `renewal.succeeded` et `renewal.failed`, et `entitlements.notice_id` nomme le renouvellement qui accorde une période, nul pour celle vendue par le paiement.
   La base n'admet une période de renouvellement que d'un avis `renewal.succeeded` appliqué dans la même transaction, à un abonnement payé et non résilié, pour son compte et pour sa durée (`entitlements_from_paid_order`), une fois par avis et par droit (`entitlements_once_per_notice`) ; la période du paiement reste une fois par commande et par droit (`entitlements_once_per_order`).
   Deux périodes d'un même droit d'un compte ne se recouvrent jamais : la base place chacune après la fin de celle qui court, verrou pris par compte et par droit (pgTAP 752_patron_subscription).
+  La garde n'accorde un droit qu'en lecture validée, seule isolation où la fin relue après le verrou est à jour ; elle refuse toute autre (pgTAP 752_patron_isolation).
   Un compte lit la date de résiliation de ses commandes par `public.my_shop_orders`.
 - Notifications push (10, #758, migration 20261201002200) : `push_subscriptions` porte un abonnement push web par appareil, son compte, son point d'envoi, ses deux clés et un nom court de l'appareil choisi par le client ; `notification_preferences` porte, par compte et par type, si le type est actif.
   Un type sans ligne est actif : l'abonnement de l'appareil est le consentement explicite, et chaque type se coupe ensuite.

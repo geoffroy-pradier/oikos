@@ -5,9 +5,9 @@
 -- et aucun renouvellement ne le prolonge plus. Deux périodes d'un même droit ne se recouvrent jamais : la base place
 -- chacune après la fin de celle qui court, même vendue par une autre commande. Une commande en échec que le fournisseur
 -- encaisse ensuite (`payment.failed` puis `payment.succeeded`) devient payée.
--- Rejouable (colonnes `if not exists`, fonctions à signature inchangée, contraintes et index recréés sous condition,
--- vue étendue en fin de liste). Compatible avec le code de #751 : il n'écrit ni `cancelled_at` ni `notice_id`, ni ces
--- types d'avis, et le droit qu'il demande, une période à compter de maintenant, est placé après celui qui court.
+-- Rejouable (colonnes `if not exists`, fonctions à signature inchangée, contraintes, index et vue étendue recréés sous
+-- condition). Compatible avec le code de #751 : il n'écrit ni `cancelled_at` ni `notice_id`, ni ces types d'avis, et le
+-- droit qu'il demande, une période à compter de maintenant, est placé après celui qui court ; il écrit en lecture validée.
 
 alter table game.shop_orders add column if not exists cancelled_at timestamptz;
 alter table game.shop_orders drop constraint if exists shop_orders_cancelled;
@@ -72,7 +72,8 @@ revoke execute on function game.guard_shop_order() from public, anon, authentica
 -- Un droit naît maintenant, pour le compte de sa commande et parmi ses droits : de la commande payée dans la même
 -- transaction, ou d'un renouvellement appliqué dans la même transaction à cet abonnement payé et non résilié. Le service
 -- demande une période à compter de maintenant ; la base la place après la fin du même droit qui court, verrou pris par
--- compte et par droit pour que deux transactions ne lisent pas la même fin.
+-- compte et par droit pour que deux transactions ne lisent pas la même fin, en lecture validée seulement (la garde refuse
+-- tout autre niveau d'isolement).
 create or replace function game.guard_entitlement() returns trigger
 language plpgsql
 set search_path = ''
@@ -85,6 +86,11 @@ declare
 begin
   if tg_op = 'UPDATE' then
     raise exception 'an entitlement does not change' using errcode = 'restrict_violation';
+  end if;
+  -- La fin du droit qui court est relue après le verrou : seule la lecture validée la voit à jour.
+  if current_setting('transaction_isolation') <> 'read committed' then
+    raise exception 'an entitlement is granted under read committed isolation only, not %',
+      current_setting('transaction_isolation') using errcode = 'invalid_transaction_state';
   end if;
   select * into paid from game.shop_orders o where o.id = new.order_id;
   if new.notice_id is null then
@@ -102,7 +108,8 @@ begin
   end if;
   new.starts_at := now();
   if paid.duration_days is not null then
-    perform pg_advisory_xact_lock(hashtextextended('entitlement:' || new.user_id || ':' || new.entitlement, 0));
+    -- Graine propre aux droits : aucun autre verrou consultatif du jeu (registre des commandes : graine 0) ne la partage.
+    perform pg_advisory_xact_lock(hashtextextended('entitlement:' || new.user_id || ':' || new.entitlement, 752));
     -- Lu après le verrou : en lecture validée, la fin posée par la transaction qui le tenait est vue.
     select max(e.ends_at) into running from game.entitlements e
       where e.user_id = new.user_id and e.entitlement = new.entitlement;
@@ -117,7 +124,15 @@ revoke execute on function game.guard_entitlement() from public, anon, authentic
 grant update (cancelled_at) on game.shop_orders to oikos_service;
 grant insert (notice_id) on game.entitlements to oikos_service;
 grant select (cancelled_at) on game.shop_orders to authenticated;
-create or replace view public.my_shop_orders with (security_invoker = true) as
-  select id, offer_id, price_cents, status, created_at, settled_at, cancelled_at from game.shop_orders;
+-- Vue étendue une fois, en fin de liste, tant qu'elle ignore la colonne : une migration future qui l'étend encore reste
+-- intacte au rejeu (ADR 0006).
+do $do$
+begin
+  if not exists (select 1 from pg_attribute where attrelid = 'public.my_shop_orders'::regclass
+                   and attname = 'cancelled_at' and not attisdropped) then
+    create or replace view public.my_shop_orders with (security_invoker = true) as
+      select id, offer_id, price_cents, status, created_at, settled_at, cancelled_at from game.shop_orders;
+  end if;
+end $do$;
 revoke all on public.my_shop_orders from public, anon, authenticated, oikos_service, service_role;
 grant select on public.my_shop_orders to authenticated;
