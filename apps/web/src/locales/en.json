@@ -2489,6 +2489,8 @@
       "title": "Contribute to the conflict",
       "steps": {
         "money": "Money",
+        "supplies": "Supplies",
+        "galleys": "Galleys",
         "recap": "Summary"
       },
       "money": {
@@ -2497,11 +2499,26 @@
         "note": "Oboles given are destroyed: they do not come back. Leaving it empty gives no money.",
         "tooMuch": "This is more than your treasury: {{max}} oboles at most."
       },
+      "supplies": {
+        "note": "Supplies come from your free stock in the city, at each good's reference price; they are destroyed.",
+        "none": "No accepted supply is free in your stock in this city: go on to the next step.",
+        "good": "{{good}} ({{free}} in free stock, {{price}} each)",
+        "tooMuch": "This is more than your free stock: {{max}} at most."
+      },
+      "galleys": {
+        "note": "An engaged galley stays docked until the conflict ends; it counts for its purchase price. None is destroyed.",
+        "none": "No docked, manned galley in your city: go on to the next step.",
+        "legend": "Galleys to engage",
+        "value": "worth {{value}}"
+      },
       "recap": {
         "intro": "Contribution to a conflict: {{kind}}",
         "oboles": "Money",
+        "supplies": "Supplies",
+        "galleys": "Galleys",
         "total": "Value for your camp",
         "honor": "Timè when the conflict ends",
+        "galleyList": "Galleys engaged: {{ships}}.",
         "note": "The camps' scores stay secret until the conflict is resolved. Once given, nothing is taken back, except the galleys at the end.",
         "empty": "There is nothing to give: go back and pick money, supplies or a galley."
       },

@@ -2489,6 +2489,8 @@
       "title": "Contribuer au conflit",
       "steps": {
         "money": "Monnaie",
+        "supplies": "Vivres",
+        "galleys": "Galères",
         "recap": "Récapitulatif"
       },
       "money": {
@@ -2497,11 +2499,26 @@
         "note": "Les oboles versées sont détruites : elles ne reviennent pas. Laisser vide, c'est ne rien verser en monnaie.",
         "tooMuch": "Cela dépasse votre trésorerie : {{max}} oboles au plus."
       },
+      "supplies": {
+        "note": "Les vivres sont pris dans votre stock libre de la cité, au prix de référence de chaque bien ; ils sont détruits.",
+        "none": "Aucun vivre accepté n'est libre dans votre stock en cité : passez à l'étape suivante.",
+        "good": "{{good}} ({{free}} en stock libre, {{price}} l'unité)",
+        "tooMuch": "Cela dépasse votre stock libre : {{max}} au plus."
+      },
+      "galleys": {
+        "note": "Une galère engagée reste à quai jusqu'à la fin du conflit ; elle compte pour son prix d'achat. Aucune n'est détruite.",
+        "none": "Aucune galère à quai et armée dans votre cité : passez à l'étape suivante.",
+        "legend": "Galères à engager",
+        "value": "vaut {{value}}"
+      },
       "recap": {
         "intro": "Contribution à un conflit : {{kind}}",
         "oboles": "Monnaie",
+        "supplies": "Vivres",
+        "galleys": "Galères",
         "total": "Valeur pour votre camp",
         "honor": "Timè à la fin du conflit",
+        "galleyList": "Galères engagées : {{ships}}.",
         "note": "Le score des camps reste secret jusqu'à la résolution du conflit. Une fois versé, rien ne se reprend, sauf les galères à la fin.",
         "empty": "Il n'y a rien à verser : revenez choisir de la monnaie, des vivres ou une galère."
       },
