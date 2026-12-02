@@ -941,7 +941,13 @@
     "subscription_other": "Renouvelé à la fin de chaque période de {{count}} jours, jusqu'à votre résiliation.",
     "price": "Prix :",
     "perPeriod_one": "par période de {{count}} jour",
-    "perPeriod_other": "par période de {{count}} jours"
+    "perPeriod_other": "par période de {{count}} jours",
+    "closed": {
+      "title": "Achats réservés aux comptes majeurs",
+      "minor": "Vous voyez les offres, mais l'achat est réservé aux comptes de 18 ans révolus d'après la naissance déclarée. Rien n'est perdu pour jouer : aucune offre ne change le jeu.",
+      "undeclared": "Aucune naissance n'est déclarée pour ce compte, qui date d'avant cette déclaration : il n'est pas majeur tant qu'elle manque, et les achats restent fermés. Les Réglages ne peuvent pas encore l'ajouter ; pour en faire enregistrer une, écrivez au support."
+    },
+    "owned": "Déjà possédé"
   },
   "gods": {
     "demeter": "Déméter",
