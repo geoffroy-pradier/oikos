@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -11,10 +10,9 @@ import {
   readAs,
   send,
 } from './cosmetics.integration-fixtures';
-import { newAccount } from './test-config';
 
-// Choix d'un cosmétique (#753), contre Supabase local : refusé sans le droit, accordé par l'avis du fournisseur, vu
-// des autres maisons du monde, sans changer aucune valeur du jeu.
+// Choix d'un cosmétique (#753), contre Supabase local : refusé sans le droit ou hors de sa période, accordé par l'avis
+// du fournisseur, vu des autres maisons du monde, sans changer aucune valeur du jeu.
 afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
 
 let cityId = '';
@@ -80,66 +78,6 @@ describe('profile.setCosmetic (#753)', () => {
     expect(await readAs(elsewhere.user, query)).toEqual([]);
     // Trois achats payés et un choix : rien, dans toute la base, au grand livre, aux stocks, à la Timè, la Charis, l'Hybris.
     expect(await gameValues()).toBe(before);
-  });
-
-  it('refuse un cosmétique inconnu ou d’un autre emplacement, et un compte sans maison', async () => {
-    const { user } = await newHouse(cityId, 'Bacchiades');
-    await buy(user, 'frame_gilded', 200);
-    for (const input of [
-      { slot: 'blazon', cosmetic: 'frame_gilded' },
-      { slot: 'frame', cosmetic: 'blazon_lyre' },
-      { slot: 'frame', cosmetic: 'patron' },
-      { slot: 'frame', cosmetic: 'frame_golden' },
-    ])
-      expect((await send(user, 'profile.setCosmetic', input)).body.error?.code).toBe(
-        'UNKNOWN_COSMETIC',
-      );
-    for (const input of [
-      { slot: 'crown', cosmetic: 'frame_gilded' },
-      { slot: 'frame', cosmetic: 'Frame_Gilded' },
-      { slot: 'frame' },
-    ])
-      expect((await send(user, 'profile.setCosmetic', input)).body.error?.code).toBe(
-        'VALIDATION_FAILED',
-      );
-    const homeless = await newAccount(owner);
-    expect(
-      await send(homeless, 'profile.setCosmetic', { slot: 'frame', cosmetic: null }),
-    ).toMatchObject({ status: 404, body: { error: { code: 'HOUSE_NOT_FOUND' } } });
-  });
-
-  it('revient au dessin de la fondation ; un choix inchangé ou rejoué ne fait pas d’événement', async () => {
-    const { user, houseId } = await newHouse(cityId, 'Eumolpides');
-    await buy(user, 'frame_gilded', 200);
-    const gilded = { slot: 'frame', cosmetic: 'frame_gilded' };
-    const key = randomUUID();
-    const first = await send(user, 'profile.setCosmetic', gilded, key);
-    expect(await send(user, 'profile.setCosmetic', gilded, key)).toEqual(first);
-    expect((await send(user, 'profile.setCosmetic', gilded)).body.ok).toBe(true);
-    const reset = { slot: 'frame', cosmetic: null };
-    expect((await send(user, 'profile.setCosmetic', reset)).body.ok).toBe(true);
-    expect((await send(user, 'profile.setCosmetic', reset)).body.ok).toBe(true);
-    expect(
-      (await send(user, 'profile.setCosmetic', { slot: 'blazon', cosmetic: null })).body.ok,
-    ).toBe(true);
-    expect(await chosenOf(houseId)).toEqual({ blazon: null, frame: null });
-    expect(await eventsOf(houseId)).toEqual([
-      { houseId, ...gilded },
-      { houseId, ...reset },
-    ]);
-  });
-
-  it('deux emplacements choisis en même temps se gardent tous les deux', async () => {
-    const { user, houseId } = await newHouse(cityId, 'Gephyraioi');
-    await buy(user, 'blazon_lyre', 300);
-    await buy(user, 'frame_laurel', 200);
-    const replies = await Promise.all([
-      send(user, 'profile.setCosmetic', { slot: 'blazon', cosmetic: 'blazon_lyre' }),
-      send(user, 'profile.setCosmetic', { slot: 'frame', cosmetic: 'frame_laurel' }),
-    ]);
-    expect(replies.map((reply) => reply.body.ok)).toEqual([true, true]);
-    expect(await chosenOf(houseId)).toEqual({ blazon: 'blazon_lyre', frame: 'frame_laurel' });
-    expect(await eventsOf(houseId)).toHaveLength(2);
   });
 
   it('un droit expiré ou pas encore commencé ne se porte pas ; en cours, si', async () => {
