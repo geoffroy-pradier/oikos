@@ -128,6 +128,19 @@ export function hegemonPhase(election: HegemonElection, now: number): HegemonPha
   return now < election.votingClosesAt ? 'voting' : 'counting';
 }
 
+/** Voix de chaque cité choisie (`hegemon_election_results`), les plus nombreuses d'abord. */
+export function parseHegemonVotes(
+  rows: unknown,
+  electionId: string,
+): { cityId: string; votes: number }[] | null {
+  const parsed = z.array(z.object({ election_id: id, city_id: id, votes: count })).safeParse(rows);
+  if (!parsed.success) return null;
+  return parsed.data
+    .filter((row) => row.election_id === electionId)
+    .map((row) => ({ cityId: row.city_id, votes: row.votes }))
+    .sort((a, b) => b.votes - a.votes || a.cityId.localeCompare(b.cityId));
+}
+
 /** Élections où la cité a voté (`my_city_hegemon_ballots`), jamais pour qui. */
 export function parseCityBallots(rows: unknown, cityId: string): Set<string> | null {
   const parsed = z.array(z.object({ election_id: id, city_id: id })).safeParse(rows);

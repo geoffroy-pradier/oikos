@@ -5,10 +5,18 @@ import { cityCommand } from '../api';
 import { useRows } from '../data';
 import { useGameTime } from '../game-time';
 import { useHouse } from '../house';
-import { hegemonPhase, parseCityBallots, parseHegemonElections } from '../leagues';
+import {
+  hegemonPhase,
+  parseCityBallots,
+  parseHegemonElections,
+  parseHegemonVotes,
+} from '../leagues';
 import { parseOffices } from '../politics';
 import { noticeClass } from './CommandNotice';
 import { LoadProblem } from './LoadProblem';
+
+/** Issues qu'une élection dépouillée peut dire (6.5) : un hégémon élu, une égalité, une ligue dissoute. */
+const OUTCOMES = ['elected', 'tie', 'dissolved'];
 
 /** Élection de l'hégémon (6.5, #739) : calendrier, bulletin de l'archonte au nom de sa cité, issue et voix. */
 export function LeagueElection(props: { leagueId: string; cityIds: readonly string[] }) {
@@ -31,14 +39,22 @@ export function LeagueElection(props: { leagueId: string; cityIds: readonly stri
     },
   );
   const ballotRows = useRows<unknown>('my_city_hegemon_ballots', 'election_id, city_id', 'cast_at');
-  const reads = [electionRows, officeRows, ballotRows];
+  const resultRows = useRows<unknown>(
+    'hegemon_election_results',
+    'election_id, city_id, votes',
+    'election_id',
+  );
+  const reads = [electionRows, officeRows, ballotRows, resultRows];
   const elections = electionRows.rows === null ? null : parseHegemonElections(electionRows.rows);
   const offices = officeRows.rows === null ? null : parseOffices(officeRows.rows);
   const voted = ballotRows.rows === null ? null : parseCityBallots(ballotRows.rows, house.cityId);
   const current = elections?.find((election) => election.talliedAt === null);
+  const last = elections?.find((election) => election.talliedAt !== null);
+  const tally = last && resultRows.rows ? parseHegemonVotes(resultRows.rows, last.id) : null;
   const loading = reads.some((read) => read.rows === null && !read.failed);
   const failed =
-    reads.some((read) => read.failed) || (!loading && (!elections || !offices || !voted));
+    reads.some((read) => read.failed) ||
+    (!loading && (!elections || !offices || !voted || (last !== undefined && !tally)));
   const archon = offices?.some(
     (o) => o.office === 'archon' && o.inOffice && o.houseId === house.id,
   );
@@ -126,6 +142,24 @@ export function LeagueElection(props: { leagueId: string; cityIds: readonly stri
             </li>
           ))}
         </ul>
+      )}
+      {last && (
+        <div className="flex flex-col gap-1 text-sm">
+          {last.outcome && OUTCOMES.includes(last.outcome) && (
+            <p className="font-medium">
+              {t(`league.election.${last.outcome}`, {
+                city: last.hegemonCityId ? city(last.hegemonCityId) : '',
+              })}
+            </p>
+          )}
+          <ul>
+            {tally?.map((row) => (
+              <li key={row.cityId}>
+                {t('league.election.votes', { count: row.votes, city: city(row.cityId) })}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <p
         ref={noticeElement}

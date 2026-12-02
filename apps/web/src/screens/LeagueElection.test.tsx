@@ -103,4 +103,35 @@ describe('élection de l’hégémon (#743)', () => {
     expect(await screen.findByText(fr.league.election.archonOnly)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Voter pour/ })).toBeNull();
   });
+
+  it('dépouillée : hégémon et voix ; égalité dite ; en anglais, sans mot français', async () => {
+    const tallied = { ...voting, tallied_at: hours(-1), outcome: 'elected', hegemon_city_id: 'c1' };
+    state.views = {
+      hegemon_elections: [tallied],
+      hegemon_election_results: [
+        { election_id: 'e1', city_id: 'c2', votes: 1 },
+        { election_id: 'e1', city_id: 'c1', votes: 2 },
+      ],
+    };
+    await show();
+    expect(await screen.findByText('Hégémon élu : Kallistè')).toBeTruthy();
+    expect(screen.getByText('Kallistè : 2 voix')).toBeTruthy();
+    cleanup();
+    state.views = { hegemon_elections: [{ ...tallied, outcome: 'tie', hegemon_city_id: 'c2' }] };
+    await show('en');
+    expect(await screen.findByText('Tie: the outgoing hegemon is kept (Thalassa).')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Égalité|hégémon sortant/);
+  });
+
+  it('ligue dissoute avant le dépouillement : le dit, sans parler d’égalité ni d’élu', async () => {
+    state.views = {
+      hegemon_elections: [{ ...voting, tallied_at: hours(-1), outcome: 'dissolved' }],
+    };
+    await show();
+    expect(await screen.findByText(fr.league.election.dissolved)).toBeTruthy();
+    expect(screen.queryByText(/Égalité|Hégémon élu/)).toBeNull();
+    cleanup();
+    await show('en');
+    expect(await screen.findByText(en.league.election.dissolved)).toBeTruthy();
+  });
 });

@@ -2347,7 +2347,12 @@
       "counting": "Vote clos : le dépouillement a lieu à la prochaine clôture.",
       "voted": "Votre cité a voté.",
       "archonOnly": "Seul l'archonte en charge vote, au nom de sa cité.",
-      "voteFor": "Voter pour {{city}}"
+      "voteFor": "Voter pour {{city}}",
+      "elected": "Hégémon élu : {{city}}",
+      "tie": "Égalité : l'hégémon sortant est gardé ({{city}}).",
+      "votes_one": "{{city}} : {{count}} voix",
+      "votes_other": "{{city}} : {{count}} voix",
+      "dissolved": "La ligue a été dissoute avant le dépouillement : personne n'est élu."
     },
     "noneHint": "Une ligue se fonde, se rejoint et se quitte par décret de l'assemblée."
   }
