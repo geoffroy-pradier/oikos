@@ -288,6 +288,7 @@ Elle donne des oboles (les mercenaires, détruites au puits `sink_conflict_contr
 Une maison métèque ne contribue pas (`NOT_CITIZEN`), ni une maison d'une cité hors des deux camps (`NOT_IN_CONFLICT`).
 La valeur d'une contribution, et le score de chaque camp, restent des entiers sûrs ; au-delà, la contribution est refusée (`CONTRIBUTION_TOO_LARGE`).
 La valeur d'une contribution est la somme de ses oboles, de ses vivres au prix de référence du bien et de ses galères au prix d'achat de leur classe, dans la configuration en vigueur ; la valeur vue fait foi (`VALUE_CHANGED`).
+Pour la calculer, tout joueur connecté lit les vivres acceptés et leur prix de référence, la part du tribut et la Timè gagnée de la configuration en vigueur (`conflict_rules`, 12, #1287).
 Une galère engagée reste à quai jusqu'à la fin du conflit : elle ne part ni en tête ni en escorte (`SHIP_ENGAGED`), et n'est engagée que dans un conflit en cours à la fois.
 Décision (la règle la plus simple) : une contribution ne se reprend pas ; seules les galères reviennent, libres, à la fin du conflit.
 Le score d'un camp est la somme des valeurs des contributions de ses maisons.
