@@ -1,6 +1,6 @@
 import { useClockRules, useRows } from './data';
 import { useGameTime } from './game-time';
-import { buyerOf, parsePeriods, type Buyer, type Period } from './shop';
+import { buyerOf, parseOrders, parsePeriods, type Buyer, type Order, type Period } from './shop';
 
 /** Lecture d'une vue : en cours, lue, ou en échec (jamais prise pour « rien »). */
 export type ReadState = 'loading' | 'ready' | 'failed';
@@ -58,4 +58,14 @@ export function useEntitlements(): {
         ? 'failed'
         : 'ready';
   return { periods, state, reload: read.reload };
+}
+
+/** Commandes du compte (`public.my_shop_orders`), pour savoir ce qui se résilie. */
+export function useOrders(): { orders: Order[] | null; reload: () => Promise<unknown> } {
+  const read = useRows<unknown>(
+    'my_shop_orders',
+    'id, status, cancelled_at, refunded_at',
+    'created_at',
+  );
+  return { orders: read.rows === null ? null : parseOrders(read.rows), reload: read.reload };
 }

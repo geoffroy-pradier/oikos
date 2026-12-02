@@ -5,7 +5,9 @@ import {
   formatEuros,
   offerCosmetic,
   ownedCosmetics,
+  parseOrders,
   parsePeriods,
+  patronOf,
   parseShopRules,
   shopOffers,
 } from './shop';
@@ -101,5 +103,45 @@ describe('droits du compte (my_entitlements)', () => {
   });
   it('une ligne illisible rend null, jamais un droit deviné', () => {
     expect(parsePeriods([{ entitlement: 'patron' }])).toBeNull();
+  });
+});
+
+describe('abonnement Mécène (my_entitlements, my_shop_orders)', () => {
+  const now = Date.parse('2026-12-02T12:00:00Z');
+  const periods = parsePeriods([
+    {
+      entitlement: 'patron',
+      starts_at: '2026-11-15T00:00:00Z',
+      ends_at: '2026-12-15T00:00:00Z',
+      order_id: 'o1',
+    },
+    {
+      entitlement: 'patron',
+      starts_at: '2026-12-15T00:00:00Z',
+      ends_at: '2027-01-14T00:00:00Z',
+      order_id: 'o1',
+    },
+    {
+      entitlement: 'patron',
+      starts_at: '2026-01-01T00:00:00Z',
+      ends_at: '2026-02-01T00:00:00Z',
+      order_id: 'o0',
+    },
+  ]);
+  const orders = (cancelled_at: string | null, refunded_at: string | null = null) =>
+    parseOrders([{ id: 'o1', status: 'paid', cancelled_at, refunded_at }]) ?? [];
+  it('la fin est celle de la dernière période, et une commande payée non résiliée se résilie', () => {
+    expect(patronOf(periods ?? [], orders(null), now)).toEqual({
+      endsAt: Date.parse('2027-01-14T00:00:00Z'),
+      cancellable: true,
+    });
+  });
+  it('résiliée ou remboursée, elle ne se résilie plus ; sans période en cours ou à venir, aucun abonnement', () => {
+    expect(patronOf(periods ?? [], orders('2026-12-01T00:00:00Z'), now)?.cancellable).toBe(false);
+    expect(patronOf(periods ?? [], orders(null, '2026-12-01T00:00:00Z'), now)?.cancellable).toBe(
+      false,
+    );
+    expect(patronOf([], [], now)).toBeNull();
+    expect(parseOrders([{ id: 1 }])).toBeNull();
   });
 });
