@@ -108,12 +108,13 @@ describe('onglet Cité : sous-sections en pastilles (#697)', () => {
       'Liturgies',
       'Ostracisme',
       'Trésor',
+      'Ligue',
       'Événements',
       'Chronique',
       'Jeux',
     ]);
     expect(screen.getByRole('tabpanel', { name: 'Vie politique' })).toBeTruthy();
-    expect(screen.getAllByRole('tabpanel', { hidden: true })).toHaveLength(8);
+    expect(screen.getAllByRole('tabpanel', { hidden: true })).toHaveLength(9);
     fireEvent.click(screen.getByRole('tab', { name: 'Trésor' }));
     const panel = screen.getByRole('tabpanel', { name: 'Trésor' });
     expect(panel.querySelector('h2')?.textContent).toBe(fr.treasury.title);
