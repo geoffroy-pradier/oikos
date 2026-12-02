@@ -5,6 +5,7 @@ import {
   cn,
   Coins,
   Eye,
+  FlaskConical,
   Gavel,
   IconButton,
   KeyRound,
@@ -31,6 +32,7 @@ import { Config } from './screens/Config';
 import { Economy } from './screens/Economy';
 import { Events } from './screens/Events';
 import { Moderation } from './screens/Moderation';
+import { Simulator } from './screens/Simulator';
 import { SecondFactor } from './screens/SecondFactor';
 import { SignIn } from './screens/SignIn';
 import { Vigie } from './screens/Vigie';
@@ -43,6 +45,7 @@ const ICONS: Record<AdminModule, Icon> = {
   vigie: Eye,
   economy: Coins,
   config: Settings,
+  simulator: FlaskConical,
   audit: ScrollText,
   access: KeyRound,
   animation: Sparkles,
@@ -167,6 +170,8 @@ export function App() {
         <Economy accessToken={token} />
       ) : current === 'config' ? (
         <Config accessToken={token} role={granted} />
+      ) : current === 'simulator' ? (
+        <Simulator accessToken={token} />
       ) : current === 'audit' ? (
         <Audit accessToken={token} />
       ) : current === 'access' ? (

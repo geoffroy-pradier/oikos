@@ -57,6 +57,7 @@ export {
   Eye,
   EyeOff,
   Flag,
+  FlaskConical,
   Gavel,
   Hammer,
   Hourglass,

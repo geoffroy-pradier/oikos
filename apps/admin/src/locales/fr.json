@@ -61,6 +61,7 @@
     "vigie": "Vigie",
     "economy": "Économie",
     "config": "Paramètres",
+    "simulator": "Simulateur",
     "audit": "Journal d'audit",
     "access": "Accès",
     "animation": "Animation",
@@ -771,5 +772,28 @@
       }
     },
     "subtitle": "Versions de la configuration d'équilibrage : ouvrir et comparer à la version en vigueur, enregistrer, programmer à la prochaine clôture."
+  },
+  "simulator": {
+    "title": "Simulateur",
+    "intro": "Rejoue des jours de jeu sur des mondes neufs d'une base distincte de celle du jeu, avec une version de configuration candidate et des agents automates, puis compare ses indicateurs à la référence. Une seule simulation à la fois.",
+    "candidate": "Version candidate",
+    "empty": "Aucune simulation demandée.",
+    "caption_one": "{{count}} simulation, de la plus récente à la plus ancienne",
+    "caption_other": "{{count}} simulations, de la plus récente à la plus ancienne",
+    "filter": "Filtrer par version",
+    "allVersions": "Toutes les versions",
+    "state": "État",
+    "days": "Jours",
+    "seed": "Graine",
+    "requestedAt": "Demandée le",
+    "finishedAt": "Terminée le",
+    "freeConfig": "Configuration libre",
+    "versionUnknown": "Version inconnue",
+    "states": {
+      "queued": "En attente",
+      "running": "En cours",
+      "done": "Terminée",
+      "failed": "En échec"
+    }
   }
 }
