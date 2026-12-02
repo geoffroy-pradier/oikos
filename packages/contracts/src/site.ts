@@ -140,6 +140,11 @@ export const SITE_SET_RECIPE_ERROR_CODES = [
   'SITE_CHANGED',
   /** La nouvelle recette demande plus de travailleurs que la cité n'en offre encore (#258) : rien ne change. */
   'NO_WORKERS_AVAILABLE',
+  /**
+   * Site à l'arrêt dont la recette a quitté la configuration, que Némésis a fait déserter (7.2, #735, #1104) : il ne
+   * repart pas avant la clôture suivante, et ne change donc pas de recette d'ici là.
+   */
+  'SITE_DESERTED',
 ] as const;
 export type SiteSetRecipeErrorCode = (typeof SITE_SET_RECIPE_ERROR_CODES)[number];
 

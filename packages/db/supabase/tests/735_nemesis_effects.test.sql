@@ -1,8 +1,8 @@
 begin;
-select plan(38);
+select plan(39);
 
--- Jeu d'essai : un monde à lui, Kallistè (k) et Elaia (l). Alice (a) a 100 blés et 40 huiles à Kallistè, un atelier
--- et un navire à quai ; Bob (b) a un navire ; Chloé (c) n'a pas de maison. Les présages sont adressés au jour 300 et frappent au jour 303 ; les
+-- Jeu d'essai : un monde à lui, Kallistè (k) et Elaia (l). Alice (a) a 100 blés et 40 huiles à Kallistè, un champ, un
+-- atelier, un atelier fermé et un navire à quai ; Bob (b) a un navire ; Chloé (c) n'a pas de maison. Les présages sont adressés au jour 300 et frappent au jour 303 ; les
 -- mouvements sont écrits comme le moteur les écrit (#735).
 insert into game.worlds (id, slug, name) values ('01900000-0000-7000-8000-0000000735e0', 'nemesis-e-735', 'Némésis');
 insert into game.cities (id, world_id, slug, name) values
@@ -23,8 +23,13 @@ insert into game.stock_ledger (world_id, good_id, quantity, from_system, to_inve
   ('01900000-0000-7000-8000-0000000735e0', 'wheat', 100, 'production', '00000000-0000-7000-8000-000000735ec1', 'test'),
   ('01900000-0000-7000-8000-0000000735e0', 'oil', 40, 'production', '00000000-0000-7000-8000-000000735ec2', 'test'),
   ('01900000-0000-7000-8000-0000000735e0', 'wheat', 20, 'production', '00000000-0000-7000-8000-000000735ec4', 'test');
-insert into game.sites (id, world_id, house_id, city_id, recipe_id) values
-  ('00000000-0000-7000-8000-000000735ed1', '01900000-0000-7000-8000-0000000735e0', '00000000-0000-7000-8000-000000735ea1', '01900000-0000-7000-8000-0000000735e1', 'grow_wheat');
+insert into game.sites (id, world_id, house_id, city_id, recipe_id)
+select ('00000000-0000-7000-8000-000000735ed' || n)::uuid, '01900000-0000-7000-8000-0000000735e0',
+       '00000000-0000-7000-8000-000000735ea1', '01900000-0000-7000-8000-0000000735e1', recipe
+from (values (1, 'grow_wheat'), (2, 'mill_flour'), (3, 'mill_flour')) s (n, recipe);
+set local session_replication_role = replica;
+update game.sites set closed_at = now() where id = '00000000-0000-7000-8000-000000735ed3';
+set local session_replication_role = origin;
 insert into game.ships (id, world_id, house_id, class_id, docked_city_id) values
   ('00000000-0000-7000-8000-000000735ef1', '01900000-0000-7000-8000-0000000735e0', '00000000-0000-7000-8000-000000735ea1', 'coaster', '01900000-0000-7000-8000-0000000735e1'),
   ('00000000-0000-7000-8000-000000735ef2', '01900000-0000-7000-8000-0000000735e0', '00000000-0000-7000-8000-000000735eb1', 'coaster', '01900000-0000-7000-8000-0000000735e1');
@@ -153,17 +158,20 @@ select lives_ok($$select pg_temp.as_service($q$
   values ('01900000-0000-7000-8000-0000000735e0', '00000000-0000-7000-8000-000000735ea1', 'artisan_desertion', 'Outils', 'Tools', 304, 307)$q$)$$,
   'un présage de désertion pour Alice');
 select pg_temp.close(304);
-create function pg_temp.desert(halt boolean) returns text language sql as $$
+create function pg_temp.desert(halt boolean, site text = 'd2') returns text language sql as $$
   select format('select pg_temp.as_service(%L)', format(
     'insert into game.hubris_ledger (world_id, house_id, amount, cause, game_day) values (%L, %L, -5, ''nemesis'', 307);
      update game.nemesis_omens set outcome = ''struck'', settled_day = 307, relief = 5, site_id = %L,
        resumes_at = now() + interval ''1 day'' where id = (select id from game.nemesis_omens
        where world_id = ''01900000-0000-7000-8000-0000000735e0'' and model = ''artisan_desertion'');
-     %s', '01900000-0000-7000-8000-0000000735e0', pg_temp.house('a'), '00000000-0000-7000-8000-000000735ed1',
-    case when halt then 'update game.sites set halted_at = now() where id = ''00000000-0000-7000-8000-000000735ed1''' else '' end))
+     %s', '01900000-0000-7000-8000-0000000735e0', pg_temp.house('a'), '00000000-0000-7000-8000-000000735e' || site,
+    case when halt then format('update game.sites set halted_at = now() where id = %L', '00000000-0000-7000-8000-000000735e' || site)
+      else '' end))
 $$;
 select throws_ok(pg_temp.desert(false) || '; select pg_temp.close(307); set constraints all immediate', '23001',
   'a deserted workshop halts with its sanction', 'à la validation, un atelier déserté s''est arrêté avec la sanction');
+select throws_ok(pg_temp.desert(false, 'd3'), '23001', 'an artisan deserts an open workshop',
+  'ni un atelier fermé');
 select lives_ok(pg_temp.desert(true) || '; select pg_temp.close(307); set constraints all immediate',
   'l''atelier d''Alice s''arrête avec la sanction');
 set constraints all deferred;
@@ -173,9 +181,9 @@ select throws_ok($$select pg_temp.as_service(format($q$insert into game.stock_le
   (select id from game.nemesis_omens where world_id = '01900000-0000-7000-8000-0000000735e0' and model = 'artisan_desertion')))$$,
   '23001', 'goods go to nemesis only as its struck sanction takes them',
   'une sanction frappée qui ne brûle ni ne perd de navire n''envoie aucun bien à nemesis');
-select throws_ok($$select pg_temp.as_service('update game.sites set halted_at = null where id = ''00000000-0000-7000-8000-000000735ed1''')$$,
+select throws_ok($$select pg_temp.as_service('update game.sites set halted_at = null where id = ''00000000-0000-7000-8000-000000735ed2''')$$,
   '23514', 'a deserted workshop waits for the next close', 'il ne repart pas avant l''instant de reprise, même relancé');
-select throws_ok($$update game.sites set halted_at = null where id = '00000000-0000-7000-8000-000000735ed1'$$,
+select throws_ok($$update game.sites set halted_at = null where id = '00000000-0000-7000-8000-000000735ed2'$$,
   '23514', 'a deserted workshop waits for the next close', 'quel que soit le rôle');
 
 

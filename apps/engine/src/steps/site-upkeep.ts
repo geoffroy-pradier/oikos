@@ -14,7 +14,7 @@ import {
 import { lockNpcPurses, readHousing, type Db } from '@oikos/db';
 import { sql } from 'kysely';
 import type { CloseStep } from '../close';
-import { notDeserted } from './nemesis-sanctions';
+import { deserting, notDeserted } from './nemesis-sanctions';
 
 /**
  * Puits du dû quotidien des sites (docs/specs/05-economie.md, 5.5), dans l'ordre où ils sont verrouillés :
@@ -62,7 +62,8 @@ export async function lockUpkeepSinks(trx: Db, worldId: string) {
  * la décision (maison, jour de jeu, sites payés) et porte une ligne de débit de la trésorerie par nature
  * (`upkeep`, `wages`, 4.1) ; l'entretien va à son puits, les salaires à la bourse des PNJ de la cité de
  * chaque site (#632), une ligne par bourse. Une part nulle n'a pas de ligne. Un site impayé
- * s'arrête, un site à l'arrêt qui est payé repart. Un site dont la recette n'est plus dans la
+ * s'arrête, un site à l'arrêt qui est payé repart, sauf un atelier déserté avant son instant de reprise
+ * (#1104), qui attend la clôture suivante. Un site dont la recette n'est plus dans la
  * configuration n'a plus de type ni de travailleurs, donc rien à payer.
  * Ses navires (4.6, #252) sont examinés ensuite, avec ce qui reste de la trésorerie : chacun doit
  * l'entretien d'un jour de sa classe, payé en entier ou pas du tout, par une ligne `upkeep` vers le puits
@@ -210,6 +211,9 @@ export const siteUpkeep: CloseStep = {
       const sites = await trx
         .selectFrom('game.sites')
         .select(['id', 'house_id', 'recipe_id', 'city_id', 'halted_at'])
+        // Un atelier déserté dont l'instant de reprise n'est pas atteint (clôture avancée par un changement d'heure,
+        // #1104) paie s'il le peut mais ne repart pas : la base refuserait sa reprise et ferait échouer la clôture.
+        .select(deserting.as('deserting'))
         .where('house_id', '=', houseId)
         .where('created_at', '<', closeAt)
         // Un site fermé d'une maison PNJ (#717) ne doit rien, ni ne repart ; un atelier déserté ce jour non plus (#735).
@@ -352,7 +356,10 @@ export const siteUpkeep: CloseStep = {
       const lines = sumDailyDues(paid);
       const haltedBefore = new Set(sites.filter((site) => site.halted_at).map((site) => site.id));
       const halted = unpaid.map((due) => due.siteId).filter((id) => !haltedBefore.has(id));
-      const resumed = settled.map((due) => due.siteId).filter((id) => haltedBefore.has(id));
+      const waiting = new Set(sites.filter((site) => site.deserting).map((site) => site.id));
+      const resumed = settled
+        .map((due) => due.siteId)
+        .filter((id) => haltedBefore.has(id) && !waiting.has(id));
       // Rien de dû (configuration sans entretien) et rien à relancer : la maison n'est pas concernée.
       const touched =
         unpaid.length +
