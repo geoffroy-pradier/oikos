@@ -13,7 +13,8 @@ const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * par le premier tick, rattrapé ou non, qui commence à son échéance ou après. Seuls les voyages échus sont
  * lus (`voyages_due_idx`), les listes passent en tableaux (aucune limite de paramètres), sans horloge.
  * Pertes en mer (#730) : un voyage au risque non nul tire sa perte (`voyageLoss`), à la graine du monde et de son
- * identifiant, non à celle du tick : rejouer le tick, ou le décharger à un autre tick, rend la même issue. Une
+ * rang dans le monde (`world_rank`, #1268), non à celle du tick ni à son identifiant, que la graine ne fixe pas :
+ * rejouer le tick, le décharger à un autre tick, ou rejouer la partie à la même graine, rend la même issue. Une
  * cargaison perdue passe en entier de `in_transit` au puits `lost_at_sea`, sans ouvrir de stock ; le navire
  * accoste à vide, `VoyageArrived` ne porte rien de déchargé, et `CargoLostAtSea` dit ce qui est perdu.
  * Navire perdu à Némésis (7.2, #735) : un voyage que la clôture a condamné ne tire pas sa perte ; toute sa cargaison
@@ -50,6 +51,7 @@ export const voyageArrivals: TickStep = {
         'to_city_id',
         'arrives_at',
         'loss_risk_bps',
+        'world_rank',
       ])
       .where('world_id', '=', worldId)
       .where('arrived_at', 'is', null)
@@ -88,7 +90,7 @@ export const voyageArrivals: TickStep = {
           (voyage) =>
             !omenOf.has(voyage.id) &&
             voyage.loss_risk_bps > 0 &&
-            voyageLoss({ worldSeed, voyageId: voyage.id, riskBps: voyage.loss_risk_bps }),
+            voyageLoss({ worldSeed, worldRank: voyage.world_rank, riskBps: voyage.loss_risk_bps }),
         )
         .map((voyage) => voyage.id),
     );

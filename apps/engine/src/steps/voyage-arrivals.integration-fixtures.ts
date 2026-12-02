@@ -12,10 +12,16 @@ const DATABASE_URL =
 export const db = createDb(serviceRoleUrl(DATABASE_URL));
 export const owner = createDb(DATABASE_URL);
 
-/** Un monde neuf et ses deux cités : Kallistè, d'où l'on part, et Elaia, où l'on arrive. */
-export async function newWorld() {
+/**
+ * Un monde neuf et ses deux cités : Kallistè, d'où l'on part, et Elaia, où l'on arrive. À la graine donnée, sinon à
+ * celle que la base tire.
+ */
+export async function newWorld(seed?: string) {
   const [worldId, kalliste, elaia] = [randomUUID(), randomUUID(), randomUUID()];
-  await sql`with world as (insert into game.worlds (id, slug, name) values (${worldId}, ${`v-${worldId.slice(0, 12)}`}, 'Test'))
+  const [seedColumn, seedValue] =
+    seed === undefined ? [sql``, sql``] : [sql`, seed`, sql`, ${seed}`];
+  await sql`with world as (insert into game.worlds (id, slug, name${seedColumn})
+      values (${worldId}, ${`v-${worldId.slice(0, 12)}`}, 'Test'${seedValue}))
     insert into game.cities (id, world_id, slug, name)
     values (${kalliste}, ${worldId}, 'kalliste', 'Kallistè'), (${elaia}, ${worldId}, 'elaia', 'Elaia')`.execute(
     owner,
@@ -23,6 +29,16 @@ export async function newWorld() {
   return { worldId, kalliste, elaia };
 }
 export type World = Awaited<ReturnType<typeof newWorld>>;
+
+/** Ce que le tirage d'une perte lit d'un voyage (#1268) : la graine de son monde et son rang dans le monde. */
+export const lossDrawOf = async (voyageId: string) =>
+  (
+    await sql<{ worldSeed: string; worldRank: number }>`
+      select w.seed as "worldSeed", v.world_rank as "worldRank"
+      from game.voyages v join game.worlds w on w.id = v.world_id where v.id = ${voyageId}`.execute(
+      owner,
+    )
+  ).rows[0] ?? Promise.reject(new Error(`Unknown voyage ${voyageId}`));
 
 /** Pose `quantity` unités produites dans l'entrepôt de la maison dans la cité. */
 export async function give(

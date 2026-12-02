@@ -9,6 +9,7 @@ import {
   conservation,
   currentTick,
   db,
+  lossDrawOf,
   newHouse,
   newWorld,
   owner,
@@ -16,7 +17,6 @@ import {
   stocks,
   TICK_MINUTES,
   voyageState,
-  type World,
 } from './voyage-arrivals.integration-fixtures';
 
 // Pertes en mer à l'arrivée (4.6, #730), contre Supabase local : tirage, journal des stocks, événements, rejeu.
@@ -39,14 +39,6 @@ const lossesOf = async (voyageId: string) =>
       .where(sql<boolean>`payload->>'voyageId' = ${voyageId}`)
       .execute()
   ).map((event) => ({ command_id: event.command_id, payload: event.payload }));
-const seedOf = async ({ worldId }: World) =>
-  (
-    await owner
-      .selectFrom('game.worlds')
-      .select('seed')
-      .where('id', '=', worldId)
-      .executeTakeFirstOrThrow()
-  ).seed;
 
 describe('pertes en mer à l’arrivée (#730)', () => {
   it('risque plein : toute la cargaison passe à lost_at_sea, le navire accoste à vide ; sans risque, tout est déchargé', async () => {
@@ -116,19 +108,59 @@ describe('pertes en mer à l’arrivée (#730)', () => {
         await sail(world, houseId, shipId, new Date(tick.getTime() - 60_000), { wheat: 5 }, 5_000),
       );
     await arrive(world, tick);
-    const worldSeed = await seedOf(world);
+    const lost: string[] = [];
     for (const voyageId of voyages) {
-      const expected = voyageLoss({ worldSeed, voyageId, riskBps: 5_000 });
+      const expected = voyageLoss({ ...(await lossDrawOf(voyageId)), riskBps: 5_000 });
+      if (expected) lost.push(voyageId);
       expect((await outOfTransit(voyageId)).map((line) => line.to_system)).toEqual([
         expected ? 'lost_at_sea' : null,
       ]);
       expect(await lossesOf(voyageId)).toHaveLength(expected ? 1 : 0);
     }
-    const lost = voyages.filter((voyageId) => voyageLoss({ worldSeed, voyageId, riskBps: 5_000 }));
     expect((await stocks(world, houseId)).elaia).toEqual(
       lost.length === voyages.length ? {} : { wheat: 5 * (voyages.length - lost.length) },
     );
     expect(await conservation(world)).toBe(true);
+  });
+
+  it('à graine égale, deux mondes perdent les mêmes voyages : le tirage suit le rang, pas l’identifiant (#1268)', async () => {
+    // Deux parties de même graine et de même déroulé : douze départs à 50 % de risque, dans le même ordre.
+    const seed = 'graine-1268-pertes-reproductibles';
+    const play = async () => {
+      const world = await newWorld(seed);
+      const { houseId, shipIds } = await newHouse(world, 12);
+      const tick = currentTick(1);
+      const voyages = [];
+      for (const shipId of shipIds)
+        voyages.push(
+          await sail(
+            world,
+            houseId,
+            shipId,
+            new Date(tick.getTime() - 60_000),
+            { wheat: 5 },
+            5_000,
+          ),
+        );
+      await arrive(world, tick);
+      const ranks = await Promise.all(voyages.map(async (id) => (await lossDrawOf(id)).worldRank));
+      const lost = await Promise.all(voyages.map(async (id) => (await lossesOf(id)).length === 1));
+      return { voyages, ranks, lost, elaia: (await stocks(world, houseId)).elaia };
+    };
+    const first = await play();
+    const second = await play();
+    // Rangs 1 à 12 dans chaque monde, dans l'ordre des départs ; identifiants tous distincts d'un monde à l'autre.
+    expect(first.ranks).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
+    expect(second.ranks).toEqual(first.ranks);
+    expect(second.voyages.filter((id) => first.voyages.includes(id))).toEqual([]);
+    // Même issue, voyage par voyage, celle que donne le rang ; et cette graine en perd et en sauve.
+    expect(second.lost).toEqual(first.lost);
+    expect(first.lost).toEqual(
+      first.ranks.map((worldRank) => voyageLoss({ worldSeed: seed, worldRank, riskBps: 5_000 })),
+    );
+    expect(first.lost).toContain(true);
+    expect(first.lost).toContain(false);
+    expect(second.elaia).toEqual(first.elaia);
   });
 
   it('arrivée rejouée, par le même tick ou par deux moteurs : une seule perte', async () => {
