@@ -6,10 +6,14 @@ import {
   randomBytes,
   verify,
 } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { PushFetch } from './send';
 
 /**
- * Rôle du navigateur dans les tests (#759) seulement : un appareil abonné, qui déchiffre la charge d'un envoi avec ses
- * clés, et la vérification du jeton VAPID que fait le service push. Aucun vrai service push n'est joint.
+ * Service push factice local (#759), pour les tests seulement : il joue le service push et le navigateur. Il reçoit les
+ * envois sur 127.0.0.1, vérifie leur jeton VAPID et déchiffre leur charge avec les clés de l'appareil, comme le ferait
+ * le navigateur. Aucun vrai service push n'est joint.
  */
 
 /** Un appareil abonné : ses clés publiques, telles que le navigateur les donne, et sa clé privée. */
@@ -90,4 +94,45 @@ export function verifyVapid(authorization: string, origin: string) {
     sub: string;
   };
   return signed && payload.aud === origin ? { ...payload, k } : null;
+}
+
+export interface Received {
+  /** Hôte et chemin du point d'envoi d'origine. */
+  host: string;
+  path: string;
+  headers: Record<string, string | string[] | undefined>;
+  body: Buffer;
+}
+
+/**
+ * Démarre le service. `respond` fixe la réponse d'un point d'envoi (par son chemin), 201 sinon. `fetch` joint le
+ * service à la place de l'hôte du point d'envoi, qui reste dans le chemin.
+ */
+export async function startFakePushService() {
+  const received: Received[] = [];
+  const responses = new Map<string, number[]>();
+  const server = createServer((request, response) => {
+    const chunks: Buffer[] = [];
+    request.on('data', (chunk: Buffer) => chunks.push(chunk));
+    request.on('end', () => {
+      const [, host = '', ...rest] = (request.url ?? '').split('/');
+      const path = `/${rest.join('/')}`;
+      received.push({ host, path, headers: request.headers, body: Buffer.concat(chunks) });
+      response.statusCode = responses.get(path)?.shift() ?? 201;
+      response.end();
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  const fetchLocal: PushFetch = (url, init) => {
+    const target = new URL(url);
+    return fetch(`http://127.0.0.1:${port}/${target.host}${target.pathname}${target.search}`, init);
+  };
+  return {
+    received,
+    fetch: fetchLocal,
+    /** Les prochaines réponses du point d'envoi de ce chemin, dans l'ordre. */
+    respond: (path: string, ...statuses: number[]) => responses.set(path, statuses),
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
 }
