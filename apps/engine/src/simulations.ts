@@ -36,8 +36,6 @@ export const SIMULATOR_ENV = [
   'NODE_ENV',
   'BALANCE_SCENARIO',
 ];
-/** Groupes de processus des simulateurs lancés, arrêtés avec le moteur (`stopSimulations`). */
-const running = new Set<number>();
 /** Arrête un groupe de processus ; un groupe déjà fini (`ESRCH`) n'est pas une erreur. */
 function killGroup(pid: number) {
   try {
@@ -45,10 +43,6 @@ function killGroup(pid: number) {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
   }
-}
-/** Arrête tout simulateur en cours, à l'arrêt du moteur : sa simulation sera notée interrompue au passage suivant. */
-export function stopSimulations() {
-  for (const pid of running) killGroup(pid);
 }
 
 export interface SimulationTaskRequest {
@@ -59,6 +53,16 @@ export interface SimulationTaskRequest {
   simulatorUrl: string | undefined;
   script?: string;
   timeoutMs?: number;
+}
+
+/**
+ * Vrai si l'adresse ne donne pas explicitement l'hôte, le port, l'utilisateur et la base : node-postgres les compléterait
+ * par `PGHOST`, `PGPORT`, `PGUSER` et `PGDATABASE`, que le moteur voit et que le simulateur ne reçoit pas (ADR 0016).
+ */
+export function incompleteAddress(url: string) {
+  const parsed = URL.parse(url);
+  if (!parsed || !['postgres:', 'postgresql:'].includes(parsed.protocol)) return true;
+  return !parsed.hostname || !parsed.port || !parsed.username || parsed.pathname.length <= 1;
 }
 
 /**
@@ -105,7 +109,6 @@ async function play(
       detached: true,
     });
     const pid = child.pid;
-    if (pid) running.add(pid);
     let stderr = '';
     child.stderr.on('data', (chunk: Buffer) => {
       stderr = (stderr + chunk.toString()).slice(-STDERR_TAIL);
@@ -117,10 +120,7 @@ async function play(
     const code = await new Promise<number | null>((resolve, reject) => {
       child.on('error', reject);
       child.on('close', resolve);
-    }).finally(() => {
-      clearTimeout(timer);
-      if (pid) running.delete(pid);
-    });
+    }).finally(() => clearTimeout(timer));
     if (code !== 0) throw new Error(`Simulator exited with code ${code}:\n${stderr.trim()}`);
     return JSON.parse(await readFile(output, 'utf8')) as unknown;
   } finally {
@@ -159,6 +159,10 @@ export async function runNextSimulation(db: Db, request: SimulationTaskRequest) 
         const { simulatorUrl } = request;
         if (!simulatorUrl)
           throw new Error('SIMULATOR_DATABASE_URL is not set: no simulation database.');
+        if (incompleteAddress(simulatorUrl))
+          throw new Error(
+            'SIMULATOR_DATABASE_URL must name its host, port, user and database: refused.',
+          );
         if (await designatesSameDatabase(conn, simulatorUrl))
           throw new Error('SIMULATOR_DATABASE_URL designates the game database: refused.');
         const script = request.script ?? SIMULATOR_SCRIPT;

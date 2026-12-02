@@ -12,7 +12,7 @@ import { rewriteAllOracles } from './oracle/task';
 import { advanceAllWorlds, closeAllWorlds, databaseNow } from './scheduler';
 import { answerAllStewardInstructions } from './steward-instruction/task';
 import { purgeStewardOperations } from './steward-retention';
-import { runNextSimulation, stopSimulations } from './simulations';
+import { runNextSimulation } from './simulations';
 import { runAllStewards } from './stewards';
 import { TICK_STEPS } from './tick-steps';
 
@@ -176,8 +176,6 @@ console.log('OIKOS engine started');
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
-    // Un simulateur ne survit pas au moteur : sa simulation sera notée interrompue au redémarrage.
-    stopSimulations();
     void boss
       .stop()
       .then(() => db.destroy())

@@ -6,16 +6,16 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   designatesSameDatabase,
+  incompleteAddress,
   runNextSimulation,
   SIMULATOR_ENV,
-  stopSimulations,
 } from './simulations';
 
 // Simulations d'Olympe (#761), côté moteur, contre Supabase local. La base vide `empty`, créée ici, sert de base de
 // simulation distincte ; un simulateur factice y tient lieu de la commande réelle.
 const DATABASE_URL =
   process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-/** Simulateur factice : il rend ce qu'il a reçu, ou attend qu'on l'arrête. */
+/** Simulateur factice : il rend ce qu'il a reçu. */
 const FAKE = fileURLToPath(new URL('./simulator.integration-fixtures.ts', import.meta.url));
 const db = createDb(serviceRoleUrl(DATABASE_URL));
 const owner = createDb(DATABASE_URL);
@@ -84,6 +84,29 @@ describe('base de simulation', () => {
     expect(await worlds()).toBe(before);
   });
 
+  it('une adresse sans hôte, port, utilisateur ou base explicites est refusée, simulateur jamais lancé', async () => {
+    const [id, full, noDatabase] = [await queue(), at(DATABASE_URL, EMPTY), at(DATABASE_URL, '')];
+    // node-postgres prendrait `PGDATABASE` dans le moteur, que le simulateur ne reçoit pas : il jouerait ailleurs.
+    process.env['PGDATABASE'] = EMPTY;
+    try {
+      await runNextSimulation(db, { simulatorUrl: noDatabase, script: FAKE });
+    } finally {
+      delete process.env['PGDATABASE'];
+    }
+    expect(await simulation(id)).toMatchObject({
+      state: 'failed',
+      error: 'SIMULATOR_DATABASE_URL must name its host, port, user and database: refused.',
+      report: null,
+    });
+    const without = (field: 'port' | 'username') => {
+      const url = new URL(full);
+      url[field] = '';
+      return url.toString();
+    };
+    const urls = [full, without('port'), without('username'), 'postgresql:///base', noDatabase];
+    expect(urls.map(incompleteAddress)).toEqual([false, true, true, true, true]);
+  });
+
   it('sans base de simulation, l’échec est noté', async () => {
     const id = await queue();
     await runNextSimulation(db, { simulatorUrl: undefined });
@@ -95,6 +118,18 @@ describe('base de simulation', () => {
 });
 
 describe('tâche de fond', () => {
+  it('une seule à la fois ; une simulation en échec est notée, avec la fin de sa sortie d’erreur', async () => {
+    const id = await queue();
+    const first = runNextSimulation(db, { simulatorUrl: at(DATABASE_URL, EMPTY) });
+    await expect.poll(async () => (await simulation(id)).state).toBe('running');
+    expect(await runNextSimulation(db, { simulatorUrl: at(DATABASE_URL, EMPTY) })).toBeNull();
+    expect(await first).toMatchObject({ id, state: 'failed' });
+    const failed = await simulation(id);
+    expect(failed.error).toMatch(/^Simulator exited with code 1:\n/);
+    expect(failed.error?.length).toBeLessThanOrEqual(4_000);
+    expect(failed.finished_at?.getTime()).toBeGreaterThanOrEqual(failed.started_at?.getTime() ?? 0);
+  }, 60_000);
+
   it('une simulation restée en cours sans moteur est notée interrompue', async () => {
     const id = await queue();
     await sql`update admin.simulations set state = 'running' where id = ${id}`.execute(owner);
@@ -134,20 +169,5 @@ describe('tâche de fond', () => {
     ).toEqual([]);
     expect(report.args).toMatchObject({ days: '2', seed });
     expect(report.args['candidate']).toMatch(/candidate\.json$/);
-  }, 60_000);
-
-  it('à l’arrêt du moteur, le simulateur est arrêté avec son groupe, et l’échec noté', async () => {
-    const id = await queue(2, 'attente-de-l-arret-du-moteur');
-    let settled = false;
-    const run = runNextSimulation(db, {
-      simulatorUrl: at(DATABASE_URL, EMPTY),
-      script: FAKE,
-    }).finally(() => (settled = true));
-    // Le simulateur est arrêté dès qu'il est lancé ; avant, l'arrêt ne fait rien.
-    await expect
-      .poll(() => (stopSimulations(), settled), { timeout: 30_000, interval: 100 })
-      .toBe(true);
-    expect(await run).toMatchObject({ id, state: 'failed' });
-    expect((await simulation(id)).error).toMatch(/^Simulator exited with code null/);
   }, 60_000);
 });
