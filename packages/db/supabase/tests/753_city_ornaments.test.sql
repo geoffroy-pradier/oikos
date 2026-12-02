@@ -88,7 +88,8 @@ select throws_ok($$select * from pg_temp.pledge('a', '1', 'stele', null)$$, '235
 select lives_ok($$select * from pg_temp.pledge('b', '1', 'fountain', null)$$, 'Bob réserve une fontaine, anonyme');
 select throws_ok($$select * from pg_temp.as_service(format($s$insert into game.city_ornaments (order_id, world_id, city_id, ornament)
   values (%L, '01900000-0000-7000-8000-0000000753e1', '01900000-0000-7000-8000-0000000753d1', 'stele') returning id::text$s$,
-  (select id from game.shop_orders where offer_id = 'frame_laurel')))$$, '23514', null, 'pas d''ornement sans don');
+  (select id from game.shop_orders where offer_id = 'frame_laurel' and user_id = '00000000-0000-4000-8000-0000000753bc'
+   limit 1)))$$, '23514', null, 'pas d''ornement sans don');
 select throws_ok($$select * from pg_temp.as_service($s$insert into game.city_ornaments (order_id, world_id, city_id, ornament)
   values (null, '01900000-0000-7000-8000-0000000753e1', '01900000-0000-7000-8000-0000000753d1', 'stele') returning id::text$s$)$$,
   '23514', null, 'ni sans commande');

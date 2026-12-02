@@ -1,9 +1,9 @@
--- Don à la cité (docs/specs/09-monetisation.md ; ticket 753) : « financement d'un ornement visible par tous, signé du
--- donateur ». Un don est une commande de la boutique au montant libre (`city_donation`), sans droit ni durée, seule
--- commande sans droit ; il réserve un ornement dans la cité de la maison du donateur, signé de son nom ou anonyme, que
--- l'avis du fournisseur pose quand il paie la commande. Tout joueur connecté lit les ornements posés des cités de son monde par `public.city_ornaments`,
--- sans montant : le montant n'est que dans la commande, que seul le donateur lit. Rien ici ne touche le grand livre, le
--- journal des stocks, la Timè, la Charis ni l'Hybris.
+-- Don à la cité (docs/specs/09-monetisation.md ; ticket 753) : « financement d'un ornement visible par tous, signé
+-- du donateur ». Un don est une commande de la boutique au montant libre (`city_donation`), sans droit ni durée,
+-- seule commande sans droit ; il réserve un ornement dans la cité de la maison du donateur, signé de son nom ou
+-- anonyme, que l'avis du fournisseur pose quand il paie la commande. Tout joueur connecté lit les ornements posés
+-- des cités de son monde par `public.city_ornaments`, sans montant : le montant n'est que dans la commande, que
+-- seul le donateur lit. Rien ici ne touche le grand livre, le journal des stocks, la Timè, la Charis ni l'Hybris.
 -- Rejouable (`if not exists`, `create or replace` à signature inchangée, déclencheur et règles recréés, contrainte
 -- des droits d'une commande remplacée seulement si elle ignore encore le don, vue créée une fois). Le code précédent
 -- n'ouvre que des commandes à droits, toujours admises, et ne lit ni n'écrit `city_ornaments`.
@@ -37,9 +37,9 @@ create table if not exists game.city_ornaments (
 );
 create index if not exists city_ornaments_city_idx on game.city_ornaments (city_id, placed_at);
 
--- Un ornement se réserve dans la transaction qui ouvre le don, dans la cité de la maison du donateur, signé d'elle ou
--- anonyme ; il se pose une fois, dans la transaction où l'avis paie le don, daté par la base. Ensuite, seuls le don et la
--- signature s'effacent, avec le compte ou la maison.
+-- Un ornement se réserve dans la transaction qui ouvre le don, dans la cité de la maison du donateur, signé d'elle
+-- ou anonyme ; il se pose une fois, dans la transaction où l'avis paie le don, daté par la base. Ensuite, seuls le
+-- don et la signature s'effacent, avec le compte ou la maison.
 create or replace function game.guard_city_ornament() returns trigger
 language plpgsql
 set search_path = ''
