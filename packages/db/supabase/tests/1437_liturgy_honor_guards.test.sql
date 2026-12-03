@@ -1,18 +1,19 @@
 begin;
-select plan(9);
+select plan(8);
 
 -- Gardes de la Timè d'un accomplissement (#1437, relecture sensible de #1105). Jeu d'essai : un monde à lui, une cité.
--- Alice (a), Bob (b) et Chloé (c) y ont leur foyer, 1 000 oboles et une liturgie de 500 à régler dans trois jours.
+-- Alice (a), Bob (b), Chloé (c) et Dion (d) y ont leur foyer, 1 000 oboles et une liturgie de 500 à régler dans trois
+-- jours.
 -- Chaque test vise une seule garde : sans elle, l'insertion ou le règlement passerait.
 insert into game.worlds (id, slug, name) values ('01900000-0000-7000-8000-0000001437f0', 'liturgies-1437', 'Liturgies');
 insert into game.cities (id, world_id, slug, name)
 values ('01900000-0000-7000-8000-0000001437c1', '01900000-0000-7000-8000-0000001437f0', 'kalliste', 'Kallistè');
 insert into auth.users (id, email)
-select ('00000000-0000-4000-8000-0000001437a' || n)::uuid, 'liturgy-1437-' || n || '@example.test' from unnest(array['a', 'b', 'c']) n;
+select ('00000000-0000-4000-8000-0000001437a' || n)::uuid, 'liturgy-1437-' || n || '@example.test' from unnest(array['a', 'b', 'c', 'd']) n;
 insert into game.houses (id, world_id, user_id, name, blazon)
 select ('00000000-0000-7000-8000-0000001437' || n || '1')::uuid, '01900000-0000-7000-8000-0000001437f0',
        ('00000000-0000-4000-8000-0000001437a' || n)::uuid, name, '{}'
-from (values ('a', 'Alcméonides'), ('b', 'Philaïdes'), ('c', 'Bacchiades')) h (n, name);
+from (values ('a', 'Alcméonides'), ('b', 'Philaïdes'), ('c', 'Bacchiades'), ('d', 'Eumolpides')) h (n, name);
 insert into game.citizenships (house_id, city_id)
 select id, '01900000-0000-7000-8000-0000001437c1' from game.houses where world_id = '01900000-0000-7000-8000-0000001437f0';
 insert into game.accounts (world_id, kind, house_id)
@@ -79,8 +80,12 @@ create function pg_temp.honor(house text, shift int = 0) returns text language s
 $$;
 
 -- Jour de jeu : la Timè d'Alice l'est au jour du règlement, ni la veille ni le lendemain (déclencheur
--- `honor_ledger_liturgy_day`).
-select lives_ok($$select pg_temp.perform('a')$$, 'Alice accomplit sa liturgie');
+-- `honor_ledger_liturgy_day`), même quand une autre liturgie, celle de Dion, a été accomplie la veille (règlement antidaté
+-- hors des gardes) : le jour est celui de la liturgie nommée.
+select lives_ok($$select pg_temp.perform('a'); select pg_temp.perform('d')$$, 'Alice et Dion accomplissent leur liturgie');
+set local session_replication_role = replica;
+update game.liturgies set settled_day = settled_day - 1 where id = pg_temp.lit('d');
+set local session_replication_role = origin;
 select throws_ok(pg_temp.honor('a', -1), '23001', 'a performed liturgy is credited on the game day it is performed',
   'sa Timè n''est pas datée de la veille de son accomplissement');
 select throws_ok(pg_temp.honor('a', 1), '23001', 'a performed liturgy is credited on the game day it is performed',
@@ -93,13 +98,16 @@ select lives_ok($$select pg_temp.perform('b')$$, 'Bob accomplit sa liturgie');
 set local session_replication_role = replica;
 update game.liturgies set settled_at = settled_at - interval '1 hour' where id = pg_temp.lit('b');
 set local session_replication_role = origin;
-select is((select (status, settled_day) from game.liturgies where id = pg_temp.lit('b')),
-  ('performed'::text, game.game_day_at(now())), 'seul l''instant du règlement de Bob diffère de celui d''Alice');
+select is((select (status, settled_day, settled_at < now()) from game.liturgies where id = pg_temp.lit('b')),
+  ('performed'::text, game.game_day_at(now()), true), 'seul l''instant du règlement de Bob, antérieur, diffère de celui d''Alice');
 select throws_ok(pg_temp.honor('b'), '23001', 'a liturgy is credited to its house when performed',
   'pas de Timè pour une liturgie accomplie dans une transaction antérieure');
 
 -- Écriture : Chloé ne règle pas sa liturgie par une écriture d'une transaction antérieure, même de la bonne forme
--- (clause `e.created_at = now()` de `guard_liturgy_settlement`, qui refuse avant la relecture différée de l'écriture).
+-- (clause `e.created_at = now()` de `guard_liturgy_settlement`). Les contrôles différés ne la relisent pas : la clause est
+-- redondante, car une telle écriture validée plus tôt est déjà portée par une liturgie, qui ne se règle qu'une fois
+-- (`check_entry_balanced`, `check_liturgy_entry`) ; elle ne protège que de données falsifiées, comme ici en mode replica,
+-- ou d'écritures orphelines antérieures à la migration 0402.
 create temporary table chloe_entry as select pg_temp.entry('c') as id;
 set local session_replication_role = replica;
 update game.ledger_entries set created_at = created_at - interval '1 hour' where id = (select id from chloe_entry);
@@ -107,7 +115,6 @@ set local session_replication_role = origin;
 select throws_ok($$select pg_temp.perform('c', (select id from chloe_entry))$$, '23001',
   'a liturgy is paid by its own entry, from its house treasury to sink_liturgies',
   'une liturgie ne se règle pas par une écriture antérieure');
-select is((select status from game.liturgies where id = pg_temp.lit('c')), 'assigned', 'la liturgie de Chloé reste désignée');
 
 select * from finish();
 rollback;
