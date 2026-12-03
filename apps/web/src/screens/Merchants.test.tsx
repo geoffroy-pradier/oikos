@@ -28,6 +28,12 @@ vi.mock('../data', async () => {
       return { rows, failed: rows === null, reload: () => Promise.resolve(rows) };
     },
     useClockRules: () => ({ rules: null }),
+    // Configuration initiale : dialogue coupé, trois tours par jour (#1233).
+    useMerchantNegotiationRules: () => ({
+      rules: { dialogueOpen: false, roundsPerDay: 3 },
+      failed: false,
+      reload: () => Promise.resolve(),
+    }),
   };
 });
 vi.mock('../AgoraNav', () => ({ AgoraNav: () => null }));
@@ -198,6 +204,9 @@ describe('écran Marchands (#747)', () => {
     const oil = within(document.querySelector(`[data-offer="${OFFER}"]`) as HTMLElement);
     fireEvent.click(oil.getByRole('button', { name: /^Négocier\s: Huile d'olive$/ }));
     const sheet = within(screen.getByRole('dialog', { name: 'Négocier avec le marchand' }));
+    // Dès l'ouverture : les tours du jour, et pas de champ de dialogue tant que l'usage est coupé (#1233).
+    expect(sheet.getByText("Il vous reste 3 tours aujourd'hui sur cette offre.")).toBeTruthy();
+    expect(sheet.queryByText('Écrire au marchand')).toBeNull();
     fireEvent.change(sheet.getByLabelText(/^Quantité vendue/), { target: { value: '5' } });
     fireEvent.change(sheet.getByLabelText(/^Prix proposé par unité/), { target: { value: '20' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continuer' }));

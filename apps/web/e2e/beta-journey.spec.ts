@@ -337,16 +337,15 @@ test('parcours de la bêta : plusieurs joueurs, douze cités, IA coupée, en ang
     await sheet.getByRole('button', { name: 'Buy for 25 drachmas' }).press('Enter');
     await expect(said(page, 'status', /^Trade made: 5 Tin bought for 25 drachmas/)).toBeVisible();
 
-    // IA coupée : le marchand ne lit pas le message, l'écran dit le repli et garde le formulaire de contre-offre ;
-    // aucune négociation n'est générée (ni message en file, ni réponse du marchand).
+    // IA coupée (usage `merchant` fermé dans la configuration initiale, lu par `merchant_negotiation_rules`, #1233) :
+    // la feuille ne propose pas le champ de dialogue, dit dès l'ouverture les tours du jour et garde le formulaire de
+    // contre-offre ; aucune négociation n'est générée (ni message en file, ni réponse du marchand).
     await card.getByRole('button', { name: 'Negotiate: Tin' }).press('Enter');
     const negotiation = page.getByRole('dialog', { name: 'Negotiate with the merchant' });
-    await negotiation.getByText('Write to the merchant', { exact: true }).click();
-    await negotiation.getByLabel('Your message').fill('I buy 5 units at 3 drachmas each.');
-    await negotiation.getByRole('button', { name: 'Send the message' }).press('Enter');
     await expect(
-      negotiation.getByRole('status').filter({ hasText: /^The AI is off for now/ }),
+      negotiation.getByText(/^You have \d+ rounds? left today on this offer\.$/),
     ).toBeVisible();
+    await expect(negotiation.getByText('Write to the merchant', { exact: true })).toHaveCount(0);
     await expect(negotiation.getByLabel(/^Quantity bought/)).toBeVisible();
     const { rows: dialogues } = await sql<{ n: string }>`select count(*)::text as n
       from game.merchant_dialogues where offer_id = ${offer}`.execute(db);

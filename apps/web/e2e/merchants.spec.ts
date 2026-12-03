@@ -49,10 +49,13 @@ const views = {
   my_inventories: [{ city_id: KALLISTE_ID, good_id: 'olive_oil', quantity: 30, reserved: 5 }],
   my_balance_sheet: [{ treasury: 12_000, escrow: 0, stock_value: 0, unpriced_stocks: 0 }],
   my_merchant_dialogues: [],
+  // Usage ouvert d'après la lecture (#1233) : l'API peut encore refuser le message (plafond du mois, quota du jour).
+  merchant_negotiation_rules: [{ dialogue_open: true, rounds_per_day: 3 }],
+  my_merchant_rounds: [],
 };
 
-async function openMerchants(page: Page) {
-  await freeze(page, views);
+async function openMerchants(page: Page, frozen: Record<string, unknown> = views) {
+  await freeze(page, frozen);
   await page.goto('/agora');
   await page.getByRole('link', { name: 'Marchands' }).press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Marchands' })).toBeVisible();
@@ -122,8 +125,10 @@ test('négociation : refus avec son prix suivant et les tours restants, dernier 
   const oil = page.locator(`[data-offer="${OILS}"]`);
   await oil.getByRole('button', { name: /^Négocier\s:\sHuile d'olive$/ }).press('Enter');
   const sheet = page.getByRole('dialog', { name: 'Négocier avec le marchand' });
+  await expect(sheet.getByText("Il vous reste 3 tours aujourd'hui sur cette offre.")).toBeVisible();
 
-  // IA coupée (usage fermé au départ) : le message est refusé, l'écran le dit et garde le formulaire.
+  // IA ouverte d'après la lecture, mais plafond ou quota atteint : le message est refusé, l'écran le dit et garde le
+  // formulaire.
   await answer(page, 'merchant.submitDialogue', {
     ok: false,
     error: { code: 'AI_UNAVAILABLE', message: 'AI off.' },
@@ -222,4 +227,22 @@ test('négociation : refus avec son prix suivant et les tours restants, dernier 
     page.getByRole('status').filter({ hasText: 'Marché conclu, et que les dieux nous voient' }),
   ).toBeVisible();
   await expect(again).toHaveCount(0);
+});
+
+test('usage IA coupé : pas de champ de dialogue, les tours du jour dès l’ouverture, le formulaire entier', async ({
+  page,
+}) => {
+  await foundHouse(page);
+  await openMerchants(page, {
+    ...views,
+    merchant_negotiation_rules: [{ dialogue_open: false, rounds_per_day: 3 }],
+  });
+  const oil = page.locator(`[data-offer="${OILS}"]`);
+  await oil.getByRole('button', { name: /^Négocier\s:\sHuile d'olive$/ }).press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'Négocier avec le marchand' });
+  await expect(sheet.getByText("Il vous reste 3 tours aujourd'hui sur cette offre.")).toBeVisible();
+  await expect(sheet.getByText('Écrire au marchand', { exact: true })).toHaveCount(0);
+  await expect(sheet.getByLabel(/^Quantité vendue/)).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  expect(await seriousViolations(page)).toEqual([]);
 });

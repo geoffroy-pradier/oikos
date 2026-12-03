@@ -5,7 +5,10 @@ import {
   groupVisits,
   marketTotal,
   parseDialogues,
+  parseNegotiationRules,
   parseOffers,
+  roundsLeft,
+  roundsPlayed,
   tradeLimit,
 } from './merchants';
 
@@ -106,5 +109,44 @@ describe('lectures des marchands (#747)', () => {
     expect(tradeLimit(sells, 30, 0, 600)).toBe(20);
     expect(tradeLimit(sells, 30, 0, 29)).toBe(0);
     expect(tradeLimit(sells, 30, 0, null)).toBe(60);
+  });
+
+  it('lit si le dialogue est ouvert et les tours par jour, et rien d’autre (#1233)', () => {
+    expect(parseNegotiationRules({ dialogue_open: true, rounds_per_day: 3 })).toEqual({
+      dialogueOpen: true,
+      roundsPerDay: 3,
+    });
+    expect(parseNegotiationRules({ dialogue_open: false, rounds_per_day: null })).toEqual({
+      dialogueOpen: false,
+      roundsPerDay: null,
+    });
+    // Aucune version en vigueur : ni dialogue, ni négociation, comme l'API.
+    expect(parseNegotiationRules(null)).toEqual({ dialogueOpen: false, roundsPerDay: null });
+    expect(parseNegotiationRules({ dialogue_open: 'true', rounds_per_day: 3 })).toBeNull();
+    expect(parseNegotiationRules({ dialogue_open: true, rounds_per_day: 0 })).toBeNull();
+    expect(parseNegotiationRules({ dialogue_open: true, rounds_per_day: 2.5 })).toBeNull();
+    expect(parseNegotiationRules({ rounds_per_day: 3 })).toBeNull();
+  });
+
+  it('compte les tours joués ce jour par la maison sur l’offre, et ceux qui restent, jamais négatifs', () => {
+    const row = (rounds: number, extra = {}) => ({
+      house_id: 'h1',
+      offer_id: 'o1',
+      rounds,
+      ...extra,
+    });
+    expect(roundsPlayed([], 'h1', 'o1')).toBe(0);
+    expect(
+      roundsPlayed([row(2), row(5, { offer_id: 'o2' }), row(7, { house_id: 'h2' })], 'h1', 'o1'),
+    ).toBe(2);
+    expect(roundsPlayed([row(-1)], 'h1', 'o1')).toBeNull();
+    expect(roundsPlayed([row(1.5)], 'h1', 'o1')).toBeNull();
+    expect(roundsPlayed([{ offer_id: 'o1', rounds: 1 }], 'h1', 'o1')).toBeNull();
+    expect(roundsLeft(3, 0)).toBe(3);
+    expect(roundsLeft(3, 2)).toBe(1);
+    expect(roundsLeft(3, 3)).toBe(0);
+    expect(roundsLeft(2, 3)).toBe(0);
+    expect(roundsLeft(null, 0)).toBeNull();
+    expect(roundsLeft(3, null)).toBeNull();
   });
 });
