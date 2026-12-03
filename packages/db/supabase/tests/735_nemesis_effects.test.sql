@@ -1,5 +1,5 @@
 begin;
-select plan(39);
+select plan(42);
 
 -- Jeu d'essai : un monde à lui, Kallistè (k) et Elaia (l). Alice (a) a 100 blés et 40 huiles à Kallistè, un champ, un
 -- atelier, un atelier fermé et un navire à quai ; Bob (b) a un navire ; Chloé (c) n'a pas de maison. Les présages sont adressés au jour 300 et frappent au jour 303 ; les
@@ -33,7 +33,16 @@ set local session_replication_role = origin;
 insert into game.ships (id, world_id, house_id, class_id, docked_city_id) values
   ('00000000-0000-7000-8000-000000735ef1', '01900000-0000-7000-8000-0000000735e0', '00000000-0000-7000-8000-000000735ea1', 'coaster', '01900000-0000-7000-8000-0000000735e1'),
   ('00000000-0000-7000-8000-000000735ef2', '01900000-0000-7000-8000-0000000735e0', '00000000-0000-7000-8000-000000735eb1', 'coaster', '01900000-0000-7000-8000-0000000735e1');
-insert into config.versions (id, payload) values ('00000000-0000-7000-8000-00000000e735', '{}');
+-- La version des clôtures fait du moulin un atelier ; une autre, active, l'inverse ; une troisième n'a aucune recette.
+-- Un autre monde clôt le jour 307 avec la première (#1444).
+insert into config.versions (id, payload) values
+  ('00000000-0000-7000-8000-00000000e735', '{"recipes": [{"id": "grow_wheat", "siteType": "field"}, {"id": "mill_flour", "siteType": "workshop"}]}'),
+  ('00000000-0000-7000-8000-00000000e736', '{"recipes": [{"id": "grow_wheat", "siteType": "workshop"}, {"id": "mill_flour", "siteType": "field"}]}'),
+  ('00000000-0000-7000-8000-00000000e737', '{}');
+insert into config.activations (version_id) values ('00000000-0000-7000-8000-00000000e735');
+insert into game.worlds (id, slug, name) values ('01900000-0000-7000-8000-0000000735ef', 'nemesis-f-735', 'Ailleurs');
+insert into game.daily_closes (world_id, game_day, close_at, config_version_id)
+values ('01900000-0000-7000-8000-0000000735ef', 307, now() - interval '1 hour', '00000000-0000-7000-8000-00000000e735');
 
 create function pg_temp.as_service(statement text) returns void language plpgsql as $$
 begin
@@ -56,9 +65,9 @@ $$;
 create function pg_temp.voyage(n text) returns uuid language sql as $$
   select id from game.voyages where house_id = pg_temp.house(n)
 $$;
-create function pg_temp.close(day int) returns void language sql as $$
+create function pg_temp.close(day int, version text = 'e735') returns void language sql as $$
   insert into game.daily_closes (world_id, game_day, close_at, config_version_id)
-  values ('01900000-0000-7000-8000-0000000735e0', day, now() - interval '1 hour', '00000000-0000-7000-8000-00000000e735')
+  values ('01900000-0000-7000-8000-0000000735e0', day, now() - interval '1 hour', ('00000000-0000-7000-8000-00000000' || version)::uuid)
 $$;
 -- Sanction de `n` au jour 303 : la jauge redescend de 10, et `fields` complète l'issue.
 create function pg_temp.strike(n text, fields text) returns text language sql as $$
@@ -172,6 +181,14 @@ select throws_ok(pg_temp.desert(false) || '; select pg_temp.close(307); set cons
   'a deserted workshop halts with its sanction', 'à la validation, un atelier déserté s''est arrêté avec la sanction');
 select throws_ok(pg_temp.desert(false, 'd3'), '23001', 'an artisan deserts an open workshop',
   'ni un atelier fermé');
+-- Seul un atelier de la version que lit la clôture du jour de l'issue déserte (#1444).
+select throws_ok(pg_temp.desert(true, 'd1') || '; select pg_temp.close(307); set constraints all immediate', '23001',
+  'only a workshop of the close configuration deserts', 'un champ ne déserte pas');
+select throws_ok(pg_temp.desert(true) || '; select pg_temp.close(307, ''e736''); set constraints all immediate', '23001',
+  'only a workshop of the close configuration deserts',
+  'ni un atelier de la version active, de celle du présage ou d''un autre monde, champ pour la clôture de l''issue');
+select throws_ok(pg_temp.desert(true) || '; select pg_temp.close(307, ''e737''); set constraints all immediate', '23001',
+  'only a workshop of the close configuration deserts', 'ni un site dont la recette manque à cette version');
 select lives_ok(pg_temp.desert(true) || '; select pg_temp.close(307); set constraints all immediate',
   'l''atelier d''Alice s''arrête avec la sanction');
 set constraints all deferred;

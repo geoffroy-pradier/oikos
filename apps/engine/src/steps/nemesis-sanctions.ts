@@ -147,8 +147,8 @@ async function warehouseFire({ trx, worldId, omen, excess, rules }: SanctionTarg
  * Artisan qui déserte (7.2, #735) : le plus ancien atelier en marche de la maison (un site dont la recette est un atelier
  * de la configuration de la clôture, #1104), ouvert avant l'instant de la clôture, s'arrête ; il ne doit rien à
  * l'entretien de cette clôture et ne repart pas avant l'instant de la suivante (garde de la base), qui le relance s'il
- * est payé. Rien sans atelier en marche, même avec d'autres sites en marche. La base ne vérifie pas encore le type
- * du site : ce contrôle attend que ce moteur soit déployé partout (#1444, règle 9).
+ * est payé. Rien sans atelier en marche, même avec d'autres sites en marche. La base vérifie à la validation que le
+ * site est un atelier de la version de configuration inscrite par la clôture (`nemesis_omens_effects`, #1444).
  */
 async function artisanDesertion({ trx, omen, closeAt, nextCloseAt, workshops }: SanctionTarget) {
   if (workshops.length === 0) return NOTHING;
