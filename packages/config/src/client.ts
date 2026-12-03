@@ -30,6 +30,13 @@ export const CLIENT_SETTINGS = Object.freeze({
    * `notifications.retentionDays`.
    */
   notificationsListed: 50,
+  /**
+   * Lectures gardées sur l'appareil pour la consultation hors ligne (`docs/specs/10-ux-ui.md`) : une lecture de
+   * plus de `offlineReadMaxRows` lignes n'est pas gardée, et au-delà de `offlineReadMaxEntries` lectures les plus
+   * anciennes partent, pour rester loin du plafond du stockage du navigateur.
+   */
+  offlineReadMaxRows: 200,
+  offlineReadMaxEntries: 60,
 });
 
 const routeBudgetSchema = z.strictObject({

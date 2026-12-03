@@ -18,6 +18,8 @@ const auth = vi.hoisted(() => ({
   refreshes: 0,
   /** Langue du compte, lue par `my_locale` (#756). */
   locale: 'fr',
+  /** Lectures en échec (réseau coupé, #1479). */
+  down: false,
 }));
 function emit(event: string, session: unknown) {
   auth.session = session;
@@ -25,8 +27,9 @@ function emit(event: string, session: unknown) {
 }
 /** Lecture de Supabase : aucune maison pour ce compte, le monde servi, une cité, et la langue du compte (#756). */
 function rows(table: string) {
-  const result =
-    table === 'worlds'
+  const result = auth.down
+    ? { data: null, error: { message: 'Failed to fetch' } }
+    : table === 'worlds'
       ? { data: { id: 'w' }, error: null }
       : table === 'cities'
         ? { data: [{ id: 'k', worldId: 'w', slug: 'kalliste', name: 'Kallistè' }], error: null }
@@ -136,6 +139,7 @@ beforeEach(() => {
     refresh: 'refused',
     refreshes: 0,
     locale: 'fr',
+    down: false,
   });
   window.localStorage.clear();
   navigate.mockReset();
@@ -160,11 +164,12 @@ describe('session refusée par l’API', () => {
     expect(auth.signOuts).toEqual([{ scope: 'local' }]);
     // L'adresse revient à l'accueil : le compte suivant n'hérite pas de l'écran en cours.
     expect(navigate).toHaveBeenCalledWith({ to: '/' });
-    const notice = screen.getByRole('status');
-    expect(notice.textContent).toBe(ENDED);
+    // Le bandeau hors ligne est une région vivante toujours montée, vide en ligne (#1479).
+    const notice = screen.getAllByRole('status').find((region) => region.textContent) ?? null;
+    expect(notice?.textContent).toBe(ENDED);
     const email = screen.getByLabelText('Adresse e-mail');
     expect(document.activeElement).toBe(email);
-    expect(email.getAttribute('aria-describedby')).toBe(notice.id);
+    expect(email.getAttribute('aria-describedby')).toBe(notice?.id);
     expect(screen.queryByRole('button', { name: 'Se déconnecter' })).toBeNull();
   });
 
@@ -178,7 +183,7 @@ describe('session refusée par l’API', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }));
     expect(await screen.findByRole('heading', { name: "Entrer dans l'Archipel" })).toBeTruthy();
     expect(screen.queryByText(ENDED)).toBeNull();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryAllByRole('status').filter((region) => region.textContent)).toEqual([]);
     expect(document.activeElement).not.toBe(screen.getByLabelText('Adresse e-mail'));
   });
 
@@ -303,5 +308,38 @@ describe('langue du compte (#756)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
     expect(await screen.findByRole('heading', { name: "Entrer dans l'Archipel" })).toBeTruthy();
     expect(window.localStorage.getItem('oikos.language.pending')).toBeNull();
+  });
+});
+
+describe('ouverture hors ligne et changement de compte (#1479)', () => {
+  it('rend la dernière ouverture lue sur cet appareil ; en ligne, un échec reste un échec', async () => {
+    render(<App />);
+    await screen.findByLabelText('Nom de la maison');
+    cleanup();
+    auth.down = true;
+    render(<App />);
+    expect(await screen.findByText('Impossible de lire vos données pour le moment.')).toBeTruthy();
+    cleanup();
+    const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    render(<App />);
+    expect(await screen.findByLabelText('Nom de la maison')).toBeTruthy();
+    expect(screen.getByText('Vous êtes hors ligne.')).toBeTruthy();
+    // La déconnexion efface les lectures gardées : le compte suivant n'en hérite pas.
+    emit('SIGNED_OUT', null);
+    expect(Object.keys(window.localStorage).filter((key) => key.startsWith('oikos.read.'))).toEqual(
+      [],
+    );
+    offline.mockRestore();
+  });
+
+  it('le compte B qui se connecte efface les lectures gardées du compte A', async () => {
+    auth.session = session('A');
+    render(<App />);
+    emit('SIGNED_IN', session('A'));
+    await waitFor(() => expect(window.localStorage.getItem('oikos.read.opening.A')).not.toBeNull());
+    emit('SIGNED_IN', session('B'));
+    await waitFor(() => expect(window.localStorage.getItem('oikos.read.opening.B')).not.toBeNull());
+    expect(window.localStorage.getItem('oikos.read.opening.A')).toBeNull();
+    expect(window.localStorage.getItem('oikos.read-owner')).toBe('B');
   });
 });

@@ -18,6 +18,8 @@ import { forgetPendingLanguage, syncAccountLanguage } from './account-locale';
 import { GoodTiersProvider } from './GoodTiersProvider';
 import { HouseProvider } from './house';
 import { LanguageSelect } from './LanguageSelect';
+import { bindReadsToAccount, forgetReads, isOnline, keptRead } from './offline';
+import { OfflineNotice } from './OfflineNotice';
 import { readMyHouse } from './my-house';
 import { router } from './router';
 import { serverClock } from './server-clock';
@@ -54,6 +56,9 @@ export function App() {
     void supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next);
+      // Les lectures gardées pour le hors ligne sont celles du compte connecté, pas d'un autre.
+      if (next) bindReadsToAccount(next.user.id);
+      if (event === 'SIGNED_OUT') forgetReads();
       if (event === 'SIGNED_IN') setSessionEnded(false);
       // Le choix de langue en attente était celui de ce compte (#756) : pas celui du suivant.
       if (event === 'SIGNED_OUT') forgetPendingLanguage();
@@ -87,10 +92,13 @@ export function App() {
   }, [userId]);
   const load = useCallback(async () => {
     // Un échec de lecture (erreur de l'API ou réseau coupé) n'est jamais pris pour « pas de maison ».
-    const [mine, world] = await Promise.all([
-      readMyHouse(supabase),
-      supabase.from('worlds').select('id').eq('slug', WORLD_SLUG).maybeSingle(),
-    ]).catch(() => [null, null] as const);
+    // Hors ligne, aucune requête : le client Supabase réessaierait plusieurs secondes avant d'échouer (#1479).
+    const [mine, world] = !isOnline()
+      ? ([null, null] as const)
+      : await Promise.all([
+          readMyHouse(supabase),
+          supabase.from('worlds').select('id').eq('slug', WORLD_SLUG).maybeSingle(),
+        ]).catch(() => [null, null] as const);
     // Seules les cités de l'Âge servi par ce client sont proposées : jamais celles d'un autre monde.
     const worldId = (world?.data as { id: string } | null)?.id;
     const worldCities = worldId
@@ -106,11 +114,18 @@ export function App() {
       : null;
     const failed =
       !mine || !world || !worldCities || Boolean(mine.error ?? world.error ?? worldCities.error);
-    setLoadFailed(failed);
-    if (failed) return;
-    setCities((worldCities.data as City[] | null) ?? []);
-    setHouse((mine.data as House | null) ?? null);
-  }, []);
+    // Hors ligne, l'application rouverte part de la dernière ouverture lue sur cet appareil, par ce compte (#1479).
+    const opening = keptRead(
+      `opening.${userId}`,
+      failed
+        ? null
+        : { house: mine.data as House | null, cities: (worldCities.data as City[] | null) ?? [] },
+    );
+    setLoadFailed(!opening);
+    if (!opening) return;
+    setCities(opening.cities);
+    setHouse(opening.house);
+  }, [userId]);
   useEffect(() => {
     if (userId) void load();
     else setHouse(undefined);
@@ -201,6 +216,7 @@ export function App() {
             : 'max-w-2xl',
         )}
       >
+        <OfflineNotice />
         {session === null ? (
           screen
         ) : (

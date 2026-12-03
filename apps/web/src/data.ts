@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { SHOP_RULES_COLUMNS } from '@oikos/contracts';
 import { parseClockRules } from './clock-rules';
 import { NEGOTIATION_RULES_COLUMNS, parseNegotiationRules } from './merchants';
+import { isOnline, keptRead, recallRows, rememberRows } from './offline';
 import { parseShipRules } from './ship-rules';
 import { parseShopRules } from './shop';
 import { parseSiteRules } from './site-rules';
@@ -68,17 +69,25 @@ export function useRows<T>(
     }
     let ordered = query.order(order, { ascending: limit === undefined });
     if (limit !== undefined) ordered = ordered.limit(limit);
-    const result = await ordered.then(
-      (response) => response,
-      () => null,
-    );
+    // Hors ligne, aucune requête : le client Supabase réessaie une lecture qui échoue (1 s, 2 s, 4 s), et l'écran
+    // attendrait ces essais avant de montrer la dernière lecture gardée.
+    const result = !isOnline()
+      ? null
+      : await ordered.then(
+          (response) => response,
+          () => null,
+        );
     if (request !== latest.current || key !== current.current) return null;
     const fresh = result && !result.error ? ((result.data as T[] | null) ?? []) : null;
+    if (fresh) rememberRows(key, fresh);
+    // Hors ligne, une lecture en échec rend la dernière lecture réussie (le bandeau hors ligne le dit) ; en
+    // ligne, un échec reste un échec et n'est jamais caché par d'anciennes lignes.
+    const offline = fresh === null && !isOnline() ? recallRows<T>(key) : null;
     // Un échec garde les lignes déjà lues sous ce filtre.
     setRead((before) => ({
       key,
-      rows: fresh ?? (before?.key === key ? before.rows : null),
-      failed: fresh === null,
+      rows: fresh ?? offline ?? (before?.key === key ? before.rows : null),
+      failed: fresh === null && offline === null,
     }));
     return fresh;
   }, [key, view, columns, order, filterKey, limit]);
@@ -101,16 +110,24 @@ function useRulesRow<T>(view: string, columns: string, parse: (row: unknown) => 
   const latest = useRef(0);
   const reload = useCallback(async () => {
     const request = ++latest.current;
-    const result = await supabase
-      .from(view)
-      .select(columns)
-      .limit(1)
-      .then(
-        (response) => response,
-        () => null,
-      );
+    // Hors ligne, aucune requête (voir `useRows`) : la dernière ligne gardée, tout de suite.
+    const result = !isOnline()
+      ? null
+      : await supabase
+          .from(view)
+          .select(columns)
+          .limit(1)
+          .then(
+            (response) => response,
+            () => null,
+          );
     if (request !== latest.current) return;
-    const next = result && !result.error ? parse(result.data?.[0] ?? null) : null;
+    // Hors ligne, la dernière ligne lue sur cet appareil (`keptRead`), comme pour `useRows`.
+    const row = keptRead(
+      `rules.${view}`,
+      result && !result.error ? [result.data?.[0] ?? null] : null,
+    );
+    const next = row ? parse(row[0]) : null;
     setFailed(next === null);
     if (next) setRules(next);
   }, [view, columns, parse]);
