@@ -140,7 +140,7 @@ export function BanksScreen() {
 
   return (
     <div className="flex flex-col gap-4 [overflow-wrap:anywhere]">
-      <ScreenHeader title={t('banks.title')} />
+      <ScreenHeader help="banks" title={t('banks.title')} />
       <AgoraNav />
       <p className="text-muted-foreground">{t('banks.intro')}</p>
       {/* Région présente avant son texte : un dépôt ou un retrait s'annonce ici, la feuille fermée. */}

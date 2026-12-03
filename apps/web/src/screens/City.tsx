@@ -158,6 +158,7 @@ export function CityScreen() {
   return (
     <div className="flex flex-col gap-4 [overflow-wrap:anywhere]">
       <ScreenHeader
+        help="city"
         title={t('city.title', { city: house.cityName })}
         action={
           // Nom accessible complet, qui commence par le libellé visible.

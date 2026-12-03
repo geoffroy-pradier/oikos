@@ -225,7 +225,7 @@ export function PropertyScreen() {
 
   return (
     <div className="flex flex-col gap-4 [overflow-wrap:anywhere]">
-      <ScreenHeader title={t('property.title')} titleRef={title} />
+      <ScreenHeader help="property" title={t('property.title')} titleRef={title} />
       <HouseNav />
       <Help>{t('property.intro')}</Help>
       {loading && <Loading />}

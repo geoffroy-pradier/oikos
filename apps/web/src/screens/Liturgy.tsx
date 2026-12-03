@@ -118,6 +118,7 @@ export function LiturgyScreen() {
   return (
     <div className="flex flex-col gap-4 [overflow-wrap:anywhere]">
       <ScreenHeader
+        help="liturgy"
         title={t('liturgy.title')}
         action={
           <Link
