@@ -1,6 +1,8 @@
 import {
   type AccountCorrectBirthInput,
   type AccountCorrectBirthOutput,
+  type AccountDeclareBirthInput,
+  type AccountDeclareBirthOutput,
   type BankDepositInput,
   type BankDepositOutput,
   type BankFoundInput,
@@ -157,6 +159,9 @@ export const subscribeDevice = (input: NotificationsSubscribeInput, accessToken:
 
 export const unsubscribeDevice = (input: NotificationsUnsubscribeInput, accessToken: string) =>
   sendCommand<NotificationsUnsubscribeOutput>('notifications.unsubscribe', input, accessToken);
+
+export const declareBirth = (input: AccountDeclareBirthInput, accessToken: string) =>
+  sendCommand<AccountDeclareBirthOutput>('account.declareBirth', input, accessToken);
 
 export const correctBirth = (input: AccountCorrectBirthInput, accessToken: string) =>
   sendCommand<AccountCorrectBirthOutput>('account.correctBirth', input, accessToken);

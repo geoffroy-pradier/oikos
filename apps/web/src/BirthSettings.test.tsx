@@ -18,7 +18,11 @@ vi.mock('./data', () => ({
 }));
 vi.mock('./api', () => ({
   correctBirth: (input: unknown, token: string) => {
-    state.sent.push([input, token]);
+    state.sent.push(['correct', input, token]);
+    return Promise.resolve(state.answers.shift());
+  },
+  declareBirth: (input: unknown, token: string) => {
+    state.sent.push(['declare', input, token]);
     return Promise.resolve(state.answers.shift());
   },
 }));
@@ -43,6 +47,12 @@ const choose = (month: string, year: string) => {
   fireEvent.change(screen.getByLabelText('Année de naissance'), { target: { value: year } });
 };
 const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Corriger ma naissance' }));
+const declare = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Déclarer ma naissance' }));
+const yearsOffered = () =>
+  [...screen.getByLabelText<HTMLSelectElement>('Année de naissance').options]
+    .slice(1)
+    .map((option) => Number(option.value));
 const errorOf = (part: 'month' | 'year') =>
   document.getElementById(`settings-birth-${part}-error`)?.textContent ?? '';
 
@@ -84,7 +94,7 @@ describe('Réglages : naissance déclarée (#1227)', () => {
     choose('5', '2005');
     submit();
     await waitFor(() => expect(state.reload).toHaveBeenCalled());
-    expect(state.sent).toEqual([[{ birth: { year: 2005, month: 5 } }, 'jeton']]);
+    expect(state.sent).toEqual([['correct', { birth: { year: 2005, month: 5 } }, 'jeton']]);
     expect(screen.getByText('Votre déclaration est corrigée.')).toBeTruthy();
   });
 
@@ -159,11 +169,87 @@ describe('Réglages : naissance déclarée (#1227)', () => {
     await waitFor(() => expect(errorOf('month')).toContain('Réessayez'));
   });
 
-  it('un compte sans déclaration le lit, sans formulaire que la commande refuserait', async () => {
+  it('un compte sans déclaration le lit, et peut en faire une : toutes les années depuis 1900', async () => {
     state.rows = [];
     await mount();
     expect(screen.getByText(/Aucune naissance n'est déclarée/)).toBeTruthy();
+    expect(document.getElementById('settings-birth-why')?.textContent).toContain('dès 15 ans');
     expect(screen.queryByRole('button', { name: 'Corriger ma naissance' })).toBeNull();
+    const years = yearsOffered();
+    expect([years[0], years.at(-1)]).toEqual([new Date().getFullYear(), 1900]);
+  });
+
+  it('envoie la déclaration à account.declareBirth avec le jeton, puis relit la déclaration', async () => {
+    state.rows = [];
+    state.answers = [
+      { ok: true, data: { declaredAt: '2026-12-03T10:00:00.000Z' }, replayed: false },
+    ];
+    state.reload.mockImplementationOnce(() => {
+      state.rows = declared(1990, 7);
+      return Promise.resolve(null);
+    });
+    await mount();
+    choose('7', '1990');
+    declare();
+    await waitFor(() => expect(state.reload).toHaveBeenCalled());
+    expect(state.sent).toEqual([['declare', { birth: { year: 1990, month: 7 } }, 'jeton']]);
+    expect(await screen.findByText('Votre naissance est déclarée.')).toBeTruthy();
+  });
+
+  it('refuse sans envoi une déclaration incomplète, ou d’un mois qui n’est pas encore venu', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
+    try {
+      state.rows = [];
+      await mount();
+      declare();
+      expect(errorOf('month')).toContain('Choisissez votre mois et votre année');
+      fireEvent.change(screen.getByLabelText('Mois de naissance'), { target: { value: '8' } });
+      declare();
+      expect(errorOf('year')).toContain('Choisissez votre mois et votre année');
+      choose('8', '2026');
+      declare();
+      expect(errorOf('month')).toContain("Ce mois n'est pas encore venu");
+      expect(state.sent).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('dit le refus d’âge de l’API avec l’âge minimal, sans relire', async () => {
+    state.rows = [];
+    state.answers = [{ ok: false, error: { code: 'TOO_YOUNG', message: '-' } }];
+    await mount();
+    choose('1', '2020');
+    declare();
+    await waitFor(() => expect(errorOf('month')).toContain('Il faut avoir 15 ans révolus'));
+    expect(state.reload).not.toHaveBeenCalled();
+    expect(screen.getByText(/Aucune naissance n'est déclarée/)).toBeTruthy();
+  });
+
+  it('une déclaration faite entre-temps, d’un autre appareil, est relue et se corrige ensuite', async () => {
+    state.rows = [];
+    state.answers = [{ ok: false, error: { code: 'BIRTH_ALREADY_DECLARED', message: '-' } }];
+    state.reload.mockImplementationOnce(() => {
+      state.rows = declared(1995, 2);
+      return Promise.resolve(null);
+    });
+    await mount();
+    choose('7', '1990');
+    declare();
+    await waitFor(() => expect(state.reload).toHaveBeenCalled());
+    expect(await screen.findByText('Déclarée : février 1995.')).toBeTruthy();
+    expect(errorOf('month')).toContain('Une naissance est déjà déclarée');
+    expect(screen.getByRole('button', { name: 'Corriger ma naissance' })).toBeTruthy();
+    expect(screen.getByLabelText<HTMLSelectElement>('Année de naissance').value).toBe('');
+  });
+
+  it('dit la déclaration en anglais', async () => {
+    state.rows = [];
+    await mount('en');
+    expect(screen.getByText(/No birth is declared/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Declare my birth' })).toBeTruthy();
+    expect(document.getElementById('settings-birth-why')?.textContent).toContain('from age 15');
   });
 
   it('dit le chargement et la lecture en échec', async () => {

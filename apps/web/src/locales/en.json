@@ -636,17 +636,22 @@
       "none": "No birth is declared for this account. Until one is, the account is not of age and purchases stay closed.",
       "loadFailed": "Your declaration cannot be read right now.",
       "why": "Only your account sees this: the month and the year, nothing more. You can correct it to a younger age; making it older goes through the team, on your written request to support.",
+      "whyDeclare": "Only your account sees this: the month and the year, nothing more. Playing is open from age {{minimum}} and purchases are for adults only. You declare it once; afterwards you can correct it to a younger age, and making it older goes through the team.",
       "month": "Birth month",
       "year": "Birth year",
       "choose": "Choose",
       "correct": "Correct my birth",
-      "corrected": "Your declaration is corrected.",
+      "declare": "Declare my birth",
+      "declaredDone": "Your birth is declared.",
+      "correctedDone": "Your declaration is corrected.",
       "errors": {
         "BIRTH_REQUIRED": "Choose your month and year of birth.",
         "BIRTH_NOT_YOUNGER": "This birth is not later than the one declared. Only the team makes a declaration older: write to support.",
         "BIRTH_IN_FUTURE": "That month has not come yet: choose your month and year of birth.",
         "BIRTH_NOT_DECLARED": "No birth is declared for this account: there is nothing to correct.",
-        "INTERNAL": "The correction could not be saved. Try again."
+        "BIRTH_ALREADY_DECLARED": "A birth is already declared for this account: you can correct it to a younger age.",
+        "TOO_YOUNG": "You must be at least {{age}} to play, your birth month counted in full: nothing was saved.",
+        "INTERNAL": "Your birth could not be saved. Try again."
       }
     }
   },
