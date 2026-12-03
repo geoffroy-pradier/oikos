@@ -1,11 +1,13 @@
 begin;
-select plan(11);
+select plan(14);
 
 -- Scores des Jeux bornés à la fenêtre de l'Olympiade (#1187, migration 20261201004700). La fonction doit rendre, pour
 -- toute fenêtre et toute horloge, exactement ce que rendait la lecture par les vues des maisons (migration 0910), recopiée
 -- ici. Deux mondes : Jeux (j), avec Alice (a), Bob (b, qui a aussi un séquestre) et Eudore (e, PNJ), deux cités ; Ailleurs
 -- (x), avec Dion (d) et deux cités. Une écriture toutes les demi-heures, et une autre une microseconde avant, autour des
 -- changements d'heure de mars et d'octobre 2026 à Paris, de natures variées ; des voyages arrivés aux mêmes instants.
+-- Toutes les cinq heures, des échanges taxés réglés par le séquestre, des ventes de biens et des remboursements avec
+-- intérêt (#1531) : sans eux, omettre la taxe, l'intérêt ou le séquestre ne changeait aucun score comparé.
 insert into game.worlds (id, slug, name) values
   ('01900000-0000-7000-8000-0000001187f0', 'fenetre', 'Fenêtre'), ('01900000-0000-7000-8000-0000001187f9', 'ailleurs-1187', 'Ailleurs');
 insert into game.cities (id, world_id, slug, name, created_at) values
@@ -82,6 +84,109 @@ cross join lateral (select
 -- Une dotation ancienne, hors de toute fenêtre bornée.
 select pg_temp.post('f0', 'house.starting_grant', '2025-01-01 00:00+00', pg_temp.account('f0', 'faucet_starting_grant'),
                     '00000000-0000-7000-8000-0000001187aa', 7000);
+
+-- Les branches taxe, intérêt et séquestre des flux (#1531) : échanges `market.trade` avec leur ligne `game.trades`, ventes
+-- de biens, remboursements de prêts du temple. Écritures équilibrées, sans ligne nulle ; gardes levées comme plus haut.
+alter table game.orders disable trigger user;
+alter table game.trades disable trigger user;
+alter table game.properties disable trigger user;
+alter table game.property_listings disable trigger user;
+alter table game.loans disable trigger user;
+alter table game.loan_repayments disable trigger user;
+create function pg_temp.entry(w text, kind text, at timestamptz, meta jsonb, accounts uuid[], amounts bigint[])
+returns uuid language sql as $$
+  with entry as (insert into game.ledger_entries (world_id, kind, created_at, meta)
+                 values (('01900000-0000-7000-8000-0000001187' || w)::uuid, kind, at, meta) returning id),
+       lines as (insert into game.ledger_lines (entry_id, account_id, amount)
+                 select entry.id, u.account, u.amount
+                 from entry, unnest(accounts, amounts) u (account, amount) where u.amount <> 0)
+  select id from entry
+$$;
+create function pg_temp.house(n text, k text) returns uuid language sql as $$
+  select ('00000000-0000-7000-8000-0000001187' || n || k)::uuid
+$$;
+-- Un prêt du temple de 100 000 oboles à 5 % sur un an, versé le 1er juin 2025, pour Alice, Bob et Dion.
+insert into game.loans (world_id, lender, borrower_house_id, principal, rate_bps, term_days, interest, borrowed_day, due_day,
+                        due_at, outstanding, disbursement_entry_id, created_at)
+select ('01900000-0000-7000-8000-0000001187' || w)::uuid, 'temple', pg_temp.house(n, '1'), 100000, 500, 365, 5000, 20240, 20605,
+       '2026-06-01 12:00+00', 105000,
+       pg_temp.entry(w, 'loan.temple_disburse', '2025-06-01 12:00+00', '{}',
+                     array[pg_temp.account(w, 'faucet_temple_loans'), pg_temp.house(n, 'a')], array[-100000, 100000]),
+       '2025-06-01 12:00+00'
+from (values ('a', 'f0'), ('b', 'f0'), ('d', 'f9')) l (n, w);
+-- La i-ième écriture de ces branches, à l'instant `at`. Selon i modulo 5 : un échange (0, 1), une vente (2), un
+-- remboursement dans Fenêtre (3) ou dans Ailleurs (4).
+create function pg_temp.special(i integer, at timestamptz) returns void language plpgsql as $$
+declare
+  f0 constant uuid := '01900000-0000-7000-8000-0000001187f0';
+  c1 constant uuid := '01900000-0000-7000-8000-0000001187c1';
+  units bigint := 1 + i % 5;
+  unit_price bigint := 1 + (i * 13) % 40;
+  seller text := (array['a', 'e', 'b'])[1 + (i / 5) % 3];
+  buyer text := (array['e', 'b', 'a'])[1 + (i / 5) % 3];
+  borrower text := case when i % 5 = 4 then 'd' when (i / 5) % 2 = 0 then 'a' else 'b' end;
+  w text := case when i % 5 = 4 then 'f9' else 'f0' end;
+  paid_interest bigint := case when i % 3 = 0 then 0 else 1 + (i * 7) % 40 end;
+  paid_principal bigint := case when i % 3 = 1 then 0 else 1 + (i * 11) % 300 end;
+  gross bigint;
+  tax bigint;
+  sell_order uuid;
+  buy_order uuid;
+  listing uuid := game.uuid_v7();
+  property uuid;
+begin
+  if i % 5 in (0, 1) then
+    -- Alice ou Eudore vend, Bob paie le brut depuis son séquestre ; taxe de 3 % arrondie vers le bas (nulle sous
+    -- 34 oboles), partagée entre le puits et le trésor de Kallistè.
+    seller := case when i % 5 = 0 then 'a' else 'e' end;
+    gross := unit_price * units;
+    tax := gross * 3 / 100;
+    insert into game.orders (world_id, city_id, house_id, good_id, side, price, quantity, remaining, created_at)
+    values (f0, c1, pg_temp.house(seller, '1'), 'wheat', 'sell', unit_price, units, units, at - interval '1 hour')
+    returning id into sell_order;
+    insert into game.orders (world_id, city_id, house_id, good_id, side, price, quantity, remaining, created_at)
+    values (f0, c1, pg_temp.house('b', '1'), 'wheat', 'buy', unit_price, units, units, at - interval '1 hour')
+    returning id into buy_order;
+    insert into game.trades (world_id, sell_order_id, buy_order_id, price, quantity, ledger_entry_id, created_at)
+    values (f0, sell_order, buy_order, unit_price, units,
+            pg_temp.entry('f0', 'market.trade', at, '{}',
+                          array[pg_temp.house('b', 'b'), pg_temp.house(seller, 'a'), pg_temp.account('f0', 'sink_market_tax'),
+                                pg_temp.treasury('c1')],
+                          array[-gross, gross - tax, tax / 2, tax - tax / 2]), at);
+  elsif i % 5 = 2 then
+    -- Vente d'un bien de Kallistè, taxe de 3 % arrondie vers le haut : la vente d'une obole est toute en taxe, et le
+    -- vendeur n'a pas de ligne.
+    gross := case when i % 8 = 2 then 1 else 50 + (i * 97) % 2000 end;
+    tax := (gross * 3 + 99) / 100;
+    insert into game.properties (world_id, city_id, size_id, lot, owner_house_id, acquired_at)
+    values (f0, c1, 'townhouse', i, pg_temp.house(buyer, '1'), at) returning id into property;
+    insert into game.property_listings (id, world_id, property_id, house_id, kind, price_oboles, created_at, closed_at, outcome,
+                                        ledger_entry_id)
+    values (listing, f0, property, pg_temp.house(seller, '1'), 'sale',
+            gross, at - interval '1 day', at, 'sold',
+            pg_temp.entry('f0', 'property.sale', at, jsonb_build_object('listingId', listing, 'propertyId', property),
+                          array[pg_temp.house(buyer, 'a'), pg_temp.house(seller, 'a'), pg_temp.account('f0', 'sink_market_tax'),
+                                pg_temp.treasury('c1')],
+                          array[-gross, gross - tax, tax / 2, tax - tax / 2]));
+  else
+    -- Intérêt seul, principal seul, ou les deux ; l'intérêt au puits du temple, le principal à son robinet.
+    insert into game.loan_repayments (world_id, loan_id, house_id, interest, principal, game_day, ledger_entry_id, created_at)
+    select l.world_id, l.id, l.borrower_house_id, paid_interest, paid_principal, 20500,
+           pg_temp.entry(w, 'loan.repay', at, '{}',
+                         array[pg_temp.house(borrower, 'a'), pg_temp.account(w, 'sink_temple_interest'),
+                               pg_temp.account(w, 'faucet_temple_loans')],
+                         array[-paid_interest - paid_principal, paid_interest, paid_principal]), at
+    from game.loans l where l.borrower_house_id = pg_temp.house(borrower, '1');
+  end if;
+end $$;
+-- Toutes les cinq heures, et une microseconde avant, sur chaque bloc : les changements d'heure (29 mars et 25 octobre,
+-- 01 h 00 UTC) en sont.
+select count(*)
+from (select row_number() over (order by at)::integer as i, at
+      from (select generate_series(b + interval '3 hours', b + interval '6 days', interval '5 hours') + d as at
+            from unnest(array[timestamptz '2026-03-26 00:00+00', timestamptz '2026-10-22 00:00+00']) b,
+                 unnest(array[interval '0', interval '-1 microsecond']) d) t) s,
+     pg_temp.special(s.i, s.at);
 
 insert into game.ships (id, world_id, house_id, class_id, docked_city_id)
 select ('00000000-0000-7000-8000-0000001187' || n || '5')::uuid, ('01900000-0000-7000-8000-0000001187' || w)::uuid,
@@ -172,8 +277,25 @@ from unnest(array['01900000-0000-7000-8000-0000001187f0', '01900000-0000-7000-80
      (values (null::integer, 20540), (20540, null), (20541, 20540), (-2147483648, 2147483647), (-2000000, 20540),
              (20540, 2000000), (-1000001, 20540), (20540, 1000001), (2147483647, 2147483647)) b (f, l);
 create temporary table compared (clock text, w uuid, f integer, l integer, now_scores text, old_scores text);
+-- Les branches taxe, intérêt et séquestre que les vues lisent, par maison de Fenêtre, un jour d'une fenêtre d'un jour, à un
+-- montant non nul : la fonction qui omettrait cette branche rendrait, pour cette maison et cette fenêtre, un résultat
+-- d'exploitation différent de ce montant, et la comparaison échouerait.
+create temporary table branches (clock text, branch text);
 create function pg_temp.compare(clock text) returns void language sql as $$
   insert into compared select clock, w, f, l, pg_temp.now_scores(w, f, l), pg_temp.old_scores(w, f, l) from windows;
+  insert into branches
+  select distinct clock, b.branch
+  from (select f.house_id, f.game_day,
+               sum(f.amount) filter (where f.nature = 'taxes') as taxes,
+               sum(f.amount) filter (where f.nature = 'interest') as interest,
+               sum(f.amount) filter (where f.account = 'escrow' and f.nature in ('sales', 'purchases', 'taxes', 'upkeep',
+                                                    'wages', 'lodging', 'transport', 'interest', 'rents')) as escrow
+        from public.my_cash_flows f
+        where f.house_id in (select id from game.houses where world_id = '01900000-0000-7000-8000-0000001187f0')
+          and (f.game_day between 20534 and 20546 or f.game_day between 20744 and 20756)
+        group by f.house_id, f.game_day) d
+  cross join lateral (values ('taxes', d.taxes), ('interest', d.interest), ('escrow', d.escrow)) b (branch, amount)
+  where b.amount <> 0;
 $$;
 -- Une horloge par version de configuration, activée maintenant : la dernière activée fait foi.
 create function pg_temp.clock(id text, clock jsonb) returns void language sql as $$
@@ -206,6 +328,25 @@ select ok((select bool_and(events = 'festival_spending liturgy_spending operatin
   'les quatre épreuves sont comparées sous chaque horloge connue');
 select is((select count(*) from compared where clock = 'fuseau inconnu' and now_scores <> ''), 0::bigint,
   'sans jour de jeu connu, aucun score, comme avant');
+select is((select string_agg(format('%s : %s', clock, branches), E'\n' order by clock)
+           from (select clock, string_agg(branch, ' ' order by branch) as branches from branches group by clock) b),
+  E'Kiritimati, 0 h : escrow interest taxes\nParis, 4 h : escrow interest taxes\nTerre-Neuve, 0 h : escrow interest taxes\n'
+    || 'UTC-12, 23 h : escrow interest taxes',
+  'sous chaque horloge connue, taxes, intérêts et achats par le séquestre pèsent sur un résultat comparé (#1531)');
+select is((select string_agg(distinct e.kind, ' ' order by e.kind)
+           from game.ledger_entries e
+           where e.world_id = '01900000-0000-7000-8000-0000001187f0'
+             and (exists (select 1 from game.trades t join game.ledger_lines l on l.entry_id = t.ledger_entry_id
+                          join game.accounts a on a.id = l.account_id
+                          where t.ledger_entry_id = e.id and e.kind = 'market.trade' and a.kind = 'escrow' and l.amount < 0)
+                  or exists (select 1 from game.property_listings o where o.ledger_entry_id = e.id and o.outcome = 'sold')
+                  or exists (select 1 from game.loan_repayments r where r.ledger_entry_id = e.id and r.interest > 0))),
+  'loan.repay market.trade property.sale',
+  'le jeu d''essai a des échanges réglés par le séquestre, des ventes de biens et des remboursements avec intérêt');
+select is((select count(*) from (select e.id from game.ledger_entries e left join game.ledger_lines l on l.entry_id = e.id
+                                 where e.world_id in ('01900000-0000-7000-8000-0000001187f0', '01900000-0000-7000-8000-0000001187f9')
+                                 group by e.id having count(l.id) < 2 or coalesce(sum(l.amount), 0) <> 0) u),
+  0::bigint, 'chaque écriture du jeu d''essai, dans les deux mondes, a au moins deux lignes et s''équilibre');
 select is(pg_temp.now_scores('01900000-0000-7000-8000-0000001187f0', 20541, 20540), '', 'une fenêtre inversée est vide');
 select is(pg_temp.now_scores('01900000-0000-7000-8000-0000001187f0', null, 20540), '', 'une borne nulle ne lit rien');
 
