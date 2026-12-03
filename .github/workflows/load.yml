@@ -1,0 +1,75 @@
+name: load
+
+# Banc de charge de l'API de jeu (#1481, docs/specs/14-infrastructure.md 14.1) : des joueurs simulés enchaînent les
+# commandes de l'agora, de la maison et de la cité contre Supabase local. Lancé à la main seulement : il ne tourne ni sur
+# les demandes de fusion ni sur `main`, donc ne ralentit ni ne rend instable le contrôle `ci`. Le rapport JSON est gardé
+# comme artefact ; le résumé du job le compare au passage réussi ou non précédent de ce workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      players:
+        description: Joueurs simulés, tous en même temps
+        default: '100'
+      rounds:
+        description: Commandes de chaque joueur
+        default: '30'
+      think_ms:
+        description: Pause moyenne d'un joueur entre deux commandes, en millisecondes
+        default: '1000'
+
+# Un seul banc à la fois : deux bancs sur un même runner fausseraient leurs mesures.
+concurrency:
+  group: load
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start Supabase
+        run: bash infra/ci-supabase-start.sh
+      # Dernier rapport publié par ce workflow, pour la comparaison : absent au premier passage, ce qui n'est pas une erreur.
+      - name: Fetch previous report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous="$(gh run list --workflow=load.yml --limit 20 --json databaseId,conclusion,status \
+            --jq '[.[] | select(.status == "completed" and (.conclusion == "success" or .conclusion == "failure"))][0].databaseId // empty')" || previous=""
+          if [ -n "$previous" ]; then
+            gh run download "$previous" --name load-report --dir previous-report || echo "Pas de rapport précédent."
+          fi
+      - name: Load bench
+        env:
+          LOAD_PLAYERS: ${{ inputs.players }}
+          LOAD_ROUNDS: ${{ inputs.rounds }}
+          LOAD_THINK_MS: ${{ inputs.think_ms }}
+          LOAD_REPORT: ${{ github.workspace }}/load-report/report.json
+        run: |
+          status=0
+          pnpm test:load || status=$?
+          if [ -f load-report/report.json ]; then
+            pnpm --filter @oikos/api exec tsx src/load/summary.ts \
+              "$GITHUB_WORKSPACE/load-report/report.json" \
+              "$GITHUB_WORKSPACE/previous-report/report.json" \
+              "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
+      - name: Upload load report
+        if: always() && hashFiles('load-report/report.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: load-report
+          path: load-report/report.json
+          retention-days: 90

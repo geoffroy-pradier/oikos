@@ -11,9 +11,19 @@ export interface LoadThresholds {
   p99Ms: number;
   /** Part maximale des commandes en erreur technique (hors refus métier), entre 0 et 1. Nulle : aucune erreur. */
   maxErrorRate: number;
+  /**
+   * Part minimale des commandes réussies, entre 0 et 1 : un banc où presque tout est refusé (stock, fonds, scrutin
+   * fermé) ne mesurerait que des refus rapides, et passerait sans rien prouver.
+   */
+  minOkRate: number;
 }
 
-export const LOAD_THRESHOLDS: LoadThresholds = { p95Ms: 750, p99Ms: 1500, maxErrorRate: 0 };
+export const LOAD_THRESHOLDS: LoadThresholds = {
+  p95Ms: 750,
+  p99Ms: 1500,
+  maxErrorRate: 0,
+  minOkRate: 0.5,
+};
 
 /** Dimensions du banc : nombre de joueurs simulés, tous en même temps, et de tours d'actions de chacun. */
 export interface LoadProfile {

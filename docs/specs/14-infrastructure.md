@@ -12,6 +12,14 @@ Oui, Supabase auto-hébergé sur un VPS OVH convient, à condition de prendre au
 
 OVH affiche la configuration 8 vCores, 24 Go et 200 Go NVMe à partir de 19,96 € HT par mois, avec sauvegarde quotidienne incluse et montée en gamme en un clic ([source](https://www.ovhcloud.com/fr/vps/)). Les tarifs VPS ont augmenté en 2026 et le prix plancher dépend de la durée d'engagement : à vérifier dans le panier au moment de commander.
 
+Banc de charge (#1481) : le dimensionnement pour 5 000 joueurs actifs par jour est vérifié par un banc, lancé à la main (`pnpm test:load`, workflow `load`), jamais par `ci`.
+Des joueurs simulés, tous en même temps, enchaînent les commandes de l'agora, de la maison et de la cité contre Supabase local, avec une pause entre deux commandes.
+Le banc échoue si le p95 ou le p99 des commandes dépasse son seuil, si une commande échoue pour une raison technique (un refus métier n'en est pas une), ou si le grand livre n'est pas équilibré après la charge.
+Après la charge, comptes, stocks et écritures doivent encore être le cumul exact des journaux en partie double : c'est ainsi que le banc vérifie qu'aucune écriture n'a eu lieu hors des journaux.
+Les seuils sont écrits à la main dans `apps/api/src/load/thresholds.ts` ; ce ne sont pas des constantes d'équilibrage du jeu.
+Le rapport JSON est publié comme artefact du workflow, et son résumé le compare au passage précédent.
+La charge sur le serveur réel est l'objet de #1497.
+
 ## 14.2 Composition du serveur
 
 Tout tourne en conteneurs Docker Compose derrière un proxy Caddy qui gère le HTTPS.
