@@ -91,7 +91,10 @@ export function Departure(props: {
   const idOf = new Map([...slugs].map(([id, slug]) => [slug, id]));
   const fromSlug = slugs.get(ship.docked_city_id) ?? '';
   // Galères d'escorte choisies (#1152) : celles qui ne sont plus à quai ici, armées, sortent du choix.
-  const candidates = escortCandidates(rules, ship, props.fleet ?? []);
+  const galleys = escortCandidates(rules, ship, props.fleet ?? []);
+  // Une galère engagée dans un conflit en cours ne part pas (`SHIP_ENGAGED`, #1327) : elle n'est pas proposée, et nommée.
+  const candidates = galleys.filter((galley) => !galley.engaged_conflict_id);
+  const held = galleys.filter((galley) => galley.engaged_conflict_id);
   const [escortIds, setEscortIds] = useState<string[]>([]);
   const escorts = candidates.filter((galley) => escortIds.includes(galley.id));
   const convoyClasses: [string, ...string[]] = [
@@ -293,6 +296,14 @@ export function Departure(props: {
       {t('departure.title')}
     </h3>
   );
+  // Le navire lui-même est engagé : l'API refuserait son départ, le formulaire n'est pas proposé.
+  if (ship.engaged_conflict_id)
+    return (
+      <>
+        {heading}
+        <p role="status">{t('departure.engagedShip', { ship: props.shipName })}</p>
+      </>
+    );
   if (destinations.length === 0)
     return (
       <>
@@ -414,6 +425,14 @@ export function Departure(props: {
             </label>
           ))}
         </fieldset>
+      )}
+      {held.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {t('departure.escort.engaged', {
+            count: held.length,
+            ships: formatList(i18n.language, held.map(nameOf)),
+          })}
+        </p>
       )}
     </div>
   );
@@ -570,7 +589,7 @@ export function Departure(props: {
           },
           {
             id: 'cargo',
-            title: t(candidates.length > 0 ? 'departure.stepCargoEscort' : 'departure.stepCargo'),
+            title: t(galleys.length > 0 ? 'departure.stepCargoEscort' : 'departure.stepCargo'),
             content: cargoStep,
             valid: !blocked,
           },

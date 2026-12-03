@@ -202,6 +202,8 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    La cargaison est facultative, prise dans le stock libre de la cité, et bornée par la cale et par ce stock ; le coût est annoncé avant l'envoi, et « le prix a changé » rend la main à une demande neuve au coût relu.
    Escorte (#1152) : à l'étape de la cargaison, la feuille d'un navire qui porte une cargaison propose, cases à cocher, les galères de la maison à quai et armées dans la cité, chacune avec la part du risque qu'elle retire ; elle n'en propose aucune à une galère.
    Les destinations, le récapitulatif et « Partir » disent alors la durée et le coût du convoi ; le récapitulatif nomme l'escorte et dit le risque avec elle et sans elle.
+   Une galère engagée dans un conflit en cours (`engaged_conflict_id` de `my_ships`, #1563) n'est pas proposée en escorte : l'étape la nomme comme engagée.
+   La feuille d'une galère engagée ne propose aucun départ : elle dit que la galère reste à quai jusqu'à la fin du conflit.
    Le risque annoncé compte la réduction de la classe du navire lui-même, comme l'API ; le départ fait dit combien de galères l'escortent, d'après la réponse de l'API (`escorts`).
    La liste des voyages d'une galère dit « en escorte » pour un voyage qui en escorte un autre (`my_voyages.escorted_voyage_id`).
    La même saisie restée sans réponse repart sous la même clé ; une autre saisie (destination, cargaison, escorte ou coût) est une autre demande, sous une clé neuve : si l'essai précédent avait abouti, le navire est en mer et la demande est refusée, sans second départ.
