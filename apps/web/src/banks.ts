@@ -47,13 +47,33 @@ export function parseBanks(rows: unknown): Bank[] | null {
 }
 
 /** Colonnes lues dans `my_deposits`. */
-export const DEPOSIT_COLUMNS = 'id, bank_id, balance';
-const depositRow = z.object({ id, bank_id: id, balance: money });
-/** Dépôts de la maison, par banque : le solde en oboles, intérêts compris. */
-export function parseDeposits(rows: unknown): Map<string, number> | null {
+export const DEPOSIT_COLUMNS = 'id, bank_id, balance, coverage_bps';
+const depositRow = z.object({
+  id,
+  bank_id: id,
+  balance: money,
+  coverage_bps: z.number().int().min(0).max(10_000).nullable(),
+});
+/** Dépôt de la maison dans une banque. */
+export interface Deposit {
+  /** Solde en oboles, intérêts compris. */
+  balance: number;
+  /**
+   * Couverture de la banque (#1402) : son coffre rapporté aux dépôts qu'elle doit, en points de base, arrondie à
+   * l'inférieur et bornée à 100 % ; nulle pour un dépôt soldé, que la base ne la montre qu'aux déposants.
+   */
+  coverageBps: number | null;
+}
+/** Dépôts de la maison, par banque ; `null` si une ligne est illisible. */
+export function parseDeposits(rows: unknown): Map<string, Deposit> | null {
   const parsed = z.array(depositRow).safeParse(rows);
   if (!parsed.success) return null;
-  return new Map(parsed.data.map((row) => [row.bank_id, row.balance]));
+  return new Map(
+    parsed.data.map((row) => [
+      row.bank_id,
+      { balance: row.balance, coverageBps: row.coverage_bps },
+    ]),
+  );
 }
 
 /** Règles des banques (`bank_rules`) : droit de fondation, capital minimal, réserve, bornes des taux. */

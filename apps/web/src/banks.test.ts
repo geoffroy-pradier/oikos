@@ -29,9 +29,17 @@ describe('lectures des banques (#733)', () => {
     expect(parseBanks([bank({ deposit_rate_bps: -1 })])).toBeNull();
   });
 
-  it('range les dépôts par banque', () => {
-    expect(parseDeposits([{ id: 'd1', bank_id: 'b1', balance: 12 }])?.get('b1')).toBe(12);
-    expect(parseDeposits([{ id: 'd1', bank_id: 'b1', balance: 1.5 }])).toBeNull();
+  it('range les dépôts par banque, avec la couverture de la banque (#1402)', () => {
+    const row = { id: 'd1', bank_id: 'b1', balance: 12, coverage_bps: 6_663 };
+    expect(parseDeposits([row])?.get('b1')).toEqual({ balance: 12, coverageBps: 6_663 });
+    expect(parseDeposits([{ ...row, balance: 0, coverage_bps: null }])?.get('b1')).toEqual({
+      balance: 0,
+      coverageBps: null,
+    });
+    expect(parseDeposits([{ ...row, balance: 1.5 }])).toBeNull();
+    // Bornée à 100 % par la base : au-delà, ou sans la colonne, la ligne est illisible.
+    expect(parseDeposits([{ ...row, coverage_bps: 10_001 }])).toBeNull();
+    expect(parseDeposits([{ id: 'd1', bank_id: 'b1', balance: 12 }])).toBeNull();
   });
 });
 
