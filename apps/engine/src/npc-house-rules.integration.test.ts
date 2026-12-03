@@ -283,11 +283,14 @@ describe('règles des maisons PNJ de secours (#716)', () => {
   });
 
   it('le moteur les mène au pas des intendants, pour le dernier tick de chaque monde', async () => {
-    const { worldId } = await founded(secours());
+    // Un leurre, hors de la restriction, que le passage mènerait aussi : la preuve ne dépend pas du reste de la base.
+    const [{ worldId }, decoy] = [await founded(secours()), await founded(secours())];
     await sql`insert into game.ticks (world_id, index, scheduled_at, seed, config_version_id, daily_close, season_switch)
-      values (${worldId}, 3, now(), 'npc-rules-test-seed', ${versionId}, false, false)`.execute(
+      values (${worldId}, 3, now(), 'npc-rules-test-seed', ${versionId}, false, false),
+             (${decoy.worldId}, 3, now(), 'npc-rules-test-seed', ${versionId}, false, false)`.execute(
       owner,
     );
+    const untouched = await stateOf(decoy.worldId);
     const byId = async (id: string) => ({ id, config: configWith(secours()) });
     // Ce monde seul, pas ceux que d'autres essais ont laissés dans la base (#878, #1130) : le passage n'a vu que lui.
     const results = await runAllStewards(onlyWorlds(db, [worldId]), { config: { byId } as never });
@@ -298,6 +301,7 @@ describe('règles des maisons PNJ de secours (#716)', () => {
         npc: { acted: 2, refused: 0, failed: 0 },
       },
     ]);
+    expect(await stateOf(decoy.worldId)).toEqual(untouched);
   });
 
   it('une version nouvelle annule les ordres que les règles ne justifient plus et rend leur séquestre (#717)', async () => {

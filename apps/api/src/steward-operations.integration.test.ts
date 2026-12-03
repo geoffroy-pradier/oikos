@@ -778,15 +778,15 @@ describe('opérations des intendants', () => {
 
   it('à chaque passage, chaque monde agit sous la version de son dernier tick ; un monde en échec ne retient pas les autres', async () => {
     // Le monde qui agit sous la version de son dernier tick, et un autre, parcouru après lui, que sa panne ne doit
-    // pas retenir.
-    const [world = '', steady = ''] = (
-      await sql<{ id: string }>`select game.uuid_v7() as id from generate_series(1, 2)`.execute(
+    // pas retenir ; entre eux, un leurre hors de la restriction : la preuve ne dépend pas du reste de la base.
+    const [world = '', decoy = '', steady = ''] = (
+      await sql<{ id: string }>`select game.uuid_v7() as id from generate_series(1, 3)`.execute(
         owner,
       )
     ).rows
       .map((row) => row.id)
       .sort();
-    for (const id of [world, steady])
+    for (const id of [world, decoy, steady])
       await sql`insert into game.worlds (id, slug, name) values (${id}, ${`w-${id.slice(-12)}`}, 'Intendance')`.execute(
         owner,
       );
@@ -796,11 +796,17 @@ describe('opérations des intendants', () => {
       if (!published.ok) throw new Error(published.errors.join('; '));
       return published.version.id;
     };
-    const [older, newer, other] = [await publish(), await publish(), await publish()];
+    const [older, newer, other, lure] = [
+      await publish(),
+      await publish(),
+      await publish(),
+      await publish(),
+    ];
     await sql`insert into game.ticks (world_id, index, scheduled_at, seed, config_version_id, daily_close, season_switch)
       values (${world}, 5, now(), 'stewards-test-seed', ${older}, false, false),
              (${world}, 7, now(), 'stewards-test-seed', ${newer}, false, false),
-             (${steady}, 2, now(), 'stewards-test-seed', ${other}, false, false)`.execute(owner);
+             (${steady}, 2, now(), 'stewards-test-seed', ${other}, false, false),
+             (${decoy}, 3, now(), 'stewards-test-seed', ${lure}, false, false)`.execute(owner);
     const loaded: string[] = [];
     const byId = async (id: string) => {
       loaded.push(id);
@@ -813,7 +819,7 @@ describe('opérations des intendants', () => {
       npc: { acted: 0, refused: 0, failed: 0 },
     };
     const results = await runAllStewards(ours, { config: { byId } });
-    // Le passage n'a vu que ces deux mondes, chacun une fois : la restriction de l'essai s'applique bien.
+    // Le passage n'a vu que ces deux mondes, chacun une fois, ni lu la version du leurre : la restriction tient.
     expect(results).toEqual([
       { worldId: world, ...idle },
       { worldId: steady, ...idle },

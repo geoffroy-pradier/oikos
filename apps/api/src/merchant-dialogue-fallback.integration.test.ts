@@ -1,8 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { fakeProvider, memoryStore, type FakeReply } from '@oikos/ai';
 import { ensureInitialConfig, INITIAL_CONFIG, type GameConfig } from '@oikos/config';
+import { answerAllMerchantDialogues } from '@oikos/engine';
+import { failingWorld, onlyWorlds } from '@oikos/engine/worlds.integration-fixtures';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   answerOf,
+  loader,
   messageOf,
   offer,
   refused,
@@ -12,6 +17,7 @@ import {
   written,
 } from './merchant-dialogue.integration-fixtures';
 import { db, owner, send } from './property.integration-fixtures';
+import { WORLD } from './voyage.integration-fixtures';
 
 // Repli du dialogue des marchands (#746), contre Supabase local : le joueur garde le formulaire de contre-offre.
 beforeAll(() => ensureInitialConfig(db, INITIAL_CONFIG));
@@ -69,5 +75,26 @@ describe('repli du dialogue des marchands', () => {
       priceOboles: 200,
     });
     expect(form.body.data).toMatchObject({ outcome: 'accepted', trade: { quantity: 1 } });
+  });
+
+  it('tous les mondes : un monde en échec est rapporté sans retenir le suivant, IA coupée le message est refusé (#1520)', async () => {
+    const message = await written('Je t’en prends 3 amphores à 10 oboles pièce.');
+    // Un monde parcouru avant celui des essais, en panne.
+    const broken = `00${randomUUID().slice(2)}`;
+    await sql`insert into game.worlds (id, slug, name) values (${broken}, ${`md-${broken.slice(-12)}`}, 'Panne')`.execute(
+      owner,
+    );
+    const provider = scripted({});
+    const ours = failingWorld(onlyWorlds(db, [broken, WORLD]), broken);
+    const config = loader(withAi(false));
+    const request = { now: new Date(), config, provider, store: memoryStore() };
+    const results = await answerAllMerchantDialogues(ours, request);
+    expect(results).toEqual([
+      { worldId: broken, answered: 0, proposed: 0, error: 'panne simulée' },
+      { worldId: WORLD, answered: expect.any(Number), proposed: 0 },
+    ]);
+    expect(results[1]?.answered).toBeGreaterThanOrEqual(1);
+    expect(provider.requests).toHaveLength(0);
+    expect(await answerOf(message.player.houseId)).toEqual(refused('AI_UNAVAILABLE'));
   });
 });
