@@ -368,6 +368,7 @@ Limite connue : une bourse que ces achats vident réduit le budget de chaque bie
   Depuis #1402, un retrait ne dépasse pas non plus les fonds propres de la banque (`EQUITY_SHORT`, `bankFreeCapital`) : son coffre et le principal encore dû de ses prêts en cours, moins les dépôts qu'elle doit, intérêts crédités compris.
   Le retrait de capital ne prend donc jamais la monnaie des déposants, même au-dessus de la réserve : il ne sort que le capital versé et ce que la banque a gagné.
   Décision (#1402, option la plus prudente pour les déposants) : un prêt compte pour son principal restant, sans ses intérêts, que la banque n'a pas encore gagnés ; un prêt en défaut (maritime, #731) ou soldé ne compte pas.
+  La base refuse elle aussi, au nom du service, toute ligne `bank.capital_out` qui passerait ces fonds propres sous zéro, à son insertion et à la validation (`bank_capital_within_equity`, 12) ; la réserve, qui dépend de la configuration, reste bornée par la commande et par le moteur.
   Sans section `banks`, `bank.moveCapital` est refusée elle aussi (`BANKS_CLOSED`) : le capital reste au coffre, qui compte toujours dans la fortune.
   Événements de domaine : `BankFounded` à la fondation, `BankCapitalMoved` à chaque mouvement de capital.
   Dépôts (#727) : une maison de joueur dépose dans une banque de son monde, de toute cité, sauf la sienne (`OWN_BANK`), où elle verse du capital.

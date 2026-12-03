@@ -47,18 +47,18 @@ $$;
 create function pg_temp.cash(n text) returns bigint language sql as $$
   select balance from game.accounts where kind = 'house' and house_id = pg_temp.house(n)
 $$;
--- Écriture de banque au nom du service : `kind`, de `amount` oboles de la trésorerie de `src` (ou du coffre, `vault`) à
--- celle de `dst` ; son mouvement `movement` (aucun si nul) pour le dépôt de `n`, de `moved` oboles ; contrôles différés
--- joués aussitôt.
+-- Écriture de banque au nom du service (du propriétaire si `owner`) : `kind`, de `amount` oboles de la trésorerie de
+-- `src` (ou du coffre, `vault`) à celle de `dst` ; son mouvement `movement` (aucun si nul) pour le dépôt de `n`, de
+-- `moved` oboles ; contrôles différés joués aussitôt.
 create function pg_temp.post(p_kind text, src text, dst text, amount bigint, n text = null, movement text = null,
-  moved bigint = null) returns void language plpgsql as $$
+  moved bigint = null, owner boolean = false) returns void language plpgsql as $$
 declare entry uuid; deposit uuid; bank uuid := pg_temp.bank(); depositor uuid := pg_temp.house(n);
   acc_src uuid := case when src = 'vault' then (select id from game.accounts where bank_id = pg_temp.bank())
                        else (select id from game.accounts where kind = 'house' and house_id = pg_temp.house(src)) end;
   acc_dst uuid := case when dst = 'vault' then (select id from game.accounts where bank_id = pg_temp.bank())
                        else (select id from game.accounts where kind = 'house' and house_id = pg_temp.house(dst)) end;
 begin
-  perform set_config('role', 'oikos_service', true);
+  if not owner then perform set_config('role', 'oikos_service', true); end if;
   insert into game.ledger_entries (world_id, kind, meta)
   values ('01900000-0000-7000-8000-0000000727f0', p_kind, jsonb_build_object('bankId', bank)) returning id into entry;
   insert into game.ledger_lines (entry_id, account_id, amount) values (entry, acc_dst, amount), (entry, acc_src, -amount);
@@ -167,7 +167,9 @@ select lives_ok($$select pg_temp.withdraw('b', 3000)$$, 'Bob retire 3 000');
 select is(array[pg_temp.cash('b'), pg_temp.vault(), pg_temp.held('b')], array[43000, 8000, 7000]::bigint[],
   'le retrait refait le chemin inverse');
 select throws_ok($$select pg_temp.withdraw('b', 7001)$$, '23514', null, 'pas au-delà du solde du dépôt');
-select lives_ok($$select pg_temp.post('bank.capital_out', 'vault', 'a', 8000)$$, 'Alice vide le coffre');
+-- Le service ne retire pas le capital au-delà des fonds propres (#1402, test 1402) : vider le coffre au nom du
+-- propriétaire est un raccourci de jeu d'essai qui simule une perte, comme un prêt dont la garantie saisie ne vaut rien.
+select lives_ok($$select pg_temp.post('bank.capital_out', 'vault', 'a', 8000, owner => true)$$, 'le coffre se vide');
 select throws_ok($$select pg_temp.withdraw('b', 1)$$, '23514', null,
   'un retrait que le coffre ne couvre pas est refusé : la ruée est possible');
 select lives_ok($$select pg_temp.post('bank.capital_in', 'a', 'vault', 8000)$$, 'Alice remet son capital');
