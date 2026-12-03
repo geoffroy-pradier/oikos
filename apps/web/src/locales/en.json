@@ -2821,5 +2821,48 @@
         "hint": "At the agora, place a sell order: it is made when a buyer fills it."
       }
     }
+  },
+  "help": {
+    "screens": {
+      "home": "Your house at a glance: what is ready, what is pressing, and your figures.",
+      "sites": "Your sites produce goods: acquire some, start a production, harvest, and hand one to a steward.",
+      "agora": "Your city's market: place buy or sell orders for a good, and a buyer or seller fills them."
+    },
+    "terms": {
+      "oikos": {
+        "name": "Oikos",
+        "text": "Your house: family, estate, business and treasury. It is the one you play."
+      },
+      "wealth": {
+        "name": "Wealth",
+        "text": "What your house owns: cash, stock, deposits, minus its debts. It counts toward Hubris and the rankings."
+      },
+      "drachma": {
+        "name": "Drachma",
+        "text": "The common currency. Amounts are counted in oboles: 6 oboles make one drachma."
+      },
+      "honor": {
+        "name": "Timè (honor)",
+        "text": "Your house's honor, its public reputation. It rises and falls with your deeds, and cannot be bought or transferred."
+      },
+      "hybris": {
+        "name": "Hybris",
+        "text": "Excess: a hidden gauge that rises when your house dominates too much. You only read its tier; offerings and patronage bring it down."
+      },
+      "steward": {
+        "name": "Steward",
+        "text": "An NPC you hire for a site: it harvests, sells or buys back by the rules you give it, and acts only once paid at the daily close."
+      },
+      "agora": {
+        "name": "Agora",
+        "text": "The city's market, and its public square."
+      },
+      "escrow": {
+        "name": "Escrow",
+        "text": "The money a pending purchase holds out of your treasury. It returns to you if you cancel the order."
+      }
+    },
+    "open": "Help on this screen",
+    "title": "Help"
   }
 }

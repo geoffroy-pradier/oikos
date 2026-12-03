@@ -255,6 +255,7 @@ export function AgoraScreen() {
   return (
     <div className="flex flex-col gap-4">
       <ScreenHeader
+        help="agora"
         title={t('agora.title', { city: cityName })}
         action={
           // Pas de changement de marché pendant qu'une commande est en route : son résultat et le carnet

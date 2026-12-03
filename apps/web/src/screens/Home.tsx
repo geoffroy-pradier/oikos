@@ -76,6 +76,7 @@ export function HomeScreen() {
       {/* Sous 1 024 px, l'en-tête compact nomme déjà la maison : le titre ne la répète pas à l'écran, son nom
           accessible reste entier (#869). */}
       <ScreenHeader
+        help="home"
         title={
           <>
             <span aria-hidden="true" className="lg:hidden">
