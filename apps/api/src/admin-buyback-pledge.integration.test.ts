@@ -46,16 +46,22 @@ describe('admin.buyBackGood sur un stock gagé', () => {
       app,
     );
     expect(loan.status).toBe(200);
-    const admin = randomUUID();
-    await sql`insert into auth.users (id, email) values (${admin}, ${`${admin}@example.test`})`.execute(
-      owner,
-    );
-    await sql`insert into admin.roles (user_id, role) values (${admin}, 'super_admin')`.execute(
-      owner,
-    );
-    // Le rachat se fait sous une version publiée après celle en vigueur, qui retire le bien (#1110).
+    const [admin, designer] = [randomUUID(), randomUUID()];
+    for (const [id, role, grantedBy] of [
+      [admin, 'super_admin', null],
+      [designer, 'game_designer', admin],
+    ]) {
+      await sql`insert into auth.users (id, email) values (${id}, ${`${id}@example.test`})`.execute(
+        owner,
+      );
+      await sql`insert into admin.roles (user_id, role, granted_by) values (${id}, ${role}, ${grantedBy})`.execute(
+        owner,
+      );
+    }
+    // Le rachat se fait sous une version publiée après celle en vigueur, qui retire le bien (#1110), par un autre
+    // compte (#1455).
     const published = await send(
-      `aal2:${admin}`,
+      `aal2:${designer}`,
       'admin.publishConfig',
       { config: TEST_CONFIG.config },
       undefined,

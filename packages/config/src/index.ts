@@ -15,6 +15,7 @@ export * from './merchants';
 export * from './moderation';
 export * from './notifications';
 export * from './npc-houses';
+export * from './olympe';
 export * from './oracle';
 export * from './schema';
 export * from './cosmetics';

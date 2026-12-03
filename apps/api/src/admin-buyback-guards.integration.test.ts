@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ensureInitialConfig, INITIAL_CONFIG, type GameConfig } from '@oikos/config';
+import { ensureInitialConfig, INITIAL_CONFIG, OLYMPE_RULES, type GameConfig } from '@oikos/config';
 import { buybackPreviewSchema, type BuybackTotals } from '@oikos/contracts';
 import { createDb, serviceRoleUrl } from '@oikos/db';
 import { sql } from 'kysely';
@@ -381,4 +381,105 @@ describe('admin.buyBackGood : suites de la relecture (#1110)', () => {
       await holder.release();
     }
   }, 40_000);
+});
+
+describe('admin.buyBackGood : double validation de la version qui retire le bien (#1455)', () => {
+  const totals = { houses: 1, units: 2, cancelledOrders: 0, oboles: 2 * PRICE };
+  const buyAs = async (user: string, versionId: string, on = app) => {
+    const res = await on.request('/api/commands/admin.buyBackGood', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer aal2:${user}`,
+        'Idempotency-Key': randomUUID(),
+      },
+      body: JSON.stringify({ goodId: RELIC, versionId, expected: totals }),
+    });
+    return { status: res.status, body: (await res.json()) as unknown };
+  };
+  const publish = async (user: string) =>
+    String(
+      (await send(`aal2:${user}`, 'admin.publishConfig', { config: SAME_CLOCK })).body.data?.[
+        'versionId'
+      ],
+    );
+  /** Programmation posée en base, loin dans l'avenir, et annulée aussitôt : elle ne compte que comme revue. */
+  const reviewedBy = async (user: string, versionId: string) => {
+    const due = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    const row = await sql<{ id: string }>`
+      insert into config.activations (version_id, activate_at, created_by)
+      values (${versionId}, ${due}::timestamptz, ${user}) returning id`.execute(owner);
+    await sql`insert into config.activation_cancellations (activation_id, cancelled_by)
+      values (${row.rows[0]?.id}, ${user})`.execute(owner);
+  };
+
+  it('la version du compte qui rachète ne compte que programmée par un autre compte ; celle d’un autre compte suffit', async () => {
+    await clear();
+    await house(2);
+    const mine = await publish(root);
+    expect(await buyAs(root, mine)).toMatchObject(refused('BUYBACK_REVIEW_REQUIRED'));
+    // Programmée par lui-même : ce n'est pas une revue.
+    await reviewedBy(root, mine);
+    expect(await buyAs(root, mine)).toMatchObject(refused('BUYBACK_REVIEW_REQUIRED'));
+    expect(await held()).toBe(2);
+    // Programmée par un autre compte (même annulée ensuite), comme la revue de la programmation (15.2).
+    await reviewedBy(await newUser('game_designer', root), mine);
+    expect(await buyAs(root, mine)).toMatchObject({ status: 200 });
+    expect(await held()).toBe(0);
+    // Un autre super-administrateur rachète sous la version de `root`, que personne n'a programmée.
+    await house(2);
+    const peer = await newUser('super_admin', root);
+    expect(await buyAs(peer, await publish(root))).toMatchObject({ status: 200 });
+    expect(await held()).toBe(0);
+  });
+
+  it('monde de test tenu par une seule personne : sa version ne compte que si c’est la dernière publiée', async () => {
+    await house(2);
+    const alone = createApp({
+      db,
+      telemetry: createTelemetry(db),
+      verifyToken: testVerifier,
+      rateLimiter: unlimited,
+      loadConfig,
+      settings: { allowSelfReview: true },
+    });
+    const [first, second] = [await publish(root), await publish(root)];
+    expect(await buyAs(root, first, alone)).toMatchObject(refused('BUYBACK_REVIEW_REQUIRED'));
+    // Sans le réglage, même la dernière ne compte pas.
+    expect(await buyAs(root, second)).toMatchObject(refused('BUYBACK_REVIEW_REQUIRED'));
+    expect(await held()).toBe(2);
+    expect(await buyAs(root, second, alone)).toMatchObject({ status: 200 });
+    expect(await held()).toBe(0);
+  });
+
+  it(`publiée depuis plus de ${OLYMPE_RULES.buybackVersionDays} jours sans être programmée, la version ne rouvre plus le rachat`, async () => {
+    const designer = await newUser('game_designer', root);
+    // Versions posées en base, antidatées de part et d'autre de la limite, d'une minute.
+    const aged = async (minutes: number) =>
+      (
+        await sql<{ id: string }>`
+          insert into config.versions (payload, note, created_by, created_at)
+          values (${JSON.stringify(SAME_CLOCK)}::jsonb, 'test.aged', ${designer},
+                  now() - make_interval(days => ${OLYMPE_RULES.buybackVersionDays}::int, mins => ${minutes}::int))
+          returning id`.execute(owner)
+      ).rows[0]?.id ?? '';
+    const [stale, fresh] = [await aged(1), await aged(-1)];
+    await house(2);
+    expect(await buyAs(root, stale)).toMatchObject(refused('GOOD_NOT_RETIRED'));
+    expect(await held()).toBe(2);
+    expect(await buyAs(root, fresh)).toMatchObject({ status: 200 });
+    // Programmée pour une clôture à venir, et l'emportant, elle compte de nouveau, quel que soit son âge.
+    await house(2);
+    const due = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    const row = await sql<{ id: string }>`
+      insert into config.activations (version_id, activate_at, created_by)
+      values (${stale}, ${due}::timestamptz, ${designer}) returning id`.execute(owner);
+    try {
+      expect(await buyAs(root, stale)).toMatchObject({ status: 200 });
+    } finally {
+      await sql`insert into config.activation_cancellations (activation_id, cancelled_by)
+        values (${row.rows[0]?.id}, ${designer})`.execute(owner);
+    }
+    expect(await held()).toBe(0);
+  });
 });
