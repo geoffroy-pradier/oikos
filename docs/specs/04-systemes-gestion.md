@@ -632,6 +632,8 @@ Galère d'escorte et escorte, dans la phase 3 (#740) :
   Décision : la base, qui ne lit pas la configuration, ne la refuse que pour une escorte (`an escort carries no cargo`) ; une galère seule, sur lest, n'est tenue que par la commande.
 - À l'arrivée, chaque galère accoste avec le navire escorté, au même tick, comme un navire sur lest, que sa cargaison soit déchargée ou perdue : `VoyageArrived` est émis pour chaque voyage du convoi.
   La base refuse un convoi arrivé en partie : un voyage du convoi verrouillé ailleurs ferait échouer le tick, repris au passage suivant.
+  La chronique de la cité d'arrivée (6.6) compte le convoi pour une seule arrivée, celle du navire escorté ; une galère partie seule, sur lest, compte comme tout navire (#1152).
+  `VoyageArrived` ne dit pas qu'un voyage en escorte un autre : la chronique le lit dans la base (`escorted_voyage_id`), pour les arrivées écrites avant comme après #1152.
 - Une galère s'achète par `ship.acquire` et s'entretient à la clôture comme les autres navires : au tarif de sa classe, désarmée faute de trésorerie, réarmée par une clôture qui la paie.
 - Hors périmètre de #740 : l'escorte vendue à une autre maison (fret d'escorte) et le combat.
   Décision : la feuille de départ ne propose pas encore d'escorte ; sans classe de galère dans la configuration initiale, aucune maison n'en possède avant « P62 », qui l'ajoutera avec elle.

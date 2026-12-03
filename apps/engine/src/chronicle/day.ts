@@ -105,6 +105,24 @@ export async function readChronicleDay(
     ...events.flatMap((e) => (e.type === 'ArchonElected' ? [e.payload.houseId] : [])),
     ...champions.flatMap((result) => result.houseId ?? []),
   ];
+  // Galères d'escorte (#740) : un convoi compte pour une arrivée, celle du navire escorté (#1152). L'événement ne dit pas
+  // qu'un voyage escorte un autre ; la base le dit, pour les arrivées écrites avant comme après.
+  const arrivedIds = events.flatMap((e) =>
+    e.type === 'VoyageArrived' ? [e.payload.voyageId] : [],
+  );
+  const escorts = new Set(
+    arrivedIds.length === 0
+      ? []
+      : (
+          await trx
+            .selectFrom('game.voyages')
+            .select('id')
+            .where('world_id', '=', worldId)
+            .where('id', 'in', arrivedIds)
+            .where('escorted_voyage_id', 'is not', null)
+            .execute()
+        ).map((voyage) => voyage.id),
+  );
   const houses = new Map(
     electedIds.length === 0
       ? []
@@ -124,7 +142,8 @@ export async function readChronicleDay(
         return [{ type: 'trade', cityId: slug(cityId), goodId, price, quantity }];
       }
       case 'VoyageArrived': {
-        const { toCityId, fromCityId } = event.payload;
+        const { voyageId, toCityId, fromCityId } = event.payload;
+        if (escorts.has(voyageId)) return [];
         return [{ type: 'arrival', cityId: slug(toCityId), fromCityId: slug(fromCityId) }];
       }
       case 'CargoLostAtSea': {

@@ -241,6 +241,85 @@ describe('journée d’une chronique (#271)', () => {
     ]);
   });
 
+  it('convoi (#1152) : une arrivée pour le navire escorté et ses galères, une pour une galère seule', async () => {
+    const { worldId, cities, ids } = await chronicleWorld(owner, versionId);
+    // Un caboteur escorté par deux galères, et une galère seule, sur lest, partis d'Elaia vers Kallistè.
+    const ships = await owner
+      .insertInto('game.ships')
+      .values(
+        ['coaster', 'galley', 'galley', 'galley'].map((class_id) => ({
+          world_id: worldId,
+          house_id: ids.house,
+          class_id,
+          docked_city_id: ids.elaia,
+        })),
+      )
+      .returning('id')
+      .execute();
+    const [lead, first, second, alone] = ships.map((ship) => ship.id) as [
+      string,
+      string,
+      string,
+      string,
+    ];
+    const voyages = await owner.transaction().execute(async (trx) => {
+      const sail = (shipId: string, escorted: string | null = null) =>
+        trx
+          .insertInto('game.voyages')
+          .values({
+            world_id: worldId,
+            house_id: ids.house,
+            ship_id: shipId,
+            from_city_id: ids.elaia,
+            to_city_id: ids.kalliste,
+            arrives_at: sql<Date>`now() + interval '1 hour'`,
+            escorted_voyage_id: escorted,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+      const headed = await sail(lead);
+      const escorts = [await sail(first, headed.id), await sail(second, headed.id)];
+      const ballast = await sail(alone);
+      await trx
+        .updateTable('game.ships')
+        .set({ docked_city_id: null })
+        .where('id', 'in', [lead, first, second, alone])
+        .execute();
+      return [headed, ...escorts, ballast].map((voyage, rank) => ({
+        voyageId: voyage.id,
+        shipId: [lead, first, second, alone][rank],
+      }));
+    });
+    const at = new Date(CLOSE.getTime() - 60_000).toISOString();
+    await owner
+      .insertInto('game.domain_events')
+      .values(
+        voyages.map((voyage) => ({
+          type: 'VoyageArrived',
+          payload: JSON.stringify({
+            ...voyage,
+            houseId: ids.house,
+            fromCityId: ids.elaia,
+            toCityId: ids.kalliste,
+            cargo: [],
+            arrivesAt: at,
+            arrivedAt: at,
+          }),
+          created_at: new Date(at),
+        })),
+      )
+      .execute();
+    const day = await readChronicleDay(db, worldId, closeOf(versionId), cities, initial.clock);
+    // L'arrivée des jeux d'essai, celle du caboteur escorté, celle de la galère seule : trois, et non cinq.
+    expect(day.events.filter((event) => event.type === 'arrival')).toEqual(
+      Array.from({ length: 3 }, () => ({
+        type: 'arrival',
+        cityId: 'kalliste',
+        fromCityId: 'elaia',
+      })),
+    );
+  });
+
   it('la population vient du journal de la clôture, sommée par cité ; un journal illisible n’en dit rien', async () => {
     const { worldId, cities } = await chronicleWorld(owner, versionId);
     const summary = {
