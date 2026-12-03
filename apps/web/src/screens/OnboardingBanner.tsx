@@ -63,10 +63,11 @@ export function OnboardingBanner({
   return (
     <section
       aria-label={t('onboarding.title')}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3"
+      className="flex flex-col gap-3 break-words rounded-lg border border-border bg-surface p-3"
     >
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
+      {/* Le bouton passe sous le texte quand la place manque (360 px, police agrandie) : rien ne déborde. */}
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 basis-40">
           <p className="font-semibold">{t('onboarding.title')}</p>
           <p className="text-muted-foreground">
             {t('onboarding.intro', { minutes: ONBOARDING.minutes })}
