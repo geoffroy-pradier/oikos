@@ -407,8 +407,12 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    La proposition lue dans le message est montrée avec son total ; « Reprendre dans le formulaire » en remplit la quantité et le prix, et rien n'est envoyé tant que le joueur ne confirme pas.
    Un message sans proposition lisible est expliqué par son refus (`NO_OFFER`, `AMBIGUOUS`, `INVALID_PROPOSAL`).
    IA coupée, plafond du mois ou quota du jour atteint (`AI_UNAVAILABLE`) : l'écran le dit, retire le champ du dialogue, et le formulaire de contre-offre reste entier.
-   Décision (#747) : aucune lecture ne dit au client si l'usage `merchant` est ouvert ; le champ est donc proposé, et c'est le refus de l'API qui dit que l'IA est coupée.
-   Décision (#747) : le nombre de tours par jour (`merchants.negotiation.roundsPerDay`) n'est pas non plus lu ; les tours restants viennent de la réponse à chaque contre-offre, et `NEGOTIATION_CLOSED` dit qu'il n'y en a plus.
+   Depuis #1233, la feuille lit à son ouverture si le dialogue est ouvert (`merchant_negotiation_rules`) : coupé, elle ne propose pas le champ, et le formulaire reste entier.
+   Le refus de l'API (`AI_UNAVAILABLE`) reste dit comme plus haut, pour le plafond du mois ou le quota du jour, que la lecture ne connaît pas.
+   Elle dit aussi dès l'ouverture les tours qui restent aujourd'hui sur l'offre : `roundsPerDay` moins les tours que sa maison y a joués ce jour (`my_merchant_rounds`), jamais moins de zéro.
+   Après une réponse, le compte est celui de la réponse (`roundsLeft`), plus frais que la lecture.
+   Plus aucun tour : la feuille le dit, sans formulaire ni dialogue ; sans négociation dans la configuration en vigueur, elle dit que le marchand ne marchande pas.
+   Décision (#1233) : une lecture en échec ne retire rien et n'annonce aucun compte, et le champ de dialogue ne paraît pas avant la lecture ; l'API juge seule.
 
 ## Direction artistique
 

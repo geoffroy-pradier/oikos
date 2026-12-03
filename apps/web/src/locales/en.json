@@ -2615,6 +2615,7 @@
       "roundsLeft_one": "You have {{count}} round left today on this offer.",
       "roundsLeft_other": "You have {{count}} rounds left today on this offer.",
       "noRoundLeft": "No round left today on this offer: come back tomorrow, or take it at the displayed price.",
+      "closed": "This merchant does not haggle at the moment: take the offer at the displayed price.",
       "again": "New proposal",
       "done": "{{reply}} {{quantity}} {{good}} at {{price}} each, for {{amount}}."
     },

@@ -4,10 +4,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { counterMerchant } from '../api';
 import { useCommandRun } from '../command-run';
+import { useMerchantNegotiationRules, useRows } from '../data';
 import { useHouse } from '../house';
 import {
   counterOutcome,
   marketTotal,
+  ROUND_COLUMNS,
+  roundsLeft,
+  roundsPlayed,
   tradeLimit,
   type CounterOutcome,
   type MerchantOffer,
@@ -29,7 +33,9 @@ interface Answer {
  * récapitulatif chiffré dont la confirmation envoie la contre-offre. Le marchand répond par un texte écrit à la main,
  * selon l'issue (acceptée, refusée, dernier tour du jour), avec son prix suivant et les tours qui restent : la feuille
  * reste ouverte après un refus, et se ferme sur le marché conclu, que l'écran annonce. Le formulaire est la voie du jeu
- * en toute circonstance, IA coupée ou non.
+ * en toute circonstance, IA coupée ou non. Dès l'ouverture, la feuille dit les tours qui restent aujourd'hui sur l'offre,
+ * et ne propose le dialogue que si l'usage est ouvert (`merchant_negotiation_rules`, `my_merchant_rounds`, #1233) ; une
+ * lecture en échec n'ôte rien : l'API juge seule.
  */
 export function MerchantNegotiateSheet(props: {
   offer: MerchantOffer;
@@ -50,6 +56,23 @@ export function MerchantNegotiateSheet(props: {
   const [quantity, setQuantity] = useState<number | null>(null);
   const [price, setPrice] = useState<number | null>(null);
   const [answer, setAnswer] = useState<Answer | null>(null);
+  // Tours restants : ceux de la dernière réponse, plus frais que la lecture faite à l'ouverture de la feuille.
+  const [answered, setAnswered] = useState<number | null>(null);
+  const negotiation = useMerchantNegotiationRules();
+  const rounds = useRows<unknown>('my_merchant_rounds', ROUND_COLUMNS, 'offer_id', {
+    house_id: house.id,
+    offer_id: offer.id,
+  });
+  const left =
+    answered ??
+    roundsLeft(
+      negotiation.rules?.roundsPerDay ?? null,
+      rounds.rows === null ? null : roundsPlayed(rounds.rows, house.id, offer.id),
+    );
+  // Sans section de négociation dans la configuration en vigueur, l'API refuserait toute contre-offre.
+  const closed = negotiation.rules !== null && negotiation.rules.roundsPerDay === null;
+  // Usage coupé : pas de champ de dialogue. Lecture en échec : le champ reste, et l'API dit si l'IA répond.
+  const dialogueOpen = negotiation.rules ? negotiation.rules.dialogueOpen : negotiation.failed;
   // Une réponse reçue, le formulaire est remonté à zéro pour la proposition suivante.
   const [round, setRound] = useState(0);
   const selling = offer.side === 'buy';
@@ -103,6 +126,7 @@ export function MerchantNegotiateSheet(props: {
       nextPriceOboles: result.data.nextPriceOboles,
       roundsLeft: result.data.roundsLeft,
     });
+    setAnswered(result.data.roundsLeft);
     await props.onRefused();
   }
 
@@ -245,22 +269,35 @@ export function MerchantNegotiateSheet(props: {
             </Button>
           )}
         </div>
+      ) : closed || left === 0 ? (
+        <p className="rounded-lg bg-muted p-3 text-sm">
+          {closed ? t('merchants.counter.closed') : t('merchants.counter.noRoundLeft')}
+        </p>
       ) : (
         <>
-          <details className="mb-4 rounded-lg border border-border-subtle p-3">
-            <summary className="cursor-pointer font-medium">{t('merchants.dialogue.open')}</summary>
-            <div className="mt-3">
-              <MerchantDialogue
-                offer={offer}
-                onUse={(proposal) => {
-                  // La proposition lue dans le message remplit le formulaire, que le joueur relit avant d'envoyer.
-                  setQuantity(proposal.quantity);
-                  setPrice(proposal.priceOboles);
-                  setRound(round + 1);
-                }}
-              />
-            </div>
-          </details>
+          {left !== null && (
+            <p className="mb-4 text-sm tabular-nums">
+              {t('merchants.counter.roundsLeft', { count: left })}
+            </p>
+          )}
+          {dialogueOpen && (
+            <details className="mb-4 rounded-lg border border-border-subtle p-3">
+              <summary className="cursor-pointer font-medium">
+                {t('merchants.dialogue.open')}
+              </summary>
+              <div className="mt-3">
+                <MerchantDialogue
+                  offer={offer}
+                  onUse={(proposal) => {
+                    // La proposition lue dans le message remplit le formulaire, que le joueur relit avant d'envoyer.
+                    setQuantity(proposal.quantity);
+                    setPrice(proposal.priceOboles);
+                    setRound(round + 1);
+                  }}
+                />
+              </div>
+            </details>
+          )}
           <Stepper
             key={round}
             confirming={busy}

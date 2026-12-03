@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SHOP_RULES_COLUMNS } from '@oikos/contracts';
 import { parseClockRules } from './clock-rules';
+import { NEGOTIATION_RULES_COLUMNS, parseNegotiationRules } from './merchants';
 import { parseShipRules } from './ship-rules';
 import { parseShopRules } from './shop';
 import { parseSiteRules } from './site-rules';
@@ -134,3 +135,7 @@ export const useTempleRules = () =>
 /** Offres en vigueur et bornes du don (vue `shop_rules`, une ligne) ; une ligne refusée est une lecture en échec. */
 export const useShopRules = () =>
   useRulesRow('shop_rules', SHOP_RULES_COLUMNS.join(', '), parseShopRules);
+
+/** Dialogue ouvert et tours par jour de la négociation des marchands (vue `merchant_negotiation_rules`, une ligne). */
+export const useMerchantNegotiationRules = () =>
+  useRulesRow('merchant_negotiation_rules', NEGOTIATION_RULES_COLUMNS, parseNegotiationRules);

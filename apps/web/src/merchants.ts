@@ -113,6 +113,51 @@ export function counterOutcome(result: {
   return result.nextPriceOboles === null ? 'lastRound' : 'refused';
 }
 
+/** Colonnes lues dans `merchant_negotiation_rules` : rien d'autre de la configuration de l'IA n'y est lisible. */
+export const NEGOTIATION_RULES_COLUMNS = 'dialogue_open, rounds_per_day';
+const negotiationRow = z.object({
+  dialogue_open: z.boolean(),
+  rounds_per_day: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable(),
+});
+/**
+ * Négociation de la configuration en vigueur (8.1, #1233) : si le dialogue avec les marchands est ouvert (usage `merchant`
+ * et quota par maison), et les tours de contre-offre par offre et par jour de jeu (`null` : aucune négociation).
+ */
+export interface NegotiationRules {
+  dialogueOpen: boolean;
+  roundsPerDay: number | null;
+}
+/**
+ * Ligne lue, ou `null` si elle est illisible. Aucune ligne (aucune version en vigueur) : ni dialogue, ni négociation,
+ * comme l'API, qui refuse alors tout.
+ */
+export function parseNegotiationRules(raw: unknown): NegotiationRules | null {
+  if (raw === null) return { dialogueOpen: false, roundsPerDay: null };
+  const parsed = negotiationRow.safeParse(raw);
+  if (!parsed.success) return null;
+  return { dialogueOpen: parsed.data.dialogue_open, roundsPerDay: parsed.data.rounds_per_day };
+}
+
+/** Colonnes lues dans `my_merchant_rounds` : les tours joués ce jour de jeu, par maison et par offre. */
+export const ROUND_COLUMNS = 'house_id, offer_id, rounds';
+const roundRow = z.object({ house_id: id, offer_id: id, rounds: count });
+/** Tours déjà joués ce jour par la maison sur l'offre (aucune ligne : aucun) ; `null` si une ligne est illisible. */
+export function roundsPlayed(rows: unknown, houseId: string, offerId: string): number | null {
+  const parsed = z.array(roundRow).safeParse(rows);
+  if (!parsed.success) return null;
+  return parsed.data
+    .filter((row) => row.house_id === houseId && row.offer_id === offerId)
+    .reduce((sum, row) => sum + row.rounds, 0);
+}
+/**
+ * Tours qui restent aujourd'hui sur une offre, jamais négatifs (une version nouvelle a pu en réduire le nombre) ;
+ * `null` si l'une des lectures manque, ou s'il n'y a pas de négociation : l'écran n'annonce alors rien, l'API juge.
+ */
+export function roundsLeft(roundsPerDay: number | null, played: number | null): number | null {
+  if (roundsPerDay === null || played === null) return null;
+  return Math.max(0, roundsPerDay - played);
+}
+
 /** Colonnes lues dans `my_merchant_dialogues`. */
 export const DIALOGUE_COLUMNS =
   'id, offer_id, status, reply, price_oboles, quantity, refusal, created_at';

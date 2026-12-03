@@ -13,8 +13,22 @@ const api = vi.hoisted(() => ({ counterMerchant: vi.fn() }));
 vi.mock('../api', () => api);
 // Dialogue de l'offre (lu par `MerchantDialogue`) : une réponse du marchand, avec sa proposition lue.
 const dialogues = vi.hoisted(() => ({ rows: [] as unknown[] }));
+// Négociation en vigueur et tours du jour (#1233) : `null` tant que rien n'est lu, ou après un échec (`failed`).
+const reads = vi.hoisted(() => ({
+  negotiation: null as { dialogueOpen: boolean; roundsPerDay: number | null } | null,
+  negotiationFailed: false,
+  rounds: [] as unknown[] | null,
+}));
 vi.mock('../data', () => ({
-  useRows: () => ({ rows: dialogues.rows, failed: false, reload: () => Promise.resolve([]) }),
+  useRows: (view: string) => {
+    const rows = view === 'my_merchant_rounds' ? reads.rounds : dialogues.rows;
+    return { rows, failed: rows === null, reload: () => Promise.resolve(rows) };
+  },
+  useMerchantNegotiationRules: () => ({
+    rules: reads.negotiation,
+    failed: reads.negotiationFailed,
+    reload: () => Promise.resolve(),
+  }),
 }));
 const { MerchantNegotiateSheet } = await import('./MerchantNegotiateSheet');
 
@@ -91,6 +105,9 @@ async function propose(sheet: ReturnType<typeof within>, quantity: string, price
 beforeEach(() => {
   api.counterMerchant.mockReset();
   dialogues.rows = [];
+  reads.negotiation = { dialogueOpen: true, roundsPerDay: 3 };
+  reads.negotiationFailed = false;
+  reads.rounds = [];
   api.counterMerchant.mockResolvedValue(answer());
   for (const fn of Object.values(callbacks)) fn.mockClear();
 });
@@ -130,6 +147,8 @@ describe('feuille de négociation avec un marchand (#747)', () => {
     // Nouvelle proposition : le formulaire repart du prix suivant du marchand.
     fireEvent.click(sheet.getByRole('button', { name: 'Nouvelle proposition' }));
     expect((sheet.getByLabelText(/^Prix proposé par unité/) as HTMLInputElement).value).toBe('14');
+    // Les tours restants sont ceux de la réponse, pas ceux de la lecture faite à l'ouverture (trois).
+    expect(sheet.getByText("Il vous reste 2 tours aujourd'hui sur cette offre.")).toBeTruthy();
   });
 
   it('dernier tour du jour : texte propre, aucun prix suivant, plus de nouvelle proposition', async () => {
@@ -214,5 +233,98 @@ describe('feuille de négociation avec un marchand (#747)', () => {
     expect(plain(sheet.getByText('Total reçu').closest('div'))).toContain('33 drachmes 2 oboles');
     // Rien n'est envoyé tant que le joueur ne confirme pas : l'IA ne conclut rien.
     expect(api.counterMerchant).not.toHaveBeenCalled();
+  });
+});
+
+const ROUNDS = (rounds: number, extra = {}) => ({
+  house_id: 'h1',
+  offer_id: OFFER,
+  rounds,
+  ...extra,
+});
+const DIALOGUE = /^(Écrire au marchand|Write to the merchant)$/;
+
+describe('usage IA et tours restants dès l’ouverture (#1233)', () => {
+  it('dit les tours qui restent aujourd’hui sur l’offre, ceux de sa maison seulement', async () => {
+    reads.rounds = [
+      ROUNDS(1),
+      ROUNDS(2, { offer_id: 'autre-offre' }),
+      ROUNDS(2, { house_id: 'autre-maison' }),
+    ];
+    const sheet = await show();
+    expect(sheet.getByText("Il vous reste 2 tours aujourd'hui sur cette offre.")).toBeTruthy();
+    expect(sheet.getByLabelText(/^Quantité vendue/)).toBeTruthy();
+    cleanup();
+    reads.rounds = [ROUNDS(2)];
+    const english = await show({}, 'en');
+    expect(english.getByText('You have 1 round left today on this offer.')).toBeTruthy();
+  });
+
+  it('plus aucun tour : la feuille le dit d’emblée, sans formulaire ni dialogue', async () => {
+    reads.rounds = [ROUNDS(3)];
+    let sheet = await show();
+    expect(sheet.getByText(/^Plus aucun tour aujourd'hui sur cette offre/)).toBeTruthy();
+    expect(sheet.queryByLabelText(/^Quantité vendue/)).toBeNull();
+    expect(sheet.queryByText(DIALOGUE)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Continuer' })).toBeNull();
+    cleanup();
+    // Une version nouvelle a réduit les tours sous ceux déjà joués : aucun, jamais un nombre négatif.
+    reads.negotiation = { dialogueOpen: true, roundsPerDay: 2 };
+    reads.rounds = [ROUNDS(3)];
+    sheet = await show();
+    expect(sheet.getByText(/^Plus aucun tour aujourd'hui/)).toBeTruthy();
+    expect(sheet.queryByText(/-1/)).toBeNull();
+  });
+
+  it('usage coupé : pas de champ de dialogue, le formulaire de contre-offre reste entier', async () => {
+    reads.negotiation = { dialogueOpen: false, roundsPerDay: 3 };
+    const sheet = await show({}, 'en');
+    expect(sheet.queryByText(DIALOGUE)).toBeNull();
+    expect(sheet.queryByRole('textbox')).toBeNull();
+    expect(sheet.getByText('You have 3 rounds left today on this offer.')).toBeTruthy();
+    fireEvent.change(sheet.getByLabelText(/^Quantity sold/), { target: { value: '10' } });
+    fireEvent.change(sheet.getByLabelText(/^Proposed price per unit/), { target: { value: '20' } });
+    next();
+    fireEvent.click(sheet.getByRole('button', { name: /^Propose/ }));
+    await waitFor(() => expect(api.counterMerchant).toHaveBeenCalled());
+  });
+
+  it('usage ouvert : le dialogue est proposé au-dessus du formulaire', async () => {
+    const sheet = await show();
+    expect(sheet.getByText(DIALOGUE)).toBeTruthy();
+  });
+
+  it('pas de dialogue avant la lecture : le champ n’apparaît pas pour disparaître ensuite', async () => {
+    reads.negotiation = null;
+    const sheet = await show();
+    expect(sheet.queryByText(DIALOGUE)).toBeNull();
+    expect(sheet.queryByText(/^Il vous reste/)).toBeNull();
+    expect(sheet.getByLabelText(/^Quantité vendue/)).toBeTruthy();
+  });
+
+  it('lectures en échec : rien n’est retiré ni annoncé, l’API juge seule', async () => {
+    reads.negotiation = null;
+    reads.negotiationFailed = true;
+    reads.rounds = null;
+    const sheet = await show();
+    expect(sheet.getByText(DIALOGUE)).toBeTruthy();
+    expect(sheet.queryByText(/^Il vous reste|^Plus aucun tour/)).toBeNull();
+    expect(sheet.getByLabelText(/^Quantité vendue/)).toBeTruthy();
+    cleanup();
+    // Règles lues, tours illisibles : aucun compte annoncé, le formulaire reste.
+    reads.negotiation = { dialogueOpen: false, roundsPerDay: 3 };
+    reads.negotiationFailed = false;
+    reads.rounds = [{ house_id: 'h1', offer_id: OFFER, rounds: -1 }];
+    const unread = await show();
+    expect(unread.queryByText(/^Il vous reste|^Plus aucun tour/)).toBeNull();
+    expect(unread.getByLabelText(/^Quantité vendue/)).toBeTruthy();
+  });
+
+  it('sans négociation dans la configuration en vigueur : la feuille le dit, sans formulaire', async () => {
+    reads.negotiation = { dialogueOpen: true, roundsPerDay: null };
+    const sheet = await show();
+    expect(sheet.getByText(/^Ce marchand ne marchande pas en ce moment/)).toBeTruthy();
+    expect(sheet.queryByLabelText(/^Quantité vendue/)).toBeNull();
+    expect(sheet.queryByText(DIALOGUE)).toBeNull();
   });
 });
