@@ -1,6 +1,12 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { bankDepositInterest, bankRequiredReserve, bankWithdrawableCapital } from './bank';
+import {
+  bankDepositInterest,
+  bankEquity,
+  bankFreeCapital,
+  bankRequiredReserve,
+  bankWithdrawableCapital,
+} from './bank';
 
 const rules = (minCapitalOboles: number, reserveRatioBps: number) => ({
   minCapitalOboles,
@@ -77,6 +83,101 @@ describe('capital retirable d’un coffre (#726)', () => {
           expect(left >= reserve || free === 0n).toBe(true);
           // Une obole de plus passerait sous la réserve.
           if (vault > reserve) expect(left).toBe(reserve);
+        },
+      ),
+    );
+  });
+});
+
+describe('capital retirable borné aux fonds propres (#1402)', () => {
+  const sheet = (vault: bigint, reserve: bigint, loans: bigint, deposits: bigint) => ({
+    vault,
+    reserve,
+    loans,
+    deposits,
+  });
+
+  it('exemples : la réserve sans dépôt, les fonds propres dès qu’ils sont plus courts, rien à fonds propres nuls', () => {
+    // Sans dépôt ni prêt : la réserve seule borne, comme avant #1402.
+    expect(bankFreeCapital(sheet(2_300n, 1_500n, 0n, 0n))).toEqual({
+      amount: 800n,
+      bound: 'reserve',
+    });
+    // 3 000 de capital, 10 001 déposés, réserve 2 001 : 11 000 au-dessus de la réserve, mais 3 000 de fonds propres.
+    expect(bankFreeCapital(sheet(13_001n, 2_001n, 0n, 10_001n))).toEqual({
+      amount: 3_000n,
+      bound: 'equity',
+    });
+    // Le principal prêté compte : 4 000 prêtés des dépôts, le coffre en garde 9 001, toujours 3 000 de fonds propres.
+    expect(bankFreeCapital(sheet(9_001n, 2_001n, 4_000n, 10_001n)).amount).toBe(3_000n);
+    // Fonds propres nuls : plus rien ne sort, même loin au-dessus de la réserve.
+    expect(bankFreeCapital(sheet(10_000n, 2_000n, 0n, 10_000n))).toEqual({
+      amount: 0n,
+      bound: 'equity',
+    });
+    // Négatifs (intérêts crédités, prêt saisi sans valeur) : rien, jamais un montant négatif.
+    expect(bankFreeCapital(sheet(10_000n, 0n, 0n, 10_001n))).toEqual({
+      amount: 0n,
+      bound: 'equity',
+    });
+    // À égalité, la réserve est la borne dite.
+    expect(bankFreeCapital(sheet(5_000n, 2_000n, 0n, 2_000n))).toEqual({
+      amount: 3_000n,
+      bound: 'reserve',
+    });
+    // Coffre vide sans rien devoir : rien.
+    expect(bankFreeCapital(sheet(0n, 0n, 0n, 0n))).toEqual({ amount: 0n, bound: 'reserve' });
+    expect(bankEquity({ vault: 1n, loans: 2n, deposits: 4n })).toBe(-1n);
+    expect(() => bankEquity({ vault: 0n, loans: -1n, deposits: 0n })).toThrow(RangeError);
+    expect(() => bankEquity({ vault: 0n, loans: 0n, deposits: -1n })).toThrow(RangeError);
+    expect(() => bankFreeCapital(sheet(-1n, 0n, 0n, 0n))).toThrow(RangeError);
+  });
+
+  it('propriété : un retrait du retirable laisse le coffre à la réserve et des fonds propres jamais négatifs', () => {
+    const amount = fc.bigInt({ min: 0n, max: 10n ** 15n });
+    fc.assert(
+      fc.property(amount, amount, amount, amount, (vault, reserve, loans, deposits) => {
+        const { amount: free, bound } = bankFreeCapital(sheet(vault, reserve, loans, deposits));
+        const equity = bankEquity({ vault, loans, deposits });
+        expect(free >= 0n && free <= vault).toBe(true);
+        expect(free <= bankWithdrawableCapital(vault, reserve)).toBe(true);
+        // Conservation : ce qui sort quitte le coffre et les fonds propres d'autant, les dépôts n'en perdent rien.
+        const left = bankEquity({ vault: vault - free, loans, deposits });
+        expect(left).toBe(equity - free);
+        expect(left >= 0n || free === 0n).toBe(true);
+        expect(vault - free >= reserve || free === 0n).toBe(true);
+        // Le plus grand : une obole de plus passe sous la réserve ou sous des fonds propres nuls.
+        if (free < vault) expect(vault - free - 1n < reserve || equity - free - 1n < 0n).toBe(true);
+        // La borne dite est celle qui retient.
+        if (bound === 'equity') expect(equity < bankWithdrawableCapital(vault, reserve)).toBe(true);
+        else expect(free).toBe(bankWithdrawableCapital(vault, reserve));
+      }),
+    );
+  });
+
+  it('propriété : une dette de plus ne libère rien ; un dépôt versé au coffre ne libère jamais que les fonds propres', () => {
+    const amount = fc.bigInt({ min: 0n, max: 10n ** 12n });
+    fc.assert(
+      fc.property(
+        amount,
+        amount,
+        amount,
+        amount,
+        amount,
+        (vault, reserve, loans, deposits, more) => {
+          const before = bankFreeCapital(sheet(vault, reserve, loans, deposits)).amount;
+          // Une créance de plus sans monnaie (intérêt crédité) : jamais plus de capital libre.
+          expect(
+            bankFreeCapital(sheet(vault, reserve, loans, deposits + more)).amount <= before,
+          ).toBe(true);
+          // Un dépôt versé au coffre, monnaie et dette d'autant : à réserve égale, plus de coffre au-dessus d'elle, mais
+          // les mêmes fonds propres, que le capital libre ne dépasse jamais.
+          const equity = bankEquity({ vault, loans, deposits });
+          const after = bankFreeCapital(
+            sheet(vault + more, reserve, loans, deposits + more),
+          ).amount;
+          expect(after >= before).toBe(true);
+          expect(after <= (equity > 0n ? equity : 0n)).toBe(true);
         },
       ),
     );
