@@ -156,6 +156,30 @@ const failure = (code: string, message: string, fields?: string[]): CommandResul
   error: fields ? { code, message, fields } : { code, message },
 });
 
+/**
+ * Ce que les journaux du processus gardent d'une erreur de base (#1295) : sa classe, son code, les noms du schéma, de
+ * la table, de la colonne et de la contrainte, et trois champs anodins (routine, indication, position dans la requête).
+ * Ni son message, ni son détail (« Failing row contains… », « Key (…)=(…) »), ni sa pile, qui peuvent porter les valeurs
+ * de la ligne. Toute autre erreur est rendue telle quelle.
+ */
+export function errorWithoutData(error: unknown): unknown {
+  if (typeof error !== 'object' || error === null || !('severity' in error)) return error;
+  const fields = [
+    'name',
+    'severity',
+    'code',
+    'schema',
+    'table',
+    'column',
+    'constraint',
+    'routine',
+    'hint',
+    'position',
+  ] as const;
+  const kept = fields.map((field) => [field, (error as Record<string, unknown>)[field]] as const);
+  return Object.fromEntries(kept.filter(([, value]) => typeof value === 'string'));
+}
+
 /** Forme canonique d'une valeur JSON : clés triées. Postgres ne conserve pas l'ordre des clés d'un `jsonb`. */
 export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
@@ -496,7 +520,9 @@ async function attemptCommand(
       console.warn(`Command ${command.name}: transaction conflict ${conflict}, retrying`);
       return null;
     }
-    console.error(`Command ${command.name} failed`, error);
+    // Une commande dont le journal tait l'entrée la tait aussi dans les journaux du processus (#1295).
+    const hidesInput = command.redactInput === true || (command.personalFields?.length ?? 0) > 0;
+    console.error(`Command ${command.name} failed`, hidesInput ? errorWithoutData(error) : error);
     const response = failure('INTERNAL', 'Unexpected error.');
     // Trace d'audit hors transaction, sans clé : la commande pourra être retentée avec la même clé.
     await db
