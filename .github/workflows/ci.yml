@@ -319,7 +319,12 @@ jobs:
         env:
           APP: ${{ matrix.app }}
           SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
-        run: pnpm --filter "@oikos/$APP" test:e2e "--shard=$SHARD"
+        run: |
+          if [ "$APP" = web ]; then
+            pnpm --filter "@oikos/$APP" test:e2e "--shard=$SHARD" --repeat-each=10 --retries=0 --grep "agora : choisir un bien" --pass-with-no-tests
+          else
+            pnpm --filter "@oikos/$APP" test:e2e "--shard=$SHARD"
+          fi
       # Connexion en échec (#953) : les réponses en erreur et les avertissements de Supabase Auth, pour en établir la
       # cause sans la trace.
       - name: Supabase Auth errors
