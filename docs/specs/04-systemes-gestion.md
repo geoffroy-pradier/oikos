@@ -620,6 +620,9 @@ Galère d'escorte et escorte, dans la phase 3 (#740) :
 - `voyage.depart` accepte des galères d'escorte (`escortShipIds`) : des navires de la maison, à quai et armés dans la cité de départ, d'une classe en vigueur de capacité nulle.
   Sinon le départ est refusé sans rien payer ni faire partir : `ESCORT_NOT_FOUND` (inconnue ou d'une autre maison, indiscernables), `ESCORT_NOT_READY` (en mer, à quai ailleurs, désarmée), `ESCORT_NOT_GALLEY` (classe qui porte une cargaison, ou retirée).
   Les galères sont verrouillées après le navire escorté, par identifiant ; deux départs qui veulent la même galère : un seul l'emmène.
+  Ce n'est pas le verrou des galères qui les sépare : chaque départ prend d'abord le verrou d'agora du monde, si bien que deux départs du même monde passent l'un après l'autre, et le second lit la galère en mer (`ESCORT_NOT_READY`) (#1152).
+  Le verrou des galères ne sert que contre un écrivain qui ne prendrait pas ce verrou d'agora ; aucun ne le fait (clôture, arrivée et engagement dans un conflit le prennent aussi), et l'index `voyages_one_at_sea_idx` refuse en dernier lieu un second voyage en mer.
+  Le contrat rend en minuscules les identifiants du départ, navire, galères, cités et offre de prêt (#1152) : un même navire, en tête et en escorte ou deux fois en escorte, est refusé même écrit sous deux casses.
   Chaque galère a son voyage, sans cargaison ni risque, qui désigne le voyage escorté (`escorted_voyage_id`), à la même arrivée prévue ; le convoi part à la vitesse du plus lent, et la tempête retarde chacun de ses voyages.
   Le risque du voyage escorté est réduit par la meilleure réduction des navires du convoi, le sien compris : une galère seule, sur lest, n'a rien à protéger.
   Chaque navire paie les provisions et le droit de port de sa classe, arrondis pour lui seul ; le coût vu et l'écriture `voyage.departure` du voyage escorté sont ceux de tout le convoi.

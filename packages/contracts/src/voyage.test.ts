@@ -46,6 +46,38 @@ describe('voyage.depart', () => {
     expect(ok({ escortShipIds: galley(1) })).toBe(false);
   });
 
+  it('identifiants rendus en minuscules (#1152) : une galère ne s’escorte pas elle-même sous une autre casse', () => {
+    const galley = '01900000-0000-7000-8000-0000000003a1';
+    const upper = (uuid: string) => uuid.toUpperCase();
+    const parsed = voyageDepartInputSchema.parse({
+      ...input,
+      shipId: upper(SHIP),
+      fromCityId: upper(KALLISTE),
+      toCityId: upper(ELAIA),
+      escortShipIds: [upper(galley)],
+      bottomryLoan: { offerId: upper(galley), principal: 1, rateBps: 0, termDays: 1 },
+    });
+    expect([parsed.shipId, parsed.fromCityId, parsed.toCityId, parsed.escortShipIds]).toEqual([
+      SHIP,
+      KALLISTE,
+      ELAIA,
+      [galley],
+    ]);
+    expect(parsed.bottomryLoan?.offerId).toBe(galley);
+    // Le même navire en tête et en escorte, ou deux fois en escorte, sous deux casses : refusé par le contrat.
+    expect(ok({ shipId: upper(galley), escortShipIds: [galley] })).toBe(false);
+    expect(ok({ shipId: galley, escortShipIds: [upper(galley)] })).toBe(false);
+    expect(ok({ escortShipIds: [galley, upper(galley)] })).toBe(false);
+    const refused = voyageDepartInputSchema.safeParse({
+      ...input,
+      shipId: upper(galley),
+      escortShipIds: [galley],
+    });
+    expect(refused.error?.issues.map((issue) => [issue.path, issue.message])).toEqual([
+      [['escortShipIds'], 'each ship of a convoy appears once'],
+    ]);
+  });
+
   it('coût vu entier positif ou nul (paramètres neutres : un départ ne coûte rien)', () => {
     expect(ok({ expectedCostOboles: 71 })).toBe(true);
     for (const expectedCostOboles of [-1, 2.5, '0', Number.NaN])

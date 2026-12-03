@@ -140,6 +140,8 @@ export const voyageDepart = defineCommand({
     const shipClass = config.ships.classes.find((candidate) => candidate.id === owned.class_id);
     if (!shipClass) return refuse('SHIP_CLASS_RETIRED', 'This ship class is no longer in service.');
     const escortIds = input.escortShipIds ?? [];
+    // Deux départs du même monde sont déjà rangés l'un après l'autre par le verrou d'agora (#1152) : celui des
+    // galères ne vaut que contre un écrivain qui ne le prendrait pas, et l'index `voyages_one_at_sea_idx` en dernier.
     const escorts =
       escortIds.length === 0
         ? []

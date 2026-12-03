@@ -71,19 +71,84 @@ const convoy = (player: Shipowner, escortShipIds: string[], patch = {}, key?: st
   );
 
 /** Un second caboteur à quai à Kallistè pour la maison, posé par le propriétaire de la base. */
-const secondCoaster = async (player: Shipowner) =>
+const secondCoaster = async (
+  player: Shipowner,
+  worldId: string = WORLD,
+  cityId: string = KALLISTE,
+) =>
   (
     await owner
       .insertInto('game.ships')
       .values({
-        world_id: WORLD,
+        world_id: worldId,
         house_id: player.houseId,
         class_id: 'coaster',
-        docked_city_id: KALLISTE,
+        docked_city_id: cityId,
       })
       .returning('id')
       .executeTakeFirstOrThrow()
   ).id;
+
+/** Un monde neuf, Kallistè et Elaia, posé par le propriétaire de la base. */
+const ownWorld = async () => {
+  const worldId = crypto.randomUUID();
+  await owner
+    .insertInto('game.worlds')
+    .values({ id: worldId, slug: `escort-${worldId.slice(0, 12)}`, name: 'Escorte' })
+    .execute();
+  const cities = await owner
+    .insertInto('game.cities')
+    .values(['kalliste', 'elaia'].map((slug) => ({ world_id: worldId, slug, name: slug })))
+    .returning(['id', 'slug'])
+    .execute();
+  const [kalliste, elaia] = ['kalliste', 'elaia'].map(
+    (slug) => cities.find((city) => city.slug === slug)?.id ?? '',
+  ) as [string, string];
+  return { worldId, kalliste, elaia };
+};
+/** Trésorerie d'une maison, quel que soit son monde. */
+const houseBalance = async (houseId: string) =>
+  Number(
+    (
+      await owner
+        .selectFrom('game.accounts')
+        .select('balance')
+        .where('house_id', '=', houseId)
+        .where('kind', '=', 'house')
+        .executeTakeFirstOrThrow()
+    ).balance,
+  );
+const agoraKey = (worldId: string) => sql`hashtextextended(${`market:${worldId}`}, 0)`;
+/** Tient le verrou d'agora du monde dans une transaction ouverte, jusqu'à `release`. */
+const holdAgora = async (worldId: string) => {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let held = () => {};
+  const holding = new Promise<void>((resolve) => (held = resolve));
+  const done = owner.transaction().execute(async (trx) => {
+    await sql`select pg_advisory_xact_lock(${agoraKey(worldId)})`.execute(trx);
+    held();
+    await gate;
+  });
+  await holding;
+  return { release: () => (release(), done) };
+};
+/** Transactions qui attendent le verrou d'agora du monde (clé sur 64 bits : `classid`, puis `objid`). */
+const agoraWaiters = async (worldId: string) =>
+  Number(
+    (
+      await sql<{ waiting: string }>`select count(*) as waiting from pg_locks
+        where locktype = 'advisory' and not granted
+          and ((classid::bigint << 32) | objid::bigint) = ${agoraKey(worldId)}`.execute(owner)
+    ).rows[0]?.waiting,
+  );
+const until = async (condition: () => Promise<boolean>, timeoutMs = 3_000) => {
+  const deadline = Date.now() + timeoutMs;
+  while (!(await condition())) {
+    if (Date.now() > deadline) throw new Error('condition not met in time');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+};
 
 describe('escorte au départ (#740)', () => {
   it('un caboteur et deux galères partent ensemble, à la vitesse du plus lent, au risque réduit par la meilleure', async () => {
@@ -199,18 +264,47 @@ describe('escorte au départ (#740)', () => {
     expect(await shipOf(rivalGalley)).toEqual({ docked_city_id: KALLISTE, laid_up_at: null });
   });
 
-  it('deux départs concurrents qui veulent la même galère : un seul l’emmène, l’autre est refusé sans rien payer', async () => {
+  it('une galère nommée en majuscules (#1152) escorte comme en minuscules ; en tête et en escorte sous deux casses, refusée', async () => {
     const player = await newShipowner();
     const galley = await buy(player, 'galley');
-    const second = { ...player, shipId: await secondCoaster(player) };
+    const sailed = await convoy(player, [galley.toUpperCase()], {
+      shipId: player.shipId.toUpperCase(),
+    });
+    expect(sailed.body.ok).toBe(true);
+    expect(sailed.body.data.escorts).toEqual([{ voyageId: expect.any(String), shipId: galley }]);
+    expect(sailed.body.data.lossRiskBps).toBe(225);
+    const other = { ...player, shipId: await buy(player, 'trireme') };
     const balance = await balanceOf({ houseId: player.houseId });
-    const trips = await Promise.all([
-      convoy(player, [galley], { cargo: [{ goodId: 'wheat', quantity: 10 }] }),
-      convoy(second, [galley], { cargo: [{ goodId: 'wheat', quantity: 10 }] }),
-    ]);
-    const codes = trips.map((trip) => (trip.body.ok ? 'ok' : trip.body.error?.code)).sort();
+    const self = await convoy(other, [other.shipId.toUpperCase()], { cargo: [] });
+    expect([self.status, self.body.error?.code]).toEqual([400, 'VALIDATION_FAILED']);
+    expect(await voyagesOf(other.shipId)).toEqual([]);
+    expect(await shipOf(other.shipId)).toEqual({ docked_city_id: KALLISTE, laid_up_at: null });
+    expect(await balanceOf({ houseId: player.houseId })).toBe(balance);
+  });
+
+  it('deux départs concurrents qui veulent la même galère : le verrou d’agora les sépare, un seul l’emmène', async () => {
+    // Un monde à lui, pour que son verrou d'agora n'attende que ces deux départs.
+    const { kalliste, elaia, worldId } = await ownWorld();
+    const player = await newShipowner(kalliste);
+    const galley = await buy(player, 'galley');
+    const second = { ...player, shipId: await secondCoaster(player, worldId, kalliste) };
+    const balance = await houseBalance(player.houseId);
+    const trip = {
+      fromCityId: kalliste,
+      toCityId: elaia,
+      cargo: [{ goodId: 'wheat', quantity: 10 }],
+    };
+    // Le verrou d'agora du monde, tenu ailleurs : chaque départ le prend avant la trésorerie, le navire et la galère.
+    const agora = await holdAgora(worldId);
+    const trips = Promise.all([convoy(player, [galley], trip), convoy(second, [galley], trip)]);
+    // Les deux départs l'attendent ensemble : sans lui, ils ne l'attendraient pas, et ce test échouerait ici.
+    await until(async () => (await agoraWaiters(worldId)) === 2);
+    expect(await shipOf(galley)).toEqual({ docked_city_id: kalliste, laid_up_at: null });
+    await agora.release();
+    const codes = (await trips).map((sent) => (sent.body.ok ? 'ok' : sent.body.error?.code)).sort();
+    // Le second passe après le premier, et lit la galère en mer : refusé sans rien payer.
     expect(codes).toEqual(['ESCORT_NOT_READY', 'ok']);
-    expect(await balanceOf({ houseId: player.houseId })).toBe(balance - 24);
+    expect(await houseBalance(player.houseId)).toBe(balance - 24);
     expect(await voyagesOf(galley)).toHaveLength(1);
   });
 });
