@@ -142,6 +142,6 @@ test('le bandeau se masque au clavier, sur chaque écran, et le reste après rec
   await expect(page.getByRole('heading', { name: /^Agora de / })).toBeVisible();
   await expect(banner(page)).toHaveCount(0);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /^Maison / })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Bonjour, Maison / })).toBeVisible();
   await expect(banner(page)).toHaveCount(0);
 });
