@@ -105,6 +105,9 @@ export function Audit({ accessToken }: { accessToken: string }) {
           <div
             hidden={visible.length === 0}
             className="overflow-x-auto rounded-xl border border-border-subtle bg-surface shadow-sm"
+            role="region"
+            aria-labelledby="audit-caption"
+            tabIndex={0}
           >
             <table aria-labelledby="audit-caption" className={TABLE}>
               <thead>

@@ -171,7 +171,12 @@ export function Access({ accessToken, userId }: { accessToken: string; userId: s
               </select>
             </div>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-border-subtle bg-surface shadow-sm">
+          <div
+            className="overflow-x-auto rounded-xl border border-border-subtle bg-surface shadow-sm"
+            role="region"
+            aria-labelledby="access-caption"
+            tabIndex={0}
+          >
             <table aria-labelledby="access-caption" className={TABLE}>
               <thead>
                 <tr>

@@ -1,4 +1,5 @@
 import { createDb } from '@oikos/db';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Request, type Response } from '@playwright/test';
 import { sql } from 'kysely';
 import { totp } from './totp';
@@ -130,4 +131,41 @@ export async function enroll(page: Page): Promise<string> {
   await page.getByLabel('Code à six chiffres').fill(totp(secret));
   await page.keyboard.press('Enter');
   return secret;
+}
+
+/**
+ * Violations graves (sérieuses ou critiques) des règles WCAG A et AA relevées par axe sur la page, une fois les
+ * animations finies : axe mesure les couleurs telles qu'affichées, et un fondu lui montrerait des teintes intermédiaires.
+ */
+export async function seriousViolations(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  return violations
+    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
+    .map((violation) => ({
+      rule: violation.id,
+      targets: violation.nodes.map((node) => node.target.join(' ')),
+    }));
+}
+
+/** Contrôle l'écran affiché dans chaque thème, choisi au clavier par le bouton d'Olympe, sans violation AA grave. */
+export async function auditThemes(page: Page, screen: string) {
+  const dark = page.getByRole('button', { name: 'Thème sombre' });
+  for (const [scheme, pressed] of [
+    ['clair', 'false'],
+    ['sombre', 'true'],
+  ] as const) {
+    if ((await dark.getAttribute('aria-pressed')) !== pressed) await dark.press('Enter');
+    await expect(dark).toHaveAttribute('aria-pressed', pressed);
+    expect.soft(await seriousViolations(page), `${screen}, thème ${scheme}`).toEqual([]);
+  }
 }
