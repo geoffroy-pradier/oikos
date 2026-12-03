@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export * from './onboarding';
+
 /**
  * Réglages du client joueur qui ne relèvent pas de l'équilibrage : ils ne sont pas versionnés en base,
  * mais restent hors du code des applications (règle 1 du `CLAUDE.md`).

@@ -2796,5 +2796,30 @@
       "done": "Contribution versée : {{value}} pour votre camp.",
       "notNatural": "Saisissez un nombre entier positif, sans décimale ni signe."
     }
+  },
+  "onboarding": {
+    "title": "Vos premiers pas",
+    "intro": "Environ {{minutes}} minutes pour réussir votre première vente. Rien n'est obligatoire.",
+    "hide": "Masquer",
+    "done": "(fait)",
+    "progress": "Étape {{current}} sur {{total}}",
+    "go": {
+      "sites": "Ouvrir l'écran Sites",
+      "agora": "Ouvrir l'écran Agora"
+    },
+    "steps": {
+      "acquireSite": {
+        "label": "Acquérir un deuxième site",
+        "hint": "Sur l'écran Sites, choisissez une production et acquérez un nouveau site."
+      },
+      "harvest": {
+        "label": "Récolter votre production",
+        "hint": "Une fois un cycle écoulé, récoltez : le bien entre dans votre entrepôt."
+      },
+      "sell": {
+        "label": "Vendre un bien à l'agora",
+        "hint": "À l'agora, déposez une vente : elle est faite quand un acheteur la sert."
+      }
+    }
   }
 }
