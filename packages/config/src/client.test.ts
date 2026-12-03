@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CITY_MAP_POSITIONS, cityMapPositionSchema } from './client';
+import { CITY_MAP_POSITIONS, cityMapPositionSchema, PERFORMANCE_BUDGET } from './client';
 import { INITIAL_CONFIG, type GameConfig } from './index';
 
 describe('place des cités sur le dessin de l’archipel (#696)', () => {
@@ -42,5 +42,16 @@ describe('place des cités sur le dessin de l’archipel (#696)', () => {
       { x: 1, y: 1, z: 1 },
     ])
       expect(cityMapPositionSchema.safeParse(wrong).success).toBe(false);
+  });
+});
+
+describe('budgets de performance du client (#1479)', () => {
+  it('le premier affichage tient dans les 2,5 s de la spécification 10, et chaque route a un budget de taille', () => {
+    expect(PERFORMANCE_BUDGET.firstDisplayMs).toBeLessThanOrEqual(2500);
+    expect(Object.keys(PERFORMANCE_BUDGET.routes)).toContain('/');
+    for (const [route, { maxGzipKb }] of Object.entries(PERFORMANCE_BUDGET.routes)) {
+      expect(route.startsWith('/')).toBe(true);
+      expect(maxGzipKb).toBeGreaterThan(0);
+    }
   });
 });

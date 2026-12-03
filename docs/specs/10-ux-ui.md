@@ -478,6 +478,11 @@ Les maquettes de référence sont dans l'artefact « OIKOS — nouvelle interfac
 ## Exigences
 
 - Premier affichage en moins de 2,5 s sur réseau mobile 4G ; application installable, consultation hors ligne des dernières données.
+- Budgets de performance (#1479) : `PERFORMANCE_BUDGET` de `@oikos/config/client` fixe, par adresse du routeur, le poids maximal en gzip des morceaux JS et CSS chargés au premier affichage (document, script d'entrée, imports statiques, feuilles de style, écran à la demande de la route), et le premier affichage maximal de 2,5 s.
+  Le premier affichage est calculé sans navigateur, pour qu'il soit le même à chaque exécution de `ci` : allers-retours (connexion, document, script d'entrée, un de plus pour un écran à la demande) fois le délai du profil, plus les octets au débit du profil.
+  Le profil 4G est celui de WebPageTest (9 Mbit/s, 170 ms aller-retour) ; le temps de calcul du navigateur et les mesures sur appareil réel n'en font pas partie.
+  `apps/web/scripts/check-budgets.mjs`, lancé par `ci` après la construction, lit `dist/.vite/manifest.json` et échoue au premier dépassement.
+  Un écran lourd qui ferait dépasser le budget se charge à la demande (`lazyRouteComponent`) ; tant que le budget tient, les écrans sont dans le script d'entrée.
 - Une nouvelle version du client est proposée par un bandeau (« Mettre à jour » ou « Plus tard ») et ne s'installe qu'à la demande du joueur : rien ne recharge la page pendant une saisie. Un onglet resté ouvert vérifie lui-même qu'une version est parue, à intervalle régulier (`updateCheckMinutes`, réglage du client dans `packages/config`, une heure au départ), tant qu'il est visible et en ligne.
 - Notifications push web paramétrables par type (ordre exécuté, navire arrivé, vote ouvert).
   Décision (#758) : push web standard (VAPID), six types pour la phase 3, les trois ci-dessus plus liturgie désignée, échéance d'un prêt et présage (`NOTIFICATION_TYPES` de `@oikos/contracts`).

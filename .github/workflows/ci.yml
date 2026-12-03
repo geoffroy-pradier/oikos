@@ -98,6 +98,13 @@ jobs:
         run: pnpm typecheck
       - name: Test
         run: pnpm test
+      # Budgets de performance du client (#1479, `PERFORMANCE_BUDGET`) : construction puis lecture du manifeste,
+      # sans navigateur ni service externe.
+      - name: Client performance budgets
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+        run: pnpm --filter @oikos/web build && pnpm --filter @oikos/web check:budgets
       # Contrôle des migrations et liste d'adoption du déploiement, sur des dépôts git jetables.
       - name: Test migration checks
         run: bash infra/test-migration-checks.sh

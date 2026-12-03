@@ -56,6 +56,8 @@ export default defineConfig({
   // Un seul fichier `.env`, à la racine du dépôt (voir `.env.example`).
   envDir: '../..',
   build: {
+    // Manifeste de construction : `scripts/check-budgets.mjs` y lit les morceaux chargés par route.
+    manifest: true,
     rollupOptions: {
       // Les catalogues (`/catalogue.html`, `/illustrations.html`) ne sont servis qu'en développement.
       input: 'index.html',
