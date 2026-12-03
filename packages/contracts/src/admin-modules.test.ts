@@ -6,6 +6,7 @@ describe('modules d’Olympe par rôle (15.3)', () => {
     expect(ADMIN_MODULES).toEqual([
       'vigie',
       'economy',
+      'indicators',
       'config',
       'simulator',
       'animation',

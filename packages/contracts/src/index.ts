@@ -2,6 +2,7 @@
 export * from './account';
 export * from './admin';
 export * from './admin-events';
+export * from './admin-indicators';
 export * from './admin-modules';
 export * from './bank';
 export * from './bank-loan';

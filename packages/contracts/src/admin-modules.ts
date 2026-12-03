@@ -13,6 +13,11 @@ export const ADMIN_MODULE_ROLES = {
   vigie: ['super_admin', 'game_designer', 'observer'],
   /** Économie : masse monétaire, robinets et puits (`GET /api/admin/economy`). */
   economy: ['super_admin', 'game_designer', 'observer'],
+  /**
+   * Indicateurs de réussite : rétention, engagement, abonnés, coût IA (`GET /api/admin/indicators`, #1488).
+   * Fermé à tous les rôles tant que l'écran d'Olympe n'est pas livré.
+   */
+  indicators: [],
   config: ['super_admin', 'game_designer', 'observer'],
   /** Simulateur : les simulations et leurs rapports (`GET /api/admin/simulations`, #761, #762) ; mêmes rôles que sa commande. */
   simulator: SIMULATOR_ROLES,

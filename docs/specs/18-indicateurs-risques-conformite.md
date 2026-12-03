@@ -15,6 +15,19 @@
 
 Ces cibles sont des hypothèses de travail à recaler sur les mesures de l'alpha.
 
+Ces cibles se lisent dans Olympe, module Indicateurs (15.1, #1488), et dans la section `indicators` de la configuration, qui porte aussi les fenêtres de mesure.
+La page n'affiche que des agrégats : un numérateur, un dénominateur et la part qui en résulte, jamais un compte ni une maison.
+`game.launch_indicators` les calcule en SQL, pour le seul service de jeu ; `GET /api/admin/indicators` les compare aux cibles, pour les rôles de la Vigie et de l'Économie.
+Un joueur actif est un compte qui a passé une commande dans la fenêtre (`indicators.windowDays`, 7 jours), hors opération d'intendant, comme dans la Vigie ; le jour est le jour UTC.
+La rétention à n jours est la part des joueurs dont la première commande tombe dans la fenêtre qui finit n jours pleins avant la mesure, et qui commandent de nouveau le jour n après leur premier jour.
+Les joueurs qui ont voté ou écrit sont ceux dont une maison a voté (élection, décret, ostracisme) ou écrit un message dans la fenêtre ; le scrutin des cités pour l'hégémon n'y compte pas, car il est déposé au nom d'une cité.
+Un contrat entre joueurs est un bail ou un prêt de banque en vigueur dans la fenêtre entre les maisons de deux comptes distincts ; une maison PNJ n'y compte pas.
+Un joueur qui paie a un droit de patron en vigueur à l'instant de la mesure ; le seul fournisseur de paiement est factice (ADR 0015), la mesure est donc celle des commandes factices jusqu'à un vrai fournisseur.
+Le coût IA est la somme des coûts estimés de `telemetry.ai_calls` sur `indicators.costWindowDays` (30 jours), divisée par les joueurs actifs de cette période.
+Décision (#1488) : les sessions par joueur actif n'ont aucune source en base (le journal des commandes n'a ni session ni connexion), donc Olympe les affiche « non mesuré » et n'en estime rien ; la mesure attend un événement de session.
+Sans joueur à compter, une mesure est « inconnue », jamais nulle, et aucune alerte ne s'y applique.
+Une cible non tenue paraît en tête de la page, par une alerte écrite.
+
 ## Risques
 
 | Risque | Parade |
