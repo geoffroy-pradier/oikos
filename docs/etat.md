@@ -1,8 +1,11 @@
 # État du projet
 
-Point d'étape au 3 décembre 2026 (heure de Paris).
-Les phases 1, 2 et 3 sont terminées par le code, la refonte graphique aussi ; la phase 4 s'ouvre.
-La phase 3 compte plus de 130 tickets (#703 à #769 et leurs suivis) ; il en reste 24 ouverts au 3 décembre à 9 h, dont six `needs-human`.
+Point d'étape au 3 décembre 2026, 11 h (heure de Paris).
+**Le développement est en pause à la demande du propriétaire, depuis le 3 décembre en fin de matinée.**
+Les chantiers en cours ont été menés à leur fusion ; aucun autre ticket n'est pris avant sa reprise.
+Les phases 1, 2 et 3 sont terminées par le code, la refonte graphique aussi ; la phase 4 est en cours.
+La phase 3 compte plus de 130 tickets (#703 à #769 et leurs suivis) ; il en reste 22 ouverts au 3 décembre à 11 h, dont six `needs-human`.
+Le propriétaire juge le jeu encore trop pauvre pour une première version : la section « Ce qui manque pour une version 1 jouable », plus bas, en fait le relevé.
 Les tickets `needs-human` ouverts sont au nombre de neuf, sans compter les quatre de la phase 4 (#1494 à #1497) :
 - #33 demande un serveur de préproduction, un nom de domaine et des secrets, et reste reporté ;
 - #269 demande un fournisseur d'IA réel (clé d'API) ;
@@ -50,17 +53,24 @@ Ce fichier décrit ce qui tourne réellement sur `main` ; les spécifications (`
   - Olympe : lancement des simulations par l'API (#761).
   - Calibrage : liturgies (#721), prêts, banques et risques en mer (#764), Timè, Hybris, marchands, Jeux et politique (#765).
   Derniers tickets : remboursements (#754), module Simulateur d'Olympe (#762), notifications (#760), écran Boutique (#755) et parcours de la bêta (#766, `beta-journey`, demandes de fusion #1471 et suites, avec le test du tableau de bord d'Olympe).
-  Tickets de suivi encore ouverts (liste du 3 décembre 2026 à 9 h, label `phase-3`) :
-  - relectures et suites : #1506 (limites de débit d'Auth), #1515 (prêt maritime), #1518 (marchands), #1540 (conflits), #1542 (galère d'escorte), #1551 (marchands) ;
-  - parcours et écrans : #1534 (prêt garanti par un logement), #1531 (Jeux) ;
-  - argent et sécurité : #1456 (Olympe, en cours), #1467 (version de configuration d'un prix, en cours), #1566 et #1567 (forme et garde des écritures de dotation, de rachat et des puits, suites de #1384), #1578 (garde des fonds propres d'une banque contournée par un service compromis), #1588 (rachat d'un bien : 5.1, `.env.example` et tests, suite de #1455) ;
-  - banc et tests : #1150 (liturgies, en cours), #1520 (essais « tous les mondes »), #1568 (banc de nuit à douze cités), #1583 (version enregistrée à une clôture simulée) ;
+  Tickets de suivi encore ouverts (liste du 3 décembre 2026 à 11 h, label `phase-3`) :
+  - relectures et suites : #1515 (prêt maritime), #1540 (conflits), #1542 (galère d'escorte), #1551 (marchands) ;
+  - parcours et écrans : #1534 (prêt garanti par un logement) ;
+  - argent et sécurité : #1566 et #1567 (forme et garde des écritures de dotation, de rachat et des puits, suites de #1384), #1578 (garde des fonds propres d'une banque contournée par un service compromis), #1588 (rachat d'un bien : 5.1, `.env.example` et tests, suite de #1455), #1591 (Olympe : suites de la relecture des rôles, suite de #1456), #1598 (version journalisée, suite de #1467), #1608 (jeu d'essai des scores bornés) ;
+  - banc et tests : #1568 (banc de nuit à douze cités), #1583 (version enregistrée à une clôture simulée), #1596 (banc des liturgies, suite de #1150), #1604 (essais « tous les mondes », suite de #1520) ;
   - `needs-human` : #767, #768, #769, #1420, #1401, #1507.
+  Fermés le 3 décembre : #1506 (limites de débit d'Auth), #1531 (Jeux), #1456 (Olympe : rôles et comptes suspendus), #1467 (version de configuration d'un prix), #1150 (banc des liturgies), #1520 (essais « tous les mondes »), #1518 (marchands : causes de refus distinctes sous une clôture en attente).
   Fermés depuis le 2 décembre : #1111, #1113, #1130, #1135, #1147, #1151, #1152, #1173, #1187, #1227, #1230, #1233, #1295, #1317, #1319, #1419, #1421, #1429, #1430, #1465, #1468, #1470, #1472, #1548, #1554, #1563 (départ d'une galère engagée), #1327 (conflits), #1270 (Jeux), #1384 (garde de chaque robinet par nature d'écriture), #1437 (Timè d'une liturgie accomplie au jour du règlement), #1414 (quorum sans les exclus), #1402 (protection des déposants : capital borné par les fonds propres, couverture des dépôts), #1444 (Némésis : la désertion frappe un atelier), #1455 (rachat d'un bien sous une version revue par un second compte).
-- **Phase 4 (lancement 1.0)** : s'ouvre ; tickets #1473 à #1498 dans `docs/tickets/phase-4.md`, dont #1494 à #1497 `needs-human`.
-  Fermé : #1473 (accueil guidé, première moitié : bandeau des premiers pas sur Maison, Sites et Agora).
-  Fermé aussi : #1475 (aide contextuelle tirée du glossaire sur chaque écran, et chaque liste vide dit le geste qui la remplit).
-  Prochains : #1474 (mentor et objectifs des sept premiers jours), #1478 (accessibilité de tous les écrans).
+- **Phase 4 (lancement 1.0)** : en cours, en pause depuis le 3 décembre ; tickets #1473 à #1498 dans `docs/tickets/phase-4.md`, dont #1494 à #1497 `needs-human`.
+  Fermés :
+  - #1473 (accueil guidé, première moitié : bandeau des premiers pas sur Maison, Sites et Agora) ;
+  - #1475 (aide contextuelle tirée du glossaire sur chaque écran, et chaque liste vide dit le geste qui la remplit) ;
+  - #1478 (accessibilité de tous les écrans) ;
+  - #1479 (budgets de performance du client, et lecture hors ligne des dernières données, liées au compte) ;
+  - #1481 (banc de charge de l'API de jeu, `apps/api/src/load`, lancé à la main par le flux `load.yml`) ;
+  - #1488 (indicateurs de réussite de la spécification 18, module Indicateurs d'Olympe avec alerte écrite, ouvert au super-administrateur, au concepteur et à l'observateur).
+  Suites ouvertes : #1603 (hors ligne après expiration du jeton de session), #1609 (indicateurs : sessions mesurées), #1615 (banc de charge : contrôles prouvés et conflits comptés).
+  Restent à faire : #1474 (mentor et objectifs des sept premiers jours), #1476 et #1477 (protection des nouveaux comptes, multi-comptes), #1480 (revue des textes), #1482 et #1483 (banc de charge du moteur et des lectures), #1484 à #1487 (débit de l'API, support, aide, données personnelles), #1489 à #1493 (sauvegardes, supervision, sécurité, magasins, site public) et #1498 (critère de sortie).
   Elle couvre l'accueil des nouveaux joueurs, les finitions, les tests de charge, le support, les versions pour les magasins d'applications et la communication ; ce qui demande un serveur, un domaine, un secret ou un compte tiers est `needs-human`.
 
 ## Ce qui est jouable aujourd'hui
@@ -516,6 +526,29 @@ Les décisions structurantes sont dans `docs/adr/` ; celles-ci ont été prises 
 - **Lancement en local** (#320) : `pnpm local:api`, `local:engine`, `local:web` et `local:admin` lancent chaque application depuis la racine, sous Windows comme ailleurs ; Supabase Studio est ouvert en local sur le port 54323.
 - **Relectures de la phase 2** : chaque demande `sensible` a été relue par `relecteur-sensible`, et relue à nouveau après la correction d'un point bloquant ; elles portent toutes `a-relire-fable`.
   Les tickets ordinaires (#254, #291) ont été relus par une session distincte.
+
+## Ce qui manque pour une version 1 jouable
+
+Relevé du 3 décembre 2026, à la demande du propriétaire, qui trouvait en local un jeu réduit à produire et vendre du blé.
+Une partie de ce constat tient à une copie locale ancienne : il faut d'abord `git pull`, `pnpm install` puis `pnpm db:reset`, qui charge les douze cités et les soixante biens.
+Le reste est réel ; hormis #1474 et #269, aucun ticket ouvert ne le couvre :
+
+- **Le siège n'existe pas.**
+  La spécification 4 le décrit en dix niveaux, qui fixent le nombre de sites et de postes d'intendant.
+  La configuration n'en porte que le premier (`limitByHeadquartersLevel`, lu par `apps/api/src/commands/site-acquire.ts` et `steward.ts`) : quatre sites et deux intendants pour toute maison.
+  C'est le principal manque de progression.
+- **La banque est hors de portée.**
+  Fonder une banque coûte 1 500 oboles de charte et 10 000 de capital, contre 3 000 oboles de dotation de départ ; rien ne guide le joueur vers ce palier.
+- **Le monde local est vide.**
+  Ligues, conflits, ostracisme, décrets disputés et Jeux supposent plusieurs maisons actives ; seul en local, le joueur ne croise que les PNJ et les maisons PNJ de secours.
+- **Peu de décrets en solo.**
+  Le joueur seul n'a que quatre modèles : taxe de marché, droits de port, travaux publics et fête.
+  Les autres modèles (`DECREE_MODELS` : ostracisme, ligues, conflits) demandent d'autres maisons ou une ligue.
+- **Aucun objectif à moyen terme.**
+  Les objectifs des sept premiers jours sont le ticket #1474, encore ouvert ; au-delà, rien ne fixe de but entre l'installation et la Timè.
+- **L'IA réelle n'est pas branchée** (#269, `needs-human`) : chronique et oracles tournent sur leurs textes de repli.
+
+Proposition laissée à la décision du propriétaire : un lot « profondeur de jeu » avant de reprendre la phase 4, avec le siège en dix niveaux, un palier financier intermédiaire avant la banque, un monde local peuplé de maisons PNJ actives et des objectifs de milieu de partie.
 
 ## Points en suspens
 
