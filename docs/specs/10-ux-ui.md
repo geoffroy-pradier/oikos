@@ -235,6 +235,7 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    Les quatre étapes sont la monnaie, les vivres, les galères, puis le récapitulatif chiffré.
    La monnaie est bornée par la trésorerie (`my_treasury`), chaque vivre par le stock libre de la maison dans sa cité (`my_inventories`, hors réservations), au prix de référence lu dans `conflict_rules`.
    Les galères proposées sont celles à quai dans la cité de la maison, armées et sans cargaison, à leur prix d'achat lu dans `ship_rules`.
+   Une galère engagée dans un conflit en cours (`engaged_conflict_id` de `my_ships`, #1327) n'est pas proposée : l'étape la nomme comme engagée.
    Une saisie qui n'est pas un entier positif, ou qui dépasse sa borne, est dite sur son champ, en deux textes distincts, et l'étape n'avance pas.
    La confirmation envoie `conflict.contribute` avec la valeur vue ; l'API refuse une valeur qui a changé (`VALUE_CHANGED`) sans rien verser.
    Un refus s'affiche en mots dans la feuille, qui reste ouverte, même si la relecture des règles ferme ensuite les contributions.

@@ -11,6 +11,11 @@ export interface ShipRow {
   class_id: string;
   docked_city_id: string | null;
   laid_up_at: string | null;
+  /**
+   * Conflit en cours où la galère est engagée (#742, #1327) : elle reste à quai jusqu'à sa fin ; nul sinon. Lu seulement
+   * par la feuille de contribution, absent des autres lectures.
+   */
+  engaged_conflict_id?: string | null;
 }
 /** Un voyage de la maison (vue `my_voyages`), cargaison comprise. */
 export interface VoyageRow {

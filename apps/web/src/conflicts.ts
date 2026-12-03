@@ -198,7 +198,10 @@ export interface EligibleGalley {
   valueOboles: number;
 }
 
-/** Galères que la maison peut engager. Celles déjà engagées ne se lisent pas côté client : l'API les refuse. */
+/**
+ * Galères que la maison peut engager : à quai dans sa cité, armées, sans cargaison, et engagées dans aucun conflit en
+ * cours (`engaged_conflict_id` de `my_ships`, #1327), que l'API refuserait (`SHIP_ENGAGED`).
+ */
 export function eligibleGalleys(
   ships: readonly ShipRow[],
   classes: readonly ShipClassRule[],
@@ -206,7 +209,10 @@ export function eligibleGalleys(
 ): EligibleGalley[] {
   return ships.flatMap((ship) => {
     const shipClass = classes.find((candidate) => candidate.id === ship.class_id);
-    return shipClass?.capacityUnits === 0 && ship.docked_city_id === cityId && !ship.laid_up_at
+    return shipClass?.capacityUnits === 0 &&
+      ship.docked_city_id === cityId &&
+      !ship.laid_up_at &&
+      !ship.engaged_conflict_id
       ? [{ ship, valueOboles: shipClass.purchaseCostOboles }]
       : [];
   });
