@@ -47,7 +47,11 @@ import { cityProposeDecree } from './commands/city-decree';
 import { cityVoteDecree } from './commands/city-vote-decree';
 import { cityCastOstracon } from './commands/city-ostracism';
 import { cityStandForElection, cityWithdrawCandidacy } from './commands/city-election';
-import { accountCorrectBirth, adminCorrectBirth } from './commands/account-birth';
+import {
+  accountCorrectBirth,
+  accountDeclareBirth,
+  adminCorrectBirth,
+} from './commands/account-birth';
 import { houseCreate } from './commands/house-create';
 import { leagueVoteHegemon } from './commands/league-vote-hegemon';
 import { accountSetLocale } from './commands/account-locale';
@@ -166,6 +170,7 @@ export const COMMANDS = [
   chatPost,
   chatReport,
   moderationAppeal,
+  accountDeclareBirth,
   accountCorrectBirth,
   profileSetCosmetic,
   shopDonate,
