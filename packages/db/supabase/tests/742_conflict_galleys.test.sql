@@ -114,7 +114,8 @@ select lives_ok(pg_temp.sail(2), 'g2, qui ne l''est pas, part');
 select lives_ok(pg_temp.sail(1), 'le conflit fini, g1 repart');
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-0000007422a1", "role": "authenticated"}';
-select throws_ok('select * from game.conflict_galleys', '42501', null, 'aucun joueur ne lit les engagements');
+select throws_ok('select * from game.conflict_galleys', '42501', null,
+  'aucun joueur ne lit un engagement en entier (#1327 : le conflit, la galère et la maison des siens seulement)');
 reset role;
 
 select * from finish();
