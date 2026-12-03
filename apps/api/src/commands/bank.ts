@@ -172,7 +172,7 @@ export const bankFound = defineCommand({
  * (#726), en une écriture `bank.capital_in` ou `bank.capital_out`, hors exploitation (4.1). Un retrait ne prend que ce
  * qui excède la réserve exigée (`bankRequiredReserve`, sur les dépôts que la banque doit, #727), lue dans la
  * configuration en vigueur (`RESERVE_SHORT`), et jamais plus que les fonds propres de la banque, coffre et principal des
- * prêts en cours moins les dépôts dus (`EQUITY_SHORT`, #1402). Refusée sans section `banks`,
+ * prêts en cours moins les dépôts dus (`EQUITY_SHORT`, #1402), que la base vérifie aussi. Refusée sans section `banks`,
  * sans banque ou au-delà de la trésorerie.
  */
 export const bankMoveCapital = defineCommand({
@@ -180,7 +180,13 @@ export const bankMoveCapital = defineCommand({
   input: bankMoveCapitalInputSchema,
   output: bankMoveCapitalOutputSchema,
   errors: BANK_MOVE_CAPITAL_ERROR_CODES,
-  errorByConstraint: { accounts_no_overdraft: NO_FUNDS },
+  errorByConstraint: {
+    accounts_no_overdraft: NO_FUNDS,
+    bank_capital_within_equity: {
+      code: 'EQUITY_SHORT',
+      message: 'Capital may not leave the vault beyond the equity of the bank.',
+    },
+  },
   async handler({ trx, userId, emit, config }, input) {
     // Verrous : la maison (ses mouvements de capital se suivent), l'agora, la trésorerie, puis le coffre.
     const house = await lockHouse(trx, userId);

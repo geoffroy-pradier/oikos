@@ -1,7 +1,8 @@
 /**
  * Banques de joueurs (trapeza, docs/specs/05-economie.md, 5.4 ; #726, #727, #1402) : réserve exigée d'une banque, fonds
  * propres et capital que la maison peut retirer de son coffre, intérêt du jour d'un dépôt, en entiers. La base rend la
- * même réserve (`public.my_bank`) et vérifie le même intérêt (`game.bank_deposit_movements`).
+ * même réserve (`public.my_bank`), vérifie le même intérêt (`game.bank_deposit_movements`) et refuse un retrait de
+ * capital au-delà des fonds propres (`game.check_bank_capital_equity`).
  */
 
 /** Points de base d'un ratio entier, jours d'une année : conversions d'unités, pas d'équilibrage. */
