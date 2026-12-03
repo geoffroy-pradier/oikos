@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { GameConfig, LoadedConfig } from '@oikos/config';
 import type { DomainEvent } from '@oikos/contracts';
 import { createDb, serviceRoleUrl } from '@oikos/db';
 import { sql } from 'kysely';
@@ -11,6 +12,7 @@ import {
   type CommandContext,
   type CommandOutcome,
   type CommandResult,
+  type ConfigSource,
   DEFAULT_RETRY,
 } from './registry';
 import { TEST_CONFIG, testConfig } from './test-config';
@@ -505,6 +507,92 @@ describe('executeCommand', () => {
       { status: 'rejected', aal: 'aal1', admin_role: null, config_version_id: config },
       { status: 'failed', aal: 'aal1', admin_role: null, config_version_id: config },
     ]);
+  });
+
+  describe('version journalisée : celle que la commande lit à l’instant de sa transaction (#1467)', () => {
+    const version = (id: string): LoadedConfig => ({
+      ...TEST_CONFIG,
+      id,
+      config: { ...TEST_CONFIG.config },
+    });
+    // Chargée avant la transaction, puis deux activations : chaque lecture dans la transaction rend la suivante.
+    const [LOADED, FIRST, SECOND] = [TEST_CONFIG, version(randomUUID()), version(randomUUID())];
+    const idOf = (config: GameConfig) =>
+      [LOADED, FIRST, SECOND].find((known) => known.config === config)?.id ?? null;
+    let runs = 0;
+    /** Lit `configAt` à l'instant de la transaction (`now`, autre objet `Date`) ou une heure avant, puis l'issue demandée. */
+    const reading = defineCommand({
+      name: 'probe.configAt',
+      input: z.strictObject({
+        reads: z.array(z.enum(['now', 'past'])),
+        outcome: z.enum(['ok', 'refused', 'failed', 'conflict']),
+      }),
+      output: z.strictObject({ ids: z.array(z.uuid().nullable()) }),
+      errors: ['PROBE_REFUSED'],
+      async handler({ trx, configAt, now }, { reads, outcome }) {
+        runs += 1;
+        const ids: (string | null)[] = [];
+        for (const read of reads)
+          ids.push(idOf(await configAt(new Date(+now - (read === 'now' ? 0 : 3_600_000)))));
+        if (outcome === 'failed') throw new Error('panne simulée');
+        if (outcome === 'conflict' && runs === 1)
+          await sql`do $$ begin raise exception 'conflit simulé' using errcode = '40001'; end $$`.execute(
+            trx,
+          );
+        if (outcome === 'refused')
+          return { ok: false, error: { code: 'PROBE_REFUSED', message: 'refus simulé' } };
+        return { ok: true, data: { ids } };
+      },
+    });
+    const play = async (reads: ('now' | 'past')[], outcome = 'ok') => {
+      let inTransaction = 0;
+      const source: ConfigSource = async (_at, executor) =>
+        executor ? ((inTransaction += 1) === 1 ? FIRST : SECOND) : LOADED;
+      const house = await newHouse();
+      runs = 0;
+      const request = {
+        userId: house.userId,
+        idempotencyKey: randomUUID(),
+        input: { reads, outcome },
+      };
+      const { response } = await executeCommand(db, reading, request, source);
+      const logged = await contextOf(house.userId);
+      return {
+        response,
+        inTransaction,
+        logged: logged.map((row) => [row.status, row.config_version_id]),
+      };
+    };
+
+    it('la version rendue par `configAt(now)` est celle du journal, et la seule que la commande lit à cet instant', async () => {
+      // Lue deux fois : une seule lecture en base, la même version, même si une activation était validée entre les deux.
+      expect(await play(['now', 'now'])).toEqual({
+        response: { ok: true, data: { ids: [FIRST.id, FIRST.id] } },
+        inTransaction: 1,
+        logged: [['ok', FIRST.id]],
+      });
+      // Un autre instant ne change pas le journal ; l'instant de la transaction, lu ensuite, le fixe.
+      expect(await play(['past'])).toMatchObject({ logged: [['ok', LOADED.id]] });
+      expect(await play(['past', 'now'])).toMatchObject({
+        response: { ok: true, data: { ids: [FIRST.id, SECOND.id] } },
+        logged: [['ok', SECOND.id]],
+      });
+      // Sans lecture dans la transaction, la version chargée avant reste celle du journal.
+      expect(await play([])).toMatchObject({ logged: [['ok', LOADED.id]] });
+    });
+
+    it('refus et panne gardent la version lue, et un nouvel essai journalise celle de son propre instant', async () => {
+      expect(await play(['now'], 'refused')).toMatchObject({ logged: [['rejected', FIRST.id]] });
+      expect(await play(['now'], 'failed')).toMatchObject({ logged: [['failed', FIRST.id]] });
+      const seen = acceptTransactionConflicts();
+      // Premier essai annulé après avoir lu FIRST : le second relit à son instant et journalise SECOND.
+      expect(await play(['now'], 'conflict')).toEqual({
+        response: { ok: true, data: { ids: [SECOND.id] } },
+        inTransaction: 2,
+        logged: [['ok', SECOND.id]],
+      });
+      expect([runs, seen('40001')]).toEqual([2, 1]);
+    });
   });
 
   describe('nouvel essai sur conflit entre transactions (#333)', () => {

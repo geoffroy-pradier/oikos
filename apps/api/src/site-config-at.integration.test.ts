@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { GameConfig } from '@oikos/config';
+import { ensureInitialConfig, INITIAL_CONFIG, type GameConfig } from '@oikos/config';
 import { createDb, serviceRoleUrl } from '@oikos/db';
 import { sql } from 'kysely';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { unlimited } from './rate-limit';
 import type { ConfigSource } from './registry';
@@ -11,19 +11,27 @@ import { TEST_CONFIG, testVerifier } from './test-config';
 
 // Tarifs des commandes de site lus dans leur transaction (#1113, point 4), contre Supabase local : la configuration
 // chargée avant la transaction, à l'horloge de l'API, n'est pas celle en vigueur à l'instant de la base (une clôture a
-// activé une version entre-temps). Chaque test fonde sa maison.
+// activé une version entre-temps). Le journal garde la version qui a fixé le prix (#1467), un prêt du temple aussi.
+// Chaque test fonde sa maison.
 const DATABASE_URL =
   process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const db = createDb(serviceRoleUrl(DATABASE_URL));
 const owner = createDb(DATABASE_URL);
+// La base date un prêt à l'horloge de la configuration en vigueur (#725) : celle de la configuration initiale.
+beforeAll(() => ensureInitialConfig(db, INITIAL_CONFIG));
 afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
 
 const { sites, starting, recipes } = TEST_CONFIG.config;
 const field = recipes.find((candidate) => candidate.id === starting.siteRecipeId);
 if (!field) throw new Error('starting recipe missing from the test configuration');
 /** Sans salaire ni hébergement : la relance ne paie que l'entretien, celui de la version qui le fixe. */
-const priced = (upkeep: number, cost: number): GameConfig => ({
+const priced = (upkeep: number, cost: number, rateBps: number): GameConfig => ({
   ...TEST_CONFIG.config,
+  templeTreasury: {
+    policyRateBps: rateBps,
+    termDays: [7],
+    principalCaps: [{ minHonor: 0, maxPrincipal: 1_000 }],
+  },
   staff: { dailyWageOboles: { kalliste: 0, elaia: 0, ampelos: 0, halos: 0 } },
   labor: {
     ...TEST_CONFIG.config.labor,
@@ -40,6 +48,9 @@ const priced = (upkeep: number, cost: number): GameConfig => ({
 });
 // Avant la transaction, l'ancien tarif ; dans la transaction, celui de la version activée depuis.
 const [OLD_UPKEEP, NEW_UPKEEP, OLD_COST, NEW_COST] = [30, 41, 600, 457];
+const [OLD_RATE, NEW_RATE] = [1_000, 1_200];
+// Version activée entre le chargement et la transaction : seule elle fait foi au journal (#1467).
+const NEW_VERSION = '00000000-0000-7000-8000-00000000c0f2';
 // Lectures faites dans une transaction : l'instant demandé doit être celui de la base, pas celui de l'API.
 const inTransaction = { reads: 0 };
 const loadConfig: ConfigSource = async (at, executor) => {
@@ -50,10 +61,9 @@ const loadConfig: ConfigSource = async (at, executor) => {
     expect(at.getTime()).toBe(rows[0]?.now.getTime());
     inTransaction.reads += 1;
   }
-  return {
-    ...TEST_CONFIG,
-    config: executor ? priced(NEW_UPKEEP, NEW_COST) : priced(OLD_UPKEEP, OLD_COST),
-  };
+  return executor
+    ? { ...TEST_CONFIG, id: NEW_VERSION, config: priced(NEW_UPKEEP, NEW_COST, NEW_RATE) }
+    : { ...TEST_CONFIG, config: priced(OLD_UPKEEP, OLD_COST, OLD_RATE) };
 };
 const app = createApp({
   db,
@@ -105,6 +115,17 @@ async function newPlayer() {
   });
   return { user, houseId, siteId: site.id };
 }
+/** Issue et version journalisées des commandes `command` du compte, dans l'ordre. */
+const journalOf = async (user: string, command: string) =>
+  (
+    await db
+      .selectFrom('game.command_log')
+      .select(['status', 'config_version_id'])
+      .where('user_id', '=', user)
+      .where('command', '=', command)
+      .orderBy('id')
+      .execute()
+  ).map((row) => [row.status, row.config_version_id]);
 const balanceOf = async (houseId: string) =>
   Number(
     (
@@ -135,6 +156,11 @@ describe('commandes de site : configuration de l’instant de la base (#1113)', 
     });
     expect(await balanceOf(player.houseId)).toBe(before - NEW_UPKEEP);
     expect(inTransaction.reads).toBeGreaterThan(0);
+    // Le refus comme la relance journalisent la version qui a fixé l'entretien, pas celle chargée avant.
+    expect(await journalOf(player.user, 'site.restart')).toEqual([
+      ['rejected', NEW_VERSION],
+      ['ok', NEW_VERSION],
+    ]);
   });
 
   it('site.acquire paie le prix de la version en vigueur dans sa transaction', async () => {
@@ -153,5 +179,31 @@ describe('commandes de site : configuration de l’instant de la base (#1113)', 
     });
     expect(await balanceOf(player.houseId)).toBe(before - NEW_COST);
     expect(inTransaction.reads).toBeGreaterThan(0);
+    expect(await journalOf(player.user, 'site.acquire')).toEqual([
+      ['rejected', NEW_VERSION],
+      ['ok', NEW_VERSION],
+    ]);
+  });
+
+  it('loan.borrowFromTemple prête au taux de la version en vigueur dans sa transaction, celle du journal', async () => {
+    const player = await newPlayer();
+    const borrow = (rate: number) =>
+      send(player.user, 'loan.borrowFromTemple', {
+        principal: 100,
+        termDays: 7,
+        expectedRateBps: rate,
+      });
+    expect(await borrow(OLD_RATE)).toMatchObject({
+      status: 409,
+      body: { error: { code: 'RATE_CHANGED' } },
+    });
+    expect(await borrow(NEW_RATE)).toMatchObject({
+      status: 200,
+      body: { data: { principal: 100, rateBps: NEW_RATE } },
+    });
+    expect(await journalOf(player.user, 'loan.borrowFromTemple')).toEqual([
+      ['rejected', NEW_VERSION],
+      ['ok', NEW_VERSION],
+    ]);
   });
 });
