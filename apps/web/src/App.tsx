@@ -18,6 +18,8 @@ import { forgetPendingLanguage, syncAccountLanguage } from './account-locale';
 import { GoodTiersProvider } from './GoodTiersProvider';
 import { HouseProvider } from './house';
 import { LanguageSelect } from './LanguageSelect';
+import { bindReadsToAccount, forgetReads, keptRead } from './offline';
+import { OfflineNotice } from './OfflineNotice';
 import { readMyHouse } from './my-house';
 import { router } from './router';
 import { serverClock } from './server-clock';
@@ -54,6 +56,9 @@ export function App() {
     void supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next);
+      // Les lectures gardées pour le hors ligne sont celles du compte connecté, pas d'un autre.
+      if (next) bindReadsToAccount(next.user.id);
+      if (event === 'SIGNED_OUT') forgetReads();
       if (event === 'SIGNED_IN') setSessionEnded(false);
       // Le choix de langue en attente était celui de ce compte (#756) : pas celui du suivant.
       if (event === 'SIGNED_OUT') forgetPendingLanguage();
@@ -106,11 +111,18 @@ export function App() {
       : null;
     const failed =
       !mine || !world || !worldCities || Boolean(mine.error ?? world.error ?? worldCities.error);
-    setLoadFailed(failed);
-    if (failed) return;
-    setCities((worldCities.data as City[] | null) ?? []);
-    setHouse((mine.data as House | null) ?? null);
-  }, []);
+    // Hors ligne, l'application rouverte part de la dernière ouverture lue sur cet appareil, par ce compte (#1479).
+    const opening = keptRead(
+      `opening.${userId}`,
+      failed
+        ? null
+        : { house: mine.data as House | null, cities: (worldCities.data as City[] | null) ?? [] },
+    );
+    setLoadFailed(!opening);
+    if (!opening) return;
+    setCities(opening.cities);
+    setHouse(opening.house);
+  }, [userId]);
   useEffect(() => {
     if (userId) void load();
     else setHouse(undefined);
@@ -201,6 +213,7 @@ export function App() {
             : 'max-w-2xl',
         )}
       >
+        <OfflineNotice />
         {session === null ? (
           screen
         ) : (

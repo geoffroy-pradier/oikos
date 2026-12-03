@@ -18,15 +18,19 @@ import { VoyageCollateral, voyageReady, type VoyagePick } from './VoyageCollater
 /** Biens proposés : ceux qui ont un nom ; l'API fait foi pour un bien absent de la configuration en vigueur. */
 const GOOD_IDS = Object.keys(fr.goods);
 type Borrower =
-  { status: 'idle' | 'looking' | 'none' } | { status: 'found'; id: string; name: string };
+  | { status: 'idle' | 'looking' | 'none' | 'failed' }
+  | { status: 'found'; id: string; name: string };
 
 /** Maison de joueur nommée ainsi (casse ignorée, noms uniques) ; une maison de PNJ n'est pas un emprunteur. */
 async function findBorrower(name: string): Promise<Borrower> {
   const found = await supabase.from('houses').select('id, name').ilike('name', name).limit(1);
   const row = (found.data as { id: string; name: string }[] | null)?.[0];
-  if (found.error || !row) return { status: 'none' };
+  // Une lecture en échec (hors ligne, notamment) n'est jamais prise pour « aucune maison ».
+  if (found.error) return { status: 'failed' };
+  if (!row) return { status: 'none' };
   const npc = await supabase.from('npc_houses').select('house_id').eq('house_id', row.id).limit(1);
-  return npc.error || (npc.data?.length ?? 0) > 0
+  if (npc.error) return { status: 'failed' };
+  return (npc.data?.length ?? 0) > 0
     ? { status: 'none' }
     : { status: 'found', id: row.id, name: row.name };
 }
@@ -157,8 +161,8 @@ export function BankOfferSheet(props: {
       <StatusRegion role="status" tone="info">
         {own
           ? t('banks.offer.ownHouse')
-          : borrower.status === 'none'
-            ? t('banks.offer.noSuchHouse')
+          : borrower.status === 'none' || borrower.status === 'failed'
+            ? t(borrower.status === 'none' ? 'banks.offer.noSuchHouse' : 'app.loadFailed')
             : borrower.status === 'found'
               ? t('banks.offer.found', { house: borrower.name })
               : ''}
