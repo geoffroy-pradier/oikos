@@ -1267,7 +1267,7 @@ export function SitesScreen() {
       <SitesCard
         header={(action) => (
           <>
-            <ScreenHeader title={t('home.sites')} titleRef={title} action={action} />
+            <ScreenHeader help="sites" title={t('home.sites')} titleRef={title} action={action} />
             <HouseNav />
             <OnboardingBanner screen="sites" changes={changes} />
             {(treasury.failed || stock.failed) && (

@@ -2821,5 +2821,48 @@
         "hint": "À l'agora, déposez une vente : elle est faite quand un acheteur la sert."
       }
     }
+  },
+  "help": {
+    "screens": {
+      "home": "Votre maison d'un coup d'œil : ce qui est prêt, ce qui presse et vos chiffres.",
+      "sites": "Vos sites produisent des biens : acquérez-en, lancez une production, récoltez, confiez-en un à un intendant.",
+      "agora": "Le marché de votre cité : déposez des ordres d'achat ou de vente pour un bien, un acheteur ou un vendeur les sert."
+    },
+    "terms": {
+      "oikos": {
+        "name": "Oikos",
+        "text": "Votre maison : famille, domaine, affaires et trésor. C'est elle que vous jouez."
+      },
+      "wealth": {
+        "name": "Fortune",
+        "text": "Ce que possède votre maison : trésorerie, stocks, dépôts, moins ses dettes. Elle compte pour l'Hybris et pour les classements."
+      },
+      "drachma": {
+        "name": "Drachme",
+        "text": "La monnaie courante. Les montants se comptent en oboles : 6 oboles font une drachme."
+      },
+      "honor": {
+        "name": "Timè",
+        "text": "L'honneur de votre maison, sa réputation publique. Elle monte et baisse par vos actes, ne s'achète pas et ne se transfère pas."
+      },
+      "hybris": {
+        "name": "Hybris",
+        "text": "La démesure : une jauge cachée qui monte quand votre maison domine trop. Vous n'en lisez que le palier ; offrandes et mécénat la font baisser."
+      },
+      "steward": {
+        "name": "Intendant",
+        "text": "Un PNJ que vous embauchez pour un site : il récolte, vend ou rachète selon les règles que vous lui donnez, et n'agit qu'une fois payé à la clôture."
+      },
+      "agora": {
+        "name": "Agora",
+        "text": "Le marché de la cité, et son espace public."
+      },
+      "escrow": {
+        "name": "Séquestre",
+        "text": "La monnaie qu'un achat en attente retient hors de votre trésorerie. Elle vous revient si vous annulez l'ordre."
+      }
+    },
+    "open": "Aide sur cet écran",
+    "title": "Aide"
   }
 }
