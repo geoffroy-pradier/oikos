@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { gameDayDate } from '@oikos/sim';
 import { Card, Coins, DataTable, EmptyState, type DataColumn } from '@oikos/ui';
 import { useRef } from 'react';
@@ -110,7 +111,18 @@ export function CashFlows() {
       {(read.failed || (read.rows !== null && parsed === null)) && (
         <LoadProblem heading={title} onRetry={() => read.reload()} />
       )}
-      {days?.length === 0 && <EmptyState illustration="noEntry" title={t('accounts.flows.none')} />}
+      {days?.length === 0 && (
+        <EmptyState
+          illustration="noEntry"
+          title={t('accounts.flows.none')}
+          description={t('accounts.flows.noneNext')}
+          action={
+            <Link to="/agora" className="font-semibold text-primary underline underline-offset-4">
+              {t('onboarding.go.agora')}
+            </Link>
+          }
+        />
+      )}
       {days && days.length > 0 && span > 0 && (
         <div className="flex flex-col gap-2">
           <ul

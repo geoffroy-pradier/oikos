@@ -353,6 +353,7 @@ export function MessagesScreen() {
                     illustration="noMessage"
                     className="m-auto"
                     title={t('messages.none')}
+                    description={t('messages.noneNext')}
                   />
                 )}
                 {messages && messages.length > 0 && (

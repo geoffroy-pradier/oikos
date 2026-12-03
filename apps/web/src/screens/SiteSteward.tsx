@@ -249,7 +249,12 @@ export function SiteSteward(props: {
                 {t('steward.ops.title')}
               </h5>
               {props.activity.recent.length === 0 ? (
-                <EmptyState compact illustration="noOrder" title={t('steward.ops.none')} />
+                <EmptyState
+                  compact
+                  illustration="noOrder"
+                  title={t('steward.ops.none')}
+                  description={t('steward.ops.noneNext')}
+                />
               ) : (
                 <ol className="flex flex-col gap-1">
                   {props.activity.recent.map((operation, index) => (
@@ -277,7 +282,12 @@ export function SiteSteward(props: {
                 {t('steward.orders.title')}
               </h5>
               {props.orders.length === 0 ? (
-                <EmptyState compact illustration="noOrder" title={t('steward.orders.none')} />
+                <EmptyState
+                  compact
+                  illustration="noOrder"
+                  title={t('steward.orders.none')}
+                  description={t('steward.orders.noneNext')}
+                />
               ) : (
                 <>
                   <ul className="flex flex-col gap-1">

@@ -391,6 +391,7 @@ export function AgoraScreen() {
                     compact
                     illustration="noOrder"
                     title={t(`agora.${empty}`)}
+                    description={t(`agora.${empty}Next`)}
                   />
                 ) : (
                   // En police agrandie sur petit écran, le tableau défile dans sa carte au lieu de faire

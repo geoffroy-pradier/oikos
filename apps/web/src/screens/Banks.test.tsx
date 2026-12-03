@@ -10,6 +10,11 @@ import fr from '../locales/fr.json';
 // Écran Banques (#733) : lectures simulées vue par vue, commandes espionnées.
 const state = vi.hoisted(() => ({ views: {} as Record<string, unknown[] | null> }));
 const api = vi.hoisted(() => ({ depositToBank: vi.fn(), withdrawFromBank: vi.fn() }));
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to }: { children: React.ReactNode; to?: string }) => (
+    <a href={to}>{children}</a>
+  ),
+}));
 vi.mock('../api', () => api);
 vi.mock('../data', () => ({
   useRows: (view: string) => {
@@ -109,6 +114,8 @@ describe('écran Banques (#733)', () => {
     state.views['banks'] = [];
     await show();
     expect(screen.getByText("Aucune banque n'est fondée dans ce monde.")).toBeTruthy();
+    // Le geste qui remplit la liste (#1475).
+    expect(screen.getByText(/Fondez la première avec/)).toBeTruthy();
     cleanup();
     state.views['banks'] = null;
     await show();

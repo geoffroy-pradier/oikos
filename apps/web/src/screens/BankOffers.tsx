@@ -50,7 +50,12 @@ export function BankOffers(props: { onDone: (message: string) => Promise<unknown
       {rows.rows === null && !failed && <Loading />}
       {failed && <LoadProblem heading={title} onRetry={rows.reload} />}
       {offers?.length === 0 && (
-        <EmptyState compact illustration="noEvent" title={t('banks.bankOffers.empty')} />
+        <EmptyState
+          compact
+          illustration="noEvent"
+          title={t('banks.bankOffers.empty')}
+          description={t('banks.bankOffers.emptyNext')}
+        />
       )}
       {offers && offers.length > 0 && (
         <ul className="flex flex-col gap-3">

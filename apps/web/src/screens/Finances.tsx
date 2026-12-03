@@ -163,7 +163,12 @@ export function FinancesScreen() {
         {loading && <Loading />}
         {failed && <LoadProblem heading={title} onRetry={reload} />}
         {!loading && !failed && debts?.length === 0 && (
-          <EmptyState compact illustration="noEvent" title={t('finances.debts.empty')} />
+          <EmptyState
+            compact
+            illustration="noEvent"
+            title={t('finances.debts.empty')}
+            description={t('finances.debts.emptyNext')}
+          />
         )}
         {!failed && debts && debts.length > 0 && (
           <ul className="flex flex-col gap-4">

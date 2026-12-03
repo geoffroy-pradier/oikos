@@ -558,7 +558,18 @@ Les maquettes de référence sont dans l'artefact « OIKOS — nouvelle interfac
   Il ne bloque aucune commande, se masque au clavier, et le masquage est mémorisé par maison sur l'appareil, sans effet sur le compte.
   Il disparaît une fois la première vente faite, et se tait pendant une lecture ou après son échec plutôt que d'annoncer une étape sur une donnée douteuse.
   Après une commande de l'écran (acquisition, récolte, ordre), il relit les étapes.
-  Les objectifs quotidiens du mentor et l'aide contextuelle relèvent de la seconde moitié (hors périmètre de #1473).
+  Les objectifs quotidiens du mentor relèvent de la seconde moitié (hors périmètre de #1473).
+- Aide contextuelle (#1475) : chaque écran qui emploie des termes du glossaire a un bouton d'icône « Aide sur cet écran », à droite de l'en-tête, après l'action principale.
+  Il ouvre une feuille qui dit en une phrase ce que fait l'écran, puis nomme chaque terme du glossaire qu'on y croise, avec une définition courte.
+  Les écrans concernés sont Maison, Sites, Agora, Cité, Temple, Liturgie, Carte, Banques, Immobilier, Finances, Personnel et Marchands.
+  La liste des termes de chaque écran est dans `apps/web/src/help.ts` ; les textes sont dans les catalogues (`help.screens`, `help.terms`), sans chiffre d'équilibrage et sans la valeur d'une jauge cachée comme l'Hybris.
+  Un test vérifie que chaque terme français est une entrée du glossaire, que chaque écran et chaque terme a un texte en `fr` et en `en`, et qu'aucun texte n'est orphelin.
+  La feuille se ferme par Fermer, Échap ou le voile, et rend le foyer au bouton.
+  Elle ne lit rien et ne lance aucune commande.
+  Règle des listes vides : une liste qui se remplit par un geste du joueur dit, sous la raison, quel geste la remplit, dans une phrase en `fr` et en `en` (`description` d'`EmptyState`), avec un lien quand le geste est sur un autre écran.
+  Les écrans qui ont déjà l'action dans l'état vide (Maison, Personnel, Immobilier, Agora « Mes ordres », Carte sans navire à vendre) la gardent.
+  Les listes qui ne dépendent d'aucun geste restent à la seule raison : ce que la configuration en vigueur ne définit pas (dieux, grâces, navires au chantier, routes), ce que le temps ou le monde produit (événements, chronique, Jeux, élections, résultats, décrets adoptés, présages, ostracismes, liturgies désignées à la clôture, population de la cité, parc de logements, cours observés, flux du trésor de la cité), et ce qui concerne une autre maison (mandats et titres d'un profil, offres des autres maisons ou de la cité).
+  Le carnet d'une feuille d'ordre, vide d'un côté, n'a pas de phrase de plus : le geste est la feuille elle-même.
 
 ## Contrôle visuel
 

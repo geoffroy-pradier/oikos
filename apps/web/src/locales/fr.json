@@ -223,7 +223,8 @@
       "high": "plus haut : {{amount}}",
       "low": "plus bas : {{amount}}"
     },
-    "stockAction": "Acheter à l'agora"
+    "stockAction": "Acheter à l'agora",
+    "sitesEmptyNext": "Acquérez votre premier site avec « Acquérir un site », en haut de l'écran."
   },
   "agora": {
     "city": "Cité du marché",
@@ -305,7 +306,9 @@
     "bestBuy": "Meilleur achat",
     "bestSell": "Meilleure vente",
     "bestNone": "aucun",
-    "myOrdersAction": "Passer un ordre d'achat"
+    "myOrdersAction": "Passer un ordre d'achat",
+    "bookEmptyNext": "Déposez une vente pour ouvrir ce côté du carnet.",
+    "bidsEmptyNext": "Déposez un achat pour ouvrir ce côté du carnet."
   },
   "goods": {
     "wheat": "Blé",
@@ -803,7 +806,8 @@
       "other": "Offrandes et divers",
       "non_operating": "Hors exploitation",
       "cash_change": "Variation de la monnaie",
-      "escrow_change": "dont séquestre"
+      "escrow_change": "dont séquestre",
+      "emptyNext": "Chaque vente, achat ou récolte s'inscrit ici. Déposez un premier ordre à l'agora."
     },
     "flows": {
       "title": "Flux de trésorerie",
@@ -834,7 +838,8 @@
       },
       "chart_one": "Graphique en barres des entrées et des sorties de la trésorerie, sur le dernier jour où elle a bougé ; les montants sont dans le tableau qui suit.",
       "chart_other": "Graphique en barres des entrées et des sorties de la trésorerie, sur les {{count}} derniers jours où elle a bougé ; les montants sont dans le tableau qui suit.",
-      "bar": "{{date}} — entrées {{in}}, sorties {{out}}, net {{net}}"
+      "bar": "{{date}} — entrées {{in}}, sorties {{out}}, net {{net}}",
+      "noneNext": "Chaque vente, achat ou récolte s'inscrit ici. Déposez un premier ordre à l'agora."
     },
     "export": {
       "action": "Exporter les comptes (CSV)",
@@ -1137,7 +1142,8 @@
       "title": "Routes fermées et ports sous embargo",
       "closed": "Un blocus ferme la route entre {{from}} et {{to}} : aucun départ.",
       "embargo": "Port de {{city}} sous embargo : droit de port majoré de {{rate}} pour les maisons de {{houses}}."
-    }
+    },
+    "noneAtSeaNext": "Faites partir un navire à quai depuis sa fiche : son voyage s'affiche ici jusqu'à l'arrivée."
   },
   "shipClasses": {
     "coaster": "Caboteur",
@@ -1161,7 +1167,8 @@
     "arrivedAt": "Arrivé",
     "cargo": "Cargaison",
     "route": "Trajet",
-    "arrival": "Arrivée"
+    "arrival": "Arrivée",
+    "noVoyagesNext": "Faites-le partir depuis la Carte : ses voyages s'inscrivent ici."
   },
   "departure": {
     "loan": {
@@ -1440,7 +1447,8 @@
     "ballot": "Votre bulletin",
     "ballotHint": "Une seule voix, secrète : choisissez une candidature.",
     "candidates_one": "{{count}} candidature",
-    "candidates_other": "{{count}} candidatures"
+    "candidates_other": "{{count}} candidatures",
+    "noCandidateNext": "Citoyen de la cité, présentez votre maison avec « Me porter candidat » pendant les candidatures."
   },
   "assembly": {
     "title": "Assemblée",
@@ -1487,7 +1495,8 @@
       "blockade": "un blocus",
       "privateering": "une guerre de course"
     },
-    "unreadable": "Décret illisible ({{model}})"
+    "unreadable": "Décret illisible ({{model}})",
+    "noOpenNext": "Seul l'archonte en charge propose un décret : revenez voter dès qu'il en soumet un."
   },
   "decreeForm": {
     "title": "Proposer un décret",
@@ -1656,7 +1665,8 @@
     "backUnread": ", {{unread}}",
     "placeholder": "Écrire un message…",
     "newConversationOpen": "Nouvelle conversation",
-    "newConversationHint": "Une conversation privée avec une maison de votre monde."
+    "newConversationHint": "Une conversation privée avec une maison de votre monde.",
+    "noneNext": "Écrivez le premier message dans la zone de saisie, en bas de l'écran."
   },
   "temple": {
     "title": "Temple de {{city}}",
@@ -1745,7 +1755,8 @@
       "consulted": "Oracles consultés",
       "none": "Vous n'avez encore consulté aucun oracle.",
       "when": "Consulté le {{date}}. Date de l'événement : imprécise, à venir après cette consultation.",
-      "aiNote": "Texte réécrit par l'IA à partir de l'oracle de la Pythie."
+      "aiNote": "Texte réécrit par l'IA à partir de l'oracle de la Pythie.",
+      "noneNext": "Consultez la Pythie plus haut : une offrande de monnaie paie la lecture des oracles de votre cité."
     }
   },
   "sanctions": {
@@ -1880,7 +1891,8 @@
       "none": "Aucun ordre ouvert.",
       "sell": "Vente de {{good}} : reste {{remaining}} sur {{quantity}}, à {{price}} l'unité ou plus",
       "buy": "Achat de {{good}} : reste {{remaining}} sur {{quantity}}, à {{price}} l'unité ou moins",
-      "note": "Donner de nouvelles règles à {{name}}, ou le renvoyer, annule ces ordres : le stock réservé est libéré et le séquestre des achats revient à la trésorerie."
+      "note": "Donner de nouvelles règles à {{name}}, ou le renvoyer, annule ces ordres : le stock réservé est libéré et le séquestre des achats revient à la trésorerie.",
+      "noneNext": "Une règle de vente ou de rachat y dépose un ordre à la clôture."
     },
     "ops": {
       "title": "Dernières opérations",
@@ -1900,7 +1912,8 @@
         "buy": "rachat de {{good}} refusé : {{reason}}"
       },
       "lastRefusal": "Dernier refus, {{text}}",
-      "resting": "La règle refusée se repose : {{name}} la retentera à partir du {{date}}."
+      "resting": "La règle refusée se repose : {{name}} la retentera à partir du {{date}}.",
+      "noneNext": "Donnez-lui une règle (récolter, vendre ou racheter) : il agit à la clôture, une fois son salaire payé."
     },
     "rulesCount_one": "{{name}} suit {{count}} règle.",
     "rulesCount_other": "{{name}} suit {{count}} règles.",
@@ -2169,7 +2182,8 @@
       "balance": "Votre dépôt",
       "coverage": "Couverture des dépôts",
       "coverageHint": "Ce que tient le coffre, rapporté à tout ce que la banque doit à ses déposants ; 100 % au plus.",
-      "ownNote": "C'est la banque de votre maison : vous y versez du capital, vous n'y déposez pas."
+      "ownNote": "C'est la banque de votre maison : vous y versez du capital, vous n'y déposez pas.",
+      "emptyNext": "Fondez la première avec « Fonder une banque », sur cet écran."
     },
     "sheet": {
       "stepAmount": "Montant",
@@ -2246,7 +2260,9 @@
       "collateralLabel": "Garantie",
       "note": "Le principal vous est versé aussitôt. La garantie reste bloquée jusqu'au solde ; si la clôture qui suit l'échéance ne solde pas le prêt, la banque la saisit.",
       "confirm": "Emprunter {{principal}}",
-      "done": "Prêt accordé : {{principal}}. {{total}} à rembourser avant le {{date}}."
+      "done": "Prêt accordé : {{principal}}. {{total}} à rembourser avant le {{date}}.",
+      "emptyNext": "Une banque d'une autre maison peut vous en faire une. En attendant, le Trésor du temple prête depuis l'écran Finances.",
+      "goFinances": "Ouvrir l'écran Finances"
     },
     "offerErrors": {
       "TERMS_CHANGED": "Les conditions de cette offre ont changé depuis l'affichage : rien n'a été emprunté. Vérifiez l'offre puis réessayez.",
@@ -2362,7 +2378,8 @@
       "title": "Offres ouvertes de votre banque",
       "empty": "Aucune offre ouverte : une offre acceptée devient un prêt, une offre retirée disparaît.",
       "to": "Offre à {{house}}",
-      "unknownHouse": "une maison"
+      "unknownHouse": "une maison",
+      "emptyNext": "Proposez un prêt à une maison avec « Offrir un prêt »."
     },
     "withdrawOffer": {
       "open": "Retirer l'offre à {{house}}",
@@ -2396,7 +2413,8 @@
         "active": "Les intérêts sont fixés à l'emprunt pour toute la durée : un remboursement les paie d'abord.",
         "due": "L'échéance est passée : la prochaine clôture prélève ce que la trésorerie couvre, intérêts d'abord.",
         "defaulted": "Ce qui reste dû se prélève à chaque clôture, sans intérêt de plus. Votre maison porte une marque de déshonneur."
-      }
+      },
+      "emptyNext": "Si vous empruntez au Trésor du temple avec « Emprunter », le prêt s'inscrit ici avec son échéance."
     },
     "settled": {
       "title": "Prêts soldés sans paiement",
@@ -2545,7 +2563,8 @@
     "intro": "Les marchands étrangers en escale dans votre monde : chacun achète ou vend jusqu'à une quantité, au prix qu'il affiche. Les montants sont en drachmes et oboles.",
     "list": {
       "title": "Escales en cours",
-      "empty": "Aucun marchand n'est en escale pour l'instant."
+      "empty": "Aucun marchand n'est en escale pour l'instant.",
+      "emptyNext": "Les escales sont planifiées à la clôture : revenez après la prochaine."
     },
     "models": {
       "unknown": "Marchand étranger",
@@ -2797,7 +2816,8 @@
       "confirm": "Verser {{value}}",
       "done": "Contribution versée : {{value}} pour votre camp.",
       "notNatural": "Saisissez un nombre entier positif, sans décimale ni signe."
-    }
+    },
+    "noneNext": "Un conflit se déclare par décret : l'archonte en charge peut en proposer un à l'assemblée de la cité."
   },
   "onboarding": {
     "title": "Vos premiers pas",

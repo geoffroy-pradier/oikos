@@ -223,7 +223,8 @@
       "high": "highest: {{amount}}",
       "low": "lowest: {{amount}}"
     },
-    "stockAction": "Buy at the agora"
+    "stockAction": "Buy at the agora",
+    "sitesEmptyNext": "Acquire your first site with “Acquire a site”, at the top of the screen."
   },
   "agora": {
     "city": "Market city",
@@ -305,7 +306,9 @@
     "bestBuy": "Best bid",
     "bestSell": "Best ask",
     "bestNone": "none",
-    "myOrdersAction": "Place a buy order"
+    "myOrdersAction": "Place a buy order",
+    "bookEmptyNext": "Place a sell order to open this side of the book.",
+    "bidsEmptyNext": "Place a buy order to open this side of the book."
   },
   "goods": {
     "wheat": "Wheat",
@@ -803,7 +806,8 @@
       "other": "Offerings and other",
       "non_operating": "Non-operating",
       "cash_change": "Change in money",
-      "escrow_change": "of which escrow"
+      "escrow_change": "of which escrow",
+      "emptyNext": "Every sale, purchase and harvest is recorded here. Place a first order at the agora."
     },
     "flows": {
       "title": "Cash flows",
@@ -834,7 +838,8 @@
       },
       "chart_one": "Bar chart of the treasury's inflows and outflows, over the last day it moved; the amounts are in the table that follows.",
       "chart_other": "Bar chart of the treasury's inflows and outflows, over the last {{count}} days it moved; the amounts are in the table that follows.",
-      "bar": "{{date}} — inflows {{in}}, outflows {{out}}, net {{net}}"
+      "bar": "{{date}} — inflows {{in}}, outflows {{out}}, net {{net}}",
+      "noneNext": "Every sale, purchase and harvest is recorded here. Place a first order at the agora."
     },
     "export": {
       "action": "Export the accounts (CSV)",
@@ -1137,7 +1142,8 @@
       "title": "Closed routes and ports under embargo",
       "closed": "A blockade closes the route between {{from}} and {{to}}: no departure.",
       "embargo": "Port of {{city}} under embargo: port dues raised by {{rate}} for houses of {{houses}}."
-    }
+    },
+    "noneAtSeaNext": "Send a docked ship from its page: its voyage shows here until it arrives."
   },
   "shipClasses": {
     "coaster": "Coaster",
@@ -1161,7 +1167,8 @@
     "arrivedAt": "Arrived",
     "cargo": "Cargo",
     "route": "Route",
-    "arrival": "Arrival"
+    "arrival": "Arrival",
+    "noVoyagesNext": "Send it from the Map: its voyages are listed here."
   },
   "departure": {
     "loan": {
@@ -1440,7 +1447,8 @@
     "ballot": "Your ballot",
     "ballotHint": "One secret vote: choose a candidacy.",
     "candidates_one": "{{count}} candidacy",
-    "candidates_other": "{{count}} candidacies"
+    "candidates_other": "{{count}} candidacies",
+    "noCandidateNext": "As a citizen of the city, put your house forward with “Stand for election” while candidacies are open."
   },
   "assembly": {
     "title": "Assembly",
@@ -1487,7 +1495,8 @@
       "blockade": "a blockade",
       "privateering": "a privateering war"
     },
-    "unreadable": "Unreadable decree ({{model}})"
+    "unreadable": "Unreadable decree ({{model}})",
+    "noOpenNext": "Only the archon in office proposes a decree: come back to vote once one is submitted."
   },
   "decreeForm": {
     "title": "Propose a decree",
@@ -1656,7 +1665,8 @@
     "backUnread": ", {{unread}}",
     "placeholder": "Write a message…",
     "newConversationOpen": "New conversation",
-    "newConversationHint": "A private conversation with a house of your world."
+    "newConversationHint": "A private conversation with a house of your world.",
+    "noneNext": "Write the first message in the input at the bottom of the screen."
   },
   "temple": {
     "title": "Temple of {{city}}",
@@ -1745,7 +1755,8 @@
       "consulted": "Oracles consulted",
       "none": "You have not consulted any oracle yet.",
       "when": "Consulted on {{date}}. Date of the event: uncertain, to come after this consultation.",
-      "aiNote": "Text rewritten by AI from the Pythia's oracle."
+      "aiNote": "Text rewritten by AI from the Pythia's oracle.",
+      "noneNext": "Consult the Pythia above: an offering of money pays for reading your city's oracles."
     }
   },
   "sanctions": {
@@ -1880,7 +1891,8 @@
       "none": "No open order.",
       "sell": "Selling {{good}}: {{remaining}} of {{quantity}} left, at {{price}} each or more",
       "buy": "Buying {{good}}: {{remaining}} of {{quantity}} left, at {{price}} each or less",
-      "note": "Giving {{name}} new rules, or dismissing them, cancels these orders: reserved stock is freed and the escrow of purchases returns to the treasury."
+      "note": "Giving {{name}} new rules, or dismissing them, cancels these orders: reserved stock is freed and the escrow of purchases returns to the treasury.",
+      "noneNext": "A sell or buy-back rule places an order here at the close."
     },
     "ops": {
       "title": "Latest operations",
@@ -1900,7 +1912,8 @@
         "buy": "purchase of {{good}} refused: {{reason}}"
       },
       "lastRefusal": "Last refusal, {{text}}",
-      "resting": "The refused rule is resting: {{name}} will retry it from {{date}}."
+      "resting": "The refused rule is resting: {{name}} will retry it from {{date}}.",
+      "noneNext": "Give it a rule (harvest, sell or buy back): it acts at the close, once its wage is paid."
     },
     "rulesCount_one": "{{name}} follows {{count}} rule.",
     "rulesCount_other": "{{name}} follows {{count}} rules.",
@@ -2169,7 +2182,8 @@
       "balance": "Your deposit",
       "coverage": "Deposit coverage",
       "coverageHint": "What the vault holds, compared with all the bank owes its depositors; 100% at most.",
-      "ownNote": "This is your house's bank: you pay capital into it, you do not deposit."
+      "ownNote": "This is your house's bank: you pay capital into it, you do not deposit.",
+      "emptyNext": "Found the first with “Found a bank”, on this screen."
     },
     "sheet": {
       "stepAmount": "Amount",
@@ -2246,7 +2260,9 @@
       "collateralLabel": "Guarantee",
       "note": "The principal is paid to you at once. The guarantee stays held until repaid; if the closing after the due date does not settle the loan, the bank seizes it.",
       "confirm": "Borrow {{principal}}",
-      "done": "Loan granted: {{principal}}. {{total}} to repay before {{date}}."
+      "done": "Loan granted: {{principal}}. {{total}} to repay before {{date}}.",
+      "emptyNext": "A bank of another house may make you one. Meanwhile, the temple Treasury lends from the Finances screen.",
+      "goFinances": "Open the Finances screen"
     },
     "offerErrors": {
       "TERMS_CHANGED": "The terms of this offer have changed since it was displayed: nothing was borrowed. Check the offer and try again.",
@@ -2362,7 +2378,8 @@
       "title": "Open offers of your bank",
       "empty": "No open offer: an accepted offer becomes a loan, a withdrawn one disappears.",
       "to": "Offer to {{house}}",
-      "unknownHouse": "a house"
+      "unknownHouse": "a house",
+      "emptyNext": "Offer a loan to a house with “Offer a loan”."
     },
     "withdrawOffer": {
       "open": "Withdraw the offer to {{house}}",
@@ -2396,7 +2413,8 @@
         "active": "Interest is fixed when the loan is taken, for its whole term: a repayment pays it first.",
         "due": "The due date has passed: the next close takes what the treasury covers, interest first.",
         "defaulted": "What is left is taken at each close, with no further interest. Your house bears a mark of dishonor."
-      }
+      },
+      "emptyNext": "If you borrow from the temple Treasury with “Borrow”, the loan shows here with its due date."
     },
     "settled": {
       "title": "Loans settled without payment",
@@ -2545,7 +2563,8 @@
     "intro": "Foreign merchants in port in your world: each buys or sells up to a quantity, at the price they display. Amounts are in drachmas and obols.",
     "list": {
       "title": "Merchants in port",
-      "empty": "No merchant is in port right now."
+      "empty": "No merchant is in port right now.",
+      "emptyNext": "Visits are planned at the close: come back after the next one."
     },
     "models": {
       "unknown": "Foreign merchant",
@@ -2797,7 +2816,8 @@
       "confirm": "Give {{value}}",
       "done": "Contribution given: {{value}} for your camp.",
       "notNatural": "Enter a positive whole number, with no decimals or sign."
-    }
+    },
+    "noneNext": "A conflict is declared by decree: the archon in office can propose one to the city assembly."
   },
   "onboarding": {
     "title": "Your first steps",
@@ -2857,7 +2877,7 @@
         "text": "Your house's honor, its public reputation. It rises and falls with your deeds, and cannot be bought or transferred."
       },
       "hybris": {
-        "name": "Hybris",
+        "name": "Hubris",
         "text": "Excess: a hidden gauge that rises when your house dominates too much. You only read its tier; offerings and patronage bring it down."
       },
       "steward": {
@@ -2910,7 +2930,7 @@
       },
       "nemesis": {
         "name": "Nemesis",
-        "text": "Divine punishment of excess: an omen announces it a few days ahead, and it strikes if Hybris has not come down."
+        "text": "Divine punishment of excess: an omen announces it a few days ahead, and it strikes if Hubris has not come down."
       },
       "pythia": {
         "name": "Pythia",

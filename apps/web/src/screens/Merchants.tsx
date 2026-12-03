@@ -172,7 +172,12 @@ export function MerchantsScreen() {
         {loading && <Loading />}
         {failed && <LoadProblem heading={title} onRetry={reload} />}
         {!loading && !failed && visits.length === 0 && (
-          <EmptyState compact illustration="noEvent" title={t('merchants.list.empty')} />
+          <EmptyState
+            compact
+            illustration="noEvent"
+            title={t('merchants.list.empty')}
+            description={t('merchants.list.emptyNext')}
+          />
         )}
         {!failed &&
           cityIds.map((cityId) => (

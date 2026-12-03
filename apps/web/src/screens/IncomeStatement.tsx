@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { Card, DataTable, EmptyState, ScrollText, Select, type DataColumn } from '@oikos/ui';
 import { gameDayDate } from '@oikos/sim';
 import { useTranslation } from 'react-i18next';
@@ -113,7 +114,16 @@ export function IncomeStatement(props: {
       </div>
       {rows === undefined && <Loading />}
       {rows?.length === 0 && (
-        <EmptyState illustration="noEntry" title={t('accounts.income.empty')} />
+        <EmptyState
+          illustration="noEntry"
+          title={t('accounts.income.empty')}
+          description={t('accounts.income.emptyNext')}
+          action={
+            <Link to="/agora" className="font-semibold text-primary underline underline-offset-4">
+              {t('onboarding.go.agora')}
+            </Link>
+          }
+        />
       )}
       {rows && rows.length > 0 && (
         // Plus étroit que ses colonnes, le tableau défile dans sa carte, avec un fondu sur le bord.
