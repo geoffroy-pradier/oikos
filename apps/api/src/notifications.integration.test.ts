@@ -1,11 +1,15 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { inspect } from 'node:util';
 import { PUSH_SETTINGS } from '@oikos/config/push';
 import { NOTIFICATION_TYPES } from '@oikos/contracts';
 import { createDb, serviceRoleUrl } from '@oikos/db';
 import { sql } from 'kysely';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { createApp } from './app';
+import { notificationsSubscribe } from './commands/notifications';
 import { unlimited } from './rate-limit';
+import { executeCommand } from './registry';
 import { createTelemetry } from './telemetry';
 import { newAccount, testConfig, testVerifier } from './test-config';
 
@@ -195,6 +199,171 @@ describe('notifications.subscribe (#758)', () => {
       const removed = own.filter((event) => event.type === 'PushUnsubscribed').length;
       expect(added - removed).toBe(holders[0]?.user_id === user ? 1 : 0);
     }
+  });
+});
+
+describe('point d’envoi canonique et journaux sans détail (#1295)', () => {
+  it('deux casses de l’hôte désignent le même appareil : un seul détenteur, retiré sous l’une ou l’autre', async () => {
+    const [alice, bob] = [await newAccount(owner), await newAccount(owner)];
+    const shared = device();
+    const upper = { ...shared, endpoint: shared.endpoint.replace('updates.push', 'UPDATES.Push') };
+    expect(upper.endpoint).not.toBe(shared.endpoint);
+    expect((await post('subscribe', alice, upper)).status).toBe(200);
+    const { subscriptionId } = (await post('subscribe', bob, shared)).json.data as {
+      subscriptionId: string;
+    };
+    const holders = await owner
+      .selectFrom('game.push_subscriptions')
+      .select(['id', 'user_id', 'endpoint'])
+      .where(sql<boolean>`lower(endpoint) = ${shared.endpoint.toLowerCase()}`)
+      .execute();
+    expect(holders).toEqual([{ id: subscriptionId, user_id: bob, endpoint: shared.endpoint }]);
+    expect((await eventsOf(alice)).map((event) => event.reason ?? event.type)).toEqual([
+      'PushSubscribed',
+      'replaced',
+    ]);
+    // Alice, qui ne le détient plus, ne le retire pas ; Bob le retire sous l'autre casse, avec un fragment.
+    expect((await post('unsubscribe', alice, { endpoint: upper.endpoint })).json.data).toEqual({
+      removed: false,
+    });
+    const variant = `${upper.endpoint}#x`;
+    expect((await post('unsubscribe', bob, { endpoint: variant })).json.data).toEqual({
+      removed: true,
+    });
+    expect(await devicesOf(bob)).toEqual([]);
+  });
+
+  it('une ligne gardée sous une forme non canonique est reprise : un seul détenteur, Alice prévenue', async () => {
+    // Une ligne gardée (avant #1295, ou par l'ancien code) sous l'écriture reçue : l'hôte en majuscules, ou un fragment.
+    for (const variant of [
+      (endpoint: string) => endpoint.replace('updates.push', 'UPDATES.Push'),
+      (endpoint: string) => `${endpoint}#x`,
+    ]) {
+      const [alice, bob] = [await newAccount(owner), await newAccount(owner)];
+      const shared = device();
+      const keys = device().keys;
+      await owner
+        .insertInto('game.push_subscriptions')
+        .values({ user_id: alice, endpoint: variant(shared.endpoint), ...keys, device: 'Edge' })
+        .execute();
+      const response = await post('subscribe', bob, {
+        ...shared,
+        endpoint: variant(shared.endpoint),
+      });
+      const { subscriptionId } = response.json.data as { subscriptionId: string };
+      const holders = await owner
+        .selectFrom('game.push_subscriptions')
+        .select(['id', 'user_id', 'endpoint'])
+        .where(sql<boolean>`lower(endpoint) like ${`${shared.endpoint.toLowerCase()}%`}`)
+        .execute();
+      expect(holders).toEqual([{ id: subscriptionId, user_id: bob, endpoint: shared.endpoint }]);
+      expect((await eventsOf(alice)).map((event) => event.reason)).toEqual(['replaced']);
+    }
+  });
+
+  it('le même compte qui réabonne un appareil gardé sous une forme non canonique n’en garde qu’une ligne', async () => {
+    const alice = await newAccount(owner);
+    const phone = device();
+    await owner
+      .insertInto('game.push_subscriptions')
+      .values({
+        user_id: alice,
+        endpoint: `${phone.endpoint}#x`,
+        ...phone.keys,
+        device: phone.device,
+      })
+      .execute();
+    const { subscriptionId } = (
+      await post('subscribe', alice, { ...phone, endpoint: `${phone.endpoint}#x` })
+    ).json.data as { subscriptionId: string };
+    expect(await devicesOf(alice)).toEqual([
+      { id: subscriptionId, endpoint: phone.endpoint, device: phone.device },
+    ]);
+  });
+
+  it('une adresse WNS garde ses échappements en minuscules : la ligne déjà gardée est retrouvée', async () => {
+    const [alice, bob] = [await newAccount(owner), await newAccount(owner)];
+    const token = randomBytes(12).toString('hex');
+    const wns = {
+      ...device('Edge · Windows'),
+      endpoint: `https://wns2-par02p.notify.windows.com/w/?token=BQYAAAB${token}%2bWz%3d%3d`,
+    };
+    await owner
+      .insertInto('game.push_subscriptions')
+      .values({ user_id: alice, endpoint: wns.endpoint, ...device().keys, device: 'Edge' })
+      .execute();
+    const { subscriptionId } = (await post('subscribe', bob, wns)).json.data as {
+      subscriptionId: string;
+    };
+    const holders = await owner
+      .selectFrom('game.push_subscriptions')
+      .select(['id', 'user_id', 'endpoint'])
+      .where(sql<boolean>`endpoint ilike ${`%${token}%`}`)
+      .execute();
+    expect(holders).toEqual([{ id: subscriptionId, user_id: bob, endpoint: wns.endpoint }]);
+    expect((await eventsOf(alice)).map((event) => event.reason)).toEqual(['replaced']);
+  });
+
+  it('se désabonne d’un appareil gardé sous la forme reçue, même non canonique', async () => {
+    const alice = await newAccount(owner);
+    for (const endpoint of [
+      device().endpoint.replace('updates.push', 'UPDATES.Push'),
+      `${device().endpoint}#x`,
+    ]) {
+      const { id } = await owner
+        .insertInto('game.push_subscriptions')
+        .values({ user_id: alice, endpoint, ...device().keys, device: 'Firefox' })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      expect((await post('unsubscribe', alice, { endpoint })).json.data).toEqual({ removed: true });
+      expect((await eventsOf(alice)).at(-1)).toEqual({
+        type: 'PushUnsubscribed',
+        subscriptionId: id,
+        reason: 'unsubscribed',
+      });
+    }
+    expect(await devicesOf(alice)).toEqual([]);
+  });
+
+  it('une erreur de contrainte sur les abonnements n’écrit pas le détail Postgres dans les journaux', async () => {
+    const user = await newAccount(owner);
+    const phone = { ...device(), device: 'Fire\u2028fox' };
+    // Sous un rôle qui passe les règles par ligne, Postgres met la ligne refusée, clés comprises, dans le détail.
+    const raw: unknown = await owner
+      .insertInto('game.push_subscriptions')
+      .values({ user_id: user, endpoint: phone.endpoint, ...phone.keys, device: phone.device })
+      .execute()
+      .catch((error: unknown) => error);
+    expect(raw).toMatchObject({ code: '23514', detail: expect.stringContaining(phone.keys.auth) });
+    // La commande réelle, sans son schéma d'entrée : la base, seule, refuse le nom de l'appareil. Sous le rôle de l'API,
+    // et sous un rôle qui passe les règles par ligne.
+    const unchecked = { ...notificationsSubscribe, input: z.any() };
+    for (const connection of [db, owner]) {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        const { response } = await executeCommand(
+          connection,
+          unchecked,
+          { userId: user, idempotencyKey: randomUUID(), input: phone },
+          testConfig,
+        );
+        expect(response).toMatchObject({ ok: false, error: { code: 'INTERNAL' } });
+        // `inspect`, pas `JSON.stringify` : il montre aussi `message` et `stack`, propriétés non énumérables d'une erreur.
+        const text = inspect(logged.mock.calls, { depth: null });
+        expect(text).toContain('push_subscriptions_device');
+        for (const secret of [
+          'Failing row',
+          'Fire',
+          phone.endpoint.split('/').at(-1) ?? '',
+          phone.keys.p256dh,
+          phone.keys.auth,
+        ])
+          expect(text).not.toContain(secret);
+      } finally {
+        logged.mockRestore();
+      }
+    }
+    expect(await devicesOf(user)).toEqual([]);
   });
 });
 

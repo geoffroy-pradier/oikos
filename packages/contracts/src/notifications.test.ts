@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { domainEventSchema } from './events';
 import {
   base64urlBytes,
+  canonicalPushEndpoint,
   effectivePreferences,
   NOTIFICATION_TYPES,
   notificationsSetPreferencesInputSchema,
@@ -77,18 +78,56 @@ describe('notifications.subscribe (#758)', () => {
   });
 
   it('un appareil nommé en 64 caractères au plus, sans contrôle ; aucun autre champ, aucun compte', () => {
-    for (const device of ['', '   ', 'x'.repeat(65), 'Fire\nfox', 'Fire\u0085fox'])
+    // Contrôles C0 et C1, séparateurs de ligne et de paragraphe : les points de code que la base refuse aussi (#1295).
+    const refused = ['\n', '\u0001', '\u001f', '\u007f', '\u0085', '\u009f', '\u2028', '\u2029'];
+    for (const device of ['', '   ', 'x'.repeat(65), ...refused.map((char) => `Fire${char}fox`)])
       expect(notificationsSubscribeInputSchema.safeParse({ ...subscription, device }).success).toBe(
         false,
       );
-    expect(
-      notificationsSubscribeInputSchema.safeParse({ ...subscription, device: 'x'.repeat(64) })
-        .success,
-    ).toBe(true);
+    for (const device of ['x'.repeat(64), 'Fire\u00a0fox', 'Safari\u2027\u202aiOS'])
+      expect(notificationsSubscribeInputSchema.safeParse({ ...subscription, device }).success).toBe(
+        true,
+      );
     for (const extra of [{ userId: crypto.randomUUID() }, { expirationTime: null }])
       expect(
         notificationsSubscribeInputSchema.safeParse({ ...subscription, ...extra }).success,
       ).toBe(false);
+  });
+
+  it('forme canonique du point d’envoi : une seule écriture par appareil, stable (#1295)', () => {
+    const canonical = 'https://fcm.googleapis.com/fcm/send/abc:DEF-123';
+    for (const variant of [
+      canonical,
+      'https://FCM.GoogleAPIs.com/fcm/send/abc:DEF-123',
+      'https://fcm.googleapis.com/fcm/send/abc:DEF-123#fragment',
+      'https://fcm.googleapis.com/fcm/x/../send/./abc:DEF-123',
+      'https://fcm.googleapis.com/fcm/send/%2E%2E/send/abc:DEF-123',
+    ])
+      expect(canonicalPushEndpoint(variant), variant).toBe(canonical);
+    // Le reste est opaque : échappements des adresses WNS gardés tels quels, en minuscules ; `%` isolé gardé.
+    for (const opaque of [
+      'https://wns2-par02p.notify.windows.com/w/?token=BQYAAAB%2bWz%3d%3d',
+      'https://a.example/%61bc%2d%7e',
+      'https://a.example/100%',
+    ])
+      expect(canonicalPushEndpoint(opaque), opaque).toBe(opaque);
+    // Ce que le navigateur échappe lui-même l'est aussi ; au-delà de 2 048 caractères, ou illisible : aucune.
+    expect(canonicalPushEndpoint('https://a.example/{x}')).toBe('https://a.example/%7Bx%7D');
+    for (const bad of [`https://a.example/${'{'.repeat(700)}`, 'pas une adresse'])
+      expect(canonicalPushEndpoint(bad), bad).toBeNull();
+    // Stable : la forme canonique est sa propre forme canonique, et reste dans le schéma.
+    const samples = [
+      canonical,
+      'https://A.example/a/%7e/../b?c=%41%2f#d',
+      'https://a.example/%2e/x/%2E%2e/y',
+      'https://a.example/a\\b?',
+    ];
+    for (const sample of samples) {
+      const once = canonicalPushEndpoint(sample);
+      expect(once, sample).not.toBeNull();
+      expect(canonicalPushEndpoint(once ?? ''), sample).toBe(once);
+      expect(notificationsUnsubscribeInputSchema.safeParse({ endpoint: once }).success).toBe(true);
+    }
   });
 
   it('se désabonne par le seul point d’envoi', () => {
