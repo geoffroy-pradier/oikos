@@ -5,7 +5,7 @@ select plan(30);
 -- f1 et f4, trésor de 1 000) et la ligue M (hégémon f3). e1 : f1 et sa ligue L déclarent contre f2 ; e3 : f3 et M contre
 -- f2, sans L ; e4 : L y est entrée, mais f1 n'est dans aucun camp ; e5 : comme e1, un score de camp au bord des entiers
 -- sûrs. Décrets `k*` adoptés de f1 : (ligue, conflit, montant). Tout posé gardes levées ; chaque contribution est écrite
--- et son décret appliqué sous le rôle de service (migration 5020, avec la résolution qui la compte).
+-- et son décret appliqué sous le rôle de service (migration 5310, avec la résolution qui la compte).
 insert into game.worlds (id, slug, name) values ('01900000-0000-7000-8000-000001230000', 'ligues-conflits', 'Ligues');
 insert into game.cities (id, world_id, slug, name)
 select ('01900000-0000-7000-8000-00000123000' || n)::uuid, '01900000-0000-7000-8000-000001230000', 'c' || n, 'C' || n
