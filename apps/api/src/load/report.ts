@@ -41,7 +41,7 @@ export function renderSummary(current: LoadReport, previous?: LoadReport): strin
   lines.push(row('**Toutes**', current.overall, previous?.overall));
   lines.push(
     '',
-    `Seuils : p95 ${current.thresholds.p95Ms} ms, p99 ${current.thresholds.p99Ms} ms, taux d'erreur ${current.thresholds.maxErrorRate}.`,
+    `Seuils : p95 ${current.thresholds.p95Ms} ms, p99 ${current.thresholds.p99Ms} ms, taux d'erreur ${current.thresholds.maxErrorRate}, part de réussites ${current.thresholds.minOkRate} au moins.`,
     `Grand livre : ${current.ledger.accountMismatches} compte(s) écarté(s), ${current.ledger.unbalancedEntries} écriture(s) déséquilibrée(s), somme des soldes ${current.ledger.balanceSum}, ${current.ledger.inventoryMismatches} stock(s) écarté(s).`,
   );
   for (const breach of current.breaches) lines.push('', `- Seuil dépassé : ${breach}`);

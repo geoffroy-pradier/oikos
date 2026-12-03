@@ -16,8 +16,11 @@ import { LOAD_THRESHOLDS, profileFromEnv } from './thresholds';
  * Il échoue au-dessus des seuils de `thresholds.ts` et si le grand livre n'est pas équilibré après la charge.
  * Lancé à la main (`pnpm test:load`, ou le workflow `load`), jamais par `ci`. `LOAD_REPORT` donne le fichier du rapport.
  */
-const DATABASE_URL =
-  process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+// Pas de base par défaut : le banc crée un monde, des comptes et des maisons qu'il ne nettoie pas, et ne doit pas les
+// laisser dans la base de développement partagée par mégarde. La CI donne `DATABASE_URL`.
+const DATABASE_URL = process.env['DATABASE_URL'];
+if (!DATABASE_URL)
+  throw new Error('DATABASE_URL est requis : donnez la base, de préférence dédiée, du banc.');
 const db = createDb(serviceRoleUrl(DATABASE_URL), { max: 20 });
 const owner = createDb(DATABASE_URL);
 const app = createApp({

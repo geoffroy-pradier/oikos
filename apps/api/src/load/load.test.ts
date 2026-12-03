@@ -34,7 +34,7 @@ describe('seuils', () => {
     ms,
     outcome,
   });
-  const thresholds = { p95Ms: 100, p99Ms: 200, maxErrorRate: 0 };
+  const thresholds = { p95Ms: 100, p99Ms: 200, maxErrorRate: 0, minOkRate: 0.5 };
   it('accepte un banc dans ses bornes, refus métier compris', () => {
     const samples = [...Array.from({ length: 99 }, () => sample(50)), sample(150, 'refusal')];
     expect(breaches(summarize(samples), thresholds)).toEqual([]);
@@ -50,6 +50,15 @@ describe('seuils', () => {
     const one = summarize([...Array.from({ length: 99 }, () => sample(5)), sample(5, 'error')]);
     expect(breaches(one, thresholds)).toHaveLength(1);
     expect(breaches(summarize([]), thresholds)).toEqual(['aucune commande jouée']);
+  });
+  it('refuse un banc où les refus métier dominent : il ne mesurerait que des refus rapides', () => {
+    const mostlyRefused = [
+      ...Array.from({ length: 49 }, () => sample(5)),
+      ...Array.from({ length: 51 }, () => sample(5, 'refusal')),
+    ];
+    expect(breaches(summarize(mostlyRefused), thresholds)).toEqual([
+      '49 réussites sur 100 commandes (part 0.49 < 0.5)',
+    ]);
   });
   it('garde des seuils écrits à la main, cohérents', () => {
     expect(LOAD_THRESHOLDS.p99Ms).toBeGreaterThan(LOAD_THRESHOLDS.p95Ms);

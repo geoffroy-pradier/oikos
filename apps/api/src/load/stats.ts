@@ -80,5 +80,9 @@ export function breaches(overall: Summary, thresholds: LoadThresholds): string[]
     found.push(
       `${overall.errors} erreurs sur ${overall.count} commandes (taux ${rate} > ${thresholds.maxErrorRate})`,
     );
+  if (overall.count > 0 && overall.ok / overall.count < thresholds.minOkRate)
+    found.push(
+      `${overall.ok} réussites sur ${overall.count} commandes (part ${overall.ok / overall.count} < ${thresholds.minOkRate})`,
+    );
   return found;
 }
