@@ -40,10 +40,11 @@ select is(pg_temp.set_role('a', 'a', null), '23514 roles_keep_one_super_admin',
 select is((select count(*) from admin.roles where role = 'super_admin'), 2::bigint, 'et rien n''a changé');
 select is(pg_temp.set_role('a', 'b', null), 'accepté', 'le rôle d''un compte effacé se retire');
 
--- Un compte effacé ne tient pas lieu de dernier super-administrateur : en nommer un ne suffit pas.
-select is(pg_temp.set_role('a', 'b', 'super_admin'), 'accepté', 'un rôle s''accorde encore à un compte effacé');
+-- Un compte effacé ne tient pas lieu de dernier super-administrateur : on ne peut plus en nommer un (#1456).
+select is(pg_temp.set_role('a', 'b', 'super_admin'), '23514 roles_account_exists',
+  'un rôle ne s''accorde plus à un compte effacé');
 select is(pg_temp.set_role('a', 'a', null), '23514 roles_keep_one_super_admin',
-  'mais il ne permet pas au dernier compte utilisable de se retirer');
+  'et le dernier compte utilisable ne se retire toujours pas');
 
 -- Un second compte utilisable : le premier peut se retirer.
 select is(pg_temp.set_role('a', 'c', 'super_admin'), 'accepté', 'un compte utilisable est nommé');
