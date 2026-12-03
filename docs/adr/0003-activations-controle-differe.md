@@ -38,7 +38,8 @@ La limite est assumée ; aucune garantie côté lecture n'est ajoutée.
   restent gardés par la relecture.
 - Le serveur garde `max_prepared_transactions = 0` (valeur par défaut) : sans transactions préparées, la
   seconde voie est fermée. Le relever impose de revoir cette décision.
-- Le rapprochement des commandes donne des faux positifs près d'une échéance (version chargée à l'horloge
-  de l'API avant la transaction) et ne porte que sur 90 jours (ADR 0002).
+- Une commande qui lit la configuration à l'instant de sa transaction (`configAt(now)`) n'y lit qu'une version et enregistre celle-là, qui a fixé ses prix et fait foi pour la rejouer (#1467).
+  Les autres enregistrent la version chargée à l'horloge de l'API avant la transaction : leur rapprochement donne des faux positifs près d'une échéance.
+  Le rapprochement des commandes ne porte que sur 90 jours (ADR 0002).
 - Le test pgTAP `035_config_activation_set_constraints` fixe le comportement retenu : contrôles forcés puis
   validation tardive acceptée, contrôle non forcé refusé à la validation.

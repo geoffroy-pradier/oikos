@@ -111,7 +111,7 @@ export const adminScheduleConfig = defineCommand({
       message: 'The next close has already passed.',
     },
   },
-  async handler({ trx, userId, emit, config, now, configAt, settings }, input) {
+  async handler({ trx, userId, emit, now, configAt, settings }, input) {
     // Même borne que l'annulation : après l'inscription (journal, événements, validation), la transaction
     // reste bien en deçà de la marge d'une minute. La base contrôle de toute façon l'échéance à la validation.
     await sql`set local statement_timeout = '10s'`.execute(trx);
@@ -160,16 +160,17 @@ export const adminScheduleConfig = defineCommand({
         },
       };
     }
-    const changed = clockChanges(stored.config.clock, config.clock);
+    // La version en vigueur est lue à l'instant de la transaction, d'où se compte l'échéance, et pas à celui du
+    // chargement de `config` : une clôture passée entre les deux a pu la changer. Horloge comprise, la commande ne
+    // lit qu'elle (#1467).
+    const inForce = await configAt(now);
+    const changed = clockChanges(stored.config.clock, inForce.clock);
     if (changed.length > 0) return clockChanged(changed);
     // Un bien retiré alors qu'une maison le détient, en stock ou en mer, ou qu'un ordre ouvert le porte ne
     // se vendrait plus (#191, #1093) : refusé. Ce qui est acquis entre la programmation et la clôture relève du repli (05, 5.1).
     // Recettes et classes : seules comptent celles que la version en vigueur connaît encore (#234). Elle
     // est aussi celle que la clôture visée remplacera : on ne programme que la prochaine clôture, et la
     // dernière programmée pour une clôture l'emporte sur les précédentes, qu'elle rend sans effet.
-    // Lue à l'instant de la transaction, d'où se compte l'échéance, et pas à celui du chargement de
-    // `config` : une clôture passée entre les deux a pu changer la version en vigueur.
-    const inForce = await configAt(now);
     const { retiredInUse: retired } = splitByInForce(
       await readWorldUsage(trx, configIds(stored.config)),
       configIds(inForce),
@@ -206,7 +207,7 @@ export const adminScheduleConfig = defineCommand({
         },
       };
     }
-    const activateAt = nextDailyClose(now, config.clock);
+    const activateAt = nextDailyClose(now, inForce.clock);
     // Une escale planifiée avant l'activation garde ses prix : la version ne doit pas faire acheter un bien plus cher
     // qu'une escale encore ouverte ne le vend, ni l'inverse (05, 5.5 ; #1151). Ce qui est planifié ensuite l'est sous
     // elle, sauf par une clôture échue pas encore enregistrée, comparée alors à la version en vigueur.

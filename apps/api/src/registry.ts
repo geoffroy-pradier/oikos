@@ -37,6 +37,8 @@ export interface CommandContext {
    * Configuration active à un instant, lue dans la transaction de la commande (aucune autre connexion) :
    * `configAt(now)` est la version en vigueur à l'instant de la base, même si une clôture est passée
    * depuis le chargement de `config`, fait avant la transaction à l'horloge de l'API (#234).
+   * Une commande lit cette version et une seule : `configAt(now)` rend toujours la même, et c'est elle que le journal
+   * des commandes garde (`config_version_id`, #1467) ; une commande qui l'appelle ne lit donc pas `config`.
    */
   configAt(at: Date): Promise<GameConfig>;
   /** Rôle d'administration du compte, pour une commande d'administration ; `null` sinon. */
@@ -342,8 +344,11 @@ async function attemptCommand(
     admin_role: string | null;
     config_version_id: string | null;
   } = { aal: aal ?? 'aal1', admin_role: null, config_version_id: null };
+  // Version en vigueur à l'instant de la transaction, lue une fois : elle remplace au journal celle chargée avant.
+  let inForce: Promise<LoadedConfig> | undefined;
   try {
     // Chargée avant la transaction : le chargeur lit par le pool, jamais pendant qu'on tient une connexion.
+    // Journalisée, sauf si la commande lit la version de l'instant de sa transaction (`configAt(now)`).
     const { config, id: configVersionId } = await loadConfig(new Date());
     context.config_version_id = configVersionId;
     trx = await db.startTransaction().setIsolationLevel('read committed').execute();
@@ -412,7 +417,14 @@ async function attemptCommand(
             emit: (event) => events.push(domainEventSchema.parse(event)),
             config,
             now,
-            configAt: async (at) => (await loadConfig(at, effects)).config,
+            configAt: async (at) => {
+              if (at.getTime() !== now.getTime()) return (await loadConfig(at, effects)).config;
+              inForce ??= loadConfig(at, effects).then((loaded) => {
+                context.config_version_id = loaded.id;
+                return loaded;
+              });
+              return (await inForce).config;
+            },
             adminRole,
             settings,
           },

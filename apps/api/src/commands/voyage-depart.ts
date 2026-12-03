@@ -85,7 +85,10 @@ export const voyageDepart = defineCommand({
       message: 'This offer does not secure this voyage.',
     },
   },
-  async handler({ trx, userId, emit, config, configAt, now }, input) {
+  async handler({ trx, userId, emit, configAt, now }, input) {
+    // Une seule version, celle en vigueur à l'instant de la transaction, que le journal garde (#1467) : droits de port
+    // et prêt maritime ne se tarifent pas sous deux versions à la frontière d'une clôture.
+    const config = await configAt(now);
     const owned = await trx
       .selectFrom('game.ships')
       .select(['id', 'world_id', 'house_id', 'class_id'])
@@ -252,13 +255,11 @@ export const voyageDepart = defineCommand({
     }
     // Prêt maritime : l'offre et le coffre, sous l'agora, aux règles et à l'horloge de la version en vigueur à `now`.
     const terms = input.bottomryLoan;
-    const lendingConfig = terms && (await configAt(now));
     const lending =
       terms &&
-      lendingConfig &&
       (await checkBottomry(
         trx,
-        lendingConfig,
+        config,
         now,
         {
           houseId: owned.house_id,
@@ -338,10 +339,10 @@ export const voyageDepart = defineCommand({
       .executeTakeFirstOrThrow();
     // Le principal, avant que l'écriture du départ ne débite la trésorerie.
     const bottomryLoan =
-      terms && lendingConfig && lending
+      terms && lending
         ? await disburseBottomry(
             trx,
-            lendingConfig,
+            config,
             {
               worldId: owned.world_id,
               houseId: owned.house_id,
