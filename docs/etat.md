@@ -2,7 +2,7 @@
 
 Point d'étape au 3 décembre 2026 (heure de Paris).
 Les phases 1, 2 et 3 sont terminées par le code, la refonte graphique aussi ; la phase 4 s'ouvre.
-La phase 3 compte plus de 130 tickets (#703 à #769 et leurs suivis) ; il en reste 26 ouverts au 3 décembre au soir, dont six `needs-human`.
+La phase 3 compte plus de 130 tickets (#703 à #769 et leurs suivis) ; il en reste 25 ouverts au 3 décembre au matin, dont six `needs-human`.
 Les tickets `needs-human` ouverts sont au nombre de neuf, sans compter les quatre de la phase 4 (#1494 à #1497) :
 - #33 demande un serveur de préproduction, un nom de domaine et des secrets, et reste reporté ;
 - #269 demande un fournisseur d'IA réel (clé d'API) ;
@@ -15,6 +15,7 @@ Les tickets `needs-human` ouverts sont au nombre de neuf, sans compter les quatr
 Plusieurs fusions sensibles ont été faites sans le modèle le plus fort : elles portent le label `a-relire-fable`.
 Fable les relit plus tard ; la suite de ces relectures encore ouverte est #1542 (galère d'escorte).
 Les suites des relectures sensibles encore ouvertes sont #1540 (conflits) et #1551 (marchands).
+Le banc de nuit à douze cités (job `twelve`, hors du contrôle `ci` exigé) est rouge depuis le 2 décembre : trop de jours-cités y sont excusés par une perte en mer depuis la nouvelle graine des pertes (#1107) ; la correction est #1568.
 Ce fichier décrit ce qui tourne réellement sur `main` ; les spécifications (`docs/specs/`) décrivent la cible.
 
 ## Où en est la feuille de route
@@ -48,14 +49,16 @@ Ce fichier décrit ce qui tourne réellement sur `main` ; les spécifications (`
   - Olympe : lancement des simulations par l'API (#761).
   - Calibrage : liturgies (#721), prêts, banques et risques en mer (#764), Timè, Hybris, marchands, Jeux et politique (#765).
   Derniers tickets : remboursements (#754), module Simulateur d'Olympe (#762), notifications (#760), écran Boutique (#755) et parcours de la bêta (#766, `beta-journey`, demandes de fusion #1471 et suites, avec le test du tableau de bord d'Olympe).
-  Tickets de suivi encore ouverts (liste du 3 décembre 2026 au soir, label `phase-3`) :
+  Tickets de suivi encore ouverts (liste du 3 décembre 2026 au matin, label `phase-3`) :
   - relectures et suites : #1506 (limites de débit d'Auth), #1515 (prêt maritime), #1518 (marchands), #1540 (conflits), #1542 (galère d'escorte), #1551 (marchands) ;
-  - parcours et écrans : #1534 (prêt garanti par un logement), #1327 (conflits), #1270 et #1531 (Jeux) ;
-  - argent et sécurité : #1384 (garde des robinets), #1402 (protection des déposants), #1437 (Timè d'une liturgie), #1444 (Némésis), #1414 (quorum), #1455 et #1456 (Olympe), #1467 (version de configuration d'un prix) ;
-  - banc et tests : #1150 (liturgies), #1520 (essais « tous les mondes ») ;
+  - parcours et écrans : #1534 (prêt garanti par un logement), #1531 (Jeux) ;
+  - argent et sécurité : #1402 (protection des déposants), #1444 (Némésis), #1414 (quorum), #1455 et #1456 (Olympe), #1467 (version de configuration d'un prix), #1566 et #1567 (forme et garde des écritures de dotation, de rachat et des puits, suites de #1384) ;
+  - banc et tests : #1150 (liturgies), #1520 (essais « tous les mondes »), #1568 (banc de nuit à douze cités) ;
   - `needs-human` : #767, #768, #769, #1420, #1401, #1507.
-  Fermés depuis le 2 décembre : #1111, #1113, #1130, #1135, #1147, #1151, #1152, #1173, #1187, #1227, #1230, #1233, #1295, #1317, #1319, #1419, #1421, #1429, #1430, #1465, #1468, #1470, #1472, #1548, #1554.
+  Fermés depuis le 2 décembre : #1111, #1113, #1130, #1135, #1147, #1151, #1152, #1173, #1187, #1227, #1230, #1233, #1295, #1317, #1319, #1419, #1421, #1429, #1430, #1465, #1468, #1470, #1472, #1548, #1554, #1563 (départ d'une galère engagée), #1327 (conflits), #1270 (Jeux), #1384 (garde de chaque robinet par nature d'écriture), #1437 (Timè d'une liturgie accomplie au jour du règlement).
 - **Phase 4 (lancement 1.0)** : s'ouvre ; tickets #1473 à #1498 dans `docs/tickets/phase-4.md`, dont #1494 à #1497 `needs-human`.
+  Fermé : #1473 (accueil guidé, première moitié : bandeau des premiers pas sur Maison, Sites et Agora).
+  En cours : #1475 (aide contextuelle et états vides), puis #1474 (mentor et objectifs des sept premiers jours).
   Elle couvre l'accueil des nouveaux joueurs, les finitions, les tests de charge, le support, les versions pour les magasins d'applications et la communication ; ce qui demande un serveur, un domaine, un secret ou un compte tiers est `needs-human`.
 
 ## Ce qui est jouable aujourd'hui
