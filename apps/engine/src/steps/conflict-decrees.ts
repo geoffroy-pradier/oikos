@@ -1,27 +1,33 @@
 import {
   conflictDeclaredSchema,
   conflictEndedSchema,
+  decreeAppliedSchema,
   decreeLapsedSchema,
   decreeProposalSchema,
   type CONFLICT_DECLARE_LAPSE_REASONS,
   type CONFLICT_PEACE_LAPSE_REASONS,
+  type LEAGUE_CONFLICT_CONTRIBUTION_LAPSE_REASONS,
   type ConflictOutcome,
   type DecreeParams,
   type DecreeProposal,
   type DomainEvent,
 } from '@oikos/contracts';
-import type { Db } from '@oikos/db';
+import { leagueConflictCamp, lockLeagueTreasury, type Db } from '@oikos/db';
+import { leagueConflictContributionDecision } from '@oikos/sim';
 import { sql } from 'kysely';
 import type { CloseContext, CloseStep } from '../close';
 
-const MODELS = ['conflict_declare', 'conflict_peace'] as const;
+const MODELS = ['conflict_declare', 'conflict_peace', 'league_conflict_contribution'] as const;
 type LapseReason =
   | (typeof CONFLICT_DECLARE_LAPSE_REASONS)[number]
   | (typeof CONFLICT_PEACE_LAPSE_REASONS)[number]
+  | (typeof LEAGUE_CONFLICT_CONTRIBUTION_LAPSE_REASONS)[number]
   | 'model_closed';
 type Due = { id: string; city_id: string };
 type Models = NonNullable<CloseContext['config']['decrees']>['models'];
-type Outcome = { events: DomainEvent[]; ended?: boolean } | { lapsed: LapseReason };
+type Outcome =
+  | { events: DomainEvent[]; ended?: boolean; spentOboles?: number }
+  | { lapsed: LapseReason; capOboles?: number };
 
 /**
  * Conflits (6.3, 6.5 ; #741), après les décrets de taux et de dépense, sous le verrou de l'agora du monde qu'ils prennent
@@ -30,14 +36,24 @@ type Outcome = { events: DomainEvent[]; ended?: boolean } | { lapsed: LapseReaso
  * Puis chaque décret adopté de déclaration ou de paix du monde est réglé une fois, dans l'ordre de la fin de leur vote,
  * contre la configuration, les ligues et les conflits du moment : déclaration appliquée avec son conflit (la base écrit
  * ses camps), paix appliquée par une cité d'un camp, qui finit le conflit si l'autre camp a déjà la sienne ; ou caducité
- * (`DecreeLapsed`, avec sa raison). La durée et l'effet du conflit sont ceux de la configuration à sa déclaration. Ni
- * monnaie ni stock ; la base garde chaque effet et n'admet qu'un règlement par décret : rejouée, l'étape ne fait rien de
- * plus. Un décret aux paramètres illisibles reste adopté, compté.
+ * (`DecreeLapsed`, avec sa raison). La durée et l'effet du conflit sont ceux de la configuration à sa déclaration.
+ * Une contribution de ligue (#1230), réglée dans le même ordre, après l'expiration des conflits finis, paie du trésor de
+ * la ligue au puits `sink_conflict_contributions` (`DecreeApplied`) ; c'est la seule monnaie de l'étape, et aucun stock.
+ * La base garde chaque effet et n'admet qu'un règlement par décret : rejouée, l'étape ne fait rien de plus. Un décret
+ * aux paramètres illisibles reste adopté, compté.
  */
 export const conflictDecrees: CloseStep = {
   name: 'conflictDecrees',
   async run({ trx, worldId, gameDay, config, at }) {
-    const summary = { declared: 0, peace: 0, expired: 0, lapsed: 0, unreadable: 0 };
+    const summary = {
+      declared: 0,
+      peace: 0,
+      expired: 0,
+      lapsed: 0,
+      unreadable: 0,
+      contributed: 0,
+      contributedOboles: 0,
+    };
     const due = await trx
       .selectFrom('game.decrees')
       .select(['id', 'city_id', 'model', 'params'])
@@ -91,9 +107,16 @@ export const conflictDecrees: CloseStep = {
           .set({ status: 'lapsed' })
           .where('id', '=', row.id)
           .execute();
+        const cap = outcome.capOboles === undefined ? {} : { capOboles: outcome.capOboles };
         const event = decreeLapsedSchema.parse({
           type: 'DecreeLapsed',
-          payload: { decreeId: row.id, cityId: row.city_id, decree, reason: outcome.lapsed },
+          payload: {
+            decreeId: row.id,
+            cityId: row.city_id,
+            decree,
+            reason: outcome.lapsed,
+            ...cap,
+          },
         });
         await announce(trx, [event]);
         summary.lapsed += 1;
@@ -102,6 +125,10 @@ export const conflictDecrees: CloseStep = {
       await announce(trx, outcome.events);
       if (decree.model === 'conflict_declare') summary.declared += 1;
       else if (outcome.ended) summary.peace += 1;
+      if (outcome.spentOboles !== undefined) {
+        summary.contributed += 1;
+        summary.contributedOboles += outcome.spentOboles;
+      }
     }
     return summary;
   },
@@ -139,6 +166,10 @@ async function settle(
     }
     case 'conflict_peace':
       return models.conflict_peace ? peace(trx, worldId, gameDay, row, decree.params) : CLOSED;
+    case 'league_conflict_contribution': {
+      const rules = models.league_conflict_contribution;
+      return rules ? contribute(trx, worldId, gameDay, row, decree, rules.maxOboles) : CLOSED;
+    }
     default:
       return null;
   }
@@ -241,6 +272,86 @@ async function peace(
   if (!other) return { events: [] };
   const ended = await end(trx, conflict.id, 'peace', gameDay, row.id);
   return { events: ended ? [ended] : [], ended: true };
+}
+
+/**
+ * Contribution du trésor d'une ligue à un conflit (#1230), contre les ligues et les conflits du moment : la ligue en
+ * activité, la cité du décret son hégémon, le conflit en cours, la ligue entrée au conflit et son hégémon dans son camp
+ * (`leagueConflictCamp`). Sous les verrous du puits puis du trésor de la ligue, que la clôture seule mouvemente, le
+ * montant voté, ramené au maximum du modèle en vigueur, est payé s'il tient dans le trésor
+ * (`leagueConflictContributionDecision`) : une écriture `conflict.contribution` de deux lignes, la contribution au camp
+ * de la ligue et le décret appliqué ; sinon caduc (`uncovered`), avec ce que le trésor permettait.
+ */
+async function contribute(
+  trx: Db,
+  worldId: string,
+  gameDay: number,
+  row: Due,
+  decree: Extract<DecreeProposal, { model: 'league_conflict_contribution' }>,
+  maxOboles: number,
+): Promise<Outcome> {
+  const { leagueId, conflictId, amountOboles } = decree.params;
+  const camp = await leagueConflictCamp(trx, {
+    worldId,
+    cityId: row.city_id,
+    leagueId,
+    conflictId,
+  });
+  if ('obstacle' in camp) return { lapsed: camp.obstacle };
+  const sink = await trx
+    .selectFrom('game.accounts')
+    .select('id')
+    .where('world_id', '=', worldId)
+    .where('system_key', '=', 'sink_conflict_contributions')
+    .forUpdate()
+    .executeTakeFirst();
+  const vault = await lockLeagueTreasury(trx, leagueId);
+  if (!sink || !vault) throw new Error(`World ${worldId} lacks a conflict contribution account`);
+  const decision = leagueConflictContributionDecision({
+    treasury: vault.balance,
+    amountOboles,
+    maxOboles,
+  });
+  if (!decision.applied)
+    return decision.reason === 'uncovered'
+      ? { lapsed: 'uncovered', capOboles: decision.capOboles }
+      : CLOSED;
+  const spentOboles = decision.spentOboles;
+  const entry = await trx
+    .insertInto('game.ledger_entries')
+    .values({
+      world_id: worldId,
+      kind: 'conflict.contribution',
+      meta: JSON.stringify({ leagueId, decreeId: row.id, conflictId, gameDay }),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await trx
+    .insertInto('game.league_conflict_contributions')
+    .values({
+      world_id: worldId,
+      conflict_id: conflictId,
+      league_id: leagueId,
+      decree_id: row.id,
+      city_id: row.city_id,
+      side: camp.side,
+      oboles: spentOboles,
+      ledger_entry_id: entry.id,
+    })
+    .execute();
+  await trx
+    .insertInto('game.ledger_lines')
+    .values([
+      { entry_id: entry.id, account_id: vault.accountId, amount: -spentOboles },
+      { entry_id: entry.id, account_id: sink.id, amount: spentOboles },
+    ])
+    .execute();
+  await apply(trx, row.id);
+  const event = decreeAppliedSchema.parse({
+    type: 'DecreeApplied',
+    payload: { decreeId: row.id, cityId: row.city_id, decree, spentOboles },
+  });
+  return { events: [event], spentOboles };
 }
 
 /** Fin d'un conflit en cours, et son événement à annoncer ; rien s'il a déjà pris fin. */

@@ -55,7 +55,7 @@ export const conflictHonorLocks: CloseStep = {
 /**
  * Résolution des conflits (6.5, 5.5, 4.1 ; #742), juste après l'étape des conflits, avant l'entretien : chaque conflit
  * que cette clôture a fini (au terme de ses jours ou par la paix) est résolu une fois. Le score de chaque camp est la
- * somme des valeurs de ses contributions (`conflictScores`) ; au terme, le camp au plus fort score gagne
+ * somme des valeurs de ses contributions, de maisons et de trésors de ligue (#1230) (`conflictScores`) ; au terme, le camp au plus fort score gagne
  * (`conflictWinner`), aucun à égalité ni après une paix. Le vainqueur lève un tribut (`conflictTribute`) : la part
  * `conflicts.tributeShareBps` du trésor de chaque cité vaincue, à l'obole inférieure, versée à parts égales aux trésors
  * des cités victorieuses par une écriture `conflict.tribute`, sans création de monnaie. Chaque maison qui a contribué
@@ -89,9 +89,17 @@ export const conflictResolution: CloseStep = {
         .where('conflict_id', '=', conflict.id)
         .orderBy('id')
         .execute();
-      const scores = conflictScores(
-        contributions.map((row) => ({ side: row.side, valueOboles: BigInt(row.value_oboles) })),
-      );
+      // Les contributions des trésors de ligue (#1230) comptent au score de leur camp, sans Timè : aucune maison.
+      const leagues = await trx
+        .selectFrom('game.league_conflict_contributions')
+        .select(['side', 'oboles'])
+        .where('conflict_id', '=', conflict.id)
+        .orderBy('id')
+        .execute();
+      const scores = conflictScores([
+        ...contributions.map((row) => ({ side: row.side, valueOboles: BigInt(row.value_oboles) })),
+        ...leagues.map((row) => ({ side: row.side, valueOboles: BigInt(row.oboles) })),
+      ]);
       const winner = conflictWinner(outcome, scores);
       const sides = await trx
         .selectFrom('game.conflict_sides')
