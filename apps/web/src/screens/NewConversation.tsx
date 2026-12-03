@@ -3,6 +3,7 @@ import { Button, LoaderCircle, MessagesSquare, Plus, Sheet, TextField } from '@o
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { openDirect } from '../api';
+import { outcomeKnown } from '../pending-keys';
 import { useHouse } from '../house';
 import { supabase } from '../supabase';
 
@@ -68,7 +69,7 @@ export function NewConversation({
       const key = keys.current.get(found.id) ?? crypto.randomUUID();
       keys.current.set(found.id, key);
       const result = await openDirect(found.id, house.accessToken, key);
-      if (result.ok || result.error.code !== 'INTERNAL') keys.current.delete(found.id);
+      if (outcomeKnown(result)) keys.current.delete(found.id);
       if (result.ok) {
         setName('');
         setShown(false);

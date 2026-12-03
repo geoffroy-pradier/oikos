@@ -16,6 +16,7 @@ import { GoodPicture } from '../good-tiers';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cancelOrder, placeOrder } from '../api';
+import { outcomeKnown } from '../pending-keys';
 import { useRows } from '../data';
 import { LoadProblem, Loading } from './LoadProblem';
 import { useHouse } from '../house';
@@ -198,8 +199,8 @@ export function AgoraScreen() {
     setNotice(null);
     const intent = `place:${JSON.stringify(input)}`;
     const result = await placeOrder(input, house.accessToken, keyFor(intent));
-    // Sans réponse de l'API (`INTERNAL`), l'intention reste en attente : son issue est inconnue.
-    if (result.ok || result.error.code !== 'INTERNAL') pending.current.delete(intent);
+    // Issue inconnue (`outcomeKnown` : sans réponse, hors ligne), l'intention reste en attente.
+    if (outcomeKnown(result)) pending.current.delete(intent);
     if (!result.ok) {
       await reloadAll();
       setBusy(false);
@@ -230,7 +231,7 @@ export function AgoraScreen() {
     setNotice(null);
     const intent = `cancel:${order.id}`;
     const result = await cancelOrder(order.id, house.accessToken, keyFor(intent));
-    if (result.ok || result.error.code !== 'INTERNAL') pending.current.delete(intent);
+    if (outcomeKnown(result)) pending.current.delete(intent);
     const next: Notice = result.ok
       ? {
           where: 'cancel',

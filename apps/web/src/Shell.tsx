@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUnreadTotal } from './chat-unread';
 import { listenForOpenScreen } from './open-screen';
+import { OfflineNotice } from './OfflineNotice';
 import { chooseTheme, storedThemeChoice, type ThemeChoice } from './preferences';
 import { SanctionNotice } from './screens/SanctionNotice';
 import { router, TABS, tabOf, type TabId } from './router';
@@ -183,6 +184,7 @@ export function Shell() {
         {/* Clé sur le chemin : chaque écran paraît par une courte montée (coupée sous reduced-motion). */}
         <main id="main" tabIndex={-1} className="mx-auto max-w-5xl p-4 lg:p-8">
           <div key={pathname} className="animate-rise">
+            <OfflineNotice />
             <SanctionNotice />
             <Outlet />
           </div>

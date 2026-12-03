@@ -2,6 +2,7 @@ import { NumberField, Sheet, StatusRegion, Stepper } from '@oikos/ui';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { performLiturgy } from '../api';
+import { outcomeKnown } from '../pending-keys';
 import { useHouse } from '../house';
 import { quoteLiturgy, splendorLimit, type LiturgyRules, type MyLiturgy } from '../liturgies';
 import { useMoney } from '../money';
@@ -63,7 +64,7 @@ export function LiturgySheet(props: {
     try {
       const result = await performLiturgy(input, house.accessToken, key);
       // Sans réponse (réseau), la même clé repart ; toute autre issue est connue.
-      if (result.ok || result.error.code !== 'INTERNAL') keys.current.delete(intent);
+      if (outcomeKnown(result)) keys.current.delete(intent);
       if (result.ok) {
         setTyped(null);
         props.onClose();

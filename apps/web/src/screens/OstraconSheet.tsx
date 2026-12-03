@@ -2,6 +2,7 @@ import { Sheet, StatusRegion, Stepper, TextField } from '@oikos/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cityCommand } from '../api';
+import { outcomeKnown } from '../pending-keys';
 import { useHouse } from '../house';
 import { filterCitizens } from '../ostracism';
 import { useStepperLabels } from '../stepper-labels';
@@ -67,7 +68,7 @@ export function OstraconSheet(props: {
     keys.current.set(intent, key);
     try {
       const result = await cityCommand('city.castOstracon', input, house.accessToken, key);
-      if (result.ok || result.error.code !== 'INTERNAL') keys.current.delete(intent);
+      if (outcomeKnown(result)) keys.current.delete(intent);
       if (result.ok) {
         setChosenId(null);
         setQuery('');

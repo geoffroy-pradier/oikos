@@ -85,6 +85,7 @@ import {
 } from '@oikos/contracts';
 import { SANCTIONED_EVENT } from './moderation';
 import { serverClock } from './server-clock';
+import { isOnline } from './offline';
 import { announceSessionEnded } from './session';
 
 /** Émis sur la fenêtre après toute commande réussie : l'argent ou les stocks ont pu bouger (#898). */
@@ -95,7 +96,8 @@ export type CommandResponse<T> =
   { ok: true; data: T; replayed: boolean } | { ok: false; error: CommandError };
 
 /**
- * Envoie une commande à l'API de jeu. Ne lève jamais : toute panne devient une erreur `INTERNAL`.
+ * Envoie une commande à l'API de jeu. Ne lève jamais : toute panne devient une erreur `INTERNAL`, et un appareil
+ * hors ligne une erreur `OFFLINE` sans envoi.
  * `idempotencyKey` identifie une intention du joueur : la renvoyer telle quelle rejoue sans second effet.
  */
 export async function sendCommand<T>(
@@ -105,6 +107,9 @@ export async function sendCommand<T>(
   idempotencyKey: string = crypto.randomUUID(),
   fetchImpl: typeof fetch = fetch,
 ): Promise<CommandResponse<T>> {
+  // Hors ligne, rien n'est envoyé : l'écriture est coupée, et l'écran le dit (`errors.OFFLINE`).
+  if (!isOnline())
+    return { ok: false, error: { code: 'OFFLINE', message: 'The device is offline.' } };
   try {
     const sentAt = Date.now();
     const response = await fetchImpl(`/api/commands/${name}`, {

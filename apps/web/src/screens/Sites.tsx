@@ -51,6 +51,7 @@ import { formatList } from '../lists';
 import {
   acquireIntent,
   acquireIntentBelow,
+  outcomeKnown,
   pendingKeys,
   restartIntent,
   sendUnderKey,
@@ -693,7 +694,7 @@ export function SitesCard({
       ACQUIRE,
       async () => {
         const first = await send();
-        if (first.ok || first.error.code !== 'INTERNAL') return first;
+        if (outcomeKnown(first)) return first;
         // Sans réponse, mais un site de plus qu'à l'envoi : l'achat a sans doute abouti. La même clé
         // repart une fois, pour connaître l'issue.
         const read = await sites.reload();
