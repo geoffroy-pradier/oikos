@@ -1,7 +1,7 @@
 begin;
 select plan(17);
 
--- Couverture d'une banque, lue par ses seuls déposants (migration 6610 ; ticket 1402) : le coffre rapporté aux dépôts
+-- Couverture d'une banque, lue par ses seuls déposants (migration 6820 ; ticket 1402) : le coffre rapporté aux dépôts
 -- dus, en points de base, arrondie à l'inférieur, bornée à 100 %. Jeu d'essai : Alice (a) tient la banque, 1 000 de
 -- capital ; Bob (b) y dépose 3 000 ; Chloé (c) y dépose puis retire tout ; Damon (d) ne dépose nulle part. Dans un autre
 -- monde, Eudore (e) dépose 300 chez Phédon (f). Les écritures sont du propriétaire, que la garde des fonds propres ne
