@@ -248,6 +248,11 @@ Cette commande n'a pas encore d'écran : elle attend la fiche joueur.
 Le module Accès, réservé au super-administrateur, liste les comptes qui portent un rôle par `GET /api/admin/roles` : identifiant du compte, rôle, compte qui l'a accordé et date, du plus ancien au plus récent (la date et l'ordre sont ceux du dernier changement de rôle du compte : un rôle remplacé repart de l'instant du remplacement) ;
 ni adresse ni autre donnée du compte. Il y accorde un rôle à un compte désigné par son identifiant (un rôle déjà porté est remplacé, et l'écran le dit) et retire un rôle après confirmation : la confirmation nomme le compte et le rôle, pose le foyer sur « Annuler », et la répétition d'une touche Entrée tenue n'ouvre, ne valide ni n'annule rien, de sorte qu'un retrait demande toujours un second geste voulu ;
 chaque refus de l'API y est expliqué.
+Décision (#1456) : un compte suspendu dans Supabase Auth (`banned_until` après l'instant présent) ne compte pas comme super-administrateur utilisable, comme un compte effacé en douceur (15.4, #1110).
+Il ne se connecte plus : le compter laisserait le dernier compte utilisable se retirer et fermer Olympe jusqu'à la fin de la suspension, qu'une suspension « définitive » de Supabase Auth repousse sans fin.
+Aucun rôle d'Olympe ne peut s'en servir pour fermer Olympe : aucune commande ne pose cette suspension, qu'un exploitant seul pose dans Supabase Auth, et les sanctions du jeu ne retirent pas les commandes d'administration (15.1).
+Le rôle d'un compte suspendu se retire et s'accorde encore, puisque la suspension peut finir ; à sa fin, le compte compte de nouveau.
+Un rôle ne s'accorde pas à un compte effacé en douceur, qui n'en ferait rien : refus `ACCOUNT_NOT_FOUND`, comme un compte inconnu ; son rôle, lui, se retire toujours.
 
 ## 15.4 Exigences de sécurité
 
@@ -338,6 +343,7 @@ Le premier super-administrateur est inscrit en base par un humain.
 Les rôles suivants s'accordent et se retirent par `admin.grantRole` et `admin.revokeRole`, ouvertes au seul super-administrateur : le compte est désigné par son identifiant, accorder un rôle à un compte qui en porte déjà un le remplace, nul ne s'accorde un autre rôle que le sien (un super-administrateur peut en revanche se retirer lui-même s'il en reste un autre), et il reste toujours au moins un super-administrateur (le dernier ne peut ni être retiré ni se retirer ;
 quand deux retraits se croisent, la base n'en laisse passer qu'un).
 Seul compte un super-administrateur dont le compte est utilisable : un compte effacé en douceur par Supabase Auth (`deleted_at`, #565) garde sa ligne de rôle, qui peut être retirée, mais ne tient pas lieu de dernier super-administrateur (#1110).
+Un compte suspendu dans Supabase Auth ne compte pas non plus, et un rôle ne s'accorde pas à un compte effacé (15.3, #1456).
 Un rôle retiré cesse d'agir dès la requête suivante. Accorder à un compte le rôle qu'il porte déjà est refusé (`ROLE_UNCHANGED`), retirer le rôle d'un compte qui n'en a pas aussi (`ROLE_NOT_FOUND`) : le journal ne garde que des changements réels.
 L'API n'écrit pas la table des rôles elle-même : elle passe par une fonction de la base qui porte ces règles et vérifie que l'auteur désigné est super-administrateur.
 Cette fonction ne sait pas qui l'appelle : c'est l'API qui établit l'identité de l'auteur (jeton vérifié, second facteur, rôle relu) avant de la lui transmettre ;

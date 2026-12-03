@@ -288,6 +288,36 @@ describe('admin.grantRole et admin.revokeRole', () => {
     });
   });
 
+  it('compte suspendu ou effacé : il ne tient pas lieu de dernier super-administrateur (#1456)', async () => {
+    const [first, banned, erased] = [
+      await newUser('super_admin'),
+      await newUser('super_admin'),
+      await newUser('observer', root),
+    ];
+    const ban = (until: string) =>
+      sql`update auth.users set banned_until = ${until}::timestamptz where id = ${banned}`.execute(
+        owner,
+      );
+    await ban('infinity');
+    await sql`update auth.users set deleted_at = now() where id = ${erased}`.execute(owner);
+    await alone([first, banned, erased], async () => {
+      expect(await send(first, 'admin.revokeRole', { userId: first })).toMatchObject({
+        status: 409,
+        body: { error: { code: 'LAST_SUPER_ADMIN' } },
+      });
+      // Un rôle ne s'accorde pas à un compte effacé, comme à un compte inconnu ; il s'y retire.
+      expect(
+        await send(first, 'admin.grantRole', { userId: erased, role: 'support' }),
+      ).toMatchObject({ status: 404, body: { error: { code: 'ACCOUNT_NOT_FOUND' } } });
+      expect(await roleOf(erased)).toEqual({ role: 'observer', granted_by: root });
+      expect((await send(first, 'admin.revokeRole', { userId: erased })).status).toBe(200);
+      // Suspension finie : l'autre compte compte de nouveau.
+      await ban('-infinity');
+      expect((await send(first, 'admin.revokeRole', { userId: first })).status).toBe(200);
+      expect(await superAdmins()).toEqual([banned]);
+    });
+  });
+
   it('deux retraits simultanés des deux derniers super-administrateurs : un seul passe', async () => {
     for (const crossed of [true, false, true, false, true, false]) {
       const [a, b] = [await newUser('super_admin'), await newUser('super_admin')];
