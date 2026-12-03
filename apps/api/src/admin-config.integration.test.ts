@@ -1489,6 +1489,29 @@ describe('escales ouvertes à l’activation (#1151)', () => {
         select world_id, id, 'figs', 'sell', 5, ${figs}::bigint from v union all
         select world_id, id, 'honey', 'buy', 5, ${honey}::bigint from v`.execute(trx);
     });
+  /**
+   * API dont la version en vigueur n'a qu'un marchand, qui vend le miel dès 1 obole (300 pb de 30), à la probabilité
+   * d'escale donnée (#1518). Aucun marchand de la configuration de test ne fait commerce de miel : seules les escales de
+   * ce bloc en offrent, et les autres mondes de la base partagée ne changent rien aux refus qui le nomment.
+   */
+  const inForceAt = (probabilityBps: number) =>
+    createApp({
+      db,
+      telemetry,
+      verifyToken: testVerifier,
+      rateLimiter: unlimited,
+      loadConfig: async (at, executor) => {
+        const loaded = await loadConfig(at, executor);
+        const offers = [rule('honey', 'sell', 300)];
+        const models = { hive: { probabilityBps, minDays: 1, maxDays: 1, offers } };
+        return {
+          ...loaded,
+          config: { ...loaded.config, merchants: { planningLeadDays: 2, models } },
+        };
+      },
+    });
+  const scheduleVia = async (via: ReturnType<typeof createApp>, versionId: string) =>
+    send(root, 'admin.scheduleConfig', { versionId }, { via });
   beforeAll(async () => {
     await sql`with w as (insert into game.worlds (id, slug, name) values (${world}, ${`e-${world.slice(0, 12)}`}, 'Escales')
       returning id) insert into game.cities (world_id, slug, name) select id, 'kalliste', 'Kallistè' from w`.execute(
@@ -1549,5 +1572,29 @@ describe('escales ouvertes à l’activation (#1151)', () => {
     });
     const fair = await merchantVersion({ buyer: [rule('wheat', 'buy', 10_000)] });
     expect((await send(root, 'admin.scheduleConfig', { versionId: fair })).status).toBe(200);
+  });
+
+  // Ce monde n'a aucune clôture : la sienne, échue, est toujours en attente, quels que soient les autres mondes (#1518).
+  it('une clôture en attente refuse tant que la version en vigueur planifie le marchand, plus une fois sa probabilité nulle', async () => {
+    // Miel acheté 2 (667 pb de 30) : au-dessus de la vente en vigueur à 1 obole. Aucune escale ouverte ne vend de miel.
+    const buyer = () => merchantVersion({ buyer: [rule('honey', 'buy', 667)] });
+    expect(await scheduleVia(inForceAt(1), await buyer())).toMatchObject({
+      status: 409,
+      body: { error: { code: 'CONFIG_MERCHANT_PRICES_CROSSED', fields: ['goods.honey'] } },
+    });
+    // La marche à suivre de 5.5 : à probabilité nulle, la clôture en attente ne planifie rien, la version passe.
+    expect((await scheduleVia(inForceAt(0), await buyer())).status).toBe(200);
+  });
+
+  it('une escale ouverte refuse, elle, même quand la version en vigueur ne planifie plus', async () => {
+    // Miel vendu 45 (15 000 pb de 30) : sous aucun achat ouvert avant l'escale, sous celui à 46 qu'elle ouvre.
+    const seller = () => merchantVersion({ seller: [rule('honey', 'sell', 15_000)] });
+    const quiet = inForceAt(0);
+    expect((await scheduleVia(quiet, await seller())).status).toBe(200);
+    await visit('rhodian', 48 * 60, 10, 46);
+    expect(await scheduleVia(quiet, await seller())).toMatchObject({
+      status: 409,
+      body: { error: { code: 'CONFIG_MERCHANT_PRICES_CROSSED', fields: ['goods.honey'] } },
+    });
   });
 });
