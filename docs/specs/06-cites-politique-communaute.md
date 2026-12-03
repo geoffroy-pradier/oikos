@@ -409,6 +409,7 @@ Décision (ambiguïté du ticket) : le score ne sort pas de la base, seuls le ra
 Hors de la phase : la plus belle fête jugée par les joueurs et les concours des fêtes de saison.
 Limite connue : une commande dont la transaction commence avant la clôture qui conclut et valide après la lecture des scores n'y est pas comptée.
 Dans la phase 3 (ticket 1253), tout joueur connecté lit les règles des Jeux en vigueur par la vue `games_rules` : la durée d'une Olympiade et les épreuves ouvertes, dans l'ordre de la configuration, avec la récompense et le titre de chaque rang ; aucune ligne sans section `games`.
+Depuis #1270, la vue ne rend de chaque épreuve que son identifiant et ses rangs, et de chaque rang que sa récompense et son titre : un champ ajouté plus tard à la configuration ne devient pas lisible par tout joueur.
 Une maison lit son classement provisoire par la vue `my_games_standing`, calculé à la lecture : pour chaque épreuve ouverte de l'Olympiade en cours (celle du jour de jeu présent), son rang et le nombre de concurrents classables.
 Décision (ambiguïté du ticket, « jours déjà écoulés ») : les scores sont ceux des jours de l'Olympiade du premier à la veille du jour présent, comme les comptera la clôture ; le premier jour, rien n'est classé, et le classement ne bouge qu'une fois par jour.
 Le classement est celui de `rankGamesEvent`, égalités comprises : ni maison PNJ, ni compte exclu, ni score nul ou négatif, puis score décroissant, ancienneté et identifiant.
