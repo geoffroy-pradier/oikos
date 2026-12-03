@@ -57,10 +57,12 @@ begin
   perform set_config('role', 'none', true);
 end $$;
 -- Écriture `kind` de la banque, au nom du service : `amount` oboles du compte `src` au compte `dst` ; rend son identifiant.
-create function pg_temp.entry(kind text, src uuid, dst uuid, amount bigint, loan uuid = null) returns uuid language plpgsql as $$
+-- `owner` : au nom du propriétaire, que la garde des robinets ne tient pas (migration 6200).
+create function pg_temp.entry(kind text, src uuid, dst uuid, amount bigint, loan uuid = null, owner boolean = false)
+returns uuid language plpgsql as $$
 declare entry uuid; meta jsonb := jsonb_strip_nulls(jsonb_build_object('bankId', pg_temp.bank(), 'loanId', loan));
 begin
-  perform set_config('role', 'oikos_service', true);
+  if not owner then perform set_config('role', 'oikos_service', true); end if;
   insert into game.ledger_entries (world_id, kind, meta) values ('01900000-0000-7000-8000-0000000728f1', kind, meta)
   returning id into entry;
   insert into game.ledger_lines (entry_id, account_id, amount) values (entry, dst, amount), (entry, src, -amount);
@@ -82,12 +84,14 @@ begin
   return offer;
 end $$;
 -- Prêt de l'offre, comme l'écrit la commande : décaissement `src` → `dst`, puis le prêt (`p` : principal écrit).
-create function pg_temp.lend(offer uuid, src uuid = null, dst uuid = null, p bigint = null) returns void language plpgsql as $$
+create function pg_temp.lend(offer uuid, src uuid = null, dst uuid = null, p bigint = null, owner boolean = false)
+returns void language plpgsql as $$
 declare o game.bank_loan_offers; entry uuid;
 begin
   select * into o from game.bank_loan_offers where id = offer;
   entry := pg_temp.entry('bank.loan_disburse', coalesce(src, pg_temp.vault_id()),
-    coalesce(dst, (select id from game.accounts where kind = 'house' and house_id = o.borrower_house_id)), o.principal);
+    coalesce(dst, (select id from game.accounts where kind = 'house' and house_id = o.borrower_house_id)), o.principal,
+    owner => owner);
   perform pg_temp.as_service(format(
     'insert into game.loans (world_id, lender, borrower_house_id, principal, rate_bps, term_days, interest, borrowed_day,
        due_day, due_at, disbursement_entry_id, bank_id, offer_id)
@@ -171,8 +175,9 @@ select throws_ok($$select pg_temp.lend((select id from offers where n = 'c'), p 
   'a bank loan accepts an open offer, on its terms',
   'un prêt qui n''a pas les conditions de son offre est refusé');
 select throws_ok($$select pg_temp.lend((select id from offers where n = 'c'),
-  src => (select id from game.accounts where world_id = '01900000-0000-7000-8000-0000000728f1' and system_key = 'faucet_temple_loans'))$$,
-  '23514', 'faucet faucet_temple_loans is debited only by entries of kind loan.temple_disburse, not bank.loan_disburse', 'un prêt de banque ne vient pas du robinet du temple');
+  src => (select id from game.accounts where world_id = '01900000-0000-7000-8000-0000000728f1' and system_key = 'faucet_temple_loans'),
+  owner => true)$$,
+  '23001', 'a bank entry moves money between its house treasury and its vault, or pays its charter fee', 'un prêt de banque ne vient pas du robinet du temple');
 select throws_ok($$select pg_temp.lend((select id from offers where n = 'c'), dst => pg_temp.treasury('a'))$$, '23001',
   'a bank entry moves money between its house treasury and its vault, or pays its charter fee',
   'un prêt de banque va à son emprunteur');

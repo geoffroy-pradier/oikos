@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(15);
 
 -- Chaque robinet n'est débité que par les natures d'écriture de sa mécanique (migration 6200 ; ticket 1384).
 -- Les essais sont joués sous le rôle de service, comme le moteur et l'API ; Alice (a1) reçoit ce qu'un robinet crée.
@@ -55,6 +55,13 @@ select results_eq(
     where tgrelid = 'game.ledger_lines'::regclass and tgfoid = 'game.check_faucet_debit'::regproc$$,
   $$values ('ledger_lines_paid_by_faucet', false, true)$$,
   'la garde des robinets part avant chaque insertion, sans report possible');
+
+-- La garde reconnaît un robinet à sa clé : seul un compte dont la clé commence par `faucet_` peut devenir débiteur, donc
+-- créer de la monnaie (contrainte du catalogue, migration 13 ; contrainte `accounts_owner` pour les autres comptes).
+select ok(exists (select 1 from pg_constraint where conrelid = 'game.system_account_kinds'::regclass
+    and conname = 'system_account_kinds_faucets_only_go_negative'), 'le catalogue lie « peut devenir débiteur » à la clé faucet_');
+select is((select count(*) from game.accounts where allow_negative and not (kind = 'system' and system_key like 'faucet\_%')),
+  0::bigint, 'tout compte qui peut devenir débiteur est un robinet, reconnu par la garde');
 
 -- La liste fermée, pour chaque robinet du catalogue : un robinet ajouté sans nature fait échouer ce test.
 select results_eq(

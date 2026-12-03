@@ -54,12 +54,13 @@ create function pg_temp.balance(n text) returns bigint language sql as $$
 $$;
 -- Écriture de banque au nom du service : `kind`, nommant la banque de `named`, de `amount` oboles de `src` à `dst`
 -- (et `extra` oboles de plus de `src` au puits du droit, pour une troisième ligne) ; contrôles différés joués aussitôt.
-create function pg_temp.post(kind text, named text, src text, dst text, amount bigint, extra bigint = 0)
+-- `owner` : au nom du propriétaire, que la garde des robinets ne tient pas (migration 6200).
+create function pg_temp.post(kind text, named text, src text, dst text, amount bigint, extra bigint = 0, owner boolean = false)
 returns void language plpgsql as $$
 declare entry uuid; bank uuid := pg_temp.bank(named); a_src uuid := pg_temp.account(src); a_dst uuid := pg_temp.account(dst);
   sink uuid := pg_temp.account('sink_bank_charter');
 begin
-  perform set_config('role', 'oikos_service', true);
+  if not owner then perform set_config('role', 'oikos_service', true); end if;
   insert into game.ledger_entries (world_id, kind, meta)
   values ('01900000-0000-7000-8000-0000000726f0', kind, jsonb_build_object('bankId', bank))
   returning id into entry;
@@ -182,8 +183,8 @@ select throws_ok($$select pg_temp.post('bank.capital_in', 'a', 'a', 'vault:a', 1
 select throws_ok($$select pg_temp.post('bank.capital_out', 'a', 'a', 'vault:a', 100)$$, '23001',
   'a bank entry moves money between its house treasury and its vault, or pays its charter fee',
   'un retrait sort du coffre, il n''y entre pas');
-select throws_ok($$select pg_temp.post('bank.capital_in', 'a', 'faucet_starting_grant', 'a', 100)$$, '23514',
-  'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not bank.capital_in',
+select throws_ok($$select pg_temp.post('bank.capital_in', 'a', 'faucet_starting_grant', 'a', 100, owner => true)$$, '23001',
+  'a bank entry moves money between its house treasury and its vault, or pays its charter fee',
   'une écriture de capital ne crée pas de monnaie');
 select throws_ok($$select pg_temp.post('house.starting_grant', 'a', 'faucet_starting_grant', 'vault:a', 100)$$, '23514',
   'the vault of bank ' || pg_temp.bank('a') || ' moves only by its own bank entries', 'un robinet ne crédite pas un coffre');

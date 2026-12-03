@@ -61,11 +61,11 @@ values ('01900000-0000-7000-8000-0000000720f0', 100, now() - interval '3 days', 
 -- (par défaut 103 pour un prélèvement, le jour de jeu de l'instant pour un accomplissement).
 create function pg_temp.settle(house text, state text, p_paid bigint, p_splendor bigint = 0, p_god text = null,
   p_charis bigint = null, entry_kind text = null, moved bigint = null, sink text = 'sink_liturgies', p_day int = null,
-  debited text = 'house', named text = null, extra bigint = 0)
+  debited text = 'house', named text = null, extra bigint = 0, p_owner boolean = false)
 returns void language plpgsql as $$
 declare lit record; entry uuid; named_id uuid := pg_temp.lit(named);
 begin
-  perform set_config('role', 'oikos_service', true);
+  if not p_owner then perform set_config('role', 'oikos_service', true); end if;
   select id, world_id, house_id into lit from game.liturgies where house_id = ('00000000-0000-7000-8000-0000000720' || house || '1')::uuid;
   if coalesce(moved, p_paid) > 0 then
     insert into game.ledger_entries (world_id, kind, meta)
@@ -133,8 +133,8 @@ select throws_ok(pg_temp.charis('a', 'athena', 30), '23001', 'a performed liturg
   'ni de Charis');
 -- Gardes de l'écriture et du jour, chacune seule à refuser (relecture D12, #1105) : la garde des lignes, à la validation,
 -- n'en lit ni la liturgie nommée ni le jour.
-select throws_ok($$select pg_temp.settle('a', 'performed', 700, 200, extra => 1)$$, '23514',
-  'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not liturgy.perform', 'une écriture de deux lignes exactement');
+select throws_ok($$select pg_temp.settle('a', 'performed', 700, 200, extra => 1, p_owner => true)$$, '23001',
+  'a liturgy is paid by its own entry, from its house treasury to sink_liturgies', 'une écriture de deux lignes exactement');
 select throws_ok($$select pg_temp.settle('a', 'performed', 700, 200, named => 'b')$$, '23001',
   'a liturgy is paid by its own entry, from its house treasury to sink_liturgies', 'qui nomme sa propre liturgie');
 select throws_ok($$

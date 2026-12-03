@@ -65,6 +65,13 @@ begin
   set constraints all deferred;
   perform set_config('role', 'none', true);
 end $$;
+-- Au nom du propriétaire, que la garde des robinets ne tient pas (migration 6200) : le contrôle du règlement refuse seul.
+create function pg_temp.as_owner(statements text) returns void language plpgsql as $$
+begin
+  execute statements;
+  set constraints all immediate;
+  set constraints all deferred;
+end $$;
 create function pg_temp.order_sql(n text, house text, side text, price bigint, quantity bigint, city text default '101') returns text language sql as $$
   select format($f$insert into game.orders (id, world_id, city_id, house_id, good_id, side, price, quantity, remaining)
     values (%L, '01900000-0000-7000-8000-000000000001', %L, %L, 'wheat', %L, %s, %s, %s);$f$,
@@ -142,10 +149,10 @@ select lives_ok(pg_temp.arriving(array['00000000-0000-7000-8000-0000000000aa', '
   'brut = net + part détruite + part du trésor : accepté');
 
 -- Achat des PNJ (303, 2 à 8 : brut 16), payé par la bourse des PNJ de Kallistè, que son revenu public a remplie.
-select throws_ok(format($$select pg_temp.as_service(%L)$$,
+select throws_ok(format($$select pg_temp.as_owner(%L)$$,
     pg_temp.entry('513', 'npc.purchase', array[pg_temp.sys('faucet_starting_grant'), '00000000-0000-7000-8000-0000000000bb']::uuid[], array[-16, 16])
     || pg_temp.trade('414', '303', null, 8, 2, '513')),
-  '23514', 'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not npc.purchase',
+  '23514', 'trade 00000000-0000-7000-8000-000000000414 must be paid 16 oboles in a single debit of the NPC purse of its city or the NPC purchases faucet',
   'un achat des PNJ n''est payé par aucun autre robinet');
 select throws_ok(format($$select pg_temp.as_service(%L)$$,
     pg_temp.entry('513', 'market.trade', array[pg_temp.sys('purse'), '00000000-0000-7000-8000-0000000000bb']::uuid[], array[-16, 16])

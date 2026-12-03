@@ -97,12 +97,12 @@ select throws_like($$select pg_temp.post('upkeep.daily', pg_temp.house('cleo', 2
 select throws_like($$select pg_temp.post('upkeep.daily', pg_temp.house('bob', 20778), array['bob', 'purse:101', 'purse:103'], array[-8, 4, 4])$$,
   'the NPC purse of city 01900000-0000-7000-8000-000000000103 is paid wages and lodging only by the treasury of a house with a site there',
   'ni à la bourse d''une autre cité dans la même écriture : la bourse refusée est nommée');
-select throws_like($$select pg_temp.post('lodging.daily', pg_temp.house('bob', 20790), array['faucet_npc_public_income', 'purse:101'], array[-5, 5])$$,
-  'faucet faucet_npc_public_income is debited only by entries of kind npc.public_income, not lodging.daily',
+select throws_like($$select pg_temp.post_as_owner('lodging.daily', pg_temp.house('bob', 20790), array['faucet_npc_public_income', 'purse:101'], array[-5, 5])$$,
+  'the NPC purse of city 01900000-0000-7000-8000-000000000101 is paid wages and lodging only by the treasury of a house with a site there',
   'ni d''un robinet');
-select throws_like($$select pg_temp.post('upkeep.daily', pg_temp.house('bob', 20779), array['bob', 'faucet_starting_grant', 'purse:101'],
+select throws_like($$select pg_temp.post_as_owner('upkeep.daily', pg_temp.house('bob', 20779), array['bob', 'faucet_starting_grant', 'purse:101'],
   array[-5, -5, 10])$$,
-  'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not upkeep.daily',
+  'the NPC purse of city 01900000-0000-7000-8000-000000000101 is paid wages and lodging only by the treasury of a house with a site there',
   'ni de la trésorerie d''une maison qui a un site, complétée par un robinet');
 select throws_like($$select pg_temp.post('upkeep.restart', pg_temp.house('bob', 20780), array['bob', 'cleo', 'purse:101'], array[-3, -3, 6])$$,
   'the NPC purse of city 01900000-0000-7000-8000-000000000101 is paid wages and lodging only by the treasury of a house with a site there',
@@ -124,22 +124,20 @@ select lives_ok($$insert into pg_temp.late select pg_temp.post('upkeep.daily', p
   array[-1, 1])$$, 'une écriture légitime validée');
 create function pg_temp.extend() returns void language plpgsql as $$
 begin
-  perform set_config('role', 'oikos_service', true);
   insert into game.ledger_lines (entry_id, account_id, amount) values
     ((select entry from pg_temp.late), pg_temp.acc('faucet_starting_grant'), -2),
     ((select entry from pg_temp.late), pg_temp.acc('bob'), 2);
   set constraints all immediate;
   set constraints all deferred;
-  perform set_config('role', 'none', true);
 end $$;
 grant select on pg_temp.late to oikos_service;
 select throws_like('select pg_temp.extend()',
-  'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not upkeep.daily',
+  'the NPC purse of city 01900000-0000-7000-8000-000000000101 is paid wages and lodging only by the treasury of a house with a site there',
   'ne reçoit pas après coup le débit d''un robinet');
 
 -- Revenu public : son seul robinet le paie, quoi qu'il crédite.
-select throws_like($$select pg_temp.post('npc.public_income', pg_temp.income('101', 20772), array['faucet_starting_grant', 'purse:101'],
-  array[-100, 100])$$, 'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not npc.public_income', 'pas un autre robinet');
+select throws_like($$select pg_temp.post_as_owner('npc.public_income', pg_temp.income('101', 20772), array['faucet_starting_grant', 'purse:101'],
+  array[-100, 100])$$, 'NPC public income entry % moves its amount from its faucet to the NPC purse of its city, in two lines', 'pas un autre robinet');
 select throws_like($$select pg_temp.post('npc.public_income', pg_temp.income('101', 20773), array['bob', 'purse:101'], array[-100, 100])$$,
   'NPC public income entry % moves its amount from its faucet to the NPC purse of its city, in two lines', 'ni la trésorerie d''une maison');
 select throws_like($$select pg_temp.post('npc.public_income', pg_temp.income('101', 20774),

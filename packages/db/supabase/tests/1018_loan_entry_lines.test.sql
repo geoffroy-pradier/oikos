@@ -79,13 +79,16 @@ language sql as $$
 $$;
 -- Lignes ajoutées après coup à l'écriture `entry`, au nom du service, puis validées : `amount` oboles du compte `source`
 -- à la maison `n`.
-create function pg_temp.late(entry uuid, n text, amount bigint, source text = 'faucet_temple_loans') returns text
-language sql as $$
-  select format('select pg_temp.extend(%L, %L, %s, %L)', entry, n, amount, source)
+-- `owner` : au nom du propriétaire, que la garde des robinets ne tient pas (migration 6200), pour qu'un débit de robinet
+-- hors de sa nature soit refusé par la garde des lignes seule.
+create function pg_temp.late(entry uuid, n text, amount bigint, source text = 'faucet_temple_loans', owner boolean = false)
+returns text language sql as $$
+  select format('select pg_temp.extend(%L, %L, %s, %L, %L)', entry, n, amount, source, owner)
 $$;
-create function pg_temp.extend(entry uuid, n text, amount bigint, source text) returns void language plpgsql as $$
+create function pg_temp.extend(entry uuid, n text, amount bigint, source text, owner boolean = false) returns void
+language plpgsql as $$
 begin
-  perform set_config('role', 'oikos_service', true);
+  if not owner then perform set_config('role', 'oikos_service', true); end if;
   insert into game.ledger_lines (entry_id, account_id, amount)
   values (entry, pg_temp.acc(n), amount), (entry, pg_temp.acc(source), -amount);
   set constraints all immediate;
@@ -133,19 +136,18 @@ select is(pg_temp.balances(), 'a1:300 b1:0 faucet_temple_loans:-302 sink_temple_
 -- Dans leur transaction, après leurs contrôles : refusées à la validation, pour les trois natures.
 select throws_ok(pg_temp.late(pg_temp.entry('disburse'), 'a', 777), '23001',
   'a temple loan entry keeps the lines of the loan or repayment it settles', 'le décaissement ne grossit plus');
--- Reprendre au robinet est refusé dès l'insertion de la ligne : il n'est débité que par un décaissement (migration 6200).
-select throws_ok(pg_temp.late(pg_temp.entry('repay'), 'a', 99), '23514',
-  'faucet faucet_temple_loans is debited only by entries of kind loan.temple_disburse, not loan.repay',
+select throws_ok(pg_temp.late(pg_temp.entry('repay'), 'a', 99, owner => true), '23001',
+  'a temple loan entry keeps the lines of the loan or repayment it settles',
   'un remboursement ne se reprend pas, même par le robinet qu''il a payé');
 select throws_ok(pg_temp.late(pg_temp.entry('repay_principal'), 'a', 1, 'sink_temple_interest'), '23001',
   'a temple loan entry keeps the lines of the loan or repayment it settles', 'ni par le puits des intérêts');
-select throws_ok(pg_temp.late(pg_temp.entry('collect'), 'b', 499), '23514',
-  'faucet faucet_temple_loans is debited only by entries of kind loan.temple_disburse, not loan.collect', 'un prélèvement ne se reprend pas');
+select throws_ok(pg_temp.late(pg_temp.entry('collect'), 'b', 499, owner => true), '23001',
+  'a temple loan entry keeps the lines of the loan or repayment it settles', 'un prélèvement ne se reprend pas');
 select throws_ok(pg_temp.late(pg_temp.entry('collect'), 'b', 5, 'b'), '23001',
   'a temple loan entry keeps the lines of the loan or repayment it settles',
   'pas même par deux lignes inverses sur la trésorerie, qui laissent les sommes intactes');
-select throws_ok(format('select pg_temp.extend(%L, %L, 5, %L)', pg_temp.entry('repay'), 'a', 'faucet_starting_grant'),
-  '23514', 'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not loan.repay',
+select throws_ok(pg_temp.late(pg_temp.entry('repay'), 'a', 5, 'faucet_starting_grant', true),
+  '23001', 'a temple loan entry keeps the lines of the loan or repayment it settles',
   'ni par un autre robinet');
 select throws_ok(format('select pg_temp.as_bob(%L)', format('insert into game.ledger_lines (entry_id, account_id, amount)
   values (%L, %L, 5), (%L, %L, -5)', pg_temp.entry('disburse'), pg_temp.acc('b'), pg_temp.entry('disburse'),
