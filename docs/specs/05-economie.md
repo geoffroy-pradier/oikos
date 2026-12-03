@@ -901,6 +901,30 @@ Ces trois chiffres du banc à une cité sont ceux de #721 (21 novembre 2026) : c
   Depuis #1029, elle dépense comme les autres jusqu'à l'échéance, puis joue l'esquive par le séquestre : la veille, après ses achats du matin, elle met toute sa trésorerie au-delà de trois jours de dépenses dans un achat à une obole du bien le plus cher, que personne ne lui vend (`hideFromLevy`).
   Le prélèvement d'office, joué après l'entretien, annule l'ordre et reprend le séquestre (6.4) ; le banc vérifie qu'il en a caché, que la clôture a tout repris et qu'aucun achat caché ne reste ouvert après la clôture de son échéance.
   Aucun site ni aucun navire ne s'arrête dans le banc faute de trésorerie à cause d'une liturgie ; le banc le vérifie.
+  Depuis #1150, une maison qui se dérobe joue l'une des trois esquives de la 6.4, selon son rôle et son rang (`evasionOf`) : une maison qui ne fait que récolter esquive par les stocks, les autres tour à tour par le séquestre et par le coffre.
+  Par les stocks : la veille de l'échéance, le soir, elle achète ce que les autres maisons de sa cité ont encore en vente sous le prix de référence, au-delà de sa réserve et d'une journée d'intrants, hors de ce qu'elle vend elle-même (`stockFromLevy`) ; ses matinées le remettent en vente, jamais sous la référence.
+  Par le coffre : à partir du jour de la finance, elle fonde une banque au capital minimal ; la veille de l'échéance, elle verse au capital toute sa trésorerie au-delà de sa réserve, et le matin où rien n'est dû elle retire ce que le prélèvement y a laissé, dans la limite de ses fonds propres (#1402) (`hideInVault`, `recoverVault`).
+  Une autre maison sur quatre, au rang 2 modulo 4, réinvestit : une fois ses sites acquis, elle dépense chaque matin ce qui dépasse dix jours de dépenses courantes en biens que la cité détient et en navires marchands neufs, l'un puis l'autre (`reinvestMorning`).
+  Elle détient au plus quatre biens, ceux de son logement compris (`ESTATES_MAX`), et achète au plus un navire (`FLEET_MAX`) ; au-delà, son surplus reste en trésorerie.
+  Ses biens sont loués comme les autres ; ses navires restent à quai, et leur entretien compte dans sa réserve.
+  Elle n'ajoute pas de site : un site de plus prendrait des travailleurs qu'un autre portefeuille attend.
+  Le banc vérifie qu'au moins un prélèvement est partiel ou repris sur le coffre, et que le séquestre caché est repris (`drawnOboles` hors du capital repris au coffre, au moins `hiddenOboles`).
+  Un achat caché que la clôture n'a pas eu à reprendre, la trésorerie couvrant tout le dû, ne compte ni comme caché ni comme une faute (`coveredOboles`) ; tout autre achat caché encore ouvert après la clôture fait échouer le banc.
+- **Choix de l'esquive par les stocks (#1150).** Cinq façons de faire ont cassé une borne du banc, chacune par un mécanisme du marché.
+  Bradée après un prélèvement partiel, la marchandise achetée a fait baisser le coût du panier d'Elaia de 31 points de base (banc des événements).
+  Rachetée à un concurrent, elle a fait passer l'arriéré de la maison devant le sien : à prix égal, le carnet sert l'ordre le plus ancien, et un saunier d'Elaia n'a plus vendu un poisson du 15e jour au 38e, quand son site s'est arrêté faute d'entretien (banc à quatre cités).
+  Gardée hors vente, elle a manqué aux PNJ le lendemain : les hippeis d'Elaia n'ont été couverts qu'à 91 % au jour 11 (banc à quatre cités).
+  Revendue à son prix d'achat, elle est passée devant celle des charbonniers, qui ont baissé leurs prix sans vendre : la marge de `burn_charcoal` est tombée de 575 à 276 oboles, sous la moitié de la médiane (banc à douze cités).
+  Achetée à la référence, elle a fait monter le prix moyen du sel de Halos le jour de l'achat, et la dérive du panier y est passée à −6 points de base (banc à quatre cités, plancher de 0).
+  Achetée sous la référence mais sur un marché encombré, elle a fourni les seuls échanges du jour d'un bien à vil prix : la marge de `burn_charcoal` est restée sous la moitié de la médiane (328 oboles, banc à douze cités).
+  Décision : la maison n'achète que sous la référence et au prix des échanges du jour de sa cité, entre le plus bas et le plus haut ; jamais un bien qui ne s'est pas échangé ce jour-là, ni un bien dont une offre reste sous le plus bas échange, ni ce qu'elle vend ; elle ne revend jamais sous la référence (`stockPurchases`).
+- **Choix du réinvestissement (#1150).** Sans borne, une maison qui réinvestit a acheté jusqu'à trente navires, qui restent à quai : leur entretien a vidé sa trésorerie après une liturgie, et, à court, elle a vendu son charbon au plancher (au banc à douze cités, 256 navires achetés, et la marge de `burn_charcoal` à 328 oboles).
+  Bornée à un navire, elle a reporté son surplus sur les biens : les douze biens d'une maison de Halos se sont rénovés en deux jours, et le blé de leur rénovation, payé au-dessus du prix des PNJ, a manqué aux thètes (94,61 % de leurs besoins le jour 23, banc à douze cités).
+  Acheter un bien par matin n'y change rien : un bien s'use depuis l'ouverture de la partie, et ceux de la cité passent ensemble sous leur seuil.
+  Décision : au plus un navire et quatre biens détenus ; ce choix du banc ne touche pas la configuration du jeu.
+- **Stock gagé (#1150).** Le banc retranchait deux fois de ses ventes le stock gagé d'une maison : la base le retient déjà, comme une vente en attente (5.4).
+  Le jour du gage, autant de stock libre restait hors du marché : au banc à quatre cités, le gage de 80 charbons de Kallistè, le jour 37, a retiré de la vente tout le charbon de la cité, et la couverture des hippeis est tombée à 73,28 % le jour 39.
+  Depuis #1150, le stock gagé ne se retranche qu'une fois.
 - **Remesure (#1029).** Banc à quatre cités, sur 30 jours mesurés : masse du monde à +16,9 %, avec ou sans l'esquive ; 45 liturgies accomplies (556 939 oboles), 18 éludées et prélevées d'office (270 997 oboles), aucune en partie.
   Les maisons qui éludent ont caché 673 104 oboles en séquestre, que la clôture a toutes reprises ; `sink_liturgies` pèse 80,6 % de la monnaie détruite.
   Banc à douze cités : masse du monde à +16,6 %, dans la borne de −5 % à +25 % ; 149 liturgies accomplies (1 806 532 oboles), 61 éludées (806 567 oboles prélevées, aucune en partie), 2 009 857 oboles cachées en séquestre et reprises.
@@ -908,8 +932,25 @@ Ces trois chiffres du banc à une cité sont ceux de #721 (21 novembre 2026) : c
   Le banc à une cité, qui joue les liturgies sans stratégie d'accomplissement, finit toujours à 1 837 291 oboles, toutes ses maisons prélevées d'office.
   Décision (#1029) : le dû reste à 45 % de la fortune liquide ; le prélèvement reprenant le séquestre, l'esquive ne déplace pas la borne.
   Limite connue : les maisons du banc ne réinvestissent leur surplus que dans les logements qui rapportent (`balance/housing.ts`) ; libérées du dû mis de côté, celles qui éludent n'ont rien dépensé de plus, et la mesure est la même à l'obole près.
-  Un banc où les maisons dépensent leur surplus en sites, navires et biens reste à écrire (#1150) : une dépense auprès de la cité détruit la monnaie que le dû aurait prise, et pourrait faire passer la masse sous −5 %.
-  L'esquive par les stocks n'y est pas jouée : par décision (6.4), ni le dû ni le prélèvement ne les comptent ; ni celle par le coffre, le banc ne fondant aucune banque (les essais d'intégration du moteur la couvrent) ; les deux restent à jouer au banc (#1150).
+  Un banc où les maisons dépensent leur surplus restait à écrire : une dépense auprès de la cité détruit la monnaie que le dû aurait prise, et pourrait faire passer la masse sous −5 %.
+  L'esquive par les stocks n'y était pas jouée, ni celle par le coffre ; #1150 joue les trois et les mesure (plus bas).
+- **Réinvestissement et esquives (#1150).** Banc à quatre cités, run local du 3 décembre 2026 (`run20`, sur le commit de main 2e32bc6), 40 jours dont 30 mesurés, avec la perte d'essai.
+  Masse du monde à +20,4 %, dans la borne de −5 % à +25 %, contre +16,5 % sans réinvestissement ni esquive nouvelle (run `ci` 47003994329, commit 0ce7aae).
+  Liturgies : 37 accomplies (486 338 oboles), 24 éludées et prélevées d'office (347 117 oboles), aucune en partie ; cinq prélèvements ont repris 39 691 oboles au coffre de leur maison.
+  Esquives : 395 246 oboles cachées en séquestre, toutes reprises (434 937 oboles ramenées à la trésorerie, dont 39 691 du coffre) ; 90 298 oboles versées au coffre ; 11 783 oboles dépensées en marchandise.
+  Réinvestissement : 9 biens (7 800 oboles) et 4 navires (20 400 oboles) achetés du surplus.
+  `sink_liturgies` pèse 78,8 % de la monnaie détruite, contre 77,9 %.
+  Coût du panier de 0 à +1 point de base, une perte en mer (rang 815), 10,0 % de jours-cités excusés, aucun site ni navire arrêté.
+  Le banc a duré 15,7 minutes en local, joué en même temps que trois autres bancs, pour une limite de 15 en `ci` ; seul sur la machine, il en durait 10,9 avec la borne de navires (`run17`).
+  Banc à douze cités, run local `run20` sur le même commit : masse du monde à +20,0 %, dans la borne, contre +18,7 % sur main (banc de nuit 47004929941, commit 67837ba).
+  Liturgies : 140 accomplies (1 778 832 oboles), 65 éludées et prélevées d'office (886 126 oboles), aucune en partie ; 21 prélèvements ont repris 245 902 oboles au coffre de leur maison.
+  Esquives : 484 975 oboles cachées en séquestre, toutes reprises, et 31 179 qu'une trésorerie suffisante a laissées à leur maison (`coveredOboles`) ; 486 685 oboles versées au coffre ; 65 621 oboles dépensées en marchandise.
+  Réinvestissement : 29 biens (27 000 oboles) et 15 navires (75 600 oboles).
+  `sink_liturgies` pèse 77,7 % de la monnaie détruite ; marge de `burn_charcoal` à 587 oboles ; coût du panier de −4 à 0 point de base.
+  Deux pertes en mer, 8,3 % de jours-cités excusés, sous la borne de 10 % que le banc de nuit de main dépasse (11,95 %, #1568) ; cette part suit les tirages de perte, et d'autres runs de #1150 l'ont mesurée à 15,0 % (quatre pertes) et 21,7 % (cinq).
+  Le banc a duré 48,1 minutes en local, joué en même temps que trois autres bancs.
+  Décision (#1150) : la borne de masse tient à quatre et à douze cités ; le dû reste à 45 % de la fortune liquide.
+  Limites connues : le réinvestissement n'ajoute aucun site, et ses navires restent à quai, si bien qu'il ne joue que la dépense, pas le revenu qu'elle rapporterait ; les esquives entre complices de la 6.4 ne sont pas jouées.
 - **Armateurs (#1026).** Le banc ne dote plus ses armateurs : le fonds de roulement de 2 000 oboles que #721 leur ajoutait (`CARRIER_TOP_UP`) est retiré, un armateur vit de sa dotation de départ (15 000 oboles dans le banc) et de ses ventes.
   Mesure à quatre cités sans fonds de roulement, avant : 1 419 départs pour 72 692 unités, soit 51 unités par départ pour un caboteur de 300 ; variation de la trésorerie des armateurs, sur les dix derniers jours mesurés, de +13 oboles par jour en moyenne (de −191 à +193) ; aucun site ni navire arrêté.
   À douze cités, sur 20 jours (10 de mise en route, 10 mesurés), avant : de −214 à +534 oboles par jour pour 26 armateurs, −2 en moyenne, et −84, +73, −171 et −151 pour les quatre du relais de Chalkeia, qui finissait les 40 jours à 404 oboles avant #721 et à 10 avec un revenu public à 70 %.
@@ -1024,6 +1065,8 @@ Calibrage de la phase 3 (#764, 5.4 et 4.6) : les prêts du temple, les banques, 
   Il borne aussi à 10 % de la masse de fin de partie le principal du temple encore dû (`TEMPLE_EXPOSURE_MAX_BPS`, voir « Défaut sans perte de Timè » plus bas).
   Les 938 voyages de #1268 sont ceux d'avant #765 ; depuis, la partie à quatre cités en compte 945 sur les jours mesurés, et le commentaire de `LOSS_TRIAL` donne ce nombre.
   Perte jouée à quatre cités : le banc relève de 24 à 48 points de base le risque de la route d'Elaia à Halos (`LOSS_TRIAL`) ; la configuration du jeu ne change pas.
+  Depuis #1150, la perte d'essai est celle du voyage de rang 815, d'Elaia à Kallistè, tiré à 178, le 34e jour : le banc relève le risque de cette route de 12 à 204 points de base (`LOSS_TRIAL`), sous le tirage suivant de la route (233).
+  Les esquives et le réinvestissement ont changé le rang des voyages, et aucun voyage de la route ne tirait plus sous le risque de 55 points de base qui perdait le rang 902.
   À la graine du banc, le voyage de rang 523, d'Elaia à Halos, est tiré à 46 sur 10 000 : il perd sa cargaison au 23e jour, seule perte de la partie (1,23 attendue).
   Le banc exige désormais une perte jouée à quatre cités : un calibrage qui change le rang des voyages le dit, et le risque d'essai se choisit alors de nouveau sur les tirages de la graine.
   Sans marge de stock, cette perte arrête au 32e jour le site d'un fermier d'Elaia, dont l'entretien n'est pas payé, et le banc échoue.
