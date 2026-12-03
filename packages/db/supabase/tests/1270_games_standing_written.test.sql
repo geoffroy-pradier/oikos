@@ -1,8 +1,9 @@
 begin;
-select plan(27);
+select plan(36);
 
 -- Jeux de l'Olympiade (#1270) : le classement provisoire est écrit à la clôture (`game.write_games_standing`), dans
--- `game.games_standings`, sans score ; les règles lisibles (`public.games_rules`) ne rendent que les champs prévus.
+-- `game.games_standings`, sans score, et lu sans calcul (`public.my_games_standing`) ; les règles lisibles
+-- (`public.games_rules`) ne rendent que les champs prévus.
 -- Même horloge que 1253 : l'Olympiade dure T - 7 jours, la présente est l'Olympiade 1, ouverte le jour T - 3, et ses jours
 -- déjà écoulés vont de T - 3 à T - 1. Deux mondes : Agora (A, cité Kallistè k) et Brauron (B, cité Délos d).
 -- Alice (a) garde une maison dans chacun (A1 et A2), le déclencheur `houses_one_per_account` levé le temps de les fonder.
@@ -79,6 +80,13 @@ begin
   return query execute statement;
   perform set_config('role', 'none', true);
 end $$;
+-- Classement lu par le joueur `n` : maison (deux derniers caractères), épreuve, rang (- : non classé), concurrents, cité.
+create function pg_temp.standing(n text) returns text language sql as $$
+  select string_agg(x, ' ') from pg_temp.as_role('authenticated', n,
+    $q$select right(house_id::text, 2) || '.' || event || ':' || coalesce(rank::text, '-') || '/' || competitors
+              || coalesce(':' || right(city_id::text, 2), '')
+       from public.my_games_standing order by house_id, event$q$) x
+$$;
 create function pg_temp.write(w text, days integer, day integer default null) returns integer language sql as $$
   select game.write_games_standing(pg_temp.world(w || '0'), coalesce(day, pg_temp.today()), days)
 $$;
@@ -109,6 +117,18 @@ select is((select string_agg(attname, ' ' order by attnum) from pg_attribute
            where attrelid = 'public.games_rules'::regclass and attnum > 0 and not attisdropped),
   'olympiad_days events', 'aucun autre champ de la section games');
 
+-- Deux mondes : chaque maison d'Alice est classée dans le sien seul.
+select is(pg_temp.standing('a'),
+  'a1.festival_spending:1/1:ac a1.operating_result:2/2 a2.festival_spending:-/0:bc a2.operating_result:1/3',
+  'Alice : A1 deuxième sur deux dans A, Kallistè première ; A2 première sur trois dans B, Délos sans fête');
+select is(pg_temp.standing('b'), '0b.festival_spending:1/1:ac 0b.operating_result:1/2',
+  'Bob ne lit que sa maison : premier sur deux dans A, sans les maisons de B');
+select is(pg_temp.standing('c'), '0c.festival_spending:-/0:bc 0c.operating_result:2/3',
+  'Chloé, dans B, deuxième sur trois, derrière la maison d''Alice de ce monde');
+select is((select count(*) from pg_temp.as_role('authenticated', 'b', $$select house_id::text from game.my_games_standing()
+                                                                        where house_id::text like '%0a_'$$)),
+  0::bigint, 'Bob ne lit aucune ligne d''Alice, même par la fonction');
+
 -- Ni lecture ni écriture de la table par un client ; ni exécution de l'écriture.
 select throws_ok($$select * from pg_temp.as_role('authenticated', 'b', 'select rank::text from game.games_standings')$$,
   '42501', null, 'un joueur ne lit pas la table du classement');
@@ -137,11 +157,19 @@ select throws_ok($$select * from pg_temp.as_role('oikos_service', 'b', 'delete f
 
 -- Une vente d'hier, comptée après la clôture, n'entre dans le classement qu'à la clôture suivante.
 select pg_temp.sale('a', '0a1', 1000);
+select is(pg_temp.standing('a'),
+  'a1.festival_spending:1/1:ac a1.operating_result:2/2 a2.festival_spending:-/0:bc a2.operating_result:1/3',
+  'la lecture ne calcule pas : la vente ne change pas le classement lu');
+select ok((select prosrc not like '%games_scores%' and prosrc like '%games_standings%' from pg_proc
+           where oid = 'game.my_games_standing()'::regprocedure), 'la lecture ne relit aucun score, seulement le classement écrit');
 select is((select x from pg_temp.as_role('oikos_service', 'b', format(
     'select game.write_games_standing(%L, %s, %s)::text', pg_temp.world('a0'), pg_temp.today(), pg_temp.today() - 7)) x),
   '3', 'le service, à la clôture, réécrit le classement');
 select is(pg_temp.written('a'), 'ac.festival_spending:1/1@-3 a1.operating_result:1/2@-3 0b.operating_result:2/2@-3',
   'A1 passe devant Bob');
+select is(pg_temp.standing('a'),
+  'a1.festival_spending:1/1:ac a1.operating_result:1/2 a2.festival_spending:-/0:bc a2.operating_result:1/3',
+  'et Alice lit A1 première dans A, sans rien changer dans B');
 select is(pg_temp.write('a', pg_temp.today() - 7), 3, 'réécrit le même jour, il remplace le classement du monde');
 select is(pg_temp.rows('a'), 3::bigint, 'sans le doubler');
 
@@ -155,6 +183,9 @@ select throws_ok($$select game.write_games_standing(null, pg_temp.today(), 1)$$,
 select is(pg_temp.write('b', pg_temp.today() - 8), 3, 'B classé pour une Olympiade d''une autre durée');
 select is(pg_temp.written('b'), 'a2.operating_result:1/3@-4 0c.operating_result:2/3@-4 0d.operating_result:3/3@-4',
   'sur ses propres jours');
+select is(pg_temp.standing('a'),
+  'a1.festival_spending:1/1:ac a1.operating_result:1/2 a2.festival_spending:-/0:bc a2.operating_result:-/0',
+  'un classement d''autres jours que l''Olympiade en cours n''est pas lu pour A2 ; A1 garde le sien');
 -- Le premier jour d'une Olympiade, la clôture efface le classement du monde, et seulement le sien.
 select is(pg_temp.write('b', pg_temp.today() - 4), 0, 'le premier jour de l''Olympiade, rien n''est écrit');
 select is(pg_temp.rows('b'), 0::bigint, 'et le classement précédent du monde est effacé');
@@ -164,6 +195,7 @@ values (pg_temp.world('b0'), pg_temp.today(), now() - interval '1 minute', '0000
 select throws_ok($$select pg_temp.write('b', pg_temp.today() - 7, pg_temp.today() - 1)$$, '23001', null,
   'un classement d''un jour antérieur à la dernière clôture enregistrée est refusé');
 select is(pg_temp.write('b', pg_temp.today() - 7), 3, 'celui du jour de cette clôture passe');
+select is(pg_temp.standing('c'), '0c.festival_spending:-/0:bc 0c.operating_result:2/3', 'et Chloé relit son rang');
 
 select * from finish();
 rollback;

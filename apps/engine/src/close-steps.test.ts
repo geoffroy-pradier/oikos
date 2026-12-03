@@ -11,6 +11,7 @@ import { decreeApplication } from './steps/decree-application';
 import { decreeSpending } from './steps/decree-spending';
 import { decreeTally } from './steps/decree-tally';
 import { favorDecay } from './steps/favor-decay';
+import { gamesStanding } from './steps/games-standing';
 import { hegemonOpening } from './steps/hegemon-opening';
 import { hegemonTally } from './steps/hegemon-tally';
 import { hubrisGauge } from './steps/hubris-gauge';
@@ -55,6 +56,8 @@ describe('étapes de la clôture quotidienne du moteur', () => {
     // l'entretien, sous ses verrous ; leur retrait (#717) juste avant le marché du travail : un site fermé ce jour
     // n'emploie ni ne doit rien.
     // Les escales des marchands (#744) juste après les événements du monde, de même façon, sans monnaie ni stock.
+    // Le classement provisoire des Jeux (#1270) juste après elles, de même : il lit les scores du monde avant les loyers,
+    // qui prennent l'agora, et ne retient pas les ordres.
     // La planification des événements (#267) puis le déclin de la Charis
     // (#265), sans monnaie ni stock ni agora, passent avant tout ce qui peut prendre l'agora.
     // L'ostracisme (#722) : son dépouillement avant celui des élections, qui écarte l'ostracisé ; l'ouverture de
@@ -85,6 +88,7 @@ describe('étapes de la clôture quotidienne du moteur', () => {
       npcPopulation,
       worldEventPlanning,
       merchantPlanning,
+      gamesStanding,
       hubrisGauge,
       liturgyAssignment,
       liturgyEvasion,
@@ -149,6 +153,7 @@ describe('étapes de la clôture quotidienne du moteur', () => {
     expect(CLOSE_STEPS.indexOf(loanDefaultLocks)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 2);
     // La Timè des contributeurs (#742) juste après, avant l'agora : les deux prennent des Timè dans l'ordre des maisons.
     expect(CLOSE_STEPS.indexOf(conflictHonorLocks)).toBe(CLOSE_STEPS.indexOf(favorDecay) - 1);
+    expect(CLOSE_STEPS.indexOf(gamesStanding)).toBe(CLOSE_STEPS.indexOf(merchantPlanning) + 1);
     const names = CLOSE_STEPS.map((step) => step.name);
     expect(new Set(names).size).toBe(names.length);
   });

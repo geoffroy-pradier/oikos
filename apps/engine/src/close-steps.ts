@@ -10,6 +10,7 @@ import { decreeApplication } from './steps/decree-application';
 import { decreeSpending } from './steps/decree-spending';
 import { decreeTally } from './steps/decree-tally';
 import { favorDecay } from './steps/favor-decay';
+import { gamesStanding } from './steps/games-standing';
 import { hegemonOpening } from './steps/hegemon-opening';
 import { hegemonTally } from './steps/hegemon-tally';
 import { hubrisGauge } from './steps/hubris-gauge';
@@ -45,7 +46,8 @@ import { worldEventPlanning } from './steps/world-event-planning';
  * échoient bientôt (#759), qui n'écrit que ses événements, la population des PNJ,
  * qui ne retient que ses propres lignes, la planification des événements du monde (7.3, #267), qui n'écrit que
  * les siens, sans autre verrou que celui de la clôture du monde, la planification des escales des marchands PNJ
- * (8.1, #744), de même, la jauge d'Hybris (7.2, #734), qui n'écrit que ses
+ * (8.1, #744), de même, le classement provisoire des Jeux (6.6, #1270), de même, qui lit les scores du monde avant tout
+ * ce qui prend l'agora et ne retient donc pas les ordres, la jauge d'Hybris (7.2, #734), qui n'écrit que ses
  * jauges, sous ce même verrou, la désignation des liturgies (6.4, #719), qui lit
  * la fortune des maisons avant que la clôture ne touche la monnaie, sans autre verrou non plus, la dérobade aux
  * liturgies échues (#720), qui prend les Timè de leurs maisons puis les verrouille avant les Charis et l'agora, dans
@@ -109,6 +111,7 @@ export const CLOSE_STEPS: readonly CloseStep[] = [
   npcPopulation,
   worldEventPlanning,
   merchantPlanning,
+  gamesStanding,
   hubrisGauge,
   liturgyAssignment,
   liturgyEvasion,

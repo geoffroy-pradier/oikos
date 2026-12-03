@@ -99,6 +99,9 @@ select pg_temp.post('f0', 'city.festival', pg_temp.at(pg_temp.today() - 2, '12:0
                     pg_temp.sys('f0', 'sink_festivals'), 50);
 select pg_temp.post('f0', 'city.festival', pg_temp.at(pg_temp.today(), '05:00'), pg_temp.treasury('c2'),
                     pg_temp.sys('f0', 'sink_festivals'), 1000);
+-- Depuis #1270, la clôture du jour présent écrit le classement provisoire de chaque monde, que la vue lit.
+select game.write_games_standing(('01900000-0000-7000-8000-0000001600' || w)::uuid, pg_temp.today(), pg_temp.today() - 7)
+from unnest(array['f0', 'f9']) w;
 
 create function pg_temp.as_user(n text, statement text) returns setof text language plpgsql as $$
 begin
