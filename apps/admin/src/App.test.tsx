@@ -8,6 +8,7 @@ import { announceSessionEnded, forgetRenewals } from './session';
 import {
   auth,
   ECONOMY,
+  INDICATORS,
   held,
   jwt,
   resetAuth,
@@ -27,6 +28,7 @@ function api(me: AdminReply<{ role: string }> | Promise<AdminReply<{ role: strin
     if (path === 'me') return Promise.resolve(me);
     if (path === 'vigie') return Promise.resolve({ ok: true, data: VIGIE });
     if (path === 'economy') return Promise.resolve({ ok: true, data: ECONOMY });
+    if (path === 'indicators') return Promise.resolve({ ok: true, data: INDICATORS });
     if (path.startsWith('config')) return Promise.resolve({ ok: false, code: 'INTERNAL' });
     if (path === 'roles') return Promise.resolve({ ok: true, data: { roles: [] } });
     if (path === 'events')
@@ -125,6 +127,7 @@ describe('accès au back-office', () => {
       [
         'Vigie',
         'Économie',
+        'Indicateurs',
         'Paramètres',
         'Simulateur',
         'Animation',
@@ -134,8 +137,14 @@ describe('accès au back-office', () => {
         'Accès',
       ],
     ],
-    ['observer', ['Vigie', 'Économie', 'Paramètres', 'Animation', "Journal d'audit"]],
-    ['game_designer', ['Vigie', 'Économie', 'Paramètres', 'Simulateur', 'Animation']],
+    [
+      'observer',
+      ['Vigie', 'Économie', 'Indicateurs', 'Paramètres', 'Animation', "Journal d'audit"],
+    ],
+    [
+      'game_designer',
+      ['Vigie', 'Économie', 'Indicateurs', 'Paramètres', 'Simulateur', 'Animation'],
+    ],
   ])('le rôle %s voit les onglets prévus', async (role, expected) => {
     api({ ok: true, data: { role } });
     signedIn();
@@ -340,7 +349,14 @@ describe('changement de session', () => {
     await waitFor(() => expect(adminGet).toHaveBeenCalledWith('vigie', renewed));
     expect(adminGet.mock.calls.every((call) => call[1] === renewed)).toBe(true);
     expect(screen.getByText('Rôle : Observateur')).toBeTruthy();
-    expect(tabs()).toEqual(['Vigie', 'Économie', 'Paramètres', 'Animation', "Journal d'audit"]);
+    expect(tabs()).toEqual([
+      'Vigie',
+      'Économie',
+      'Indicateurs',
+      'Paramètres',
+      'Animation',
+      "Journal d'audit",
+    ]);
     expect(screen.queryByText('Lecture impossible pour le moment.')).toBeNull();
   });
 
