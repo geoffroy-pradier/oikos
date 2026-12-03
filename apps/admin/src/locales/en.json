@@ -943,5 +943,43 @@
       "FORBIDDEN": "Your role cannot refund.",
       "INTERNAL": "The request failed; try again."
     }
+  },
+  "indicators": {
+    "title": "Success indicators",
+    "intro": "Measures from specification 18, read from the command log and the game tables: aggregates only, no personal data. Targets come from the configuration in force.",
+    "stale": "The figures shown are from the previous reading: they may be out of date.",
+    "window_one": "Active player: at least one command in the last day. Shares are measured over active players.",
+    "window_other": "Active player: at least one command in the last {{count}} days. Shares are measured over active players.",
+    "alerts_one": "Alert: {{count}} target is not met",
+    "alerts_other": "Alert: {{count}} targets are not met",
+    "alertItem": ": {{value}}. {{target}}.",
+    "noValue": "Unknown",
+    "names": {
+      "retention_one": "Retention at {{count}} day",
+      "retention_other": "Retention at {{count}} days",
+      "sessions": "Sessions per active player per day",
+      "votedOrWrote": "Active players who voted or wrote",
+      "contract": "Active players in a contract with another player",
+      "paying": "Active players who pay",
+      "aiCost_one": "AI cost per active player, over 1 day",
+      "aiCost_other": "AI cost per active player, over {{count}} days"
+    },
+    "target": {
+      "min": "Target: {{target}} or more",
+      "max": "Target: less than {{target}}"
+    },
+    "status": {
+      "met": "Target met",
+      "missed": "Target not met",
+      "unknown": "Unknown: no player to count",
+      "unmeasured": "Not measured"
+    },
+    "detail_one": "{{n}} of {{count}} player",
+    "detail_other": "{{n}} of {{count}} players",
+    "detailCost_one": "{{total}} for {{count}} active player",
+    "detailCost_other": "{{total}} for {{count}} active players",
+    "why": {
+      "sessions": "No session source in the database: nothing is estimated."
+    }
   }
 }

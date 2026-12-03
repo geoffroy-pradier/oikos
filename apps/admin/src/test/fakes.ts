@@ -1,4 +1,4 @@
-import type { AdminEconomy } from '@oikos/contracts';
+import type { AdminEconomy, AdminIndicators } from '@oikos/contracts';
 import { AuthApiError, AuthRetryableFetchError, type AuthError } from '@supabase/supabase-js';
 import type { AdminReply } from '../api';
 
@@ -236,6 +236,81 @@ export const ECONOMY: AdminEconomy = {
           },
         ],
       },
+    },
+  ],
+};
+
+/** Indicateurs de démonstration : une rétention tenue, une manquée, des sessions non mesurées, aucun abonné à compter. */
+export const INDICATORS: AdminIndicators = {
+  measuredAt: '2026-12-31T12:00:00.000Z',
+  windowDays: 7,
+  costWindowDays: 30,
+  indicators: [
+    {
+      id: 'retention',
+      days: 1,
+      unit: 'share',
+      numerator: 2,
+      denominator: 3,
+      value: 6_667,
+      target: 4_000,
+      bound: 'min',
+      status: 'met',
+    },
+    {
+      id: 'retention',
+      days: 7,
+      unit: 'share',
+      numerator: 1,
+      denominator: 10,
+      value: 1_000,
+      target: 2_000,
+      bound: 'min',
+      status: 'missed',
+    },
+    {
+      id: 'sessions',
+      days: null,
+      unit: 'perDay',
+      numerator: null,
+      denominator: null,
+      value: null,
+      target: 3,
+      bound: 'min',
+      status: 'unmeasured',
+    },
+    {
+      id: 'votedOrWrote',
+      days: null,
+      unit: 'share',
+      numerator: 3,
+      denominator: 6,
+      value: 5_000,
+      target: 5_000,
+      bound: 'min',
+      status: 'met',
+    },
+    {
+      id: 'contract',
+      days: null,
+      unit: 'share',
+      numerator: 0,
+      denominator: 0,
+      value: null,
+      target: 3_000,
+      bound: 'min',
+      status: 'unknown',
+    },
+    {
+      id: 'aiCost',
+      days: null,
+      unit: 'cost',
+      numerator: 700_000,
+      denominator: 8,
+      value: 87_500,
+      target: 100_000,
+      bound: 'max',
+      status: 'met',
     },
   ],
 };
