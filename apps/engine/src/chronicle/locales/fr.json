@@ -56,7 +56,8 @@
     "league_join": "la demande d'entrée dans une ligue",
     "league_admit": "le décret d'admission dans la ligue",
     "league_leave": "le décret de départ de la ligue",
-    "league_contribution": "le décret de contribution au trésor de la ligue"
+    "league_contribution": "le décret de contribution au trésor de la ligue",
+    "league_conflict_contribution": "le décret engageant le trésor de la ligue dans un conflit"
   },
   "market": "Sur l'agora :",
   "good": "{{good}}, {{traded}} à {{average}} en moyenne (de {{low}} à {{high}}).",

@@ -20,6 +20,7 @@ export const DECREE_MODELS = [
   'league_contribution',
   'conflict_declare',
   'conflict_peace',
+  'league_conflict_contribution',
 ] as const;
 export type DecreeModel = (typeof DECREE_MODELS)[number];
 
@@ -78,6 +79,8 @@ export interface DecreeModelBounds {
       }
     | undefined;
   conflict_peace?: Record<string, never> | undefined;
+  /** Contribution du trésor d'une ligue à un conflit (6.5, #1230) : un montant pris au trésor de la ligue. */
+  league_conflict_contribution?: { minOboles: number; maxOboles: number } | undefined;
 }
 
 const distinct = (values: readonly string[]) => new Set(values).size === values.length;
@@ -110,6 +113,11 @@ export const decreeProposalSchema = z.discriminatedUnion('model', [
   /** Conflits (#741) : déclarer un conflit d'un genre à une cité ou à une ligue ; faire la paix dans un conflit. */
   proposal('conflict_declare', conflictTarget(z.enum(CONFLICT_KINDS))),
   proposal('conflict_peace', z.strictObject({ conflictId: target })),
+  /** Contribution de ligue (#1230) : la cité hégémon engage un montant du trésor de sa ligue dans un conflit. */
+  proposal(
+    'league_conflict_contribution',
+    z.strictObject({ leagueId: target, conflictId: target, amountOboles: oboles }),
+  ),
 ]);
 export type DecreeProposal = z.infer<typeof decreeProposalSchema>;
 
@@ -167,6 +175,13 @@ export function boundedDecreeParamsSchemas(bounds: DecreeModelBounds): BoundedDe
       z.enum(CONFLICT_KINDS).refine((kind) => conflict.kinds.includes(kind), 'not an open kind'),
     );
   if (bounds.conflict_peace) schemas.conflict_peace = z.strictObject({ conflictId: target });
+  const engaged = bounds.league_conflict_contribution;
+  if (engaged)
+    schemas.league_conflict_contribution = z.strictObject({
+      leagueId: target,
+      conflictId: target,
+      amountOboles: between(oboles, engaged.minOboles, engaged.maxOboles),
+    });
   return schemas;
 }
 
@@ -233,11 +248,14 @@ export const CITY_PROPOSE_DECREE_ERROR_CODES = [
   'IN_LEAGUE',
   /** Départ : la cité n'est dans aucune ligue ; contribution (#738) : elle n'est pas membre de la ligue visée. */
   'NOT_IN_LEAGUE',
-  /** Demande d'entrée : aucune ligue en activité de ce monde sous cet identifiant. */
+  /**
+   * Demande d'entrée, contribution de ligue à un conflit (#1230) : aucune ligue en activité de ce monde sous cet
+   * identifiant.
+   */
   'LEAGUE_NOT_FOUND',
   /** Admission : aucune demande d'entrée appliquée vers une ligue en activité sous cet identifiant. */
   'LEAGUE_REQUEST_NOT_FOUND',
-  /** Admission : la cité n'est pas l'hégémon de la ligue demandée. */
+  /** Admission, contribution de ligue à un conflit : la cité n'est pas l'hégémon de la ligue. */
   'NOT_HEGEMON',
   /** Fondation : une ligue en activité porte déjà ce nom, à la casse près. */
   'LEAGUE_NAME_TAKEN',
@@ -251,10 +269,15 @@ export const CITY_PROPOSE_DECREE_ERROR_CODES = [
   'SAME_CAMP',
   /** Déclaration : une cité de chaque camp sont déjà opposées dans un conflit en cours. */
   'ALREADY_IN_CONFLICT',
-  /** Paix : aucun conflit en cours de ce monde sous cet identifiant. */
+  /** Paix, contribution de ligue : aucun conflit en cours de ce monde sous cet identifiant. */
   'CONFLICT_NOT_FOUND',
-  /** Paix : la cité n'est dans aucun camp de ce conflit. */
+  /**
+   * Paix : la cité n'est dans aucun camp de ce conflit. Contribution de ligue : la ligue n'y est pas entrée, ou la cité
+   * hégémon n'est pas dans le camp de sa ligue.
+   */
   'NOT_IN_CONFLICT',
+  /** Contribution de ligue (#1230) : le montant dépasse le trésor de la ligue. */
+  'LEAGUE_TREASURY_SHORT',
 ] as const;
 export const CITY_VOTE_DECREE_ERROR_CODES = [
   'HOUSE_NOT_FOUND',
@@ -365,6 +388,18 @@ export const CONFLICT_DECLARE_LAPSE_REASONS = [
   'in_conflict',
 ] as const;
 export const CONFLICT_PEACE_LAPSE_REASONS = ['conflict_inactive', 'not_in_conflict'] as const;
+/**
+ * Raison de la caducité d'une contribution de ligue à un conflit (#1230) : ligue inconnue ou dissoute, cité qui n'en est
+ * pas l'hégémon, conflit fini ou inconnu, ligue hors du conflit ou hégémon hors du camp de sa ligue, trésor de la ligue
+ * qui ne couvre pas le montant.
+ */
+export const LEAGUE_CONFLICT_CONTRIBUTION_LAPSE_REASONS = [
+  'league_inactive',
+  'not_hegemon',
+  'conflict_inactive',
+  'not_in_conflict',
+  'uncovered',
+] as const;
 export const DECREE_LAPSE_REASONS = [
   'uncovered',
   'model_closed',
@@ -372,13 +407,16 @@ export const DECREE_LAPSE_REASONS = [
   ...CONFLICT_DECLARE_LAPSE_REASONS,
   ...CONFLICT_PEACE_LAPSE_REASONS,
 ] as const;
-/** Raisons propres à chaque modèle de conflit, en plus de `model_closed`. */
-const conflictReasons: Partial<Record<DecreeModel, readonly string[]>> = {
+/** Raisons propres à chaque modèle de conflit, et à la contribution de ligue (#1230), en plus de `model_closed`. */
+const ownReasons: Partial<Record<DecreeModel, readonly string[]>> = {
   conflict_declare: CONFLICT_DECLARE_LAPSE_REASONS,
   conflict_peace: CONFLICT_PEACE_LAPSE_REASONS,
+  league_conflict_contribution: LEAGUE_CONFLICT_CONTRIBUTION_LAPSE_REASONS,
 };
 const isConflictReason = (reason: string) =>
-  Object.values(conflictReasons).some((reasons) => reasons.includes(reason));
+  [...CONFLICT_DECLARE_LAPSE_REASONS, ...CONFLICT_PEACE_LAPSE_REASONS].some(
+    (conflict) => conflict === reason,
+  );
 const isLeagueModel = (model: DecreeModel) => model.startsWith('league_');
 const isLeagueReason = (reason: string) =>
   (LEAGUE_LAPSE_REASONS as readonly string[]).includes(reason);
@@ -403,23 +441,28 @@ export const decreeLapsedSchema = z.strictObject({
     .refine(
       (payload) =>
         !isLeagueReason(payload.reason) ||
+        ownReasons[payload.decree.model] !== undefined ||
         (payload.decree.model === 'league_contribution'
           ? payload.reason === 'not_in_league'
           : isLeagueModel(payload.decree.model)),
       { message: 'a league reason is for a league decree', path: ['reason'] },
     )
-    .refine((payload) => payload.reason !== 'uncovered' || isSpendingModel(payload.decree.model), {
-      message: 'only a spending decree is uncovered',
-      path: ['reason'],
-    })
+    // Le trésor de la ligue ne couvre pas une contribution de ligue (#1230) comme celui de la cité une dépense.
+    .refine(
+      (payload) =>
+        payload.reason !== 'uncovered' ||
+        isSpendingModel(payload.decree.model) ||
+        payload.decree.model === 'league_conflict_contribution',
+      { message: 'only a spending decree is uncovered', path: ['reason'] },
+    )
     .refine(
       (payload) => {
-        const own = conflictReasons[payload.decree.model];
+        const own = ownReasons[payload.decree.model];
         return own
           ? payload.reason === 'model_closed' || own.includes(payload.reason)
           : !isConflictReason(payload.reason);
       },
-      { message: 'a conflict decree, and only it, lapses for a conflict reason', path: ['reason'] },
+      { message: 'a decree with its own reasons lapses only for them', path: ['reason'] },
     )
     .refine((payload) => (payload.reason === 'uncovered') === (payload.capOboles !== undefined), {
       message: 'an uncovered decree, and only it, says what the treasury allowed',

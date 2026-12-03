@@ -87,6 +87,10 @@ export function useDescribeDecree() {
         );
       case 'conflict_peace':
         return t('assembly.models.conflict_peace');
+      case 'league_conflict_contribution':
+        return t('assembly.models.league_conflict_contribution', {
+          amount: money(proposal.params.amountOboles),
+        });
     }
   };
 }

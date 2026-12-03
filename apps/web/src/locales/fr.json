@@ -520,6 +520,7 @@
     "ALREADY_IN_CONFLICT": "Ces camps sont déjà opposés dans un conflit en cours.",
     "CONFLICT_NOT_FOUND": "Aucun conflit en cours ne porte cet identifiant.",
     "NOT_IN_CONFLICT": "La cité n'est dans aucun camp de ce conflit.",
+    "LEAGUE_TREASURY_SHORT": "Ce montant dépasse le trésor de la ligue.",
     "CANDIDATE_NOT_IN_LEAGUE": "Seule une cité membre de la ligue peut être choisie.",
     "HEGEMON_ELECTION_NOT_FOUND": "Cette élection de l'hégémon est introuvable.",
     "OSTRACISM_NOT_FOUND": "Ce vote d'ostracisme est introuvable.",
@@ -1457,7 +1458,8 @@
       "league_join": "Demander à entrer dans une ligue",
       "league_admit": "Admettre dans la ligue une cité qui l'a demandé",
       "league_leave": "Quitter la ligue",
-      "league_contribution": "Verser {{amount}} au trésor de la ligue"
+      "league_contribution": "Verser {{amount}} au trésor de la ligue",
+      "league_conflict_contribution": "Engager {{amount}} du trésor de la ligue dans un conflit"
     },
     "conflictKinds": {
       "embargo": "un embargo",

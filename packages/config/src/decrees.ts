@@ -103,6 +103,13 @@ export const decreesSchema = z.strictObject({
       .optional(),
     /** Paix (6.5, #741) : un conflit finit quand chaque camp a appliqué un décret de paix d'une de ses cités. */
     conflict_peace: z.strictObject({}).optional(),
+    /**
+     * Contribution du trésor d'une ligue à un conflit (6.5, #1230), décrétée par sa cité hégémon : un montant pris au
+     * trésor de la ligue, sans autre plafond que ce trésor, détruit au puits des contributions aux conflits.
+     */
+    league_conflict_contribution: z
+      .strictObject({ minOboles: oboles, maxOboles: oboles })
+      .optional(),
   }),
 });
 export type Decrees = z.infer<typeof decreesSchema>;
