@@ -9,11 +9,14 @@ import { HouseProvider } from '../house';
 import fr from '../locales/fr.json';
 
 // Feuille d'offre de prêt (#733) : maisons lues par une base simulée, commande espionnée ; navires à quai de
-// l'emprunteur et règles du transport simulés pour la garantie en voyage (#1147).
+// l'emprunteur et règles du transport simulés pour la garantie en voyage (#1147) ; parc public des cités et logements
+// de la maison simulés pour la garantie en logement (#1173).
 const db = vi.hoisted(() => ({
   houses: [] as { id: string; name: string }[],
   npcs: [] as string[],
   ships: [] as { id: string; house_id: string; class_id: string; docked_city_id: string }[],
+  park: [] as { id: string; city_id: string; size_id: string; lot: number; for_sale: boolean }[],
+  mine: [] as { id: string }[],
 }));
 const api = vi.hoisted(() => ({ offerBankLoan: vi.fn() }));
 vi.mock('../api', () => api);
@@ -46,9 +49,15 @@ vi.mock('../data', async () => {
   const { useReducer } = await import('react');
   const ships = () => Promise.resolve(db.ships);
   return {
-    useRows: () => {
+    useRows: (view: string, _columns: string, _order: string, filters: { city_id?: string }) => {
       const [, reread] = useReducer((n: number) => n + 1, 0);
-      return { rows: db.ships, failed: false, reload: () => (reread(), ships()) };
+      const rows =
+        view === 'city_properties'
+          ? db.park.filter((row) => row.city_id === filters.city_id)
+          : view === 'my_properties'
+            ? db.mine
+            : db.ships;
+      return { rows, failed: false, reload: () => (reread(), ships()) };
     },
     useShipRules: () => ({ rules, failed: false, reload: ships }),
   };
@@ -129,6 +138,14 @@ beforeEach(() => {
     { id: 's1', house_id: 'h2', class_id: 'coaster', docked_city_id: 'c1' },
     { id: 's2', house_id: 'h2', class_id: 'round_ship', docked_city_id: 'c1' },
   ];
+  db.park = [
+    { id: 'p7', city_id: 'c1', size_id: 'townhouse', lot: 7, for_sale: false },
+    { id: 'p2', city_id: 'c1', size_id: 'tenement', lot: 2, for_sale: false },
+    { id: 'p3', city_id: 'c1', size_id: 'townhouse', lot: 3, for_sale: true },
+    { id: 'p4', city_id: 'c1', size_id: 'townhouse', lot: 4, for_sale: false },
+    { id: 'p9', city_id: 'c2', size_id: 'townhouse', lot: 9, for_sale: true },
+  ];
+  db.mine = [{ id: 'p4' }];
 });
 afterEach(cleanup);
 
@@ -291,5 +308,55 @@ describe('feuille d’offre de prêt (#733)', () => {
       false,
     );
     expect(forward.disabled).toBe(true);
+  });
+
+  it('offre un logement du parc public, ni à vendre ni à la banque, sans savoir à qui il est (#1173)', async () => {
+    api.offerBankLoan.mockResolvedValue({ ok: true, replayed: false, data: {} });
+    const sheet = await show();
+    typeName(sheet, 'Alpha');
+    await waitFor(() => expect(sheet.getByText('Maison trouvée : Alpha.')).toBeTruthy());
+    next();
+    fireEvent.change(sheet.getByLabelText(/^Principal offert/), { target: { value: '600' } });
+    next();
+    fireEvent.click(sheet.getByRole('radio', { name: 'Un de ses logements' }));
+    expect(sheet.getByText(/le parc de la cité ne dit pas à qui est chaque logement/)).toBeTruthy();
+    const forward = sheet.getByRole('button', { name: 'Continuer' }) as HTMLButtonElement;
+    expect(forward.disabled).toBe(true);
+    // Ni le logement que la cité vend encore (n° 3), ni celui de la maison du banquier (n° 4).
+    const homes = sheet.getByLabelText('Logement') as HTMLSelectElement;
+    expect([...homes.options].map((option) => option.text)).toEqual([
+      'Choisir un logement',
+      'Immeuble de rapport n° 2, Kallistè',
+      'Maison de ville n° 7, Kallistè',
+    ]);
+    fireEvent.change(homes, { target: { value: 'p7' } });
+    expect(forward.disabled).toBe(false);
+    // Une autre cité efface le choix ; Théra n'a aucun logement détenu.
+    fireEvent.change(sheet.getByLabelText('Cité du logement'), { target: { value: 'c2' } });
+    expect(
+      sheet.getByText('Aucune autre maison ne détient de logement dans cette cité.'),
+    ).toBeTruthy();
+    expect(forward.disabled).toBe(true);
+    fireEvent.change(sheet.getByLabelText('Cité du logement'), { target: { value: 'c1' } });
+    fireEvent.change(sheet.getByLabelText('Logement'), { target: { value: 'p7' } });
+    next();
+    expect(plain(sheet.getByText('Garantie', { selector: 'dt' }).closest('div'))).toContain(
+      'Maison de ville n° 7, Kallistè',
+    );
+    expect(sheet.getByText(/que ce logement est à lui et libre, il est bloqué/)).toBeTruthy();
+    fireEvent.click(sheet.getByRole('button', { name: 'Offrir 100 drachmes' }));
+    await waitFor(() =>
+      expect(api.offerBankLoan).toHaveBeenCalledWith(
+        {
+          borrowerHouseId: 'h2',
+          principal: 600,
+          rateBps: 800,
+          termDays: 30,
+          collateral: { kind: 'property', propertyId: 'p7' },
+        },
+        'jeton',
+        expect.any(String),
+      ),
+    );
   });
 });

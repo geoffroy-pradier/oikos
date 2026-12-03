@@ -377,11 +377,13 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    Avec une banque, la carte montre le coffre, la réserve exigée, les dépôts dus, les prêts en cours et les taux affichés (`my_bank`), puis les offres ouvertes (`my_bank_loan_offers`), que « Retirer l'offre » retire.
    « Offrir un prêt » ouvre une feuille de quatre étapes : l'emprunteur nommé, le principal (borné par `bankLendable`), le taux dans les bornes du monde et la durée avec l'intérêt calculé (`loanInterest`), la garantie, puis le récapitulatif.
    Décision (#733) : la garantie offerte par cet écran est un stock de l'emprunteur (cité, bien, quantité) que le banquier saisit sans le lire, puisque l'offre n'apprend rien au banquier du stock ni des logements de l'emprunteur (5.4) ; l'acceptation la vérifie.
-   Depuis #1147, la feuille choisit d'abord la nature de la garantie : un stock, ou le voyage d'un navire (prêt maritime).
+   Depuis #1147, la feuille choisit d'abord la nature de la garantie : un stock, un logement (#1173) ou le voyage d'un navire (prêt maritime).
    Pour un voyage, le banquier finance un départ depuis son port : il choisit un navire de l'emprunteur prêt à en partir (`bank_borrower_ships` : à quai dans la cité de la banque, armé, de commerce, engagé dans aucun conflit en cours), dit par sa classe et son port et numéroté par classe, puis une cité qu'une route de la configuration en vigueur relie à ce port, avec la durée du trajet pour sa classe et le risque de perte par temps calme.
    La liste est relue chaque minute : un navire choisi qui en sort efface le choix, la feuille le dit et ne continue pas tant qu'un autre n'est pas choisi.
    Un autre emprunteur nommé ensuite n'hérite pas du navire choisi ; sans navire prêt à partir de ce port, la feuille le dit et ne continue pas.
-   La garantie en logement attend une lecture du banquier, qui demande une décision sensible (#1173).
+   Pour un logement (#1173), le banquier choisit une cité, puis l'un des logements qu'y détient une maison, dans le parc public (`city_properties`), dit par sa taille et son numéro ; ni les logements que la cité vend encore ni ceux de sa propre maison ne sont proposés.
+   La feuille dit que le parc ne nomme aucun propriétaire, que l'emprunteur désigne son logement au banquier, et que l'acceptation vérifie qu'il est à lui et libre (5.4).
+   Une autre cité efface le choix ; sans logement détenu dans la cité, la feuille le dit et ne continue pas.
    La feuille de départ d'un navire (fiche du navire) propose, au récapitulatif, les offres de prêt maritime ouvertes pour ce navire et cette route ; « Partir sans prêt » est le choix de départ, et un prêt choisi envoie l'offre et les conditions vues (`bottomryLoan`).
    Un prêt choisi montre son principal, sa prime et son échéance, la clôture `termDays` jours de jeu après le départ ; le départ fait en dit la date, d'après la réponse de l'API (#1147).
 

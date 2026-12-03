@@ -29,6 +29,35 @@ export function parkBySize(rows: unknown): ParkSize[] | null {
   return [...sizes.values()].sort((a, b) => a.sizeId.localeCompare(b.sizeId));
 }
 
+/** Logement du parc public d'une cité (`city_properties`) : ni propriétaire, ni état d'un bien détenu (4.5). */
+export interface ParkHome {
+  id: string;
+  cityId: string;
+  sizeId: string;
+  lot: number;
+  /** Encore à vendre par la cité : aucune maison ne le détient. */
+  forSale: boolean;
+}
+
+/** Colonnes lues dans `city_properties` pour nommer un logement. */
+export const PARK_HOME_COLUMNS = 'id, city_id, size_id, lot, for_sale';
+const homeRow = parkRow.extend({ city_id: id, lot: z.number().int().positive() });
+
+/** Logements du parc public, par taille puis numéro ; `null` si une ligne est illisible. */
+export function parseParkHomes(rows: unknown): ParkHome[] | null {
+  const parsed = z.array(homeRow).safeParse(rows);
+  if (!parsed.success) return null;
+  return parsed.data
+    .map((row) => ({
+      id: row.id,
+      cityId: row.city_id,
+      sizeId: row.size_id,
+      lot: row.lot,
+      forSale: row.for_sale,
+    }))
+    .sort((a, b) => a.sizeId.localeCompare(b.sizeId) || a.lot - b.lot);
+}
+
 const oboles = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const condition = z.number().int().min(0).max(10_000);
 const stack = z.object({ goodId: id, quantity: z.number().int().positive() });

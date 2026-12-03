@@ -2307,11 +2307,12 @@
         "BORROWER_NOT_FOUND": "Cette maison n'existe pas ou n'est pas une maison de joueur : rien n'a été offert.",
         "OWN_HOUSE": "Une banque ne prête pas à sa propre maison.",
         "RATE_OUT_OF_BOUNDS": "Ce taux est hors des bornes du monde : rien n'a été offert.",
-        "COLLATERAL_NOT_FOUND": "Cette garantie n'existe pas dans ce monde (cité, bien, navire ou route inconnus) : rien n'a été offert."
+        "COLLATERAL_NOT_FOUND": "Cette garantie n'existe pas dans ce monde (cité, bien, logement, navire ou route inconnus) : rien n'a été offert."
       },
       "kind": "Nature de la garantie",
       "kinds": {
         "stock": "Un stock de l'emprunteur",
+        "property": "Un de ses logements",
         "voyage": "Le voyage d'un de ses navires (prêt maritime)"
       },
       "voyageHint": "Vous financez un départ depuis le port de votre banque : le prêt maritime est versé quand le navire en part vers la cité choisie, et prélevé à son arrivée ; si la cargaison est perdue en mer, il s'éteint sans paiement. Vous ne voyez que les navires de l'emprunteur prêts à partir de votre port (à quai, armés, de commerce), ni leur cargaison ni leurs voyages.",
@@ -2323,7 +2324,13 @@
       "destination": "Destination",
       "chooseDestination": "Choisir une destination",
       "destinationOption": "{{city}} — {{hours}} h de mer, risque de perte de {{risk}} par temps calme",
-      "recapNoteVoyage": "L'offre ne bouge aucune monnaie : si l'emprunteur part avec ce navire sur cette route, le principal passe de votre coffre à sa trésorerie au départ, dans la limite de votre réserve. Une tempête au départ accroît le risque de perte."
+      "recapNoteVoyage": "L'offre ne bouge aucune monnaie : si l'emprunteur part avec ce navire sur cette route, le principal passe de votre coffre à sa trésorerie au départ, dans la limite de votre réserve. Une tempête au départ accroît le risque de perte.",
+      "propertyHint": "Choisissez le logement que l'emprunteur vous a désigné, par exemple dans un message : le parc de la cité ne dit pas à qui est chaque logement. L'acceptation vérifie qu'il est à l'emprunteur et libre, puis le bloque jusqu'au solde.",
+      "propertyCity": "Cité du logement",
+      "home": "Logement",
+      "chooseHome": "Choisir un logement",
+      "noHome": "Aucune autre maison ne détient de logement dans cette cité.",
+      "recapNoteProperty": "L'offre ne bouge ni monnaie ni garantie : si l'emprunteur l'accepte et que ce logement est à lui et libre, il est bloqué jusqu'au solde et le principal passe de votre coffre à sa trésorerie, dans la limite de votre réserve."
     },
     "bankOffers": {
       "title": "Offres ouvertes de votre banque",

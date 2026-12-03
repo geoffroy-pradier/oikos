@@ -2307,11 +2307,12 @@
         "BORROWER_NOT_FOUND": "This house does not exist or is not a player house: nothing was offered.",
         "OWN_HOUSE": "A bank does not lend to its own house.",
         "RATE_OUT_OF_BOUNDS": "This rate is outside the world's bounds: nothing was offered.",
-        "COLLATERAL_NOT_FOUND": "This guarantee does not exist in this world (unknown city, good, ship or route): nothing was offered."
+        "COLLATERAL_NOT_FOUND": "This guarantee does not exist in this world (unknown city, good, home, ship or route): nothing was offered."
       },
       "kind": "Kind of guarantee",
       "kinds": {
         "stock": "A stock of the borrower's",
+        "property": "One of its homes",
         "voyage": "A voyage of one of its ships (bottomry loan)"
       },
       "voyageHint": "You finance a departure from your bank's port: the bottomry loan is paid out when the ship sails from it to the chosen city, and collected when it arrives; if the cargo is lost at sea, it ends unpaid. You only see the borrower's ships ready to sail from your port (in port, manned, cargo-carrying), not their cargo or voyages.",
@@ -2323,7 +2324,13 @@
       "destination": "Destination",
       "chooseDestination": "Choose a destination",
       "destinationOption": "{{city}} — {{hours}} h at sea, {{risk}} risk of loss in calm weather",
-      "recapNoteVoyage": "The offer moves no money: if the borrower sails with this ship on this route, the principal moves from your vault to its treasury at departure, within your reserve. A storm at departure raises the risk of loss."
+      "recapNoteVoyage": "The offer moves no money: if the borrower sails with this ship on this route, the principal moves from your vault to its treasury at departure, within your reserve. A storm at departure raises the risk of loss.",
+      "propertyHint": "Choose the home the borrower named to you, for instance in a message: the city's housing stock does not say whose each home is. Acceptance checks that it belongs to the borrower and is free, then holds it until repaid.",
+      "propertyCity": "City of the home",
+      "home": "Home",
+      "chooseHome": "Choose a home",
+      "noHome": "No other house holds a home in this city.",
+      "recapNoteProperty": "The offer moves no money and no guarantee: if the borrower accepts and this home is theirs and free, it is held until repaid and the principal moves from your vault to its treasury, within your reserve."
     },
     "bankOffers": {
       "title": "Open offers of your bank",
