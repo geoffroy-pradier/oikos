@@ -531,15 +531,23 @@ Les décisions structurantes sont dans `docs/adr/` ; celles-ci ont été prises 
 
 Relevé du 3 décembre 2026, à la demande du propriétaire, qui trouvait en local un jeu réduit à produire et vendre du blé.
 Une partie de ce constat tient à une copie locale ancienne : il faut d'abord `git pull`, `pnpm install` puis `pnpm db:reset`, qui charge les douze cités et les soixante biens.
-Le reste est réel et ne relève d'aucun ticket ouvert :
-- **Le siège n'existe pas.** La spécification 4 le décrit en dix niveaux, qui fixent le nombre de sites et de postes d'intendant ; le code fige toute maison au premier niveau : quatre sites et deux intendants.
+Le reste est réel ; hormis #1474 et #269, aucun ticket ouvert ne le couvre :
+
+- **Le siège n'existe pas.**
+  La spécification 4 le décrit en dix niveaux, qui fixent le nombre de sites et de postes d'intendant.
+  La configuration n'en porte que le premier (`limitByHeadquartersLevel`, lu par `apps/api/src/commands/site-acquire.ts` et `steward.ts`) : quatre sites et deux intendants pour toute maison.
   C'est le principal manque de progression.
-- **La banque est hors de portée.** Fonder une banque coûte 1 500 oboles de charte et 10 000 de capital, contre 3 000 oboles de dotation de départ ; rien ne guide le joueur vers ce palier.
-- **Le monde local est vide.** Ligues, conflits, ostracisme, décrets disputés et Jeux supposent plusieurs maisons actives ; seul en local, le joueur ne croise que les PNJ et les maisons PNJ de secours.
-- **Peu de décrets en solo.** Le joueur seul n'a que quatre modèles : taxe de marché, droits de port, travaux publics et fête.
+- **La banque est hors de portée.**
+  Fonder une banque coûte 1 500 oboles de charte et 10 000 de capital, contre 3 000 oboles de dotation de départ ; rien ne guide le joueur vers ce palier.
+- **Le monde local est vide.**
+  Ligues, conflits, ostracisme, décrets disputés et Jeux supposent plusieurs maisons actives ; seul en local, le joueur ne croise que les PNJ et les maisons PNJ de secours.
+- **Peu de décrets en solo.**
+  Le joueur seul n'a que quatre modèles : taxe de marché, droits de port, travaux publics et fête.
   Les autres modèles (`DECREE_MODELS` : ostracisme, ligues, conflits) demandent d'autres maisons ou une ligue.
-- **Aucun objectif à moyen terme.** Les objectifs des sept premiers jours sont le ticket #1474, encore ouvert ; au-delà, rien ne fixe de but entre l'installation et la Timè.
+- **Aucun objectif à moyen terme.**
+  Les objectifs des sept premiers jours sont le ticket #1474, encore ouvert ; au-delà, rien ne fixe de but entre l'installation et la Timè.
 - **L'IA réelle n'est pas branchée** (#269, `needs-human`) : chronique et oracles tournent sur leurs textes de repli.
+
 Proposition laissée à la décision du propriétaire : un lot « profondeur de jeu » avant de reprendre la phase 4, avec le siège en dix niveaux, un palier financier intermédiaire avant la banque, un monde local peuplé de maisons PNJ actives et des objectifs de milieu de partie.
 
 ## Points en suspens
