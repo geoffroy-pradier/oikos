@@ -13,6 +13,16 @@
       "cache": false,
       "passThroughEnv": ["DATABASE_URL", "BALANCE_REPORT", "BALANCE_SCENARIO"]
     },
+    "test:load": {
+      "cache": false,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "LOAD_REPORT",
+        "LOAD_PLAYERS",
+        "LOAD_ROUNDS",
+        "LOAD_THINK_MS"
+      ]
+    },
     "dev": { "cache": false, "persistent": true }
   }
 }

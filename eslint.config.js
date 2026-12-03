@@ -53,7 +53,13 @@ export default tseslint.config(
     // dans les tests et leurs jeux d'essai, jamais dans le code du jeu.
     // Règle de typescript-eslint : celle d'ESLint garde les restrictions propres au client et à Olympe.
     files: ['apps/*/src/**', 'packages/*/src/**'],
-    ignores: ['**/*.test.ts', '**/*.test.tsx', '**/*.integration-fixtures.ts', '**/*.bench.ts'],
+    ignores: [
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      '**/*.integration-fixtures.ts',
+      '**/*.bench.ts',
+      '**/*.load.ts',
+    ],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
