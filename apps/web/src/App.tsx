@@ -18,7 +18,7 @@ import { forgetPendingLanguage, syncAccountLanguage } from './account-locale';
 import { GoodTiersProvider } from './GoodTiersProvider';
 import { HouseProvider } from './house';
 import { LanguageSelect } from './LanguageSelect';
-import { bindReadsToAccount, forgetReads, keptRead } from './offline';
+import { bindReadsToAccount, forgetReads, isOnline, keptRead } from './offline';
 import { OfflineNotice } from './OfflineNotice';
 import { readMyHouse } from './my-house';
 import { router } from './router';
@@ -92,10 +92,13 @@ export function App() {
   }, [userId]);
   const load = useCallback(async () => {
     // Un échec de lecture (erreur de l'API ou réseau coupé) n'est jamais pris pour « pas de maison ».
-    const [mine, world] = await Promise.all([
-      readMyHouse(supabase),
-      supabase.from('worlds').select('id').eq('slug', WORLD_SLUG).maybeSingle(),
-    ]).catch(() => [null, null] as const);
+    // Hors ligne, aucune requête : le client Supabase réessaierait plusieurs secondes avant d'échouer (#1479).
+    const [mine, world] = !isOnline()
+      ? ([null, null] as const)
+      : await Promise.all([
+          readMyHouse(supabase),
+          supabase.from('worlds').select('id').eq('slug', WORLD_SLUG).maybeSingle(),
+        ]).catch(() => [null, null] as const);
     // Seules les cités de l'Âge servi par ce client sont proposées : jamais celles d'un autre monde.
     const worldId = (world?.data as { id: string } | null)?.id;
     const worldCities = worldId

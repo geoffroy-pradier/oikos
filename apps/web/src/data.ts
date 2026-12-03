@@ -69,10 +69,14 @@ export function useRows<T>(
     }
     let ordered = query.order(order, { ascending: limit === undefined });
     if (limit !== undefined) ordered = ordered.limit(limit);
-    const result = await ordered.then(
-      (response) => response,
-      () => null,
-    );
+    // Hors ligne, aucune requête : le client Supabase réessaie une lecture qui échoue (1 s, 2 s, 4 s), et l'écran
+    // attendrait ces essais avant de montrer la dernière lecture gardée.
+    const result = !isOnline()
+      ? null
+      : await ordered.then(
+          (response) => response,
+          () => null,
+        );
     if (request !== latest.current || key !== current.current) return null;
     const fresh = result && !result.error ? ((result.data as T[] | null) ?? []) : null;
     if (fresh) rememberRows(key, fresh);
@@ -106,14 +110,17 @@ function useRulesRow<T>(view: string, columns: string, parse: (row: unknown) => 
   const latest = useRef(0);
   const reload = useCallback(async () => {
     const request = ++latest.current;
-    const result = await supabase
-      .from(view)
-      .select(columns)
-      .limit(1)
-      .then(
-        (response) => response,
-        () => null,
-      );
+    // Hors ligne, aucune requête (voir `useRows`) : la dernière ligne gardée, tout de suite.
+    const result = !isOnline()
+      ? null
+      : await supabase
+          .from(view)
+          .select(columns)
+          .limit(1)
+          .then(
+            (response) => response,
+            () => null,
+          );
     if (request !== latest.current) return;
     // Hors ligne, la dernière ligne lue sur cet appareil (`keptRead`), comme pour `useRows`.
     const row = keptRead(
