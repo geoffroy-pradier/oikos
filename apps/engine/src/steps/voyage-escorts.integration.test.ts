@@ -114,4 +114,50 @@ describe('arrivée d’un convoi escorté (#740)', () => {
       ).toBe(world.elaia);
     expect(await conservation(world)).toBe(true);
   });
+
+  it('Némésis ignore l’escorte (#1152) : un voyage escorté condamné perd toute sa cargaison, même sans risque en mer', async () => {
+    const world = await newWorld();
+    const { houseId, shipIds } = await newHouse(world);
+    const [lead] = shipIds as [string];
+    const escorts = await galleys(world, houseId, 2);
+    const tick = currentTick(1);
+    const due = new Date(tick.getTime() - 60_000);
+    // Escorte pleine : aucun risque en mer, aucun tirage ne la perdrait.
+    const voyageId = await sail(world, houseId, lead, due, { wheat: 30 }, risk(10_000), escorts);
+    // Présage frappé par la clôture (7.2, #735), posé gardes levées.
+    await owner.transaction().execute(async (trx) => {
+      await sql`set local session_replication_role = replica`.execute(trx);
+      await sql`insert into game.nemesis_omens (world_id, house_id, model, text_fr, text_en, omen_day, due_day, outcome,
+          settled_day, settled_at, relief, voyage_id)
+        values (${world.worldId}, ${houseId}, 'ship_lost', 'Présage', 'Omen', 1, 2, 'struck', 2, now(), 1, ${voyageId})`.execute(
+        trx,
+      );
+    });
+    expect(await arrive(world, tick)).toMatchObject({
+      voyages: 3,
+      units: 0,
+      nemesisVoyages: 1,
+      nemesisUnits: 30,
+    });
+    expect(await stocks(world, houseId)).toEqual({
+      kalliste: { wheat: 70, olive_oil: 50 },
+      elaia: {},
+    });
+    const { rows } = await sql<{ quantity: string }>`select quantity from game.stock_ledger
+      where voyage_id = ${voyageId} and from_system = 'in_transit' and to_system = 'nemesis'`.execute(
+      owner,
+    );
+    expect(rows.map((row) => Number(row.quantity))).toEqual([30]);
+    // Le navire et ses galères accostent ensemble, à vide.
+    for (const shipId of [lead, ...escorts])
+      expect(
+        (
+          await owner
+            .selectFrom('game.ships')
+            .select('docked_city_id')
+            .where('id', '=', shipId)
+            .executeTakeFirstOrThrow()
+        ).docked_city_id,
+      ).toBe(world.elaia);
+  });
 });
