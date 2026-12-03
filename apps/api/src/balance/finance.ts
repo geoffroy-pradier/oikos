@@ -127,16 +127,15 @@ export async function syncLoans(city: City, house: Seller) {
     house.houseId,
     loans.rows.reduce((sum, row) => sum + Number(row.outstanding), 0),
   );
+  // Le stock gagé, la base le retient comme une vente en attente (`reserved`, 5.4) : `morning` ne le met déjà pas en
+  // vente ; le décompter une seconde fois gardait hors du marché, le jour du gage, autant de stock libre (#1150).
   const held = await sql<{
     good_id: string;
-    quantity: string;
-  }>`select o.collateral_good_id as good_id,
-      o.collateral_quantity as quantity
+  }>`select o.collateral_good_id as good_id
     from game.loans l join game.bank_loan_offers o on o.id = l.offer_id
     where l.borrower_house_id = ${house.houseId} and l.status <> 'repaid' and o.collateral_kind = 'stock'`.execute(
     city.db,
   );
-  house.pledged = new Map(held.rows.map((row) => [row.good_id, Number(row.quantity)]));
   return { temple: loans.rows.some((row) => row.lender === 'temple'), bank: held.rows.length > 0 };
 }
 
