@@ -2796,5 +2796,30 @@
       "done": "Contribution given: {{value}} for your camp.",
       "notNatural": "Enter a positive whole number, with no decimals or sign."
     }
+  },
+  "onboarding": {
+    "title": "Your first steps",
+    "intro": "About {{minutes}} minutes to make your first sale. Nothing is mandatory.",
+    "hide": "Hide",
+    "done": "(done)",
+    "progress": "Step {{current}} of {{total}}",
+    "go": {
+      "sites": "Open the Sites screen",
+      "agora": "Open the Agora screen"
+    },
+    "steps": {
+      "acquireSite": {
+        "label": "Acquire a second site",
+        "hint": "On the Sites screen, pick a production and acquire a new site."
+      },
+      "harvest": {
+        "label": "Harvest your production",
+        "hint": "Once a cycle has run, harvest: the good enters your warehouse."
+      },
+      "sell": {
+        "label": "Sell a good at the agora",
+        "hint": "At the agora, place a sell order: it is made when a buyer fills it."
+      }
+    }
   }
 }
