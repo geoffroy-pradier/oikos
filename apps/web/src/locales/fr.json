@@ -1219,8 +1219,11 @@
     "escort": {
       "legend": "Escorte (facultative)",
       "hint": "Des galères de votre maison, à quai ici, peuvent partir avec le navire. Chacune paie ses provisions et son droit de port, le convoi va à la vitesse du plus lent, et seule la meilleure réduit le risque de perdre la cargaison.",
-      "option": "{{ship}} — retire {{reduction}} du risque"
+      "option": "{{ship}} — retire {{reduction}} du risque",
+      "engaged_one": "Engagée dans un conflit en cours, elle ne part pas avec le navire : {{ships}}.",
+      "engaged_other": "Engagées dans un conflit en cours, elles ne partent pas avec le navire : {{ships}}."
     },
+    "engagedShip": "{{ship}} est engagée dans un conflit en cours : elle reste à quai jusqu'à sa fin et ne peut pas partir.",
     "stepCargoEscort": "Cargaison et escorte",
     "summaryEscorts": "Escorte : {{ships}}.",
     "lossRiskEscorted": "Risque de perdre la cargaison en mer : {{risk}} avec l'escorte ({{bare}} sans elle). Le navire, lui, arrive toujours.",

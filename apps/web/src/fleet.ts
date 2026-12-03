@@ -12,8 +12,8 @@ export interface ShipRow {
   docked_city_id: string | null;
   laid_up_at: string | null;
   /**
-   * Conflit en cours où la galère est engagée (#742, #1327) : elle reste à quai jusqu'à sa fin ; nul sinon. Lu seulement
-   * par la feuille de contribution, absent des autres lectures.
+   * Conflit en cours où la galère est engagée (#742, #1327) : elle reste à quai jusqu'à sa fin ; nul sinon. Lu par la feuille
+   * de contribution et par le départ ; absent d'une lecture qui ne le demande pas, la galère est alors libre.
    */
   engaged_conflict_id?: string | null;
 }
@@ -45,7 +45,11 @@ export interface VoyageRow {
 export function useFleet() {
   const house = useHouse();
   const rules = useShipRules();
-  const ships = useRows<ShipRow>('my_ships', 'id, class_id, docked_city_id, laid_up_at', 'id');
+  const ships = useRows<ShipRow>(
+    'my_ships',
+    'id, class_id, docked_city_id, laid_up_at, engaged_conflict_id',
+    'id',
+  );
   const voyages = useRows<VoyageRow>(
     'my_voyages',
     'id, ship_id, from_city_id, to_city_id, departed_at, arrives_at, arrived_at, cargo, cargo_lost, escorted_voyage_id',

@@ -318,6 +318,7 @@ La valeur d'une contribution, et le score de chaque camp, restent des entiers s�
 La valeur d'une contribution est la somme de ses oboles, de ses vivres au prix de référence du bien et de ses galères au prix d'achat de leur classe, dans la configuration en vigueur ; la valeur vue fait foi (`VALUE_CHANGED`).
 Pour la calculer, tout joueur connecté lit les vivres acceptés et leur prix de référence, la part du tribut et la Timè gagnée de la configuration en vigueur (`conflict_rules`, 12, #1287).
 Une galère engagée reste à quai jusqu'à la fin du conflit : elle ne part ni en tête ni en escorte (`SHIP_ENGAGED`), et n'est engagée que dans un conflit en cours à la fois.
+Décision (écran de départ, #1563) : la feuille de départ lit `engaged_conflict_id` de `my_ships` ; elle ne propose pas une galère engagée en escorte, la nomme comme engagée, et ne propose aucun départ à une galère engagée, dont elle dit qu'elle reste à quai.
 Décision (la règle la plus simple) : une contribution ne se reprend pas ; seules les galères reviennent, libres, à la fin du conflit.
 Le score d'un camp est la somme des valeurs des contributions de ses maisons, et des contributions des trésors de ligue (ticket 1230, ci-dessous).
 La clôture qui met fin à un conflit le résout, une fois, juste après l'étape des conflits et avant l'entretien : rejouée, ou lancée deux fois en même temps, elle ne le résout pas deux fois.
