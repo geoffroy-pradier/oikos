@@ -11,6 +11,7 @@ import fr from '../locales/fr.json';
 import { useMoney } from '../money';
 import { useStepperLabels } from '../stepper-labels';
 import { supabase } from '../supabase';
+import { PropertyCollateral, type PropertyPick } from './PropertyCollateral';
 import { SummaryLine } from './SummaryLine';
 import { VoyageCollateral, voyageReady, type VoyagePick } from './VoyageCollateral';
 
@@ -33,10 +34,10 @@ async function findBorrower(name: string): Promise<Borrower> {
 /**
  * Feuille d'offre de prêt de la banque de la maison (5.4, ADR 0011), en quatre étapes : l'emprunteur, nommé ; le
  * principal (borné par ce que le coffre prête au-delà de la réserve exigée), le taux dans les bornes du monde et la durée ;
- * la garantie, un stock de l'emprunteur (cité, bien, quantité) ou, pour un prêt maritime (#1147), le voyage de l'un de
- * ses navires à quai vers une cité reliée ; puis le récapitulatif chiffré, intérêt compris. L'offre ne juge pas la
- * garantie, que seule l'acceptation ou le départ vérifie : le banquier ne lit ni le stock ni les logements de
- * l'emprunteur, seulement ses navires à quai.
+ * la garantie, un stock de l'emprunteur (cité, bien, quantité), un logement du parc public (#1173) ou, pour un prêt
+ * maritime (#1147), le voyage de l'un de ses navires à quai vers une cité reliée ; puis le récapitulatif chiffré, intérêt
+ * compris. L'offre ne juge pas la garantie, que seule l'acceptation ou le départ vérifie : le banquier ne lit ni le stock
+ * ni les logements de l'emprunteur, seulement ses navires à quai.
  */
 export function BankOfferSheet(props: {
   bank: MyBank;
@@ -64,8 +65,10 @@ export function BankOfferSheet(props: {
   const [cityId, setCityId] = useState(house.cityId);
   const [goodId, setGoodId] = useState('wheat');
   const [quantity, setQuantity] = useState<number | null>(null);
-  const [kind, setKind] = useState<'stock' | 'voyage'>('stock');
+  const [kind, setKind] = useState<'stock' | 'property' | 'voyage'>('stock');
   const [voyage, setVoyage] = useState<VoyagePick | null>(null);
+  const [homeCityId, setHomeCityId] = useState(house.cityId);
+  const [home, setHome] = useState<PropertyPick | null>(null);
   const lendable = Number(bankLendable(BigInt(bank.vault), BigInt(bank.requiredReserve)));
   const clean = normalizeHouseName(name);
   const nameOk = HOUSE_NAME_PATTERN.test(clean);
@@ -97,7 +100,11 @@ export function BankOfferSheet(props: {
     days <= 366;
   const units = quantity ?? 0;
   const collateralOk =
-    kind === 'voyage' ? voyageReady(voyage, target?.id) : Number.isSafeInteger(units) && units >= 1;
+    kind === 'voyage'
+      ? voyageReady(voyage, target?.id)
+      : kind === 'property'
+        ? home !== null
+        : Number.isSafeInteger(units) && units >= 1;
   const interest = termsOk ? Number(loanInterest(BigInt(amount), rate, days)) : null;
   const city = (id: string) => house.cityNames[id] ?? id;
 
@@ -116,7 +123,9 @@ export function BankOfferSheet(props: {
               fromCityId: voyage.fromCityId,
               toCityId: voyage.toCityId,
             }
-          : { kind: 'stock' as const, cityId, goodId, quantity: units },
+          : kind === 'property' && home
+            ? { kind: 'property' as const, propertyId: home.propertyId }
+            : { kind: 'stock' as const, cityId, goodId, quantity: units },
     };
     const result = await run(input, (key) => offerBankLoan(input, house.accessToken, key));
     if (!result) return;
@@ -204,7 +213,7 @@ export function BankOfferSheet(props: {
   const kinds = (
     <fieldset className="flex min-w-0 flex-col gap-1.5">
       <legend className="mb-1 font-semibold">{t('banks.offer.kind')}</legend>
-      {(['stock', 'voyage'] as const).map((option) => (
+      {(['stock', 'property', 'voyage'] as const).map((option) => (
         <label
           key={option}
           className="flex min-h-11 items-center gap-2 rounded-lg border border-border-subtle bg-surface-raised px-3 py-2.5"
@@ -269,6 +278,13 @@ export function BankOfferSheet(props: {
           value={voyage?.houseId === target.id ? voyage : null}
           onChange={setVoyage}
         />
+      ) : kind === 'property' ? (
+        <PropertyCollateral
+          cityId={homeCityId}
+          value={home}
+          onCity={setHomeCityId}
+          onChange={setHome}
+        />
       ) : (
         stockStep
       )}
@@ -299,16 +315,24 @@ export function BankOfferSheet(props: {
                       ship: voyage.ship,
                       to: city(voyage.toCityId),
                     })
-                  : t('banks.offers.collateral.stockOf', {
-                      quantity: number.format(units),
-                      good: t(`goods.${goodId}`),
-                      city: city(cityId),
-                    })
+                  : kind === 'property' && home
+                    ? home.home
+                    : t('banks.offers.collateral.stockOf', {
+                        quantity: number.format(units),
+                        good: t(`goods.${goodId}`),
+                        city: city(cityId),
+                      })
               }
             />
           </dl>
           <p className="text-sm text-muted-foreground">
-            {t(kind === 'voyage' ? 'banks.offer.recapNoteVoyage' : 'banks.offer.recapNote')}
+            {t(
+              kind === 'voyage'
+                ? 'banks.offer.recapNoteVoyage'
+                : kind === 'property'
+                  ? 'banks.offer.recapNoteProperty'
+                  : 'banks.offer.recapNote',
+            )}
           </p>
         </>
       )}
