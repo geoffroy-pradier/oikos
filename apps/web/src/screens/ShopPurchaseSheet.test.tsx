@@ -114,24 +114,43 @@ describe('feuille d’achat (#755)', () => {
   });
 
   it('un prix changé fait relire les règles, sans ouvrir de paiement', async () => {
-    state.checkout.mockResolvedValue({ ok: false, error: { code: 'PRICE_CHANGED', message: 'x' } });
-    const instance = i18next.createInstance();
-    await instance.use(initReactI18next).init({
-      resources: { fr: { translation: fr } },
-      lng: 'fr',
-      interpolation: { escapeValue: false },
-    });
-    const house = { id: 'h1', name: 'Test', cityId: 'c1', accessToken: 'jeton', cityName: 'K' };
-    render(
-      <I18nextProvider i18n={instance}>
-        <HouseProvider value={{ ...house, cityNames: { c1: 'K' }, citizenshipStatus: 'metic' }}>
-          <ShopPurchaseSheet offer={offer} {...calls} />
-        </HouseProvider>
-      </I18nextProvider>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: fr.steps.next }));
-    fireEvent.click(screen.getByRole('button', { name: /^Payer/ }));
+    await refused('PRICE_CHANGED');
     await waitFor(() => expect(calls.onStale).toHaveBeenCalledTimes(1));
+    expect(calls.onChanged).not.toHaveBeenCalled();
     expect(screen.queryByRole('link', { name: fr.shop.pending.open })).toBeNull();
   });
+
+  it('un droit déjà possédé ou un abonnement en cours (#1317) est dit et fait relire les droits, sans paiement', async () => {
+    for (const code of ['ALREADY_OWNED', 'ALREADY_SUBSCRIBED'] as const) {
+      await refused(code);
+      expect(await screen.findByText(fr.shop.errors[code])).toBeTruthy();
+      expect(calls.onChanged).toHaveBeenCalledTimes(1);
+      expect(calls.onStale).not.toHaveBeenCalled();
+      expect(screen.queryByRole('link', { name: fr.shop.pending.open })).toBeNull();
+      cleanup();
+      vi.clearAllMocks();
+    }
+  });
 });
+
+/** Ouvre la feuille et confirme l'achat, que l'API refuse sous `code`. */
+async function refused(code: string) {
+  state.checkout.mockResolvedValue({ ok: false, error: { code, message: 'x' } });
+  const instance = i18next.createInstance();
+  await instance.use(initReactI18next).init({
+    resources: { fr: { translation: fr } },
+    lng: 'fr',
+    interpolation: { escapeValue: false },
+  });
+  const house = { id: 'h1', name: 'Test', cityId: 'c1', accessToken: 'jeton', cityName: 'K' };
+  render(
+    <I18nextProvider i18n={instance}>
+      <HouseProvider value={{ ...house, cityNames: { c1: 'K' }, citizenshipStatus: 'metic' }}>
+        <ShopPurchaseSheet offer={offer} {...calls} />
+      </HouseProvider>
+    </I18nextProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: fr.steps.next }));
+  fireEvent.click(screen.getByRole('button', { name: /^Payer/ }));
+  await waitFor(() => expect(state.checkout).toHaveBeenCalledTimes(1));
+}
