@@ -16,7 +16,8 @@ services:
   api-gw:
     ports: !reset []
   # Limites de débit de Supabase Auth par adresse du client (#1135) : sans en-tête, GoTrue n'en applique aucune.
-  # Caddy pose cet en-tête et écrase celui du client (Caddyfile) ; valeurs : infra/.env.example.
+  # Caddy pose cet en-tête et écrase celui du client, sauf pour une adresse privée (Caddyfile) ;
+  # valeurs : infra/.env.example.
   auth:
     environment:
       GOTRUE_RATE_LIMIT_HEADER: X-Oikos-Client-Ip

@@ -56,14 +56,19 @@
 # Supabase Auth ne limite ses connexions, liens et jetons par adresse que s'il lit l'adresse du client dans
 # l'en-tête nommé par `GOTRUE_RATE_LIMIT_HEADER` (docker-compose.oikos.yml, #1135). Caddy l'y pose et écrase
 # toute valeur venue du client ; il retire `Sb-Forwarded-For`, l'autre en-tête que GoTrue sait lire.
+# Une adresse privée (passerelle Docker devant les clients IPv6, relais non déclaré) serait commune à des
+# joueurs sans lien entre eux : Caddy n'en pose aucune, et GoTrue laisse passer ces requêtes au lieu de les
+# refuser toutes ensemble (#1506). Les deux filtres s'excluent : leur ordre est indifférent.
 # Test : `infra/test-auth-rate-limit.sh`.
 supabase.{$OIKOS_DOMAIN} {
 	@api path /auth/v1/* /rest/v1/* /realtime/v1/* /storage/v1/*
 	handle @api {
-		reverse_proxy api-gw:8000 {
-			header_up X-Oikos-Client-Ip {client_ip}
-			header_up -Sb-Forwarded-For
-		}
+		@public_client not client_ip private_ranges
+		@private_client client_ip private_ranges
+		request_header @public_client X-Oikos-Client-Ip {client_ip}
+		request_header @private_client -X-Oikos-Client-Ip
+		request_header -Sb-Forwarded-For
+		reverse_proxy api-gw:8000
 	}
 	handle {
 		respond 404
