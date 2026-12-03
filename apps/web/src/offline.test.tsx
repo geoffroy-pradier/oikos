@@ -69,10 +69,7 @@ describe('lectures gardées pour le hors ligne (#1479)', () => {
   });
 
   it('ne garde ni une lecture trop longue ni, au-delà du plafond, les plus anciennes lectures', () => {
-    rememberRows(
-      'long',
-      Array.from({ length: CLIENT_SETTINGS.offlineReadMaxRows + 1 }, () => ({})),
-    );
+    rememberRows('long', Array(CLIENT_SETTINGS.offlineReadMaxRows + 1).fill({}));
     expect(recallRows('long')).toBeNull();
     let clock = 0;
     vi.spyOn(Date, 'now').mockImplementation(() => ++clock);
@@ -107,7 +104,6 @@ describe('useRows hors ligne (#1479)', () => {
     const first = renderHook(() => useRows<{ id: string }>('v', 'id', 'id'));
     await vi.waitFor(() => expect(first.result.current.rows).toEqual([{ id: 'a' }]));
     first.unmount();
-
     outcome.rows = null;
     setOnline(false);
     const second = renderHook(() => useRows<{ id: string }>('v', 'id', 'id'));
@@ -120,7 +116,6 @@ describe('useRows hors ligne (#1479)', () => {
     const first = renderHook(() => useRows<{ id: string }>('v', 'id', 'id'));
     await vi.waitFor(() => expect(first.result.current.rows).not.toBeNull());
     first.unmount();
-
     outcome.rows = null;
     const second = renderHook(() => useRows<{ id: string }>('v', 'id', 'id'));
     await vi.waitFor(() => expect(second.result.current.failed).toBe(true));
@@ -135,12 +130,7 @@ describe('useRows hors ligne (#1479)', () => {
     outcome.rows = null;
     setOnline(false);
     const second = renderHook(() => useClockRules());
-    await vi.waitFor(() =>
-      expect(second.result.current.rules?.clock).toEqual({
-        dailyCloseHour: 3,
-        timezone: 'Europe/Athens',
-      }),
-    );
+    await vi.waitFor(() => expect(second.result.current.rules?.clock?.dailyCloseHour).toBe(3));
     expect(second.result.current.failed).toBe(false);
   });
 

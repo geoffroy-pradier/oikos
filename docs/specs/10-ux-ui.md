@@ -484,6 +484,7 @@ Les maquettes de référence sont dans l'artefact « OIKOS — nouvelle interfac
   Limite : rouverte hors ligne après l'expiration du jeton de session (une heure par défaut de Supabase Auth), qui ne se renouvelle pas sans réseau, l'application montre l'écran de connexion (#1603).
   Ne sont pas gardés, et disent leur échec sans le cacher : l'export des comptes, la recherche d'une maison par son nom (offre de prêt, nouvelle conversation), la langue du compte (`my_locale` : l'appareil garde la sienne) et le fil en direct des messages (Realtime), dont les lignes déjà lues restent gardées.
   Les lectures gardées sont celles du compte connecté : elles sont effacées à la déconnexion et quand un autre compte se connecte.
+  Elles sont en clair dans `localStorage` (soldes, messages privés) jusqu'à la déconnexion, y compris sur un appareil partagé où le joueur ne se déconnecte pas.
   Un bandeau (`OfflineNotice`) dit, tant que l'appareil est hors ligne, que l'écran montre les dernières données lues et que les actions sont coupées ; il paraît aussi avant la coquille (connexion, ouverture en échec).
   C'est une région vivante montée une seule fois, hors du bloc de chaque écran, et présente avant son contenu.
   Une commande n'est pas envoyée hors ligne : `sendCommand` rend l'erreur `OFFLINE`, traduite (`errors.OFFLINE`).

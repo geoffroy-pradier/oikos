@@ -311,7 +311,7 @@ describe('langue du compte (#756)', () => {
   });
 });
 
-describe('ouverture hors ligne (#1479)', () => {
+describe('ouverture hors ligne et changement de compte (#1479)', () => {
   it('rend la dernière ouverture lue sur cet appareil ; en ligne, un échec reste un échec', async () => {
     render(<App />);
     await screen.findByLabelText('Nom de la maison');
@@ -330,5 +330,16 @@ describe('ouverture hors ligne (#1479)', () => {
       [],
     );
     offline.mockRestore();
+  });
+
+  it('le compte B qui se connecte efface les lectures gardées du compte A', async () => {
+    auth.session = session('A');
+    render(<App />);
+    emit('SIGNED_IN', session('A'));
+    await waitFor(() => expect(window.localStorage.getItem('oikos.read.opening.A')).not.toBeNull());
+    emit('SIGNED_IN', session('B'));
+    await waitFor(() => expect(window.localStorage.getItem('oikos.read.opening.B')).not.toBeNull());
+    expect(window.localStorage.getItem('oikos.read.opening.A')).toBeNull();
+    expect(window.localStorage.getItem('oikos.read-owner')).toBe('B');
   });
 });

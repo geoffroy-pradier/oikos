@@ -17,6 +17,8 @@ const db = vi.hoisted(() => ({
   ships: [] as { id: string; house_id: string; class_id: string; docked_city_id: string }[],
   park: [] as { id: string; city_id: string; size_id: string; lot: number; for_sale: boolean }[],
   mine: [] as { id: string }[],
+  /** Vue dont la lecture échoue (réseau coupé, #1479). */
+  down: '',
 }));
 const api = vi.hoisted(() => ({ offerBankLoan: vi.fn() }));
 vi.mock('../api', () => api);
@@ -28,14 +30,14 @@ vi.mock('../supabase', () => ({
           limit: () =>
             Promise.resolve({
               data: db.houses.filter((row) => row.name.toLowerCase() === name.toLowerCase()),
-              error: null,
+              error: db.down === view ? { message: 'down' } : null,
             }),
         }),
         eq: (_column: string, id: string) => ({
           limit: () =>
             Promise.resolve({
               data: view === 'npc_houses' ? db.npcs.filter((npc) => npc === id) : [],
-              error: null,
+              error: db.down === view ? { message: 'down' } : null,
             }),
         }),
       }),
@@ -146,6 +148,7 @@ beforeEach(() => {
     { id: 'p9', city_id: 'c2', size_id: 'townhouse', lot: 9, for_sale: true },
   ];
   db.mine = [{ id: 'p4' }];
+  db.down = '';
 });
 afterEach(cleanup);
 
@@ -164,6 +167,20 @@ describe('feuille d’offre de prêt (#733)', () => {
     typeName(sheet, 'alpha');
     await waitFor(() => expect(sheet.getByText('Maison trouvée : Alpha.')).toBeTruthy());
     expect(forward.disabled).toBe(false);
+  });
+
+  it('une lecture en échec n’est pas prise pour « aucune maison » : elle est dite (#1479)', async () => {
+    const sheet = await show();
+    const forward = sheet.getByRole('button', { name: 'Continuer' }) as HTMLButtonElement;
+    for (const view of ['houses', 'npc_houses']) {
+      db.down = view;
+      typeName(sheet, view === 'houses' ? 'alpha' : 'Alpha');
+      await waitFor(() =>
+        expect(sheet.getByText('Impossible de lire vos données pour le moment.')).toBeTruthy(),
+      );
+      expect(sheet.queryByText('Aucune maison de joueur ne porte ce nom.')).toBeNull();
+      expect(forward.disabled).toBe(true);
+    }
   });
 
   it('borne le principal par ce que le coffre prête au-delà de la réserve, et chiffre l’intérêt', async () => {
