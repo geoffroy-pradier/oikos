@@ -13,7 +13,8 @@ Les tickets `needs-human` ouverts sont au nombre de neuf, sans compter les quatr
 - #1507 demande de mettre en service en production les limites de débit d'Auth par adresse (#1135) ;
 - #1228 demande la relecture par un juriste du cas d'un compte déclaré sous 15 ans après la fondation de sa maison.
 Plusieurs fusions sensibles ont été faites sans le modèle le plus fort : elles portent le label `a-relire-fable`.
-Fable les relit plus tard ; les suites de ces relectures encore ouvertes sont #1540 (conflits), #1542 (galère d'escorte) et #1551 (marchands).
+Fable les relit plus tard ; la suite de ces relectures encore ouverte est #1542 (galère d'escorte).
+Les suites des relectures sensibles encore ouvertes sont #1540 (conflits) et #1551 (marchands).
 Ce fichier décrit ce qui tourne réellement sur `main` ; les spécifications (`docs/specs/`) décrivent la cible.
 
 ## Où en est la feuille de route
