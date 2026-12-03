@@ -92,6 +92,7 @@ Dans un jeu à économie ouverte, la triche principale est le transfert de riche
   Elle compare les sanctions à l'heure de l'instruction (`statement_timestamp()`), comme sous le verrou d'agora (#528) : une sanction qui commence pendant que la commande attendait le verrou de sa clé la refuse déjà.
   L'appel (`moderation.appeal`) et les commandes d'administration n'y sont pas soumis ; les lectures non plus : un compte suspendu lit encore ses écrans.
   Le choix de la langue du compte (`account.setLocale`, #756) n'y est pas soumis non plus : un compte suspendu lit ses sanctions dans sa langue.
+  La déclaration et la correction de sa naissance (`account.declareBirth`, #1319, et `account.correctBirth`, #750) non plus : déclarer ou rectifier sa donnée n'est pas jouer (18).
   Les réglages des notifications (`notifications.subscribe`, `notifications.unsubscribe`, `notifications.setPreferences`, #758) non plus : un compte suspendu doit pouvoir couper ce qui arrive sur ses appareils.
   La résiliation d'un abonnement (`shop.cancelSubscription`, #752) n'y est pas soumise non plus : un compte suspendu ou exclu doit pouvoir cesser de payer.
   Décision (#759) : le moteur ne pousse rien vers un compte suspendu ou exclu ; ses notifications restent dans sa liste, et une suspension finie ne retient plus rien.

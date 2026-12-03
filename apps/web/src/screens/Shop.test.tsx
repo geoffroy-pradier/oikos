@@ -117,9 +117,11 @@ describe('écran Boutique (#755)', () => {
     },
   );
 
-  it('le compte sans naissance déclarée est renvoyé au support, pas aux Réglages', () => {
-    expect(fr.shop.closed.undeclared).toContain('support');
-    expect(en.shop.closed.undeclared).toContain('support');
+  it('le compte sans naissance déclarée est renvoyé aux Réglages, où il la déclare (#1319), pas au support', () => {
+    expect(fr.shop.closed.undeclared).toContain('Réglages');
+    expect(en.shop.closed.undeclared).toContain('Settings');
+    expect(fr.shop.closed.undeclared).not.toContain('support');
+    expect(en.shop.closed.undeclared).not.toContain('support');
   });
 
   it('un cosmétique déjà possédé n’offre pas l’achat ; l’abonnement reste offert', async () => {

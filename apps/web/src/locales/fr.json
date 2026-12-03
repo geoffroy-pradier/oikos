@@ -954,7 +954,7 @@
     "closed": {
       "title": "Achats réservés aux comptes majeurs",
       "minor": "Vous voyez les offres, mais l'achat est réservé aux comptes de 18 ans révolus d'après la naissance déclarée. Rien n'est perdu pour jouer : aucune offre ne change le jeu.",
-      "undeclared": "Aucune naissance n'est déclarée pour ce compte, qui date d'avant cette déclaration : il n'est pas majeur tant qu'elle manque, et les achats restent fermés. Les Réglages ne peuvent pas encore l'ajouter ; pour en faire enregistrer une, écrivez au support."
+      "undeclared": "Aucune naissance n'est déclarée pour ce compte, qui date d'avant cette déclaration : il n'est pas majeur tant qu'elle manque, et les achats restent fermés. Vous pouvez la déclarer dans les Réglages, une seule fois."
     },
     "owned": "Déjà possédé",
     "buy": "Acheter",

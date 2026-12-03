@@ -954,7 +954,7 @@
     "closed": {
       "title": "Purchases are reserved to adult accounts",
       "minor": "You can see the offers, but buying is reserved to accounts aged 18 or more according to the declared birth. Nothing is lost for playing: no offer changes the game.",
-      "undeclared": "No birth is declared for this account, which predates that declaration: it is not adult while it is missing, and purchases stay closed. Settings cannot add one yet; to have one recorded, write to support."
+      "undeclared": "No birth is declared for this account, which predates that declaration: it is not adult while it is missing, and purchases stay closed. You can declare it in Settings, once."
     },
     "owned": "Already owned",
     "buy": "Buy",
