@@ -468,9 +468,18 @@ Les maquettes de référence sont dans l'artefact « OIKOS — nouvelle interfac
   Décision (#758) : push web standard (VAPID), six types pour la phase 3, les trois ci-dessus plus liturgie désignée, échéance d'un prêt et présage (`NOTIFICATION_TYPES` de `@oikos/contracts`).
   Aucune notification ne part vers un compte sans appareil abonné : l'abonnement, que le joueur demande depuis un appareil, est le consentement explicite.
   Chaque type s'active ou se coupe ensuite pour le compte, tous ses appareils compris ; un type jamais réglé est actif.
+  Règle (#1295) : un type ajouté après l'abonnement d'un appareil part coupé pour les comptes qui ont déjà un appareil abonné, car leur consentement ne le couvrait pas.
+  La migration qui ajoute le type pose pour chacun de ces comptes une préférence coupée, et la feuille Réglages le leur propose (#760) ; un compte qui abonne son premier appareil après elle le reçoit actif, comme les autres types.
   Le client abonne l'appareil par `notifications.subscribe`, avec le point d'envoi et les clés que donne le navigateur et un nom court de l'appareil (navigateur et système, rien de plus), le désabonne par `notifications.unsubscribe` et règle les types par `notifications.setPreferences`, qui refuse un type inconnu.
   Un appareil n'appartient qu'au dernier compte qui l'abonne, et un compte garde au plus `maxSubscriptionsPerAccount` appareils (`@oikos/config/push`, 10 au départ), le plus ancien retiré au-delà.
   Seuls les services push des navigateurs (Chrome, Firefox, Safari, Edge) sont admis comme point d'envoi : le moteur, qui les joindra, ne joint jamais un serveur choisi par un joueur.
+  Décision (#1295) : l'API verrouille et garde le point d'envoi sous sa forme canonique (`canonicalPushEndpoint` de `@oikos/contracts`), celle que sérialise le navigateur (`new URL(endpoint).href`), sans fragment.
+  Le reste de l'adresse est opaque : ses échappements restent tels quels, car le navigateur ne les change pas (WNS, `*.notify.windows.com`, les écrit en minuscules, `%2b`).
+  Deux écritures d'un même appareil (`https://FCM.googleapis.com/x` et `https://fcm.googleapis.com/x`) n'ont donc qu'un détenteur, et un point d'envoi sans forme canonique dans le schéma est refusé comme un service inconnu.
+  L'abonnement et le désabonnement cherchent la forme reçue et la forme canonique : une ligne gardée avant #1295 sous une autre écriture est retrouvée, reprise à un autre compte (`replaced`) ou remplacée par la forme canonique.
+  Une ligne gardée sous une troisième écriture, ni reçue ni canonique, n'est pas retrouvée : seul un client qui n'est pas un navigateur l'a écrite.
+  Le nom de l'appareil n'admet ni caractère de contrôle (C0, C1) ni séparateur de ligne ou de paragraphe (U+2028, U+2029), au contrat comme en base, quelle que soit la locale du serveur.
+  Une commande dont le journal tait l'entrée (`redactInput`, données personnelles) ne laisse d'une erreur de base, dans les journaux de l'API, que sa classe, son code, ses noms de schéma, de table, de colonne et de contrainte, sa routine, son indication et sa position : ni message, ni détail, ni ligne refusée.
   Le client lit la clé publique VAPID dans sa configuration (`VITE_VAPID_PUBLIC_KEY`) ; sans elle, il ne propose aucun abonnement.
   Envoi (#759) : une tâche du moteur, hors de toute transaction de jeu, fait naître chaque notification d'un événement de domaine, une fois par événement et par compte, même rejouée.
   Ordre exécuté (#1325) : les exécutions d'un même ordre de joueur dans une même transaction, donc un même tick ou une même commande, ne font qu'une notification par compte.

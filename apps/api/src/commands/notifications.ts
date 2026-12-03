@@ -1,5 +1,6 @@
 import { isAllowedPushEndpoint, PUSH_SETTINGS } from '@oikos/config/push';
 import {
+  canonicalPushEndpoint,
   effectivePreferences,
   NOTIFICATION_TYPES,
   NOTIFICATIONS_SET_PREFERENCES_ERROR_CODES,
@@ -48,7 +49,10 @@ export const notificationsSubscribe = defineCommand({
   moderation: 'exempt',
   redactInput: true,
   async handler({ trx, userId, emit }, input) {
-    if (!isAllowedPushEndpoint(input.endpoint))
+    // Forme canonique (#1295) : deux écritures d'un même appareil (casse de l'hôte, fragment) prennent le même verrou et
+    // la même ligne. Un point d'envoi qui n'en a pas n'est pas celui d'un navigateur.
+    const endpoint = canonicalPushEndpoint(input.endpoint);
+    if (endpoint === null || !isAllowedPushEndpoint(endpoint))
       return {
         ok: false,
         error: { code: 'PUSH_SERVICE_NOT_ALLOWED', message: 'Unknown push service.' },
@@ -56,27 +60,32 @@ export const notificationsSubscribe = defineCommand({
     // Le compte, puis le point d'envoi : deux comptes qui abonnent le même appareil passent l'un après l'autre, et le
     // second le reprend au premier.
     await lockAccount(trx, userId);
-    await sql`select pg_advisory_xact_lock(hashtextextended(${`push_endpoint:${input.endpoint}`}, 0))`.execute(
+    await sql`select pg_advisory_xact_lock(hashtextextended(${`push_endpoint:${endpoint}`}, 0))`.execute(
       trx,
     );
+    // La forme canonique, et la forme reçue : une ligne gardée avant #1295 sous une autre écriture est aussi reprise.
     const held = await trx
       .selectFrom('game.push_subscriptions')
-      .select(['id', 'user_id', 'p256dh', 'auth', 'device'])
-      .where('endpoint', '=', input.endpoint)
-      .executeTakeFirst();
-    if (
-      held?.user_id === userId &&
-      held.p256dh === input.keys.p256dh &&
-      held.auth === input.keys.auth &&
-      held.device === input.device
-    )
-      return { ok: true, data: { subscriptionId: held.id } };
-    if (held) await removeSubscription(trx, held.id, 'replaced', emit);
+      .select(['id', 'user_id', 'endpoint', 'p256dh', 'auth', 'device'])
+      .where('endpoint', 'in', [input.endpoint, endpoint])
+      .orderBy('id')
+      .execute();
+    const same = held.find(
+      (row) =>
+        row.endpoint === endpoint &&
+        row.user_id === userId &&
+        row.p256dh === input.keys.p256dh &&
+        row.auth === input.keys.auth &&
+        row.device === input.device,
+    );
+    for (const row of held)
+      if (row !== same) await removeSubscription(trx, row.id, 'replaced', emit);
+    if (same) return { ok: true, data: { subscriptionId: same.id } };
     const { id } = await trx
       .insertInto('game.push_subscriptions')
       .values({
         user_id: userId,
-        endpoint: input.endpoint,
+        endpoint,
         p256dh: input.keys.p256dh,
         auth: input.keys.auth,
         device: input.device,
@@ -108,13 +117,18 @@ export const notificationsUnsubscribe = defineCommand({
   redactInput: true,
   async handler({ trx, userId, emit }, input) {
     await lockAccount(trx, userId);
+    // La forme canonique, comme à l'abonnement (#1295), et la forme reçue : un appareil abonné avant elle se retire encore.
+    const endpoints = [input.endpoint, canonicalPushEndpoint(input.endpoint) ?? input.endpoint];
     const own = await trx
       .selectFrom('game.push_subscriptions')
       .select('id')
-      .where('endpoint', '=', input.endpoint)
+      .where('endpoint', 'in', endpoints)
       .where('user_id', '=', userId)
-      .executeTakeFirst();
-    const removed = own ? await removeSubscription(trx, own.id, 'unsubscribed', emit) : false;
+      .orderBy('id')
+      .execute();
+    let removed = false;
+    for (const { id } of own)
+      removed = (await removeSubscription(trx, id, 'unsubscribed', emit)) || removed;
     return { ok: true, data: { removed } };
   },
 });

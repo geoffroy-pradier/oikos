@@ -4,7 +4,8 @@ import { z } from 'zod';
  * Types de notification push (docs/specs/10-ux-ui.md, Exigences ; #758) : les trois de la spécification 10 (ordre
  * exécuté, navire arrivé, vote ouvert), plus liturgie désignée, échéance d'un prêt et présage. Chacun s'active ou se
  * coupe ; aucun ne part vers un compte sans appareil abonné. La base porte la même liste
- * (`notification_preferences_type`) : un type ajouté ici l'est aussi par une migration nouvelle.
+ * (`notification_preferences_type`) : un type ajouté ici l'est aussi par une migration nouvelle, qui le pose coupé pour
+ * les comptes ayant déjà un appareil abonné, dont le consentement ne le couvrait pas (spécification 10, #1295).
  */
 export const NOTIFICATION_TYPES = [
   'order_executed',
@@ -88,6 +89,23 @@ export const pushEndpointSchema = z
   .regex(/^https:\/\/[A-Za-z0-9.-]+\/[\x21-\x7E]*$/);
 
 /**
+ * Forme canonique d'un point d'envoi (#1295), sous laquelle l'API le verrouille et le garde : l'adresse telle que la
+ * sérialise le navigateur (`new URL(endpoint).href` : hôte en minuscules, segments `.` et `..` résolus), sans fragment,
+ * que le service push ne reçoit jamais. Le reste est opaque : les échappements (`%2b` des adresses WNS) restent tels
+ * quels. `null` si l'adresse ne se lit pas, ou si sa forme canonique sort de `pushEndpointSchema`.
+ */
+export function canonicalPushEndpoint(endpoint: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return null;
+  }
+  url.hash = '';
+  return pushEndpointSchema.safeParse(url.href).success ? url.href : null;
+}
+
+/**
  * Commande `notifications.subscribe` (#758) : abonne l'appareil du compte, avec ce que donne le navigateur (point
  * d'envoi et clés) et un nom court de l'appareil que le client compose (navigateur et système, rien de plus). Un point
  * d'envoi déjà abonné par un autre compte lui est retiré : un appareil n'appartient qu'au dernier compte qui l'abonne.
@@ -101,7 +119,9 @@ export const notificationsSubscribeInputSchema = z.strictObject({
     .trim()
     .min(1)
     .max(64)
-    .regex(/^\P{Cc}*$/u),
+    // Ni caractère de contrôle, ni séparateur de ligne ou de paragraphe : la contrainte `push_subscriptions_device`
+    // refuse les mêmes points de code (#1295).
+    .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u),
 });
 export type NotificationsSubscribeInput = z.input<typeof notificationsSubscribeInputSchema>;
 export const notificationsSubscribeOutputSchema = z.object({ subscriptionId: z.uuid() });
