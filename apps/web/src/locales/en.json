@@ -2774,7 +2774,9 @@
         "note": "An engaged galley stays docked until the conflict ends; it counts for its purchase price. None is destroyed.",
         "none": "No docked, manned galley in your city: go on to the next step.",
         "legend": "Galleys to engage",
-        "value": "worth {{value}}"
+        "value": "worth {{value}}",
+        "engaged_one": "Engaged in a conflict in progress, it is not offered: {{ships}}.",
+        "engaged_other": "Engaged in a conflict in progress, they are not offered: {{ships}}."
       },
       "recap": {
         "intro": "Contribution to a conflict: {{kind}}",

@@ -14,12 +14,14 @@ const SHIP_A = '5a1d3c70-0b2e-4f6a-8c91-2e7d4b6a9c01';
 const SHIP_B = '6b2e4d81-1c3f-4a7b-9da2-3f8e5c7bad12';
 const state = vi.hoisted(() => ({
   views: {} as Record<string, unknown[] | null>,
+  columns: {} as Record<string, string>,
   classes: [] as unknown[],
   reload: vi.fn(() => Promise.resolve(null)),
   contribute: vi.fn(),
 }));
 vi.mock('../data', () => ({
-  useRows: (view: string) => {
+  useRows: (view: string, columns: string) => {
+    state.columns[view] = columns;
     const rows = view in state.views ? (state.views[view] ?? null) : [];
     return { rows, failed: rows === null, reload: state.reload };
   },
@@ -210,6 +212,64 @@ describe('feuille de contribution (#1297)', () => {
     fireEvent.click(sheet.getByRole('button', { name: /^Verser / }));
     await waitFor(() => expect(callbacks.onContributed).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(sheet.queryByRole('checkbox')).toBeNull());
+    expect(plain(sheet.getByText(/^Engagée dans un conflit en cours/))).toContain('trireme n° 1');
+  });
+
+  it('une galère engagée dans un conflit en cours n’est pas proposée, et la feuille dit laquelle (#1327)', async () => {
+    const SHIP_C = '7c3f5e92-2d40-4b8c-8eb3-4a9f6d8cbe23';
+    state.views['my_ships'] = [
+      {
+        id: SHIP_A,
+        class_id: 'trireme',
+        docked_city_id: 'c1',
+        laid_up_at: null,
+        engaged_conflict_id: CONFLICT,
+      },
+      {
+        id: SHIP_C,
+        class_id: 'trireme',
+        docked_city_id: 'c1',
+        laid_up_at: null,
+        engaged_conflict_id: null,
+      },
+    ];
+    const sheet = await show();
+    expect(state.columns['my_ships']?.split(', ')).toContain('engaged_conflict_id');
+    next();
+    next();
+    // Seule la seconde trière, libre, se coche ; la première est nommée comme engagée.
+    expect(sheet.getAllByRole('checkbox')).toHaveLength(1);
+    expect(sheet.getByRole('checkbox', { name: /^trireme n° 2/ })).toBeTruthy();
+    expect(plain(sheet.getByText(/^Engagée dans un conflit en cours/))).toBe(
+      "Engagée dans un conflit en cours, elle n'est pas proposée : trireme n° 1.",
+    );
+  });
+
+  it('toutes les galères engagées : aucune n’est proposée, toutes sont nommées', async () => {
+    state.views['my_ships'] = [
+      {
+        id: SHIP_A,
+        class_id: 'trireme',
+        docked_city_id: 'c1',
+        laid_up_at: null,
+        engaged_conflict_id: CONFLICT,
+      },
+      {
+        id: SHIP_B,
+        class_id: 'trireme',
+        docked_city_id: 'c1',
+        laid_up_at: null,
+        engaged_conflict_id: CONFLICT,
+      },
+    ];
+    const sheet = await show('en');
+    next();
+    next();
+    expect(sheet.queryByRole('checkbox')).toBeNull();
+    expect(sheet.getByText(/^No docked, manned galley/)).toBeTruthy();
+    expect(plain(sheet.getByText(/^Engaged in a conflict/))).toBe(
+      'Engaged in a conflict in progress, they are not offered: trireme no. 1 and trireme no. 2.',
+    );
   });
 
   it('sans rien choisir, le récapitulatif le dit et la confirmation reste inactive', async () => {

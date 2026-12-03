@@ -55,7 +55,11 @@ export function ContributionSheet(props: {
     'good_id',
     { city_id: house.cityId },
   );
-  const ships = useRows<ShipRow>('my_ships', 'id, class_id, docked_city_id, laid_up_at', 'id');
+  const ships = useRows<ShipRow>(
+    'my_ships',
+    'id, class_id, docked_city_id, laid_up_at, engaged_conflict_id',
+    'id',
+  );
   const shipRules = useShipRules();
   const [coins, setCoins] = useState<number | null>(null);
   const [typed, setTyped] = useState<Record<string, number | null>>({});
@@ -86,6 +90,10 @@ export function ContributionSheet(props: {
     shipRules.rules?.classes ?? [],
     house.cityId,
   ).filter((galley) => !engaged.includes(galley.ship.id));
+  // Les galères engagées dans un conflit en cours ne sont pas proposées : la feuille dit lesquelles (#1327).
+  const held = (ships.rows ?? []).filter(
+    (ship) => ship.engaged_conflict_id || engaged.includes(ship.id),
+  );
   const shipName = useShipName(ships.rows ?? []);
   const chosen = galleys.filter((galley) => picked.includes(galley.ship.id));
   const quantities = Object.fromEntries(
@@ -239,6 +247,14 @@ export function ContributionSheet(props: {
             </label>
           ))}
         </fieldset>
+      )}
+      {held.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {t('conflicts.contribute.galleys.engaged', {
+            count: held.length,
+            ships: new Intl.ListFormat(i18n.language).format(held.map((ship) => shipName(ship))),
+          })}
+        </p>
       )}
     </div>
   );

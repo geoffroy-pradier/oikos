@@ -63,6 +63,18 @@ describe('eligibleGalleys', () => {
     ];
     expect(eligibleGalleys(ships, classes, 'c1')).toEqual([{ ship: ships[0], valueOboles: 600 }]);
   });
+
+  it('ne propose pas une galère engagée dans un conflit en cours ; nulle ou absente, la galère est libre (#1327)', () => {
+    const ships = [
+      ship('a', { engaged_conflict_id: 'k1' }),
+      ship('b', { engaged_conflict_id: null }),
+      ship('c'),
+    ];
+    expect(eligibleGalleys(ships, classes, 'c1').map((galley) => galley.ship.id)).toEqual([
+      'b',
+      'c',
+    ]);
+  });
 });
 
 describe('quoteContribution', () => {
