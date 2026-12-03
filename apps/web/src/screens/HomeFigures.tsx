@@ -135,7 +135,11 @@ export function HomeFigures(props: {
   );
 }
 
-/** Courbe de la trésorerie en miniature, sur téléphone ; décorative, la carte de la courbe porte ses valeurs. */
+/**
+ * Courbe de la trésorerie en miniature, sur téléphone ; décorative, la carte de la courbe porte ses valeurs.
+ * Sa largeur est une part de la ligne, plafonnée à 8 rem : en rem seul (`w-32`), la police agrandie à 260 % la portait
+ * à 333 px et faisait déborder la carte, et l'écran, dès que la courbe était lue (jamais pendant le chargement).
+ */
 function Sparkline({ points }: { points: readonly BalancePoint[] }) {
   const values = points.map((point) => point.balance);
   const [low, high] = [Math.min(...values), Math.max(...values)];
@@ -146,7 +150,7 @@ function Sparkline({ points }: { points: readonly BalancePoint[] }) {
     <svg
       aria-hidden="true"
       viewBox="-2 0 124 36"
-      className="h-9 w-32 shrink-0 text-accent-decorative lg:hidden"
+      className="h-9 w-[35%] max-w-32 shrink-0 text-accent-decorative lg:hidden"
     >
       <path
         d={path}

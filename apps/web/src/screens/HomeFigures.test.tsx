@@ -45,6 +45,16 @@ async function show(
 afterEach(cleanup);
 
 describe('chiffres clés du tableau de bord', () => {
+  it('la courbe de trésorerie a une largeur relative : en rem seul, une police à 260 % ferait déborder la carte', async () => {
+    await show();
+    const chart = screen.getByText('+2 drachmes').closest('p')?.querySelector('svg');
+    const classes = (chart?.getAttribute('class') ?? '').split(' ');
+    expect(chart).toBeTruthy();
+    expect(classes).toContain('w-[35%]');
+    expect(classes).toContain('max-w-32');
+    expect(classes).not.toContain('w-32');
+  });
+
   it('trésorerie, sa variation sur 7 jours par la forme, le séquestre et l’agora ; trois autres cartes', async () => {
     await show();
     expect(screen.getByRole('region', { name: fr.home.figures.title })).toBeTruthy();
