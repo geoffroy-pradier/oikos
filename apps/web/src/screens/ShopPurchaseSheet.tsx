@@ -73,7 +73,8 @@ function PaymentPending(props: { orderId: string; url: string; onPaid: () => voi
 /**
  * Achat d'une offre, en feuille (9, ADR 0011), en deux étapes : le récapitulatif, puis les mentions de vente et de
  * rétractation dont la confirmation ouvre la commande au prix vu. L'adresse de paiement rendue s'ouvre dans un nouvel
- * onglet ; la feuille attend l'avis du fournisseur. Un prix changé (`PRICE_CHANGED`) est dit, la feuille reste ouverte.
+ * onglet ; la feuille attend l'avis du fournisseur. Un prix changé (`PRICE_CHANGED`) est dit, la feuille reste ouverte ; un
+ * droit déjà possédé (`ALREADY_OWNED`) ou un abonnement en cours (`ALREADY_SUBSCRIBED`) aussi, et l'écran relit les droits.
  */
 export function ShopPurchaseSheet(props: {
   offer: ShopOffer;
@@ -99,6 +100,9 @@ export function ShopPurchaseSheet(props: {
     const result = await run(input, (key) => checkoutShop(input, house.accessToken, key));
     if (result && !result.ok && ['PRICE_CHANGED', 'OFFER_NOT_FOUND'].includes(result.error.code))
       props.onStale();
+    // Déjà possédé, ou abonnement en cours, acheté depuis un autre onglet (#1317) : l'écran relit droits et commandes.
+    if (result && !result.ok && ['ALREADY_OWNED', 'ALREADY_SUBSCRIBED'].includes(result.error.code))
+      props.onChanged();
     if (!result?.ok) return;
     setOrder({ orderId: result.data.orderId, url: result.data.checkoutUrl });
     // Ouverture directe quand le navigateur l'admet ; sinon le lien du panneau reste là.

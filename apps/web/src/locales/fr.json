@@ -979,6 +979,8 @@
       "SHOP_CLOSED": "La boutique est fermée pour l'instant : aucun paiement n'est ouvert.",
       "OFFER_NOT_FOUND": "Cette offre n'est plus en vente. Relisez la boutique.",
       "PRICE_CHANGED": "Le prix a changé depuis l'affichage : rien n'a été payé. Relisez la boutique puis réessayez.",
+      "ALREADY_OWNED": "Vous possédez déjà ce que donne cette offre : rien n'a été ouvert ni payé.",
+      "ALREADY_SUBSCRIBED": "Votre abonnement Mécène court déjà : rien n'a été ouvert ni payé. Résiliez-le d'abord pour souscrire de nouveau.",
       "NO_SUBSCRIPTION": "Ce compte n'a aucun abonnement à résilier.",
       "NOT_OWNED": "Ce cosmétique n'est plus à vous : relisez vos achats.",
       "UNKNOWN_COSMETIC": "Ce cosmétique n'existe pas."

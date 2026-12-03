@@ -24,6 +24,8 @@ import {
   SITE_RESTART_ERROR_CODES,
   SITE_SET_RECIPE_ERROR_CODES,
   SHIP_ACQUIRE_ERROR_CODES,
+  SHOP_CANCEL_SUBSCRIPTION_ERROR_CODES,
+  SHOP_CHECKOUT_ERROR_CODES,
   STEWARD_DISMISS_ERROR_CODES,
   STEWARD_HIRE_ERROR_CODES,
   STEWARD_SET_RULES_ERROR_CODES,
@@ -104,6 +106,17 @@ describe('traductions', () => {
       const missing = BANK_FOUND_ERROR_CODES.filter(
         (code) => !known.has(`banks.found.errors.${code}`) && !known.has(`errors.${code}`),
       );
+      expect(missing).toEqual([]);
+    }
+  });
+
+  it('chaque refus de la boutique est traduit, sous la boutique ou parmi les erreurs communes (#1317)', () => {
+    for (const locale of [fr, en]) {
+      const known = new Set(keys(locale));
+      const missing = [
+        ...SHOP_CHECKOUT_ERROR_CODES,
+        ...SHOP_CANCEL_SUBSCRIPTION_ERROR_CODES,
+      ].filter((code) => !known.has(`shop.errors.${code}`) && !known.has(`errors.${code}`));
       expect(missing).toEqual([]);
     }
   });

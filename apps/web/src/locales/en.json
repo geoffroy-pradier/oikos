@@ -979,6 +979,8 @@
       "SHOP_CLOSED": "The shop is closed for now: no payment can be opened.",
       "OFFER_NOT_FOUND": "This offer is no longer on sale. Reload the shop.",
       "PRICE_CHANGED": "The price has changed since it was shown: nothing was paid. Reload the shop and try again.",
+      "ALREADY_OWNED": "You already own what this offer gives: nothing was opened or paid.",
+      "ALREADY_SUBSCRIBED": "Your Patron subscription is already running: nothing was opened or paid. Cancel it first to subscribe again.",
       "NO_SUBSCRIPTION": "This account has no subscription to cancel.",
       "NOT_OWNED": "You no longer own this cosmetic: reload your purchases.",
       "UNKNOWN_COSMETIC": "This cosmetic does not exist."
