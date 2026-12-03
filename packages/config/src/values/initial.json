@@ -37,6 +37,20 @@
     "triageSummaryMaxLength": 200
   },
   "chronicle": { "maxGoods": 3, "settleSeconds": 60, "maxTextLength": 2000 },
+  "indicators": {
+    "windowDays": 7,
+    "costWindowDays": 30,
+    "retention": [
+      { "days": 1, "minBps": 4000 },
+      { "days": 7, "minBps": 2000 },
+      { "days": 30, "minBps": 1000 }
+    ],
+    "sessionsPerActivePlayerPerDayMin": 3,
+    "votedOrWroteMinBps": 5000,
+    "contractMinBps": 3000,
+    "payingMinBps": 300,
+    "aiCostMaxMicroEuros": 100000
+  },
   "notifications": {
     "maxPerHour": 6,
     "maxAttempts": 5,
