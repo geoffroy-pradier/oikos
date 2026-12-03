@@ -91,6 +91,18 @@ const honor = (houseId: string, value: number) =>
     await sql`insert into game.honor (house_id, world_id, honor) values (${houseId}, ${WORLD}, ${value})
       on conflict (house_id) do update set honor = excluded.honor`.execute(trx);
   });
+/** Tours du jour d'une offre tels que le joueur les lit (`my_merchant_rounds`, #1233), sous ses règles par ligne. */
+const roundsSeen = (user: string, offerId: string) =>
+  owner.transaction().execute(async (trx) => {
+    await sql`set local role authenticated`.execute(trx);
+    const claims = JSON.stringify({ sub: user, role: 'authenticated' });
+    await sql`select set_config('request.jwt.claims', ${claims}, true)`.execute(trx);
+    const { rows } = await sql<{ house_id: string; rounds: number }>`
+      select house_id, rounds from public.my_merchant_rounds where offer_id = ${offerId}`.execute(
+      trx,
+    );
+    return rows;
+  });
 
 describe('merchant.counterOffer', () => {
   it('accord au premier tour, dans les deux sens : le marché se conclut au prix proposé ; rejouable', async () => {
@@ -188,10 +200,16 @@ describe('merchant.counterOffer', () => {
     expect(codeOf(await counter(via, player.user, oil, 1, 150))).toBe('NEGOTIATION_CLOSED');
     expect(codeOf(await counter(via, player.user, oil, 1, 100))).toBe('NEGOTIATION_CLOSED');
     expect(await balanceOf(player.houseId)).toBe(GRANT);
+    // La lecture du joueur (#1233) compte les tours au même jour de jeu que la commande, refus de fermeture exclus.
+    expect(await roundsSeen(player.user, oil)).toEqual([{ house_id: player.houseId, rounds: 3 }]);
+    expect(await roundsSeen(other.user, oil)).toEqual([]);
     expect((await counter(via, other.user, oil, 1, 103)).body.data).toMatchObject({
       round: 1,
       outcome: 'accepted',
     });
+    // Chaque maison lit les siens, jamais ceux de l'autre.
+    expect(await roundsSeen(other.user, oil)).toEqual([{ house_id: other.houseId, rounds: 1 }]);
+    expect(await roundsSeen(player.user, oil)).toEqual([{ house_id: player.houseId, rounds: 3 }]);
     // Une version sans négociation : pas de contre-offre.
     const closed = appWithConfig((config) => {
       const merchants = config.merchants;
