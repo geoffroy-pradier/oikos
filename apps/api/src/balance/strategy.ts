@@ -121,6 +121,8 @@ export interface Seller extends House {
   kept?: ReadonlyMap<string, number>;
   /** Stock gagé à une banque (#764), par bien : retenu par la base, la maison ne le met pas en vente. */
   pledged?: ReadonlyMap<string, number>;
+  /** Entretien quotidien des navires qu'elle a achetés de son surplus (`balance/reinvest.ts`, #1150), en oboles. */
+  fleetUpkeep?: number;
   /**
    * Prix plancher de revente des biens achetés pour esquiver une liturgie (`balance/evasion.ts`, #1150), par bien : leur
    * prix de référence. Elle ne les vend pas en dessous, même à court de trésorerie.
@@ -254,12 +256,12 @@ export async function morning(
       );
   }
   // La monnaie sous séquestre ne paie pas l'entretien : une maison en garde `UPKEEP_DAYS_BEFORE_BUYING`
-  // jours hors de ses achats.
+  // jours hors de ses achats, celui de ses navires à quai compris (#1150).
   const reserve =
     UPKEEP_DAYS_BEFORE_BUYING *
     house.sites.reduce(
       (sum, site) => sum + upkeepOf(site.recipeId) + recipeOf(site.recipeId).workers * perWorker,
-      0,
+      house.fleetUpkeep ?? 0,
     );
   for (const [goodId, need] of needs) {
     const missing = need - (await free(city, house.houseId, goodId));
