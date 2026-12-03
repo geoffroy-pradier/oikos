@@ -1,5 +1,5 @@
 import { ONBOARDING } from '@oikos/config/client';
-import { Button, Check, cn, X } from '@oikos/ui';
+import { Check, cn, IconButton, X } from '@oikos/ui';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -63,26 +63,24 @@ export function OnboardingBanner({
   return (
     <section
       aria-label={t('onboarding.title')}
-      className="flex flex-col gap-3 break-words rounded-lg border border-border bg-surface p-3"
+      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 [overflow-wrap:anywhere]"
     >
-      {/* Le bouton passe sous le texte quand la place manque (360 px, police agrandie) : rien ne déborde. */}
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 flex-1 basis-40">
+      {/* 360 px, police agrandie : les mots se coupent et le bouton n'a que son icône, nommée ; rien ne déborde. */}
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
           <p className="font-semibold">{t('onboarding.title')}</p>
           <p className="text-muted-foreground">
             {t('onboarding.intro', { minutes: ONBOARDING.minutes })}
           </p>
         </div>
-        <Button
-          variant="ghost"
+        <IconButton
+          label={t('onboarding.hide')}
           icon={<X aria-hidden="true" />}
           onClick={() => {
             hideOnboarding(house.id);
             setHidden(true);
           }}
-        >
-          {t('onboarding.hide')}
-        </Button>
+        />
       </div>
       <ol className="flex flex-col gap-1">
         {steps.map(({ step, done }, index) => (
