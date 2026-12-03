@@ -15,6 +15,8 @@ import { defineCommand } from '../registry';
  * travailleurs de ce site (4.4, #258), la maison n'est pas fondée : le joueur choisit une autre cité.
  * Le compte déclare son mois et son année de naissance : sans quinze ans révolus au jour de la commande, rien n'est
  * fondé (`TOO_YOUNG`, #750). La déclaration, lisible par lui seul, ne passe ni au journal ni aux événements.
+ * Un compte qui a déjà déclaré sa naissance (`account.declareBirth`, #1319) garde sa déclaration : la fondation ne la
+ * remplace pas, sinon il se vieillirait lui-même, et elle exige que l'une et l'autre naissances aient l'âge minimal.
  */
 export const houseCreate = defineCommand({
   name: 'house.create',
@@ -73,6 +75,19 @@ export const houseCreate = defineCommand({
         ok: false,
         error: { code: 'HOUSE_ALREADY_EXISTS', message: 'This account already has a house.' },
       };
+    // Déclaration faite avant la fondation (#1319) : c'est elle qui compte, et elle aussi doit avoir l'âge minimal (un
+    // compte peut s'être rajeuni depuis, `account.correctBirth`). Sans verrou : une correction qui suivrait la lecture
+    // vaut une correction après la fondation, que le compte garde (18).
+    const declared = await trx
+      .selectFrom('game.birth_declarations')
+      .select(['birth_year as year', 'birth_month as month'])
+      .where('user_id', '=', userId)
+      .executeTakeFirst();
+    if (declared && !hasCompletedYears(declared, AGE_RULES.minimumAge, today))
+      return {
+        ok: false,
+        error: { code: 'TOO_YOUNG', message: 'This account is under the minimum age.' },
+      };
     // Le schéma garantit qu'elle est connue, sans intrant, et dans le terroir de la cité.
     const siteRecipeId = cityStartingRecipeId(config, city.slug);
     const workers = config.recipes.find((recipe) => recipe.id === siteRecipeId)?.workers ?? 0;
@@ -95,11 +110,13 @@ export const houseCreate = defineCommand({
       })
       .returning(['id', 'name'])
       .executeTakeFirstOrThrow();
-    // Déclaration de naissance du compte, lisible par lui seul (#750).
+    // Déclaration de naissance du compte, lisible par lui seul (#750). Une déclaration déjà faite, même par une commande
+    // simultanée (#1319), reste : la clé primaire fait foi, et la seconde n'insère rien.
     if (input.birth)
       await trx
         .insertInto('game.birth_declarations')
         .values({ user_id: userId, birth_year: input.birth.year, birth_month: input.birth.month })
+        .onConflict((conflict) => conflict.column('user_id').doNothing())
         .execute();
     const citizenship = await trx
       .insertInto('game.citizenships')

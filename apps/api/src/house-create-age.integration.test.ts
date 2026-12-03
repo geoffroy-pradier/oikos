@@ -186,4 +186,44 @@ describe('house.create : âge déclaré (#750)', () => {
     expect(res.json.error?.fields).toEqual(['birth']);
     expect([await housesOf(user), await declarationOf(user)]).toEqual([[], []]);
   });
+  /** Un compte sans maison qui a déjà déclaré sa naissance (`account.declareBirth`, #1319). */
+  const declaredFirst = async (birth: Birth) => {
+    const user = await newAccount(owner);
+    await owner
+      .insertInto('game.birth_declarations')
+      .values({ user_id: user, birth_year: birth.year, birth_month: birth.month })
+      .execute();
+    return user;
+  };
+
+  it('garde la déclaration faite avant la fondation (#1319) : la fondation ne la remplace pas', async () => {
+    const declared = monthsBefore(30, 4);
+    // Plus âgée ou plus jeune, la naissance saisie à la fondation ne change pas la déclaration.
+    for (const [index, birth] of [monthsBefore(60, 0), monthsBefore(minimum, 1)].entries()) {
+      const user = await declaredFirst(declared);
+      const res = await post(user, body(`Gardée ${'ab'[index]} ${suffix}`, birth));
+      expect(res).toMatchObject({ status: 200, json: { ok: true } });
+      expect(await housesOf(user)).toHaveLength(1);
+      expect(await declarationOf(user)).toEqual([declared]);
+    }
+  });
+
+  it('refuse un compte dont la déclaration, faite avant la fondation, n’a pas l’âge minimal', async () => {
+    // Déclaré majeur, puis rajeuni sous quinze ans par le compte lui-même (`account.correctBirth`).
+    const user = await declaredFirst(monthsBefore(30, 0));
+    const corrected = await app.request('/api/commands/account.correctBirth', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'Idempotency-Key': randomUUID(),
+        authorization: `Bearer ${user}`,
+      },
+      body: JSON.stringify({ birth: monthsBefore(minimum, 0) }),
+    });
+    expect(corrected.status).toBe(200);
+    const res = await post(user, body(`Rajeunie ${suffix}`, monthsBefore(40, 0)));
+    expect(res).toMatchObject({ status: 409, json: { error: { code: 'TOO_YOUNG' } } });
+    expect(await housesOf(user)).toEqual([]);
+    expect(await declarationOf(user)).toEqual([monthsBefore(minimum, 0)]);
+  });
 });
