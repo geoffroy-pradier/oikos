@@ -66,7 +66,8 @@ export function typed(kind: TableField['kind'], input: string): unknown {
   const literal = (kind === 'decimal' ? input.replace(',', '.') : input).trim();
   const value = NUMBER[kind].test(literal) ? Number(literal) : NaN;
   const exact = Number.isInteger(value) ? Number.isSafeInteger(value) : Number.isFinite(value);
-  return exact ? value : input;
+  // « -0 » : JSON écrit 0, le formulaire relit 0. Un -0 en mémoire différerait de ce qu'il vient d'écrire.
+  return exact ? value + 0 : input;
 }
 
 /** Texte d'un champ. Une valeur d'un autre type que le sien est montrée en JSON (`"12"`, `null`), pas comme un nombre. */
