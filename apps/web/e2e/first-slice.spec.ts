@@ -710,9 +710,10 @@ test('agora : choisir un bien, déposer une vente puis l’annuler au clavier', 
   await fillOrder(page, 'Vendre', 30, 900);
   // Le stock libre est relu à l'ouverture de la feuille : tant qu'il manque, la feuille ne juge pas et laisse
   // l'API refuser au dépôt. Entrée n'est donc pressée qu'une fois la borne affichée dans la feuille elle-même
-  // (la carte de la page porte le même texte dès son chargement : elle ne prouve rien).
+  // (la carte de la page porte le même texte dès son chargement : elle ne prouve rien). Le texte français
+  // met une espace insécable avant les deux-points : `\s` la couvre, une espace simple ne la trouve pas.
   await expect(
-    page.getByRole('dialog').getByText(/^Stock libre à .+ : 0 × Olives\./),
+    page.getByRole('dialog').getByText(/^Stock libre à .+\s: 0 × Olives\./),
   ).toBeVisible();
   await page.keyboard.press('Enter');
   // La maison n'a pas d'olives : la vente est refusée, rien n'est déposé.
