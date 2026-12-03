@@ -97,7 +97,9 @@ L'API refuse toute commande de son compte (`SUSPENDED`) : il ne propose plus de 
 Lui retirer la charge n'y changerait rien pour la cité : une charge vacante ne se pourvoit qu'au mandat suivant (6.4).
 Son mandat compte parmi ses mandats consécutifs, et une maison exclue ne se présente plus, l'API refusant sa candidature.
 Limite connue (#1101) : une candidature déposée avant l'exclusion de sa maison reste au dépouillement, et peut lui donner la charge ; l'écarter comme une maison ostracisée est à traiter à part.
-Le quorum des décrets et des ostracismes ne compte pas les citoyens exclus (6.3) ; jusqu'à #1414, la base admet encore le décompte du moteur d'avant, qui les compte, le temps que le moteur qui les écarte soit en service.
+Le quorum des décrets et des ostracismes ne compte pas les citoyens exclus (6.3).
+Décision (#1414) : la base n'admet plus que ce corps électoral ; le décompte du moteur d'avant #1101, qui comptait les exclus, est refusé.
+Ce resserrement est compatible avec la version précédente du code (règle 9) : aucun déploiement ne l'a précédé, et le moteur qui écarte les exclus est sur `main` depuis #1101.
 Dans la phase 3 (ticket 739), l'archonte en charge vote aussi, au nom de sa cité, à l'élection de l'hégémon de sa ligue (6.5).
 
 ## 6.3 Décrets
@@ -129,7 +131,7 @@ Décision (#1101) : un citoyen dont le compte est exclu à la fin du vote (exclu
 Il ne vote plus, et une exclusion est définitive : comptés, les exclus rendaient le quorum de leur cité plus difficile à atteindre à chaque exclusion.
 Un citoyen suspendu reste compté, car une suspension finit, comme pour la désignation des liturgies (6.4).
 L'instant est la fin du vote : une exclusion validée ou levée ensuite ne change pas le décompte, que le moteur et la base font à l'identique.
-Transition (#1101, règle 9) : la base admet aussi le corps électoral qui compte les exclus, celui du moteur d'avant, pourvu que l'issue suive le corps écrit ; #1414 la resserre sur le seul corps sans exclus une fois le nouveau moteur en service.
+Depuis #1414, la base refuse tout autre corps électoral, y compris celui du moteur d'avant #1101 qui comptait les exclus, même quand l'issue écrite le suit (6.2).
 Une cité sans citoyen atteint donc le quorum sans vote, mais n'adopte rien.
 Les effets d'un décret adopté viennent avec les tickets 262 (taux) et 263 (dépenses) : le ticket 261 ne fait bouger aucune monnaie.
 Application d'un décret de taux (ticket 262) : la clôture qui le trouve adopté, celle de son dépouillement d'ordinaire, l'applique, après la population des PNJ et avant tout ce qui taxe ou paie.
