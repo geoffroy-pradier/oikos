@@ -9,7 +9,7 @@ import { unlimited } from './rate-limit';
 import { createTelemetry } from './telemetry';
 import { TEST_CONFIG, testVerifier } from './test-config';
 
-// Indicateurs de réussite (#1488), contre Supabase local : la lecture, la route fermée et la forme de la réponse. Les mesures
+// Indicateurs de réussite (#1488), contre Supabase local : la route, ses rôles et la forme de sa réponse. Les mesures
 // elles-mêmes sont vérifiées en pgTAP (1488) sur un jeu construit à la main.
 const DATABASE_URL =
   process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
@@ -42,9 +42,10 @@ const get = (id: string) =>
   app.request('/api/admin/indicators', { headers: { authorization: `Bearer aal2:${id}` } });
 
 it('lit les huit indicateurs de la configuration, les sessions étant non mesurées', async () => {
-  const data = adminIndicatorsSchema.parse(
-    JSON.parse(JSON.stringify(await readIndicators(db, TEST_CONFIG.config))),
-  );
+  const res = await get(await user('observer'));
+  expect(res.status).toBe(200);
+  const body = (await res.json()) as { ok: true; data: unknown };
+  const data = adminIndicatorsSchema.parse(body.data);
   const { indicators: cfg } = TEST_CONFIG.config;
   expect(data.indicators.map((row) => `${row.id}${row.days ?? ''}`)).toEqual([
     'retention1',
@@ -65,8 +66,10 @@ it('lit les huit indicateurs de la configuration, les sessions étant non mesur�
   expect(data.indicators.find((row) => row.id === 'aiCost')?.target).toBe(cfg.aiCostMaxMicroEuros);
 });
 
-it('fermée à tous les rôles et aux joueurs tant que l’écran d’Olympe n’est pas livré', async () => {
-  for (const role of ADMIN_ROLES) expect((await get(await user(role))).status, role).toBe(403);
+it('ouverte au super-administrateur, au concepteur et à l’observateur ; fermée aux autres rôles et aux joueurs', async () => {
+  const allowed = new Set(['super_admin', 'game_designer', 'observer']);
+  for (const role of ADMIN_ROLES)
+    expect((await get(await user(role))).status, role).toBe(allowed.has(role) ? 200 : 403);
   expect((await get(await user())).status).toBe(403);
 });
 

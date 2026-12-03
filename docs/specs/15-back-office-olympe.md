@@ -16,6 +16,7 @@ Les listes se filtrent : la file de modération par maison, les comptes de l'Acc
 | --- | --- |
 | Vigie | Joueurs connectés, actifs du jour, durée des ticks, erreurs, files de tâches, coût IA du jour, état des services |
 | Économie | Masse monétaire, robinets et puits ligne par ligne, indice des prix, prix par bien et par cité, inégalité de fortune (Gini), volumes, alertes de dérive |
+| Indicateurs | Rétention, engagement, joueurs qui paient et coût IA par joueur actif, face aux cibles de la configuration (18), avec une alerte écrite quand une cible n'est pas tenue |
 | Paramètres | Édition de toutes les tables d'équilibrage, validation par schéma, comparaison de versions, programmation, retour arrière en un clic |
 | Simulateur | Rejoue N jours sur une copie du monde avec une configuration candidate et des agents automates, puis compare les indicateurs à la référence |
 | Animation | Calendrier des événements, déclenchement manuel, création d'événements par modèle, annonces, validation des propositions du maître du jeu |
