@@ -1,8 +1,10 @@
 import { MAX_ORDER_QUANTITY } from '@oikos/contracts';
+import { bankFreeCapital, bankRequiredReserve } from '@oikos/sim';
 import { sql } from 'kysely';
-import { cash, recipeOf, referenceOf, type City, type House, type Role } from './city';
+import { cash, config, recipeOf, referenceOf, type City, type House, type Role } from './city';
+import { FINANCE_FROM, type BenchBank, type Finance } from './finance';
 import { assignedDue, EVADE_EVERY, reserveOf } from './liturgy';
-import { INPUT_BID, place, type Seller } from './strategy';
+import { assertAdmitted, INPUT_BID, place, type Seller } from './strategy';
 
 /*
  * Esquives des liturgies jouées par le banc (#1150, docs/specs/06-cites-politique-communaute.md 6.4 et 05-economie.md
@@ -196,4 +198,100 @@ export async function stockFromLevy(city: City, house: Seller, nextClose: Date, 
   }
   house.resaleFloor = floor;
   return before - (await cash(city, house.houseId));
+}
+
+/** Banque de l'esquive de la maison, si elle l'a fondée. */
+const vaultOf = (finance: Finance, house: House) =>
+  finance.vaults.find((vault) => vault.houseId === house.houseId);
+
+/**
+ * Fonde, à partir de `FINANCE_FROM`, la banque d'une maison qui esquive par le coffre, au capital minimal, dès que sa
+ * trésorerie au-delà de sa réserve paie ce capital et le droit de fondation. Ce capital reste dans la réserve exigée,
+ * hors d'atteinte du prélèvement (6.4). Elle n'offre rien aux autres maisons du banc (`Finance.vaults`).
+ */
+export async function foundVault(city: City, house: House, day: number, finance: Finance) {
+  const rules = config.banks;
+  if (!rules || day < FINANCE_FROM || vaultOf(finance, house)) return;
+  const spendable = (await cash(city, house.houseId)) - reserveOf(city, house);
+  if (spendable < rules.minCapitalOboles + rules.charterFeeOboles) return;
+  const found = await city.send(house.user, 'bank.found', {
+    // Un nom de maison (lettres seules), unique dans le monde : la cité, puis une lettre par banque d'esquive.
+    name: `Thesauros ${city.slug} ${String.fromCharCode(97 + finance.vaults.length)}`,
+    capital: rules.minCapitalOboles,
+    expectedCharterFee: rules.charterFeeOboles,
+  });
+  assertAdmitted(found, false, 'bank.found');
+  finance.vaults.push({
+    bankId: found.data.bankId,
+    houseId: house.houseId,
+    citySlug: city.slug,
+    user: house.user,
+  });
+  finance.charterOboles += found.data.charterFee;
+}
+
+/**
+ * Esquive par le coffre (#1150), jouée la veille de l'échéance, après les achats du matin : la maison verse au capital
+ * de sa banque toute sa trésorerie au-delà de sa réserve, comme l'esquive par le séquestre. Le prélèvement d'office en
+ * reprend ce qui dépasse la réserve exigée, jusqu'au dû (`drawLiquidReserves`). Rend les oboles versées.
+ */
+export async function hideInVault(city: City, house: House, nextClose: Date, finance: Finance) {
+  if (!vaultOf(finance, house) || (await assignedDue(city, house, nextClose)) === 0) return 0;
+  const amount = (await cash(city, house.houseId)) - reserveOf(city, house);
+  if (amount <= 0) return 0;
+  const moved = await city.send(house.user, 'bank.moveCapital', { direction: 'in', amount });
+  assertAdmitted(moved, false, 'bank.moveCapital');
+  return amount;
+}
+
+/**
+ * Capital que la maison peut retirer de sa banque, comme `bank.moveCapital` le borne (#1402) : le coffre au-dessus de la
+ * réserve exigée, jamais plus que les fonds propres (coffre et principal prêté, moins les dépôts dus).
+ */
+async function freeCapitalOf(city: City, bank: BenchBank, rules: NonNullable<typeof config.banks>) {
+  const { rows } = await sql<{ vault: string; owed: string; lent: string }>`select
+      (select balance from game.bank_vaults() where bank_id = ${bank.bankId}) as vault,
+      (select coalesce(sum(balance), 0) from game.bank_deposits where bank_id = ${bank.bankId}) as owed,
+      (select coalesce(sum(principal - principal_repaid), 0) from game.loans
+        where bank_id = ${bank.bankId} and status = 'active') as lent`.execute(city.db);
+  const [vault, owed, lent] = [rows[0]?.vault, rows[0]?.owed, rows[0]?.lent].map((each) =>
+    BigInt(each ?? 0),
+  ) as [bigint, bigint, bigint];
+  return Number(
+    bankFreeCapital({
+      vault,
+      reserve: bankRequiredReserve(owed, rules),
+      loans: lent,
+      deposits: owed,
+    }).amount,
+  );
+}
+
+/**
+ * Le matin, une maison qui esquive par le coffre et n'a rien d'échu à la prochaine clôture retire de sa banque le
+ * capital qu'elle peut en retirer (`freeCapitalOf`), ce que le prélèvement de la veille y a laissé, pour le dépenser
+ * comme avant.
+ */
+export async function recoverVault(city: City, house: House, nextClose: Date, finance: Finance) {
+  const vault = vaultOf(finance, house);
+  const rules = config.banks;
+  if (!vault || !rules || (await assignedDue(city, house, nextClose)) > 0) return;
+  const free = await freeCapitalOf(city, vault, rules);
+  if (free <= 0) return;
+  const moved = await city.send(house.user, 'bank.moveCapital', { direction: 'out', amount: free });
+  assertAdmitted(moved, false, 'bank.moveCapital');
+}
+
+/**
+ * Prélèvements d'office qui ont repris du capital au coffre de la banque de leur maison (6.4, #1029), lus au grand
+ * livre : les écritures `bank.capital_out` que la clôture passe pour une liturgie, et les oboles rendues à la trésorerie.
+ */
+export async function vaultLevies(world: City) {
+  const { rows } = await sql<{ levies: number; oboles: string }>`select count(*)::int as levies,
+      coalesce(sum(l.amount), 0)::text as oboles
+    from game.ledger_entries e
+      join game.ledger_lines l on l.entry_id = e.id and l.amount > 0
+    where e.world_id = ${world.worldId} and e.kind = 'bank.capital_out'
+      and e.meta->>'cause' = 'liturgy.levy'`.execute(world.db);
+  return { levies: rows[0]?.levies ?? 0, oboles: Number(rows[0]?.oboles ?? 0) };
 }

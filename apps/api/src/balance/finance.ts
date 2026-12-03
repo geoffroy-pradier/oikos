@@ -54,6 +54,8 @@ export interface BenchBank {
 /** Ce que le banc a emprunté, fondé, déposé, et armé en mer. */
 export interface Finance {
   banks: BenchBank[];
+  /** Banques que fondent les maisons qui esquivent leurs liturgies par le coffre (#1150) : elles n'offrent rien aux autres. */
+  vaults: BenchBank[];
   /** Droits de fondation payés, en oboles (puits `sink_bank_charter`). */
   charterOboles: number;
   templeLoans: number;
@@ -71,6 +73,7 @@ export interface Finance {
 }
 export const newFinance = (): Finance => ({
   banks: [],
+  vaults: [],
   charterOboles: 0,
   templeLoans: 0,
   templePrincipal: 0,
@@ -177,7 +180,10 @@ export async function foundBanks(
     if (finance.banks.some((bank) => bank.citySlug === city.slug)) continue;
     const capital = rules.minCapitalOboles * BANK_CAPITAL_MULTIPLE;
     const funded = [];
-    for (const house of houses)
+    // Une maison qui a déjà fondé la banque de son esquive (#1150) n'en fonde pas d'autre (`BANK_EXISTS`).
+    for (const house of houses.filter(
+      (each) => !finance.vaults.some((vault) => vault.houseId === each.houseId),
+    ))
       funded.push({ house, spendable: (await cash(city, house.houseId)) - reserveOf(city, house) });
     const [banker] = funded
       .filter(({ spendable }) => spendable >= capital + rules.charterFeeOboles)
