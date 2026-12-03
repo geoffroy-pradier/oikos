@@ -23,9 +23,12 @@ const db = createDb(serviceRoleUrl(DATABASE_URL));
 const owner = createDb(DATABASE_URL);
 const initial = INITIAL_CONFIG as GameConfig;
 const END = gameDayAt(new Date(), initial.clock) - 10;
+type Models = NonNullable<GameConfig['decrees']>['models'];
 const configured = (open = true): GameConfig => {
   const decrees = initial.decrees;
-  const models = { ...decrees?.models, conflict_peace: {} };
+  // Le modèle fermé est retiré, ouvert dans la configuration initiale depuis #1230.
+  const models: Models = { ...decrees?.models, conflict_peace: {} };
+  delete models.league_conflict_contribution;
   const config: GameConfig = {
     ...initial,
     conflicts: { supplyGoodIds: [], tributeShareBps: 1000, honorGain: 3 },
@@ -50,9 +53,9 @@ afterAll(() => Promise.all([db.destroy(), owner.destroy()]));
 
 /**
  * Un monde en conflit, le trésor de L (`vault`), la contribution `target` de h1 et les décrets adoptés de contribution
- * (cité, montant), dont le vote finit dans cet ordre.
+ * (cité, montant), dont le vote finit dans cet ordre. Avec `peace`, des paix adoptées de c0 et c2 votées ensuite.
  */
-async function newWorld(vault: number, decrees: [0 | 1, number][], target = 500) {
+async function newWorld(vault: number, decrees: [0 | 1, number][], target = 500, peace = false) {
   const [w, conflictId, league, office] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   const c = Array.from({ length: 4 }, () => randomUUID());
   const h = [randomUUID(), randomUUID()];
@@ -81,6 +84,12 @@ async function newWorld(vault: number, decrees: [0 | 1, number][], target = 500)
       'league_conflict_contribution',
       params(amount),
     ]),
+    ...(peace
+      ? [
+          ['p0', 0, 'conflict_peace', JSON.stringify({ conflictId })] as Posed,
+          ['p2', 2, 'conflict_peace', JSON.stringify({ conflictId })] as Posed,
+        ]
+      : []),
   ];
   const decreeIds = new Map(posed.map(([key]) => [key, randomUUID()]));
   const id = (key: string) => decreeIds.get(key) ?? '';
@@ -250,4 +259,92 @@ describe('contribution du trésor de ligue à un conflit, à la clôture (#1230)
       resolution: 'expired:target:0/500:0',
     });
   });
+
+  it('deux clôtures concurrentes, contribution puis paix : une seule paie et résout, une fois', async () => {
+    const world = await newWorld(1000, [[0, 600]], 500, true);
+    const runs = await Promise.all([world.close(END - 2), world.close(END - 2)]);
+    expect(runs.map((run) => run.status).sort()).toEqual(['done', 'skipped']);
+    expect(await world.outcome()).toEqual({
+      vault: 400,
+      sink: 600,
+      resolution: 'peace:-:600/500:0',
+      decrees: ['applied:600'],
+      contributions: 'declarer:600',
+      honor: [0, 3],
+    });
+  });
+
+  it('une contribution concurrente de la clôture qui résout le conflit attend sa fin, puis est refusée', async () => {
+    const world = await newWorld(1000, []);
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const pid = async (trx: typeof owner) =>
+      (await sql<{ pid: number }>`select pg_backend_pid() as pid`.execute(trx)).rows[0]?.pid ?? 0;
+    /** Le premier processus que `holder` bloque. */
+    const blockedBy = async (holder: number) => {
+      for (let tries = 0; tries < 400; tries += 1) {
+        const { rows } = await sql<{ pid: number }>`select pid from pg_stat_activity
+          where ${holder}::int = any(pg_blocking_pids(pid))`.execute(owner);
+        if (rows[0]) return rows[0].pid;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      throw new Error(`nothing waits on ${holder}`);
+    };
+    // Un trésor du camp vaincu tenu : la clôture s'arrête au tribut, le conflit déjà fini et verrouillé.
+    let held = (_pid: number) => {};
+    const holder = new Promise<number>((resolve) => (held = resolve));
+    const holding = owner.transaction().execute(async (trx) => {
+      await sql`select id from game.accounts where city_id = ${world.c[0]} and kind = 'treasury' and not npc_purse
+        and league_id is null for update`.execute(trx);
+      held(await pid(trx));
+      await released;
+    });
+    try {
+      const closing = world.close();
+      const closer = await blockedBy(await holder);
+      // Un décret adopté que la clôture n'a pas lu, posé sans déclencheurs, puis la contribution sous les gardes.
+      const decree = randomUUID();
+      const contributing = owner.transaction().execute(async (trx) => {
+        await sql`set local session_replication_role = replica`.execute(trx);
+        await sql`insert into game.decrees (id, world_id, city_id, model, params, office_id, proposed_by, proposed_at,
+          voting_closes_at, quorum_bps, status, tallied_at, electorate, votes_for, votes_against)
+        select ${decree}, world_id, ${world.c[0]}, 'league_conflict_contribution',
+          ${JSON.stringify({ leagueId: world.league, conflictId: world.conflictId, amountOboles: 600 })}::jsonb,
+          office_id, proposed_by, proposed_at, voting_closes_at, 0, 'adopted', tallied_at, 0, 0, 0
+        from game.decrees where world_id = ${world.worldId} and model = 'conflict_declare'`.execute(
+          trx,
+        );
+        await sql`set local session_replication_role = origin`.execute(trx);
+        await sql`set local role oikos_service`.execute(trx);
+        const { rows } = await sql<{
+          id: string;
+        }>`insert into game.ledger_entries (world_id, kind, meta)
+        values (${world.worldId}, 'conflict.contribution',
+          ${JSON.stringify({ leagueId: world.league, decreeId: decree })}::jsonb) returning id`.execute(
+          trx,
+        );
+        await sql`insert into game.league_conflict_contributions (world_id, conflict_id, league_id, decree_id, city_id, side,
+          oboles, ledger_entry_id)
+        values (${world.worldId}, ${world.conflictId}, ${world.league}, ${decree}, ${world.c[0]}, 'declarer', 600,
+          ${rows[0]?.id})`.execute(trx);
+      });
+      const refused = contributing.then(
+        () => null,
+        (error: { constraint?: string }) => error.constraint,
+      );
+      await blockedBy(closer);
+      release();
+      expect((await closing).status).toBe('done');
+      expect(await refused).toBe('league_conflict_contributions_in_progress');
+    } finally {
+      release();
+      await holding;
+    }
+    expect(await world.outcome()).toMatchObject({
+      vault: 1000,
+      sink: 0,
+      contributions: null,
+      resolution: 'expired:target:0/500:0',
+    });
+  }, 20_000);
 });

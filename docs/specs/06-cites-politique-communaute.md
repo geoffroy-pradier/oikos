@@ -144,6 +144,7 @@ Règlement d'un décret de ligue (ticket 737) : la clôture qui le trouve adopt�
 Il est appliqué avec son effet, ou devient caduc (`lapsed`) si son modèle n'est plus ouvert ou si les ligues ne le permettent plus, et `DecreeLapsed` dit pourquoi (6.5).
 Règlement d'un décret de conflit (ticket 741) : la clôture qui le trouve adopté le règle après les décrets de dépense, sous le verrou de l'agora, une seule fois même rejouée.
 Il est appliqué avec son effet, ou devient caduc (`lapsed`) si son modèle n'est plus ouvert ou si les conflits ne le permettent plus, et `DecreeLapsed` dit pourquoi (6.5).
+La contribution d'une ligue à un conflit (ticket 1230) se règle de même, payée par le trésor de la ligue ou caduque (6.5).
 Les joueurs connectés lisent les règles en vigueur (`decree_rules`), les décrets de chaque cité de leur monde et leur décompte après le dépouillement (12).
 
 ## 6.4 Mécaniques civiques
@@ -318,7 +319,7 @@ La valeur d'une contribution est la somme de ses oboles, de ses vivres au prix d
 Pour la calculer, tout joueur connecté lit les vivres acceptés et leur prix de référence, la part du tribut et la Timè gagnée de la configuration en vigueur (`conflict_rules`, 12, #1287).
 Une galère engagée reste à quai jusqu'à la fin du conflit : elle ne part ni en tête ni en escorte (`SHIP_ENGAGED`), et n'est engagée que dans un conflit en cours à la fois.
 Décision (la règle la plus simple) : une contribution ne se reprend pas ; seules les galères reviennent, libres, à la fin du conflit.
-Le score d'un camp est la somme des valeurs des contributions de ses maisons.
+Le score d'un camp est la somme des valeurs des contributions de ses maisons, et des contributions des trésors de ligue (ticket 1230, ci-dessous).
 La clôture qui met fin à un conflit le résout, une fois, juste après l'étape des conflits et avant l'entretien : rejouée, ou lancée deux fois en même temps, elle ne le résout pas deux fois.
 Au terme de ses jours, le camp au plus fort score gagne ; à égalité, aucun camp ne gagne.
 Décision : une paix n'a pas de vainqueur ; elle se résout sans tribut.
@@ -331,7 +332,16 @@ Depuis #765, elle en a une : les vivres sont les biens de la table (blé, farine
 Ordre de déploiement : une version de configuration qui ajoute la section `conflicts` ne se publie qu'une fois en service le moteur qui porte l'étape `conflictResolution` : sans elle, un conflit fini ne serait jamais résolu, ni tribut levé ni Timè versée.
 Événements : `ConflictContributed` et `ConflictResolved` (scores, vainqueur, tribut versé et reçu par cité).
 Une maison lit ses contributions (`my_conflict_contributions`) ; tout joueur connecté lit les résolutions des conflits de son monde (`conflict_resolutions`), aucun autre la contribution d'une autre maison.
-Limite connue : le trésor d'une ligue ne contribue pas encore ; le décret de son hégémon qui l'y engagera vient avec le ticket #1230.
+Contribution d'une ligue (ticket 1230).
+L'hégémon d'une ligue engage son trésor dans un conflit par un décret `league_conflict_contribution` de son assemblée, qui désigne la ligue, le conflit et un montant borné par la configuration (`decrees.models.league_conflict_contribution`, de 600 à 60 000 oboles, comme une contribution au trésor).
+Décision (la règle la plus simple) : la ligue contribue au camp où elle est entrée à la déclaration (ligue de la cité qui déclare ou de la cité visée), et seulement si son hégémon y est aussi ; une ligue fondée depuis, ou dont l'hégémon est entré dans la ligue après la déclaration, n'y contribue pas.
+À la proposition, l'API refuse une ligue inconnue ou dissoute (`LEAGUE_NOT_FOUND`), une cité qui n'en est pas l'hégémon (`NOT_HEGEMON`), un conflit inconnu ou fini (`CONFLICT_NOT_FOUND`), une ligue ou un hégémon hors du conflit (`NOT_IN_CONFLICT`) et un montant au-delà du trésor de la ligue (`LEAGUE_TREASURY_SHORT`).
+La clôture le règle avec les décrets de conflit, dans l'ordre de la fin des votes, après l'expiration des conflits finis, sous le verrou de l'agora, une seule fois même rejouée.
+Le montant voté est ramené au maximum du modèle en vigueur, puis payé s'il tient tout entier dans le trésor de la ligue, relu sous son verrou : une écriture `conflict.contribution` du trésor de la ligue au puits `sink_conflict_contributions` (5.5), et `DecreeApplied` dit le montant payé.
+Décision : aucun plafond `spendingCapShareBps` ne s'applique ; le trésor d'une ligue n'existe que pour les conflits (« P40 »), et peut s'y vider tout entier.
+Sinon le décret devient caduc : modèle fermé (`model_closed`), ligue dissoute (`league_inactive`), cité qui n'en est plus l'hégémon (`not_hegemon`), conflit fini, même par la clôture qui le règle (`conflict_inactive`), ligue ou hégémon hors du conflit (`not_in_conflict`), trésor qui ne couvre pas le montant (`uncovered`, avec ce qu'il permettait).
+La contribution compte au score du camp de la ligue, comme celles des maisons, et ne donne de Timè à personne.
+Aucun joueur ne lit la contribution d'une ligue en tant que telle : le décret, public, dit le montant engagé, les flux du trésor de la ligue la montrent (nature `other`), et le score n'est public qu'à la résolution.
 Limite connue : la chronique n'annonce pas encore la résolution, ni le tribut.
 Décision (écran, #743) : le score de chaque camp d'un conflit en cours n'est pas public, car les comptes d'une maison restent à elle (4.1).
 L'écran montre pendant le conflit la seule contribution de la maison (`my_conflict_contributions`), et les scores, le vainqueur et le tribut une fois la résolution écrite (`conflict_resolutions`).

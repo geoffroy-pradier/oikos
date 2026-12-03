@@ -482,7 +482,8 @@
         "embargoSurchargeBps": 5000,
         "privateeringDelayBps": 2500
       },
-      "conflict_peace": {}
+      "conflict_peace": {},
+      "league_conflict_contribution": { "minOboles": 600, "maxOboles": 60000 }
     }
   },
   "leagues": { "portDuesDiscountBps": 5000, "hegemonTermDays": 28, "hegemonVotingDays": 3 },
