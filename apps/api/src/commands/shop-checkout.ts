@@ -101,23 +101,16 @@ export const shopCheckout = defineCommand({
     // Une commande ouverte de la même offre, aux conditions en vigueur et chez le même fournisseur, est reprise : son
     // paiement accordera l'offre une fois. Une commande aux conditions d'avant (prix changé depuis) n'est pas reprise :
     // le joueur paie le prix vu.
-    const terms = JSON.stringify([
-      offer.id,
-      offer.priceCents,
-      offer.grants,
-      offer.durationDays,
-      provider.name,
-    ]);
+    const sortedGrants = [...offer.grants].sort().join(',');
     const open = pending.find(
       (candidate) =>
         candidate.status === 'open' &&
-        JSON.stringify([
-          candidate.offer_id,
-          candidate.price_cents,
-          candidate.grants,
-          candidate.duration_days,
-          candidate.provider,
-        ]) === terms,
+        candidate.offer_id === offer.id &&
+        Number(candidate.price_cents) === offer.priceCents &&
+        (candidate.duration_days === null ? null : Number(candidate.duration_days)) ===
+          offer.durationDays &&
+        candidate.provider === provider.name &&
+        [...candidate.grants].sort().join(',') === sortedGrants,
     );
     if (open) {
       const checkoutUrl = await provider.checkoutUrl({

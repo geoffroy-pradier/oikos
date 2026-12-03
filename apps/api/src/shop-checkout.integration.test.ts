@@ -297,6 +297,28 @@ describe('shop.checkout : droit déjà possédé et double souscription (#1317)'
     expect((await checkout(other, patron)).json.ok).toBe(true);
   });
 
+  it('un abonnement payé et non résilié dont la période est finie sans renouvellement ne ferme plus la souscription', async () => {
+    const user = await account(monthsBefore(30, 0));
+    const first = await buy(user, patron);
+    expect((await checkout(user, patron)).json.error?.code).toBe('ALREADY_SUBSCRIBED');
+    // Période passée, garde coupée le temps de l'écriture : le renouvellement n'est jamais venu.
+    await owner.transaction().execute(async (trx) => {
+      await sql`alter table game.entitlements disable trigger entitlements_guard`.execute(trx);
+      await sql`update game.entitlements set starts_at = now() - interval '40 days',
+        ends_at = now() - interval '10 days' where order_id = ${first}`.execute(trx);
+      await sql`alter table game.entitlements enable trigger entitlements_guard`.execute(trx);
+    });
+    const order = await owner
+      .selectFrom('game.shop_orders')
+      .select(['status', 'cancelled_at'])
+      .where('id', '=', first)
+      .executeTakeFirstOrThrow();
+    expect(order).toEqual({ status: 'paid', cancelled_at: null });
+    const again = await checkout(user, patron);
+    expect(again.json.ok).toBe(true);
+    expect(again.json.data?.orderId).not.toBe(first);
+  });
+
   it('sous le verrou du compte, des achats simultanés du même cosmétique sous des clés différentes n’ouvrent qu’une commande', async () => {
     const user = await account(monthsBefore(30, 0));
     // Les commandes de la boutique bloquées : sans le verrou du compte, chaque achat relirait l'absence de commande
