@@ -27,6 +27,25 @@ export const birthSchema = z
 export type Birth = z.infer<typeof birthSchema>;
 
 /**
+ * Commande `account.declareBirth` (#1319) : un compte sans déclaration (d'avant #750, ou qui n'a pas encore fondé de
+ * maison) déclare son mois et son année de naissance, aux mêmes bornes qu'à la fondation. Une seule fois : ensuite, la
+ * déclaration se corrige (`account.correctBirth`, `admin.correctBirth`).
+ */
+export const accountDeclareBirthInputSchema = z.strictObject({ birth: birthSchema });
+export type AccountDeclareBirthInput = z.infer<typeof accountDeclareBirthInputSchema>;
+/** Ni le mois ni l'année : la réponse entre au journal des commandes. */
+export const accountDeclareBirthOutputSchema = z.object({ declaredAt: z.iso.datetime() });
+export type AccountDeclareBirthOutput = z.infer<typeof accountDeclareBirthOutputSchema>;
+export const ACCOUNT_DECLARE_BIRTH_ERROR_CODES = [
+  /** Le compte a déjà une déclaration, de la fondation ou d'une déclaration précédente : elle se corrige. */
+  'BIRTH_ALREADY_DECLARED',
+  /** Le compte n'a pas l'âge minimal d'inscription (`AGE_RULES.minimumAge`) au jour de la commande. */
+  'TOO_YOUNG',
+  /** La naissance est postérieure au mois en cours, au fuseau du jeu. */
+  'BIRTH_IN_FUTURE',
+] as const;
+
+/**
  * Commande `account.correctBirth` (#750) : le compte corrige sa déclaration vers un âge plus jeune, c'est-à-dire une
  * naissance strictement plus tardive. Vers un âge plus grand, seule l'équipe la corrige (`admin.correctBirth`).
  */
@@ -68,6 +87,12 @@ export const ADMIN_CORRECT_BIRTH_ERROR_CODES = [
   /** Un membre de l'équipe ne vieillit pas sa propre déclaration. */
   'SELF_CORRECTION',
 ] as const;
+
+/** Un compte a déclaré sa naissance hors de la fondation (#1319) ; l'événement ne porte ni le mois ni l'année. */
+export const birthDeclaredSchema = z.strictObject({
+  type: z.literal('BirthDeclared'),
+  payload: z.strictObject({ userId: z.uuid() }),
+});
 
 /** Une déclaration a été corrigée, par le compte ou par l'équipe ; l'événement ne porte ni le mois ni l'année. */
 export const birthCorrectedSchema = z.strictObject({

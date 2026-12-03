@@ -1,5 +1,5 @@
 begin;
-select plan(40);
+select plan(43);
 
 -- Âge déclaré (#750) : Alice (a, née en mars 2008), Bob (b, né en juillet 2010), Carole (c, compte d'avant #750, sans
 -- déclaration), et l'équipe : Daphné (d, super-administratrice), Eudore (e, support, né en mai 1990) et Phédon (f,
@@ -129,6 +129,14 @@ select throws_ok($$select pg_temp.as_service($s$update game.birth_declarations s
 select lives_ok($$select pg_temp.as_service($s$insert into game.birth_declarations (user_id, birth_year, birth_month)
   select '00000000-0000-4000-8000-0000000750ac', extract(year from t), extract(month from t)
   from (select now() at time zone 'Etc/GMT-14' t) n$s$)$$, 'le mois en cours au fuseau le plus avancé passe');
+
+-- Une déclaration par compte (#1319) : une seconde ne la remplace pas, même posée par le service.
+select throws_ok($$select pg_temp.as_service($s$insert into game.birth_declarations (user_id, birth_year, birth_month)
+  values ('00000000-0000-4000-8000-0000000750aa', 1950, 1)$s$)$$, '23505', null, 'une seconde déclaration est refusée');
+select lives_ok($$select pg_temp.as_service($s$insert into game.birth_declarations (user_id, birth_year, birth_month)
+  values ('00000000-0000-4000-8000-0000000750aa', 1950, 1) on conflict (user_id) do nothing$s$)$$,
+  'déclarer sans conflit ne lève rien');
+select is(pg_temp.birth('a'), '2007-6:true:-', 'et la première déclaration reste, telle quelle');
 
 -- Aucune fonction ne lit la table : seules l'API et la vue du compte la lisent.
 select is((select string_agg(p.oid::regprocedure::text, ' ') from pg_proc p

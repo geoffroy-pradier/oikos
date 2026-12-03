@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { birthCorrectedSchema } from './account';
+import { birthCorrectedSchema, birthDeclaredSchema } from './account';
 import {
   adminRoleGrantedSchema,
   adminRoleRevokedSchema,
@@ -323,6 +323,7 @@ export const domainEventSchema = z.discriminatedUnion('type', [
   adminRoleGrantedSchema,
   adminRoleRevokedSchema,
   goodBoughtBackSchema,
+  birthDeclaredSchema,
   birthCorrectedSchema,
   shopOrderOpenedSchema,
   shopOrderSettledSchema,
