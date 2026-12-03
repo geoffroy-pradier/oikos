@@ -976,6 +976,23 @@ it('déjà retirée par la version en vigueur : dite une fois, en tête, sans ca
   });
 });
 
+it('prix des marchands croisés : le refus nomme les biens en cause (#1518)', async () => {
+  api.adminCommand.mockResolvedValue({
+    ok: false,
+    code: 'CONFIG_MERCHANT_PRICES_CROSSED',
+    fields: ['goods.figs', 'goods.honey'],
+  });
+  render(<Config accessToken="token" role="game_designer" />);
+  fireEvent.click(await screen.findByRole('button', { name: /^Programmer la version 3/ }));
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('Cette version ferait acheter à un marchand un bien');
+  const lines = () => [...alert.querySelectorAll('li')].map((line) => line.textContent);
+  expect(lines()).toEqual(['Biens › figs (goods.figs)', 'Biens › honey (goods.honey)']);
+  await i18next.changeLanguage('en');
+  await waitFor(() => expect(lines()[0]).toBe('Goods › figs (goods.figs)'));
+  await i18next.changeLanguage('fr');
+});
+
 it('un refus du schéma désigne table, ligne et champ d’après la configuration envoyée', async () => {
   const fields = [
     'goods[1].elasticity: Too big',

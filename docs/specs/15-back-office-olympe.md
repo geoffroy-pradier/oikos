@@ -317,6 +317,7 @@ une version qui retire une recette qu'un site exploite encore ne l'est pas, ce s
 elle demande en revanche une confirmation explicite, comme une version qui retire une classe de PNJ qui a encore un état de population, si la version en vigueur connaît encore cette recette ou cette classe (`CONFIG_RETIRED_UNCONFIRMED` sans elle : 15.2) ;
 une version qui retire un bien qu'une maison détient encore en stock ou en mer, ou qu'un ordre ouvert porte, est refusée (`CONFIG_GOOD_IN_USE`, chaque bien nommé : 5.1) ;
 une version dont un marchand achèterait un bien plus cher qu'une escale encore ouverte à l'activation ne le vend, ou l'inverse, l'est aussi (`CONFIG_MERCHANT_PRICES_CROSSED`, chaque bien nommé : 5.5, #1151)).
+Olympe nomme ces biens sous le message de ce dernier refus, comme les chemins d'une erreur de schéma (#1518).
 Une troisième, `admin.cancelActivation`, annule une programmation à venir, désignée par l'identifiant d'une activation : elle annule toutes les programmations encore en attente pour la même clôture, si bien que la version en vigueur le reste à cette clôture (annuler la seule dernière programmée aurait remis en jeu, sans le dire, une programmation antérieure).
 Le journal des activations reste en ajout seul : chaque annulation est une ligne de plus, que la lecture de la version en vigueur prend en compte ;
 les versions restent enregistrées et se reprogramment. Une programmation ne s'annule plus à moins d'une minute de son échéance, ni après (`CONFIG_ACTIVATION_PAST`) ;
