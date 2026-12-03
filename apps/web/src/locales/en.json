@@ -2167,6 +2167,8 @@
       "depositRate": "Deposit rate",
       "loanRate": "Loan rate",
       "balance": "Your deposit",
+      "coverage": "Deposit coverage",
+      "coverageHint": "What the vault holds, compared with all the bank owes its depositors; 100% at most.",
       "ownNote": "This is your house's bank: you pay capital into it, you do not deposit."
     },
     "sheet": {

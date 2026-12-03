@@ -369,6 +369,10 @@ Limite connue : une bourse que ces achats vident réduit le budget de chaque bie
   Le retrait de capital ne prend donc jamais la monnaie des déposants, même au-dessus de la réserve : il ne sort que le capital versé et ce que la banque a gagné.
   Décision (#1402, option la plus prudente pour les déposants) : un prêt compte pour son principal restant, sans ses intérêts, que la banque n'a pas encore gagnés ; un prêt en défaut (maritime, #731) ou soldé ne compte pas.
   La base refuse elle aussi, au nom du service, toute ligne `bank.capital_out` qui passerait ces fonds propres sous zéro, à son insertion et à la validation (`bank_capital_within_equity`, 12) ; la réserve, qui dépend de la configuration, reste bornée par la commande et par le moteur.
+  Couverture (#1402) : un déposant lit, pour chaque banque où il garde un dépôt non vide, le coffre rapporté aux dépôts qu'elle doit, en points de base, arrondi à l'inférieur et borné à 100 % (`my_deposits.coverage_bps`) ; sous 100 %, une ruée ne serait pas couverte.
+  Décision (#1402) : la couverture est bornée à 100 % pour ne rien apprendre au déposant du capital du banquier, et ni le coffre, ni les dépôts dus, ni les prêts ne se lisent hors de `my_bank` ; un dépôt d'une obole suffit à la lire, ce qui la rend publique en pratique.
+  Aucun paramètre nouveau : fonds propres et couverture n'ont rien à régler, et `reserveRatioBps` reste le levier de la part gardée au coffre.
+  Limite connue (#1402) : sous 100 %, un déposant peut estimer le coffre et le total des dépôts, en déposant ou en retirant un montant connu entre deux lectures de la couverture et en résolvant les deux rapports ; au-dessus, il n'apprend rien de plus que « couvert ».
   Sans section `banks`, `bank.moveCapital` est refusée elle aussi (`BANKS_CLOSED`) : le capital reste au coffre, qui compte toujours dans la fortune.
   Événements de domaine : `BankFounded` à la fondation, `BankCapitalMoved` à chaque mouvement de capital.
   Dépôts (#727) : une maison de joueur dépose dans une banque de son monde, de toute cité, sauf la sienne (`OWN_BANK`), où elle verse du capital.

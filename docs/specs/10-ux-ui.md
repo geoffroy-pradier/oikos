@@ -378,6 +378,7 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
 
 10. Banques (#733) : pastille Banques de l'onglet Agora (`/agora/banques`), à côté de Marchés.
    Les banques du monde (`banks`) sont rangées par cité, chacune avec son taux de dépôt et son taux de prêt affichés ; la banque de la maison est marquée et ne reçoit pas de dépôt.
+   Une banque où la maison garde un dépôt non vide montre aussi sa couverture (`my_deposits.coverage_bps`, #1402), en pour cent, bornée à 100 %.
    « Déposer » et « Retirer » ouvrent une feuille de deux étapes : le montant (boutons ± et raccourcis, borné par la trésorerie lue ou par le solde du dépôt `my_deposits`), puis le récapitulatif dont la confirmation envoie le taux de dépôt vu.
    Un taux changé (`RATE_CHANGED`) ou un coffre qui ne couvre pas le retrait (`VAULT_SHORT`) est dit dans la feuille, qui reste ouverte, et l'écran relit.
    Les offres de prêt reçues (`my_loan_offers`) montrent la banque, le principal, le taux, la durée, l'intérêt fixé et la garantie ; « Accepter » ouvre un récapitulatif dont la confirmation envoie les conditions vues (`TERMS_CHANGED` sinon).

@@ -65,7 +65,14 @@ test('banques par cité, dépôt par étapes, retrait refusé faute de coffre, a
   await foundHouse(page);
   await freeze(page, {
     banks: [bank],
-    my_deposits: [{ id: '01900000-0000-7000-8000-0000000b0003', bank_id: BANK, balance: 600 }],
+    my_deposits: [
+      {
+        id: '01900000-0000-7000-8000-0000000b0003',
+        bank_id: BANK,
+        balance: 600,
+        coverage_bps: 10_000,
+      },
+    ],
     my_balance_sheet: [sheet],
     my_loan_offers: [],
     my_bank: [],
