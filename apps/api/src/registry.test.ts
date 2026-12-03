@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
   canonicalJson,
   DEFAULT_RETRY,
+  errorWithoutData,
   journalInput,
   retryFromEnv,
   storableInput,
@@ -94,4 +95,36 @@ it('withoutPath retire le seul champ du chemin, sans toucher à l’entrée (#14
   expect(withoutPath(input, ['x', 'y'])).toBe(input);
   for (const other of [null, 'name', 3, [{ name: 1 }]])
     expect(withoutPath(other, ['name'])).toBe(other);
+});
+
+it('ne garde d’une erreur de base que ses noms et son code, jamais les valeurs de la ligne (#1295)', () => {
+  const error = Object.assign(new Error('violates check constraint "push_subscriptions_device"'), {
+    name: 'error',
+    severity: 'ERROR',
+    code: '23514',
+    detail: 'Failing row contains (https://fcm.googleapis.com/x, BAAA, AAAA).',
+    where: 'SQL statement',
+    schema: 'game',
+    table: 'push_subscriptions',
+    constraint: 'push_subscriptions_device',
+    column: undefined,
+    routine: 'ExecConstraints',
+    hint: 'Check the device name.',
+    position: '12',
+    file: 'execMain.c',
+  });
+  expect(errorWithoutData(error)).toEqual({
+    name: 'error',
+    severity: 'ERROR',
+    code: '23514',
+    schema: 'game',
+    table: 'push_subscriptions',
+    constraint: 'push_subscriptions_device',
+    routine: 'ExecConstraints',
+    hint: 'Check the device name.',
+    position: '12',
+  });
+  const other = new TypeError('x is undefined');
+  expect(errorWithoutData(other)).toBe(other);
+  expect(errorWithoutData('texte')).toBe('texte');
 });
