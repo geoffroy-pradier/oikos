@@ -1,7 +1,7 @@
 /**
- * Banques de joueurs (trapeza, docs/specs/05-economie.md, 5.4 ; #726, #727) : réserve exigée d'une banque, capital que
- * la maison peut retirer de son coffre et intérêt du jour d'un dépôt, en entiers. La base rend la même réserve
- * (`public.my_bank`) et vérifie le même intérêt (`game.bank_deposit_movements`).
+ * Banques de joueurs (trapeza, docs/specs/05-economie.md, 5.4 ; #726, #727, #1402) : réserve exigée d'une banque, fonds
+ * propres et capital que la maison peut retirer de son coffre, intérêt du jour d'un dépôt, en entiers. La base rend la
+ * même réserve (`public.my_bank`) et vérifie le même intérêt (`game.bank_deposit_movements`).
  */
 
 /** Points de base d'un ratio entier, jours d'une année : conversions d'unités, pas d'équilibrage. */
@@ -48,6 +48,44 @@ export function bankWithdrawableCapital(vault: bigint, reserve: bigint): bigint 
   if (vault < 0n) throw new RangeError('a vault is never overdrawn');
   if (reserve < 0n) throw new RangeError('reserve must not be negative');
   return vault > reserve ? vault - reserve : 0n;
+}
+
+/** Ce qui borne le capital qu'une banque laisse sortir de son coffre (#1402). */
+export interface BankBalanceSheet {
+  /** Coffre, en oboles. */
+  vault: bigint;
+  /** Réserve exigée (`bankRequiredReserve`), en oboles. */
+  reserve: bigint;
+  /** Principal encore dû des prêts en cours de la banque, sans leurs intérêts, en oboles. */
+  loans: bigint;
+  /** Dépôts que la banque doit, intérêts crédités compris, en oboles. */
+  deposits: bigint;
+}
+
+/**
+ * Fonds propres d'une banque (#1402) : coffre et principal des prêts en cours, moins les dépôts dus ; négatifs quand
+ * elle doit à ses déposants plus qu'elle n'a.
+ */
+export function bankEquity(sheet: Omit<BankBalanceSheet, 'reserve'>): bigint {
+  if (sheet.vault < 0n || sheet.loans < 0n || sheet.deposits < 0n)
+    throw new RangeError('a balance sheet holds no negative amount');
+  return sheet.vault + sheet.loans - sheet.deposits;
+}
+
+/**
+ * Capital que la maison peut retirer du coffre de sa banque (#1402) : ce que le coffre excède la réserve exigée
+ * (`bankWithdrawableCapital`), et jamais plus que ses fonds propres (`bankEquity`), si bien qu'un retrait ne prend
+ * jamais la monnaie des déposants, même au-dessus de la réserve. Rien si les fonds propres sont nuls ou négatifs.
+ * `bound` dit laquelle des deux bornes retient le retrait (`reserve` à égalité).
+ */
+export function bankFreeCapital(sheet: BankBalanceSheet): {
+  amount: bigint;
+  bound: 'reserve' | 'equity';
+} {
+  const aboveReserve = bankWithdrawableCapital(sheet.vault, sheet.reserve);
+  const equity = bankEquity(sheet);
+  if (equity < aboveReserve) return { amount: equity > 0n ? equity : 0n, bound: 'equity' };
+  return { amount: aboveReserve, bound: 'reserve' };
 }
 
 /**

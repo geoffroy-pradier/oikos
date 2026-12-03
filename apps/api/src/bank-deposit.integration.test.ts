@@ -72,6 +72,24 @@ const vaultOf = async (bankId: string) =>
       }>`select balance from game.accounts where bank_id = ${bankId}`.execute(owner)
     ).rows[0]?.balance,
   );
+/**
+ * Coffre vidé de `amount` oboles vers la trésorerie du banquier, au nom du propriétaire, que la garde des fonds propres
+ * ne tient pas (#1402). C'est un raccourci de jeu d'essai qui simule une perte, comme un prêt dont la garantie saisie ne
+ * vaut rien : ni la commande ni le service ne peuvent plus vider un coffre sous les dépôts par un retrait de capital.
+ */
+const drain = (bankId: string, amount: number) =>
+  owner.transaction().execute(async (trx) => {
+    const { rows } = await sql<{
+      id: string;
+    }>`insert into game.ledger_entries (world_id, kind, meta)
+      select world_id, 'bank.capital_out', jsonb_build_object('bankId', id) from game.banks where id = ${bankId}
+      returning id`.execute(trx);
+    await sql`insert into game.ledger_lines (entry_id, account_id, amount)
+      select ${rows[0]?.id}, a.id, case when a.bank_id is null then ${amount}::bigint else -${amount}::bigint end
+      from game.accounts a join game.banks b on b.id = ${bankId}
+      where a.bank_id = b.id or (a.house_id = b.house_id and a.kind = 'house')
+      order by a.bank_id is null desc`.execute(trx);
+  });
 /** Solde du dépôt d'une maison dans une banque ; `null` sans dépôt. */
 const heldBy = async (houseId: string, bankId: string) => {
   const { rows } = await sql<{ balance: string }>`select balance from game.bank_deposits
@@ -218,7 +236,7 @@ describe('bank.deposit et bank.withdraw', () => {
     expect([await balanceOf(player.houseId), await vaultOf(bank.bankId)]).toEqual(before);
   });
 
-  it('la réserve exigée borne le retrait de capital du banquier, jamais celui des déposants : ruée jusqu’au coffre vide', async () => {
+  it('la réserve et les fonds propres bornent le retrait de capital du banquier, jamais celui des déposants : ruée jusqu’au coffre vide', async () => {
     const bank = await newBank(3_000);
     const [a, b] = [await newPlayer(KALLISTE), await newPlayer(ELAIA)];
     await fund(a.houseId, 4_000);
@@ -228,10 +246,13 @@ describe('bank.deposit et bank.withdraw', () => {
     // 20 % de 10 001 oboles : 2 000,2, arrondis à 2 001, au-dessus du capital minimal.
     const [reserve, vault] = [Number(bankRequiredReserve(10_001n, RULES)), 3_000 + 10_001];
     expect(reserve).toBe(2_001);
-    expect(codeOf(await moveCapital(bank.user, 'out', vault - reserve + 1))).toBe('RESERVE_SHORT');
-    const out = await moveCapital(bank.user, 'out', vault - reserve);
-    expect(out.body.data).toMatchObject({ vault: reserve, requiredReserve: reserve });
-    // Le coffre est à la réserve, sous les dépôts : la ruée commence. Chaque déposant reprend ce que le coffre couvre.
+    // Au-dessus de la réserve, mais au-delà des 3 000 de fonds propres : la monnaie des déposants reste (#1402).
+    expect(codeOf(await moveCapital(bank.user, 'out', 3_001))).toBe('EQUITY_SHORT');
+    const out = await moveCapital(bank.user, 'out', 3_000);
+    expect(out.body.data).toMatchObject({ vault: vault - 3_000, requiredReserve: reserve });
+    // Une perte vide le coffre jusqu'à la réserve, sous les dépôts : la ruée commence.
+    await drain(bank.bankId, vault - 3_000 - reserve);
+    // Chaque déposant reprend ce que le coffre couvre.
     expect((await withdraw(b.user, bank.bankId, 2_000)).status).toBe(200);
     expect(await vaultOf(bank.bankId)).toBe(1);
     expect(codeOf(await withdraw(a.user, bank.bankId, 2))).toBe('VAULT_SHORT');
@@ -247,8 +268,8 @@ describe('bank.deposit et bank.withdraw', () => {
     expect((await Promise.all(cash)).reduce((sum, n) => sum + n, 0)).toBe(
       3 * GRANT + 3_000 + 5_000,
     );
-    // Le banquier ne retire plus rien : la réserve exigée vaut toujours sur les dépôts dus.
-    expect(codeOf(await moveCapital(bank.user, 'out', 1))).toBe('RESERVE_SHORT');
+    // Le banquier ne retire plus rien : ses fonds propres sont négatifs.
+    expect(codeOf(await moveCapital(bank.user, 'out', 1))).toBe('EQUITY_SHORT');
   });
 
   it('ruée concurrente jusqu’au coffre vide : chaque obole sort une fois, aucun retrait de trop', async () => {
@@ -257,8 +278,8 @@ describe('bank.deposit et bank.withdraw', () => {
     for (const player of players) await deposit(player.user, bank.bankId, 2_000);
     const vault = await vaultOf(bank.bankId);
     expect(vault).toBe(1_500 + 8_000);
-    // La réserve exigée (20 % de 8 000 : 1 600) laisse 7 900 au banquier, qui les prend.
-    await moveCapital(bank.user, 'out', vault - Number(bankRequiredReserve(8_000n, RULES)));
+    // Une perte vide le coffre jusqu'à la réserve exigée (20 % de 8 000 : 1 600).
+    await drain(bank.bankId, vault - Number(bankRequiredReserve(8_000n, RULES)));
     expect(await vaultOf(bank.bankId)).toBe(1_600);
     const race = await Promise.all(players.map((p) => withdraw(p.user, bank.bankId, 800)));
     // 1 600 au coffre, quatre retraits de 800 : deux passent, deux trouvent le coffre vide.

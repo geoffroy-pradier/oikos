@@ -90,6 +90,8 @@ export const BANK_MOVE_CAPITAL_ERROR_CODES = [
   'INSUFFICIENT_FUNDS',
   /** Un retrait passerait le coffre sous la réserve exigée ; le message donne ce qui peut sortir. */
   'RESERVE_SHORT',
+  /** Un retrait dépasserait les fonds propres de la banque (#1402) ; le message donne ce qui peut sortir. */
+  'EQUITY_SHORT',
 ] as const;
 export type BankMoveCapitalErrorCode = (typeof BANK_MOVE_CAPITAL_ERROR_CODES)[number];
 

@@ -18,7 +18,7 @@ import {
 import { findBannedTerm } from '@oikos/config';
 import { lockBankVault, type Db } from '@oikos/db';
 import { sql } from 'kysely';
-import { bankRequiredReserve, bankWithdrawableCapital } from '@oikos/sim';
+import { bankFreeCapital, bankRequiredReserve } from '@oikos/sim';
 import { defineCommand } from '../registry';
 import { lock, lockHouse, refuse, systemAccount } from './loan-borrow';
 
@@ -171,7 +171,9 @@ export const bankFound = defineCommand({
  * La maison verse au coffre de sa banque (`in`, de sa trésorerie) ou en retire (`out`, vers sa trésorerie) du capital
  * (#726), en une écriture `bank.capital_in` ou `bank.capital_out`, hors exploitation (4.1). Un retrait ne prend que ce
  * qui excède la réserve exigée (`bankRequiredReserve`, sur les dépôts que la banque doit, #727), lue dans la
- * configuration en vigueur. Refusée sans section `banks`, sans banque ou au-delà de la trésorerie.
+ * configuration en vigueur (`RESERVE_SHORT`), et jamais plus que les fonds propres de la banque, coffre et principal des
+ * prêts en cours moins les dépôts dus (`EQUITY_SHORT`, #1402). Refusée sans section `banks`,
+ * sans banque ou au-delà de la trésorerie.
  */
 export const bankMoveCapital = defineCommand({
   name: 'bank.moveCapital',
@@ -195,7 +197,7 @@ export const bankMoveCapital = defineCommand({
     const treasury = await lockTreasury(trx, house.id);
     const vault = await lockBankVault(trx, bank.id);
     if (!vault) throw new Error(`Bank ${bank.id} has no vault`);
-    // Réserve exigée des dépôts que la banque doit, qui ne bougent que sous le verrou de l'agora (#727).
+    // Dépôts dus et principal des prêts en cours, qui ne bougent que sous le verrou de l'agora (#727, #728).
     const owed = await trx
       .selectFrom('game.bank_deposits')
       .select(sql<string>`coalesce(sum(balance), 0)::text`.as('total'))
@@ -215,9 +217,23 @@ export const bankMoveCapital = defineCommand({
         input.amount,
       );
     } else {
-      const free = bankWithdrawableCapital(BigInt(vault.balance), reserve);
-      if (amount > free)
-        return refuse('RESERVE_SHORT', `At most ${free} oboles may leave the vault.`);
+      const lent = await trx
+        .selectFrom('game.loans')
+        .select(sql<string>`coalesce(sum(principal - principal_repaid), 0)::text`.as('total'))
+        .where('bank_id', '=', bank.id)
+        .where('status', '=', 'active')
+        .executeTakeFirstOrThrow();
+      const free = bankFreeCapital({
+        vault: BigInt(vault.balance),
+        reserve,
+        loans: BigInt(lent.total),
+        deposits: BigInt(owed.total),
+      });
+      if (amount > free.amount)
+        return refuse(
+          free.bound === 'equity' ? 'EQUITY_SHORT' : 'RESERVE_SHORT',
+          `At most ${free.amount} oboles may leave the vault.`,
+        );
       await post(
         trx,
         house.world_id,

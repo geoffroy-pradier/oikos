@@ -365,6 +365,9 @@ Limite connue : une bourse que ces achats vident réduit le budget de chaque bie
   Réserve exigée (`bankRequiredReserve`, `packages/sim`) : le plus grand du capital minimal et de la part `reserveRatioBps` des dépôts que la banque doit, intérêts compris, arrondie à l'obole supérieure.
   Décision (ambiguïté de 5.4) : le capital minimal est aussi le plancher de la réserve, sans quoi le banquier retirerait son capital dès la fondation.
   La commande `bank.moveCapital` verse au coffre (`in`) ou en retire (`out`) du capital, par une écriture `bank.capital_in` ou `bank.capital_out` ; un retrait ne prend que ce qui excède la réserve exigée de la configuration en vigueur (`RESERVE_SHORT`), si bien qu'un capital minimal relevé bloque les retraits sans vider aucun coffre.
+  Depuis #1402, un retrait ne dépasse pas non plus les fonds propres de la banque (`EQUITY_SHORT`, `bankFreeCapital`) : son coffre et le principal encore dû de ses prêts en cours, moins les dépôts qu'elle doit, intérêts crédités compris.
+  Le retrait de capital ne prend donc jamais la monnaie des déposants, même au-dessus de la réserve : il ne sort que le capital versé et ce que la banque a gagné.
+  Décision (#1402, option la plus prudente pour les déposants) : un prêt compte pour son principal restant, sans ses intérêts, que la banque n'a pas encore gagnés ; un prêt en défaut (maritime, #731) ou soldé ne compte pas.
   Sans section `banks`, `bank.moveCapital` est refusée elle aussi (`BANKS_CLOSED`) : le capital reste au coffre, qui compte toujours dans la fortune.
   Événements de domaine : `BankFounded` à la fondation, `BankCapitalMoved` à chaque mouvement de capital.
   Dépôts (#727) : une maison de joueur dépose dans une banque de son monde, de toute cité, sauf la sienne (`OWN_BANK`), où elle verse du capital.
@@ -379,10 +382,11 @@ Limite connue : une bourse que ces achats vident réduit le budget de chaque bie
   La base n'admet qu'un intérêt par dépôt et par jour de jeu, dans la transaction qui enregistre la clôture de ce jour : une clôture rejouée ne crédite rien deux fois.
   Décision (ambiguïté de 5.4) : l'intérêt porte sur le solde au moment où la clôture s'exécute, si bien qu'un dépôt versé juste avant la clôture gagne un jour entier.
   Décision (#1100) : de même, l'intérêt porte sur le taux affiché à l'instant de la clôture, même baissé juste avant elle ; le taux de dépôt est celui d'un dépôt à vue, que le déposant lit à tout moment, et il retire son dépôt quand il veut, dans la limite du coffre.
-  Décision (#1100) : la réserve exigée est la seule part des dépôts que la base garde au coffre ; au-delà, le banquier en dispose, par un retrait de capital (`bank.moveCapital`, `out`) comme par un prêt, même à une maison complice sur une garantie sans valeur, dont la saisie fait alors une perte des déposants.
-  Borner le seul retrait de capital ne protégerait pas les déposants, et refuser le prêt complice demanderait de juger la valeur d'une garantie, que l'offre ne juge pas (#728) : un dépôt est un risque pris sur la parole du banquier, comme dans une économie tenue par les joueurs (1, pilier 1), et la ruée reste possible.
+  Décision (#1100, révisée par #1402) : la réserve exigée est la part des dépôts que la base garde au coffre ; au-delà, le banquier en dispose par un prêt, même à une maison complice sur une garantie sans valeur, dont la saisie fait alors une perte des déposants.
+  Il n'en dispose plus par un retrait de capital (#1402) : le prêt complice lui coûte au moins un défaut public, de la Timè et une seconde maison, le retrait ne lui coûtait rien.
+  Refuser le prêt complice demanderait de juger la valeur d'une garantie, que l'offre ne juge pas (#728) : ce risque reste accepté, un dépôt est un risque pris sur la parole du banquier, comme dans une économie tenue par les joueurs (1, pilier 1), et la ruée reste possible.
   Le levier est la configuration : `reserveRatioBps` règle la part gardée, et une version sans section `banks` arrête retraits de capital et prêts sans geler aucun dépôt.
-  Limite connue (#1100) : le déposant ne lit ni le coffre, ni les dépôts dus, ni les prêts de la banque où il dépose ; la protection des déposants attend #1402, comme la garantie des dépôts (plus bas, « Défaut »).
+  La garantie des dépôts attend (plus bas, « Défaut »).
   La commande `bank.setRates` (taux de dépôt, taux de prêt) change les taux que la banque de la maison affiche, dans les bornes de la configuration en vigueur (`RATE_OUT_OF_BOUNDS`) ; sans section `banks`, elle est refusée.
   Des bornes resserrées par une version nouvelle refusent un taux hors d'elles, sans changer celui qui est déjà affiché, que les dépôts et l'intérêt gardent.
   Dépôts, retraits, changements de taux et intérêt de la clôture se suivent sous le verrou de l'agora du monde : un dépôt qui croise un changement de taux relit le taux et répond `RATE_CHANGED`.
