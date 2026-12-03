@@ -520,6 +520,7 @@
     "ALREADY_IN_CONFLICT": "These camps are already opposed in a conflict under way.",
     "CONFLICT_NOT_FOUND": "No conflict under way bears this identifier.",
     "NOT_IN_CONFLICT": "The city is in neither camp of this conflict.",
+    "LEAGUE_TREASURY_SHORT": "This amount exceeds the league treasury.",
     "CANDIDATE_NOT_IN_LEAGUE": "Only a member city of the league can be chosen.",
     "HEGEMON_ELECTION_NOT_FOUND": "This hegemon election cannot be found.",
     "OSTRACISM_NOT_FOUND": "This ostracism vote does not exist.",
@@ -1457,7 +1458,8 @@
       "league_join": "Ask to join a league",
       "league_admit": "Admit into the league a city that asked to join",
       "league_leave": "Leave the league",
-      "league_contribution": "Pay {{amount}} into the league treasury"
+      "league_contribution": "Pay {{amount}} into the league treasury",
+      "league_conflict_contribution": "Commit {{amount}} of the league treasury to a conflict"
     },
     "conflictKinds": {
       "embargo": "an embargo",
