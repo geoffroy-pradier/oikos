@@ -725,13 +725,14 @@ describe('jeu de valeurs initial', () => {
     });
   });
 
-  it('décrets : les quatre modèles de #261 et, depuis #765, l’ostracisme, les ligues et les conflits ; taux et coefficient autour de ceux du monde (6.3 ; #261)', () => {
+  it('décrets : les quatre modèles de #261 et, depuis #765, l’ostracisme, les ligues et les conflits, depuis #1230 la contribution d’une ligue ; taux et coefficient autour de ceux du monde (6.3 ; #261)', () => {
     const decrees = config.decrees;
     expect(decrees && Object.keys(decrees.models).sort()).toEqual([
       'conflict_declare',
       'conflict_peace',
       'festival',
       'league_admit',
+      'league_conflict_contribution',
       'league_contribution',
       'league_found',
       'league_join',

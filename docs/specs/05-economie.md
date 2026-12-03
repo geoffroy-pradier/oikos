@@ -552,6 +552,7 @@ Il rapproche le net de ce robinet, sur les jours mesurés, du palmarès, et la m
 Une récompense est hors exploitation dans les comptes de la maison (4.1).
 
 Puits des contributions aux conflits (`sink_conflict_contributions`, #742, 6.5) : il détruit les oboles qu'une maison verse à un conflit, par une écriture `conflict.contribution` de deux lignes exactement, sa trésorerie et ce puits.
+Il détruit de même les oboles que le trésor d'une ligue verse à un conflit par décret de son hégémon (#1230, 6.5) : une écriture `conflict.contribution` de deux lignes exactement, le trésor de la ligue et ce puits, réglée à la clôture ; aucune monnaie n'est créée, et le trésor de la ligue n'est jamais débiteur.
 Les vivres qu'elle verse sortent de son stock vers l'extrémité `conflict_supplies` du journal des stocks, d'où rien ne revient.
 Le tribut d'un conflit (écriture `conflict.tribute`) passe des trésors des cités vaincues à ceux des cités victorieuses : ni création ni destruction, et la base borne chaque versement à la part du trésor fixée à la résolution.
 La configuration initiale tient les contributions fermées : cette ligne ne bouge qu'une fois la section `conflicts` réglée.
