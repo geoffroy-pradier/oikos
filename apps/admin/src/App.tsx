@@ -33,6 +33,7 @@ import { Audit } from './screens/Audit';
 import { Config } from './screens/Config';
 import { Economy } from './screens/Economy';
 import { Events } from './screens/Events';
+import { Indicators } from './screens/Indicators';
 import { Moderation } from './screens/Moderation';
 import { Simulator } from './screens/Simulator';
 import { SecondFactor } from './screens/SecondFactor';
@@ -175,6 +176,8 @@ export function App() {
         <Vigie accessToken={token} />
       ) : current === 'economy' ? (
         <Economy accessToken={token} />
+      ) : current === 'indicators' ? (
+        <Indicators accessToken={token} />
       ) : current === 'config' ? (
         <Config
           accessToken={token}

@@ -943,5 +943,43 @@
       "FORBIDDEN": "Votre rôle ne permet pas de rembourser.",
       "INTERNAL": "La demande n'a pas abouti ; réessayez."
     }
+  },
+  "indicators": {
+    "title": "Indicateurs de réussite",
+    "intro": "Mesures de la spécification 18, lues dans le journal des commandes et les tables du jeu : des agrégats, aucune donnée personnelle. Les cibles sont celles de la configuration en vigueur.",
+    "stale": "Les chiffres affichés sont ceux de la lecture précédente : ils peuvent être anciens.",
+    "window_one": "Joueur actif : au moins une commande dans le dernier jour. Les parts se mesurent sur les joueurs actifs.",
+    "window_other": "Joueur actif : au moins une commande dans les {{count}} derniers jours. Les parts se mesurent sur les joueurs actifs.",
+    "alerts_one": "Alerte : {{count}} cible n'est pas tenue",
+    "alerts_other": "Alerte : {{count}} cibles ne sont pas tenues",
+    "alertItem": " : {{value}}. {{target}}.",
+    "noValue": "Inconnu",
+    "names": {
+      "retention_one": "Rétention à {{count}} jour",
+      "retention_other": "Rétention à {{count}} jours",
+      "sessions": "Sessions par joueur actif et par jour",
+      "votedOrWrote": "Joueurs actifs ayant voté ou écrit",
+      "contract": "Joueurs actifs engagés dans un contrat avec un autre joueur",
+      "paying": "Joueurs actifs qui paient",
+      "aiCost_one": "Coût IA par joueur actif, sur 1 jour",
+      "aiCost_other": "Coût IA par joueur actif, sur {{count}} jours"
+    },
+    "target": {
+      "min": "Cible : {{target}} ou plus",
+      "max": "Cible : moins de {{target}}"
+    },
+    "status": {
+      "met": "Cible tenue",
+      "missed": "Cible non tenue",
+      "unknown": "Inconnu : aucun joueur à compter",
+      "unmeasured": "Non mesuré"
+    },
+    "detail_one": "{{n}} sur {{count}} joueur",
+    "detail_other": "{{n}} sur {{count}} joueurs",
+    "detailCost_one": "{{total}} pour {{count}} joueur actif",
+    "detailCost_other": "{{total}} pour {{count}} joueurs actifs",
+    "why": {
+      "sessions": "Aucune source de sessions en base : rien n'est estimé."
+    }
   }
 }
