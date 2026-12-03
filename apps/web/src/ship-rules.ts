@@ -9,7 +9,12 @@ import {
   shipRoute,
   upkeepDailyObolesSchema,
 } from '@oikos/config/schema';
-import { departureCost, embargoedPortDuesCoefficientBps, voyageDurationSeconds } from '@oikos/sim';
+import {
+  convoyLossRiskReductionBps,
+  departureCost,
+  embargoedPortDuesCoefficientBps,
+  voyageDurationSeconds,
+} from '@oikos/sim';
 import { z } from 'zod';
 
 const name = z.string().min(1);
@@ -181,4 +186,63 @@ export function quoteDeparture(
     lossRiskBps: routeLossRiskBps(route),
     stormLossRiskBps: routeStormLossRiskBps(route),
   };
+}
+
+export interface ConvoyQuote extends DepartureQuote {
+  /** Réduction du risque de perte du convoi (#740), en points de base : celle de son meilleur navire, le navire compris. */
+  lossRiskReductionBps: number;
+}
+
+/**
+ * Coût, durée et réduction du risque d'un convoi (#740), calculés comme l'API : chaque navire paie les provisions et le
+ * droit de port de sa classe, arrondis pour lui seul ; le convoi va à la vitesse du plus lent ; la meilleure réduction
+ * de ses navires, le navire escorté compris (#1152), réduit le risque. `classIds` : la classe du navire, puis celle de
+ * chaque galère. `null` sans route ou pour une classe inconnue.
+ */
+export function quoteConvoy(
+  rules: ShipRules,
+  classIds: readonly [string, ...string[]],
+  fromSlug: string,
+  toSlug: string,
+): ConvoyQuote | null {
+  const quotes = classIds.map((classId) => quoteDeparture(rules, classId, fromSlug, toSlug));
+  if (quotes.some((quote) => quote === null)) return null;
+  const members = quotes as DepartureQuote[];
+  const [lead] = members as [DepartureQuote];
+  const sum = (part: (quote: DepartureQuote) => number) =>
+    members.reduce((total, quote) => total + part(quote), 0);
+  return {
+    provisionsOboles: sum((quote) => quote.provisionsOboles),
+    portDuesOboles: sum((quote) => quote.portDuesOboles),
+    totalOboles: sum((quote) => quote.totalOboles),
+    durationSeconds: Math.max(...members.map((quote) => quote.durationSeconds)),
+    lossRiskBps: lead.lossRiskBps,
+    stormLossRiskBps: lead.stormLossRiskBps,
+    lossRiskReductionBps: convoyLossRiskReductionBps(
+      classIds.map(
+        (classId) =>
+          rules.classes.find((candidate) => candidate.id === classId)?.lossRiskReductionBps ?? 0,
+      ),
+    ),
+  };
+}
+
+/**
+ * Galères qui peuvent escorter `ship` (#740) : les autres navires de la maison, à quai et armés dans sa cité, d'une
+ * classe en vigueur qui ne porte aucune cargaison, dans l'ordre de `ships`. Aucune pour un navire qui ne porte rien
+ * lui-même : une galère seule, sur lest, n'a rien à protéger.
+ */
+export function escortCandidates<
+  T extends { id: string; class_id: string; docked_city_id: string | null; laid_up_at: unknown },
+>(rules: ShipRules, ship: T, ships: readonly T[]): T[] {
+  const capacityOf = (classId: string) =>
+    rules.classes.find((candidate) => candidate.id === classId)?.capacityUnits;
+  if (!capacityOf(ship.class_id) || ship.docked_city_id === null) return [];
+  return ships.filter(
+    (other) =>
+      other.id !== ship.id &&
+      other.docked_city_id === ship.docked_city_id &&
+      other.laid_up_at === null &&
+      capacityOf(other.class_id) === 0,
+  );
 }

@@ -2,7 +2,9 @@ import { INITIAL_CONFIG, type GameConfig } from '@oikos/config';
 import { describe, expect, it } from 'vitest';
 import {
   destinationsFrom,
+  escortCandidates,
   parseShipRules,
+  quoteConvoy,
   quoteDeparture,
   withCityCoefficients,
 } from './ship-rules';
@@ -122,6 +124,86 @@ describe('règles du transport lues par le client', () => {
     });
     expect(quoteDeparture(priced, 'trireme', 'kalliste', 'elaia')).toBeNull();
     expect(quoteDeparture(priced, 'coaster', 'kalliste', 'kalliste')).toBeNull();
+  });
+
+  it('convoi (#740, #1152) : coûts de chaque navire additionnés, durée du plus lent, meilleure réduction, la sienne comprise', () => {
+    const rules = initial();
+    // Configuration initiale : un caboteur seul, comme `quoteDeparture`, sans réduction.
+    expect(quoteConvoy(rules, ['coaster'], 'kalliste', 'elaia')).toEqual({
+      ...quoteDeparture(rules, 'coaster', 'kalliste', 'elaia'),
+      lossRiskReductionBps: 0,
+    });
+    // Escorté par une galère (provisions 7, droit de port nul, vitesse 12 000) : le caboteur reste le plus lent.
+    expect(quoteConvoy(rules, ['coaster', 'galley'], 'kalliste', 'elaia')).toEqual({
+      provisionsOboles: 11,
+      portDuesOboles: 18,
+      totalOboles: 29,
+      durationSeconds: 4 * 3600,
+      lossRiskBps: 12,
+      stormLossRiskBps: 100,
+      lossRiskReductionBps: 6_000,
+    });
+    // Un navire rond, plus lent que sa galère, donne sa durée au convoi.
+    expect(quoteConvoy(rules, ['round_ship', 'galley'], 'elaia', 'kalliste')?.durationSeconds).toBe(
+      19_200,
+    );
+    // Une classe qui porte sa propre réduction la compte, même sans escorte ; seule la meilleure compte.
+    const guarded = {
+      ...rules,
+      classes: [
+        ...rules.classes.map((row) =>
+          row.id === 'coaster' ? { ...row, lossRiskReductionBps: 2_500 } : row,
+        ),
+        {
+          id: 'trireme',
+          capacityUnits: 0,
+          speedBps: 12_000,
+          purchaseCostOboles: 1,
+          dailyUpkeepOboles: 0,
+          lossRiskReductionBps: 8_000,
+        },
+      ],
+    };
+    expect(quoteConvoy(guarded, ['coaster'], 'kalliste', 'elaia')?.lossRiskReductionBps).toBe(
+      2_500,
+    );
+    expect(
+      quoteConvoy(guarded, ['coaster', 'trireme', 'galley'], 'kalliste', 'elaia')
+        ?.lossRiskReductionBps,
+    ).toBe(8_000);
+    // Une classe inconnue, ou aucune route : pas de devis.
+    expect(quoteConvoy(rules, ['coaster', 'trireme'], 'kalliste', 'elaia')).toBeNull();
+    expect(quoteConvoy(rules, ['coaster', 'galley'], 'kalliste', 'kalliste')).toBeNull();
+  });
+
+  it('galères d’escorte proposées (#1152) : à quai et armées dans la même cité, sans cargaison, jamais le navire lui-même', () => {
+    const rules = initial();
+    const ship = (
+      id: string,
+      class_id: string,
+      docked_city_id: string | null,
+      laid_up_at = null,
+    ) => ({
+      id,
+      class_id,
+      docked_city_id,
+      laid_up_at: laid_up_at as string | null,
+    });
+    const [lead, galley] = [ship('lead', 'coaster', 'k'), ship('g1', 'galley', 'k')];
+    const ships = [
+      lead,
+      galley,
+      ship('g2', 'galley', 'e'),
+      ship('g3', 'galley', null),
+      { ...ship('g4', 'galley', 'k'), laid_up_at: '2026-12-01T00:00:00Z' },
+      ship('c2', 'coaster', 'k'),
+      ship('old', 'trireme', 'k'),
+      ship('g5', 'galley', 'k'),
+    ];
+    expect(escortCandidates(rules, lead, ships).map((row) => row.id)).toEqual(['g1', 'g5']);
+    // Une galère n'escorte pas : elle n'a rien à protéger ; un navire en mer ne part pas.
+    expect(escortCandidates(rules, galley, ships)).toEqual([]);
+    expect(escortCandidates(rules, ship('sea', 'coaster', null), ships)).toEqual([]);
   });
 
   it('droit de port en vigueur : le coefficient de chaque cité du monde, lu dans `city_rates` (#262)', () => {

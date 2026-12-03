@@ -167,6 +167,22 @@ describe('fiche d’un navire', () => {
     expect(screen.getByText('à quai à Elaia')).toBeTruthy();
   });
 
+  it('escorte (#1152) : le voyage d’une galère qui en escorte un autre le dit, plutôt que « sur lest »', async () => {
+    state(false);
+    const galley = { id: 's1', class_id: 'galley', docked_city_id: null, laid_up_at: null };
+    const escort = { ...voyage, id: 'v2', cargo: [], cargo_lost: null };
+    views.rows = {
+      my_ships: [galley],
+      my_voyages: [
+        { ...escort, escorted_voyage_id: 'v9' },
+        { ...escort, id: 'v3', departed_at: '2026-11-15T10:00:00Z', escorted_voyage_id: null },
+      ],
+    };
+    await screenOf();
+    shown(fr.ship.escorting);
+    shown(fr.ship.ballast);
+  });
+
   it('un voyage déjà arrivé à l’ouverture se lit dans la liste, sans annonce', async () => {
     state(true);
     await screenOf();

@@ -1140,6 +1140,7 @@
   "ship": {
     "back": "← Map of the archipelago",
     "ballast": "in ballast, no cargo",
+    "escorting": "escorting, no cargo",
     "arrived": "Ship arrived at {{city}}: {{cargo}}, unloaded into your stock.",
     "arrivedLost": "Ship arrived empty at {{city}}, cargo lost at sea: {{cargo}}.",
     "cargoLost": "cargo lost at sea: {{cargo}}",
