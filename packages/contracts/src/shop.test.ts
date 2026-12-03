@@ -95,9 +95,11 @@ describe('shop.checkout (#751)', () => {
     ).toBe(false);
   });
 
-  it('le contrat documente ses quatre refus, et eux seuls (le comportement est testé par l’API)', () => {
+  it('le contrat documente ses six refus, et eux seuls (le comportement est testé par l’API)', () => {
     expect([...SHOP_CHECKOUT_ERROR_CODES].sort()).toEqual([
       'ADULTS_ONLY',
+      'ALREADY_OWNED',
+      'ALREADY_SUBSCRIBED',
       'OFFER_NOT_FOUND',
       'PRICE_CHANGED',
       'SHOP_CLOSED',

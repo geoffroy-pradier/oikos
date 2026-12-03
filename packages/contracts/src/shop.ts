@@ -14,7 +14,10 @@ export const shopCheckoutInputSchema = z.strictObject({
   priceCents: z.number().int().min(1).max(100_000),
 });
 export type ShopCheckoutInput = z.infer<typeof shopCheckoutInputSchema>;
-/** La commande ouverte et l'adresse de la page de paiement du fournisseur. */
+/**
+ * La commande ouverte et l'adresse de la page de paiement du fournisseur. Une commande encore ouverte de la même offre,
+ * aux mêmes conditions, est rendue au lieu d'en ouvrir une autre (#1317) : une page abandonnée se reprend.
+ */
 export const shopCheckoutOutputSchema = z.object({
   orderId: z.uuid(),
   checkoutUrl: z.url({ protocol: /^https?$/ }),
@@ -32,6 +35,13 @@ export const SHOP_CHECKOUT_ERROR_CODES = [
   'OFFER_NOT_FOUND',
   /** Le prix de l'offre n'est plus celui que le joueur a vu. */
   'PRICE_CHANGED',
+  /** Chaque droit sans fin de l'offre court déjà pour le compte (#1317) : l'acheter encore n'apporterait rien. */
+  'ALREADY_OWNED',
+  /**
+   * Un abonnement payé et non résilié du même droit court encore (#1317) : une seconde souscription ferait payer deux
+   * fois chez le fournisseur. Résilié, il laisse souscrire de nouveau, et les périodes se suivent (#752).
+   */
+  'ALREADY_SUBSCRIBED',
 ] as const;
 
 /**

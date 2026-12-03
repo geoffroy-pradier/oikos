@@ -152,6 +152,16 @@ describe('avis de remboursement (#754)', () => {
 
   it('le cosmétique choisi d’un droit retiré est vidé, sauf si une autre commande le donne encore', async () => {
     const { user, houseId } = await newHouse(cityId, 'Bacchiades');
+    // Une commande du cadre en échec, que le fournisseur encaissera plus tard (#752) : le cadre sera payé deux fois, le
+    // second achat d'un droit en cours étant refusé à la commande (#1317).
+    const late =
+      (
+        await send<{ orderId: string }>(user, 'shop.checkout', {
+          offerId: 'frame_laurel',
+          priceCents: 200,
+        })
+      ).body.data?.orderId ?? '';
+    expect((await notify(late, 200, 'payment.failed')).data?.outcome).toBe('applied');
     const [star, laurel] = [
       await buy(user, 'blazon_star', 300),
       await buy(user, 'frame_laurel', 200),
@@ -170,7 +180,7 @@ describe('avis de remboursement (#754)', () => {
     });
     expect(again.body.error?.code).toBe('NOT_OWNED');
     // Acheté deux fois, le cadre reste porté quand une seule commande est remboursée.
-    await buy(user, 'frame_laurel', 200);
+    expect((await notify(late, 200)).data?.outcome).toBe('applied');
     expect(await refund(laurel, 200)).toBe('applied');
     expect(await chosenOf(houseId)).toEqual({ blazon: null, frame: 'frame_laurel' });
   });

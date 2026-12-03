@@ -188,6 +188,9 @@ describe('abonnement Mécène : renouvellements (#752)', () => {
 
   it('deux commandes payées en même temps, puis des renouvellements simultanés : des périodes qui se suivent', async () => {
     const { user, orderId } = await openOrder();
+    // La première en échec : la seconde s'ouvre à côté au lieu de la reprendre (#1317), et le fournisseur encaisse
+    // ensuite les deux en même temps (#752).
+    expect(await send(notice(orderId, 'payment.failed'))).toBe('applied');
     const second = await openOrder(user);
     const paid = await together(2, () =>
       Promise.all([orderId, second.orderId].map((id) => send(notice(id, 'payment.succeeded')))),
