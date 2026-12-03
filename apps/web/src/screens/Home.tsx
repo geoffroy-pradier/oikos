@@ -13,6 +13,7 @@ import { TreasuryChart } from './TreasuryChart';
 import { SitesCard, type SitesSummary } from './Sites';
 import { LoadProblem, Loading } from './LoadProblem';
 import { HouseNav } from '../HouseNav';
+import { OnboardingBanner } from './OnboardingBanner';
 import { ScreenHeader } from '../ScreenHeader';
 
 interface Treasury {
@@ -64,6 +65,7 @@ export function HomeScreen() {
   const balance = treasury.rows?.[0]?.balance;
   const figures = useHomeFigures(balance);
   const [sites, setSites] = useState<SitesSummary | null>(null);
+  const [changes, setChanges] = useState(0);
   const failed =
     treasury.failed || stock.failed || orders.failed || voyages.failed || figures.failed;
   const groups = stockByCity(stock.rows ?? [], house.cityId);
@@ -93,6 +95,7 @@ export function HomeScreen() {
         </p>
       </ScreenHeader>
       <HouseNav />
+      <OnboardingBanner screen="home" changes={changes} />
       {failed && (
         <LoadProblem
           onRetry={() =>
@@ -123,7 +126,10 @@ export function HomeScreen() {
           <SitesCard
             variant="production"
             stock={stock.rows}
-            onChanged={() => Promise.all([treasury.reload(), stock.reload(), figures.reload()])}
+            onChanged={() => {
+              setChanges((count) => count + 1);
+              return Promise.all([treasury.reload(), stock.reload(), figures.reload()]);
+            }}
             onSummary={setSites}
           />
         </div>

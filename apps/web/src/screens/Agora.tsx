@@ -28,6 +28,7 @@ import { PriceChart, PriceQuote, usePriceHistory } from './PriceHistory';
 import { formatOboles, useMoney } from '../money';
 import { bestOpposite } from '../order-book';
 import { ScreenHeader } from '../ScreenHeader';
+import { OnboardingBanner } from './OnboardingBanner';
 
 /**
  * Biens proposés : ceux qui ont un nom (un test tient les traductions alignées sur la configuration).
@@ -178,8 +179,10 @@ export function AgoraScreen() {
     ['bestBuy', bids?.[0]],
     ['bestSell', asks?.[0]],
   ] as const;
-  const reloadAll = () =>
-    Promise.all([
+  const [changes, setChanges] = useState(0);
+  const reloadAll = () => {
+    setChanges((count) => count + 1);
+    return Promise.all([
       book.reload(),
       mine.reload(),
       rules.reload(),
@@ -187,6 +190,7 @@ export function AgoraScreen() {
       stock.reload(),
       treasury.reload(),
     ]);
+  };
 
   /** Dépose l'ordre saisi dans la feuille : rend le message d'un refus, ou `null` une fois annoncé. */
   async function place(input: MarketPlaceOrderInput): Promise<string | null> {
@@ -300,6 +304,7 @@ export function AgoraScreen() {
         }
       />
       <AgoraNav />
+      <OnboardingBanner screen="agora" changes={changes} />
       {(book.failed ||
         mine.failed ||
         rules.failed ||
