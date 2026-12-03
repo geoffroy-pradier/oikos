@@ -8,6 +8,7 @@ import { shopSchema } from './shop';
 import { graceSchema, gracesIssues } from './graces';
 import { honorSchema } from './honor';
 import { hubrisSchema } from './hubris';
+import { DEFAULT_INDICATORS, indicatorsSchema } from './indicators';
 import { liturgiesSchema } from './liturgies';
 import { merchantsIssues, merchantsSchema } from './merchants';
 import { filterForm } from './moderation';
@@ -1092,6 +1093,8 @@ export const gameConfigSchema = z
     ai: aiSchema.default(DEFAULT_AI),
     /** Absent des versions publiées avant la chronique : valeurs de `DEFAULT_CHRONICLE`. */
     chronicle: chronicleSchema.default(DEFAULT_CHRONICLE),
+    /** Absent des versions publiées avant les indicateurs de réussite (#1488) : cibles de `DEFAULT_INDICATORS`. */
+    indicators: indicatorsSchema.default(DEFAULT_INDICATORS),
     /** Absent des versions publiées avant l'envoi des notifications (#759) : valeurs de `DEFAULT_NOTIFICATIONS`. */
     notifications: notificationsSchema.default(DEFAULT_NOTIFICATIONS),
     /**

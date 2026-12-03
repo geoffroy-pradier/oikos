@@ -86,6 +86,16 @@ const FIXTURE: GameConfig = {
     triageSummaryMaxLength: 150,
   },
   chronicle: { maxGoods: 5, settleSeconds: 120, maxTextLength: 1_500 },
+  indicators: {
+    windowDays: 14,
+    costWindowDays: 28,
+    retention: [{ days: 2, minBps: 3_000 }],
+    sessionsPerActivePlayerPerDayMin: 2,
+    votedOrWroteMinBps: 4_000,
+    contractMinBps: 2_000,
+    payingMinBps: 200,
+    aiCostMaxMicroEuros: 90_000,
+  },
   notifications: {
     maxPerHour: 4,
     maxAttempts: 3,
