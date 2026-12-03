@@ -392,7 +392,12 @@ Limite connue : une bourse que ces achats vident réduit le budget de chaque bie
   Décision (#728) : le taux est libre dans les bornes `loanRateBps` du monde (`RATE_OUT_OF_BOUNDS`) ; le taux de prêt affiché par la banque n'est qu'une annonce.
   La commande `bank.offerLoan` (emprunteur, principal, taux, durée de 1 à 366 jours, garantie) ne bouge ni monnaie ni garantie ; elle est refusée sans section `banks`, sans banque, pour la maison du banquier (`OWN_HOUSE`), une maison inconnue ou PNJ (`BORROWER_NOT_FOUND`), et pour une garantie qui n'existe pas dans le monde (`COLLATERAL_NOT_FOUND`).
   Décision (#728) : l'offre ne juge pas la garantie, que seule l'acceptation vérifie, si bien qu'une offre n'apprend rien au banquier du stock ni des biens de l'emprunteur.
-  Décision (#733) : l'écran du banquier n'offre que la garantie en stock, que le banquier saisit (cité, bien, quantité) sans la lire ; la garantie en logement attend #1173.
+  Décision (#733) : l'écran du banquier offre la garantie en stock, que le banquier saisit (cité, bien, quantité) sans la lire.
+  Décision (#1173) : le banquier désigne un logement en garantie dans le parc public de sa cité (`city_properties` : cité, taille, numéro, et s'il est encore à vendre par la cité), qui ne nomme aucun propriétaire ; l'acceptation vérifie qu'il est à l'emprunteur et libre.
+  Il n'y faut ni lecture ni commande nouvelle : l'offre accepte un logement de ce monde à qui qu'il soit (#728), et répond de même pour un logement de l'emprunteur, d'une autre maison ou de la cité.
+  L'emprunteur désigne son logement au banquier hors de l'offre, par exemple dans un message (6), comme il lui dirait le stock qu'il gage.
+  Décision (#1173, option la plus simple) : une demande de prêt publiée par l'emprunteur, qui nommerait sa garantie, demanderait une table, des commandes et leurs lectures ; elle attend un besoin de jeu.
+  Limite connue : une offre qui nomme le logement d'un autre reste ouverte sans que le banquier sache pourquoi, jusqu'à ce qu'il la retire ; il n'apprend qu'à l'acceptation que le logement était à l'emprunteur.
   Depuis #1147, il offre aussi la garantie en voyage, sur un navire de l'emprunteur prêt à partir du port de sa banque (10, écran 10).
   La commande `bank.withdrawOffer` (offre) retire une offre encore ouverte de la banque de la maison (`OFFER_CLOSED` sinon), même sans section `banks`.
   La commande `loan.acceptOffer` porte l'offre et les conditions que l'emprunteur a vues (`my_loan_offers`) : d'autres conditions sont refusées (`TERMS_CHANGED`), comme une offre fermée ou d'une autre maison, une maison sous une marque de déshonneur (`DISHONORED`) ou l'absence de section `banks`.
