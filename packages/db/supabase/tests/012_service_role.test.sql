@@ -152,12 +152,12 @@ end $$;
 select is(pg_temp.as_service('select 1'), 'oikos_service', 'le propriétaire prend le rôle de service');
 select is(current_user::text, session_user::text, 'et le rend');
 select lives_ok($$select pg_temp.as_service($s$
-  with entry as (insert into game.ledger_entries (world_id, kind) values ('01900000-0000-7000-8000-000000000001', 'test') returning id)
+  with entry as (insert into game.ledger_entries (world_id, kind) values ('01900000-0000-7000-8000-000000000001', 'house.starting_grant') returning id)
   insert into game.ledger_lines (entry_id, account_id, amount)
   select entry.id, a.id, case when a.kind = 'house' then 500 else -500 end
   from entry, game.accounts a
   where a.id = '00000000-0000-7000-8000-0000000000aa'
-     or (a.system_key = 'faucet_npc_purchases' and a.world_id = '01900000-0000-7000-8000-000000000001')$s$)$$,
+     or (a.system_key = 'faucet_starting_grant' and a.world_id = '01900000-0000-7000-8000-000000000001')$s$)$$,
   'une écriture équilibrée passe');
 select is((select balance from game.accounts where id = '00000000-0000-7000-8000-0000000000aa'), 500::bigint, 'le solde suit le journal');
 select lives_ok($$select pg_temp.as_service($s$insert into game.stock_ledger (world_id, good_id, quantity, from_system, to_inventory_id, kind)

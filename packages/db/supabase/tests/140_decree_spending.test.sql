@@ -65,8 +65,10 @@ create function pg_temp.settle(decree text, status text, day integer, close bool
       values ('01900000-0000-7000-8000-000000000001', %s, now() - interval '1 minute', '00000000-0000-7000-8000-0000000140c1');$f$, day)
     else '' end
 $$;
-create function pg_temp.check(statement text) returns text language sql as $$
-  select format('select pg_temp.as_service(%L)', statement || ' set constraints all immediate')
+-- `runner` : `as_owner` au nom du propriétaire, que la garde des robinets ne tient pas (migration 6200).
+create function pg_temp.as_owner(statement text) returns void language plpgsql as $$ begin execute statement; end $$;
+create function pg_temp.check(statement text, runner text = 'as_service') returns text language sql as $$
+  select format('select pg_temp.%s(%L)', runner, statement || ' set constraints all immediate')
 $$;
 create function pg_temp.refused() returns text language sql as $$
   select 'the treasury of city 01900000-0000-7000-8000-000000000101 pays only the spending of its applied decrees'
@@ -87,7 +89,7 @@ select throws_ok(pg_temp.check($s$with e as (insert into game.ledger_entries (wo
     ('01900000-0000-7000-8000-000000000001', 'city.public_works', '{"decreeId": "00000000-0000-7000-8000-0000000140d1"}') returning id)
   insert into game.ledger_lines (entry_id, account_id, amount) select e.id, a.id, case when a.system_key = 'sink_public_works'
     then 600 else -600 end from e, game.accounts a where a.world_id = '01900000-0000-7000-8000-000000000001'
-    and a.system_key in ('sink_public_works', 'faucet_npc_purchases');$s$ || pg_temp.settle('1', 'applied', 40000)), '23001',
+    and a.system_key in ('sink_public_works', 'faucet_npc_purchases');$s$ || pg_temp.settle('1', 'applied', 40000), 'as_owner'), '23001',
   'a spending decree is applied with its payment, and lapses without one', 'ni avec une écriture qui ne débite pas le trésor de sa cité');
 select throws_ok(pg_temp.check(pg_temp.pay('1', 600)
   || 'update game.decrees set status = ''applied'', applied_at = now() where id = ''00000000-0000-7000-8000-0000000140d1'';'),

@@ -166,23 +166,25 @@ select throws_ok($$select pg_temp.kickback('late', 'b'); set constraints all imm
 set constraints all deferred;
 -- Une ligne ajoutée après le contrôle forcé de la vente (`set constraints all immediate`) le relance, par le
 -- déclencheur différé de chaque ligne du grand livre : le vendeur qui rend 100 à l'acheteur, ou un robinet qui lui
--- verse 100, après coup.
-create function pg_temp.after_check(payer text) returns void language plpgsql as $$
+-- verse 100, après coup (au nom du propriétaire, `owner`, que la garde des robinets ne tient pas, migration 6200).
+create function pg_temp.after_check(payer text, owner boolean = false) returns void language plpgsql as $$
 declare
   sale uuid;
+  added text;
 begin
   perform pg_temp.kickback('none');
   set constraints all immediate;
   select ledger_entry_id into sale from game.property_listings where property_id = pg_temp.p(3)::uuid and outcome = 'sold';
-  perform pg_temp.as_service(format('insert into game.ledger_lines (entry_id, account_id, amount) values (%L, %L, -100), (%L, %L, 100)',
+  added := format('insert into game.ledger_lines (entry_id, account_id, amount) values (%L, %L, -100), (%L, %L, 100)',
     sale, (select id from game.accounts where world_id = '01900000-0000-7000-8000-0000000101f0'
              and (house_id::text = pg_temp.h(payer) or system_key = payer)),
-    sale, (select id from game.accounts where house_id = pg_temp.h('c')::uuid)));
+    sale, (select id from game.accounts where house_id = pg_temp.h('c')::uuid));
+  if owner then execute added; else perform pg_temp.as_service(added); end if;
 end $$;
 select throws_ok($$select pg_temp.after_check('a')$$, '23001', 'a sale entry debits only its buyer, of the price',
   'après le contrôle forcé de la vente, une ligne du vendeur le relance');
 set constraints all deferred;
-select throws_ok($$select pg_temp.after_check('faucet_starting_grant')$$, '23001', 'a sale entry debits only its buyer, of the price',
+select throws_ok($$select pg_temp.after_check('faucet_starting_grant', true)$$, '23001', 'a sale entry debits only its buyer, of the price',
   'comme celle d''un robinet');
 set constraints all deferred;
 select lives_ok($$select pg_temp.kickback('none'); set constraints all immediate; set constraints all deferred$$,

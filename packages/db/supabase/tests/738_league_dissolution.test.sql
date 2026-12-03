@@ -64,8 +64,10 @@ begin
   execute statement;
   perform set_config('role', 'none', true);
 end $$;
-create function pg_temp.check(statement text) returns text language sql as $$
-  select format('select pg_temp.as_service(%L)', 'set constraints all deferred; ' || statement || ' set constraints all immediate')
+-- Au nom du propriétaire, que la garde des robinets ne tient pas (migration 6200) : la garde essayée refuse seule.
+create function pg_temp.as_owner(statement text) returns void language plpgsql as $$ begin execute statement; end $$;
+create function pg_temp.check(statement text, runner text = 'as_service') returns text language sql as $$
+  select format('select pg_temp.%s(%L)', runner, 'set constraints all deferred; ' || statement || ' set constraints all immediate')
 $$;
 create function pg_temp.treasury(city text) returns uuid language sql as $$
   select id from game.accounts where kind = 'treasury' and not npc_purse and bank_id is null and league_id is null
@@ -135,7 +137,7 @@ select throws_ok(pg_temp.check(pg_temp.dissolve_l() || pg_temp.lines_l(concat_ws
 select throws_ok(pg_temp.check(pg_temp.dissolve_l() || pg_temp.lines_l(concat_ws(', ',
     pg_temp.line((select id from game.accounts where league_id = pg_temp.l('L')), -1001),
     pg_temp.line(pg_temp.treasury('101'), 1001),
-    pg_temp.line(pg_temp.system('sink_public_works'), 5), pg_temp.line(pg_temp.system('faucet_npc_purchases'), -5)))),
+    pg_temp.line(pg_temp.system('sink_public_works'), 5), pg_temp.line(pg_temp.system('faucet_npc_purchases'), -5))), 'as_owner'),
   '23514', pg_temp.refused(), 'aucune autre ligne que le trésor de la ligue et les parts des cités');
 select lives_ok(pg_temp.check(pg_temp.dissolve_l() || pg_temp.share('L', array['101:1001'])), 'L dissoute verse 1 001 oboles à Kallistè');
 select is(array[pg_temp.balance((select id from game.accounts where league_id = pg_temp.l('L'))), pg_temp.balance(pg_temp.treasury('101')),

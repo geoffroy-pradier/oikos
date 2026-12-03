@@ -66,7 +66,7 @@ create function pg_temp.income(city text, day jsonb) returns jsonb language sql 
   select jsonb_build_object('cityId', city, 'gameDay', day)
 $$;
 
-select pg_temp.post('test.seed', '{}', array['faucet_starting_grant', 'bob', 'cleo'], array[-2000, 1000, 1000]);
+select pg_temp.post('house.starting_grant', '{}', array['faucet_starting_grant', 'bob', 'cleo'], array[-2000, 1000, 1000]);
 
 -- Natures admises. Bourses à zéro : un premier crédit d'une obole passe comme un autre.
 select lives_ok($$select pg_temp.post('upkeep.daily', pg_temp.house(20771), array['bob', 'sink_upkeep', 'purse:101', 'purse:103'],

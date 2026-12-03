@@ -55,12 +55,12 @@ $$;
 -- système `faucet` à la trésorerie de la maison), puis le prêt ; les contrôles différés sont joués aussitôt.
 create function pg_temp.borrow(n text, p_principal bigint, p_rate int = 1000, p_term int = 365, p_interest bigint = null,
   credit bigint = null, faucet text = 'faucet_temple_loans', entry_kind text = 'loan.temple_disburse',
-  p_lender text = 'temple', p_due_day int = null)
+  p_lender text = 'temple', p_due_day int = null, p_owner boolean = false)
 returns uuid language plpgsql as $$
 declare entry uuid; loan uuid; h uuid := pg_temp.house(n); today int := game.game_day_at(now());
   due timestamptz := pg_temp.close_at(coalesce(p_due_day, today + p_term));
 begin
-  perform set_config('role', 'oikos_service', true);
+  if not p_owner then perform set_config('role', 'oikos_service', true); end if;
   insert into game.ledger_entries (world_id, kind, meta)
   values ('01900000-0000-7000-8000-0000000724f0', entry_kind, jsonb_build_object('houseId', h))
   returning id into entry;
@@ -140,9 +140,9 @@ select throws_ok($$select pg_temp.borrow('a', 10000, p_interest => 999)$$, '2351
 select throws_ok($$select pg_temp.borrow('a', 10000, p_due_day => 300)$$, '23514', null, 'l''échéance suit la durée');
 select throws_ok($$select pg_temp.borrow('a', 10000, credit => 9999)$$, '23001',
   'a temple loan is disbursed by its own entry, from faucet_temple_loans to its borrower', 'le décaissement porte le principal');
-select throws_ok($$select pg_temp.borrow('a', 10000, faucet => 'faucet_starting_grant')$$, '23001',
+select throws_ok($$select pg_temp.borrow('a', 10000, faucet => 'faucet_starting_grant', p_owner => true)$$, '23001',
   'a temple loan is disbursed by its own entry, from faucet_temple_loans to its borrower', 'depuis le robinet des prêts du temple');
-select throws_ok($$select pg_temp.borrow('a', 10000, entry_kind => 'house.starting_grant')$$, '23001',
+select throws_ok($$select pg_temp.borrow('a', 10000, entry_kind => 'house.starting_grant', p_owner => true)$$, '23001',
   'a temple loan is disbursed by its own entry, from faucet_temple_loans to its borrower', 'par une écriture de sa nature');
 select throws_ok($t$
   do $do$

@@ -1141,7 +1141,8 @@ describe('demande des PNJ au tick', () => {
       [5, 8],
       [5, 8],
     ]);
-    // Une écriture d'achat des PNJ de 40 oboles, validée sans échange (5.3, débits hors échange).
+    // Une écriture d'achat des PNJ de 40 oboles, validée sans échange, posée par le propriétaire : le service ne
+    // débite plus le robinet d'avant (#1384).
     const accounts = await db
       .selectFrom('game.accounts')
       .select('id')
@@ -1156,7 +1157,7 @@ describe('demande des PNJ au tick', () => {
       )
       .orderBy('kind')
       .execute();
-    const entry = await db.transaction().execute(async (trx) => {
+    const entry = await owner.transaction().execute(async (trx) => {
       const posted = await trx
         .insertInto('game.ledger_entries')
         .values({ world_id: world.worldId, kind: 'npc.purchase' })
