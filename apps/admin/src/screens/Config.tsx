@@ -75,8 +75,9 @@ interface Detail {
   config: unknown;
 }
 /**
- * `fields` : erreurs de schéma rendues par l'API. `refused` : la configuration qu'elles visent, si l'écran
- * l'a envoyée (pas le texte du moment, qui a pu changer ; pas une version programmée, qu'il n'a pas).
+ * `fields` : erreurs de schéma rendues par l'API, ou biens en cause d'un croisement de prix des marchands. `refused` :
+ * la configuration qu'elles visent, si l'écran l'a envoyée (pas le texte du moment, qui a pu changer ; pas une version
+ * programmée, qu'il n'a pas).
  */
 type Notice = {
   kind: 'status' | 'alert';
@@ -236,7 +237,12 @@ export function Config({
       ? { kind: 'status', text: done(reply.data) }
       : reply.code === 'CONFIG_INVALID'
         ? { kind: 'alert', text: t('config.invalidConfig'), fields: reply.fields, refused }
-        : { kind: 'alert', text: t([`config.errors.${reply.code}`, 'config.errors.INTERNAL']) };
+        : {
+            kind: 'alert',
+            text: t([`config.errors.${reply.code}`, 'config.errors.INTERNAL']),
+            // Les biens en cause (`goods.<bien>`, 5.5 ; #1518), rendus comme les chemins d'une erreur de schéma.
+            fields: reply.code === 'CONFIG_MERCHANT_PRICES_CROSSED' ? reply.fields : undefined,
+          };
     await listing.reload();
     setNotice(next);
     setBusy(false);

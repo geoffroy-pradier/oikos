@@ -9,16 +9,31 @@ import {
 } from '@oikos/sim';
 import { sql } from 'kysely';
 
-/** Prix extrêmes des marchands d'une version, à ses prix de référence : les limites d'une contre-offre (#745). */
-const boundsOf = (config: GameConfig) => {
+type Models = NonNullable<GameConfig['merchants']>['models'];
+
+/**
+ * Prix extrêmes des marchands `models` d'une version, à ses prix de référence : les limites d'une contre-offre (#745).
+ * Par défaut, tous ses marchands.
+ */
+const boundsOf = (config: GameConfig, models: Models = config.merchants?.models ?? {}) => {
   const prices = new Map(config.goods.map((good) => [good.id, good.referencePriceOboles]));
-  return merchantPriceBounds(config.merchants?.models ?? {}, (goodId) => prices.get(goodId));
+  return merchantPriceBounds(models, (goodId) => prices.get(goodId));
 };
+
+/** Marchands qui planifient des escales : une probabilité d'escale nulle n'en tire aucune (`planMerchantVisits`). */
+const planning = (config: GameConfig): Models =>
+  Object.fromEntries(
+    Object.entries(config.merchants?.models ?? {}).filter(
+      ([, model]) => (model?.probabilityBps ?? 0) > 0,
+    ),
+  );
 
 /**
  * Biens dont une version programmée croiserait les prix des escales planifiées avant elle (05, 5.5 ; #1151) : les prix
  * affichés `open` des escales pas finies à son activation, et, si une clôture échue n'est pas encore enregistrée
- * (`closePending`), les prix extrêmes de la version en vigueur, sous laquelle elle planifiera encore. Pur.
+ * (`closePending`), les prix extrêmes des marchands de la version en vigueur, sous laquelle elle planifiera encore. De
+ * ceux-là, seuls comptent ceux dont la probabilité d'escale est positive, seuls à planifier : une version en vigueur qui
+ * l'a mise à zéro laisse programmer le changement de prix même sous une clôture en attente (#1518). Pur.
  */
 export function merchantCrossings(
   next: GameConfig,
@@ -28,7 +43,7 @@ export function merchantCrossings(
 ): string[] {
   return merchantPriceCrossings(boundsOf(next), [
     ...open,
-    ...(closePending ? boundsOf(inForce) : []),
+    ...(closePending ? boundsOf(inForce, planning(inForce)) : []),
   ]);
 }
 

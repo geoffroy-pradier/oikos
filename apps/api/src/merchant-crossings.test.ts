@@ -1,4 +1,5 @@
 import type { GameConfig } from '@oikos/config';
+import type { MerchantPrice } from '@oikos/sim';
 import { describe, expect, it } from 'vitest';
 import { merchantCrossings } from './merchant-crossings';
 import { TEST_CONFIG } from './test-config';
@@ -46,5 +47,33 @@ describe('merchantCrossings (#1151)', () => {
     expect(merchantCrossings(next, inForce, [], true)).toEqual(['wheat']);
     // Blé acheté jusqu'à 6 : au plus le prix de vente en vigueur.
     expect(merchantCrossings(only([rule('wheat', 'buy', 10_000)]), inForce, [], true)).toEqual([]);
+  });
+
+  it('sous une clôture en attente, seuls comptent les marchands en vigueur à probabilité positive, seuls à planifier (#1518)', () => {
+    // La marche à suivre de 5.5 : la version en vigueur met à zéro la probabilité d'escale, puis la suivante change les prix.
+    // `planning` : les marchands en vigueur qui planifient encore, à une chance sur dix mille ; les autres, à zéro.
+    const planning = (...ids: string[]): GameConfig => ({
+      ...inForce,
+      merchants: {
+        planningLeadDays: 2,
+        models: Object.fromEntries(
+          Object.entries(inForce.merchants?.models ?? {}).map(([id, model]) => [
+            id,
+            model && { ...model, probabilityBps: ids.includes(id) ? 1 : 0 },
+          ]),
+        ),
+      },
+    });
+    const next = only([rule('wheat', 'buy', 15_000), rule('olive_oil', 'sell', 10_000)]);
+    const pending = (config: GameConfig, open: MerchantPrice[] = []) =>
+      merchantCrossings(next, config, open, true);
+    expect(pending(planning())).toEqual([]);
+    // Le pontique vend le blé dès 6, sous l'achat à 9 ; le phénicien achète l'huile jusqu'à 34, au-dessus de la vente à 30.
+    expect(pending(planning('pontic'))).toEqual(['wheat']);
+    expect(pending(planning('phoenician'))).toEqual(['olive_oil']);
+    // Une escale ouverte compte, elle, quelle que soit la probabilité en vigueur.
+    expect(pending(planning(), [{ goodId: 'wheat', side: 'sell', priceOboles: 6 }])).toEqual([
+      'wheat',
+    ]);
   });
 });

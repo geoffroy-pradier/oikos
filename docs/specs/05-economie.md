@@ -548,11 +548,13 @@ Une escale garde les prix de sa planification et peut chevaucher une escale plan
 La programmation compare, pour chaque bien, l'achat le plus cher et la vente la moins chère que la version admet (aux écarts extrêmes et à ses prix de référence, les limites d'une contre-offre) aux prix affichés des offres des escales pas finies à l'activation, commencées ou non, épuisées comprises, tous mondes confondus.
 Elle refuse si une maison pouvait acheter à l'un moins cher qu'elle ne revendrait à l'autre ; à prix égal, rien ne sort.
 Tant qu'un monde n'a pas enregistré la clôture échue au moment de la programmation, celle-ci planifiera encore sous la version en vigueur : la programmation compare alors aussi aux prix extrêmes de cette version.
+De ses marchands, seuls comptent ceux dont la probabilité d'escale est positive : les autres ne planifient rien (#1518).
 Les offres en cours ne sont pas closes à l'activation : une escale est immuable (7.4), et ce choix ne change ni la base ni l'écran des joueurs.
 Attendre ne suffit pas tant que la version en vigueur planifie encore ces marchands : chaque clôture ouvre de nouvelles escales à ses prix.
 Pour changer ces prix, on programme d'abord une version qui met à zéro la probabilité d'escale des marchands concernés, ou qui retire leur offre de ces biens.
 On attend ensuite le délai de planification et la durée la plus longue d'une escale, que les escales déjà planifiées finissent.
 On programme enfin la version qui change les prix.
+Elle passe même si une clôture est en attente : la version en vigueur n'y planifie plus ces marchands (#1518).
 Depuis #1384, seule une écriture `merchant.trade` débite le robinet ; comme pour les autres robinets et puits, la base ne lie pas un crédit de ces comptes à leur mécanique (12).
 
 Robinet des Jeux de l'Olympiade (`faucet_games_rewards`, #748, 6.6) : il ne paie que les récompenses des rangs des Jeux, une écriture `games.reward` par rang récompensé, à la trésorerie de la maison ou au trésor de la cité classée.

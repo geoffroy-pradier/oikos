@@ -210,7 +210,7 @@ export const adminScheduleConfig = defineCommand({
     const activateAt = nextDailyClose(now, inForce.clock);
     // Une escale planifiée avant l'activation garde ses prix : la version ne doit pas faire acheter un bien plus cher
     // qu'une escale encore ouverte ne le vend, ni l'inverse (05, 5.5 ; #1151). Ce qui est planifié ensuite l'est sous
-    // elle, sauf par une clôture échue pas encore enregistrée, comparée alors à la version en vigueur.
+    // elle, sauf par une clôture échue pas encore enregistrée, comparée alors aux marchands qui planifient en vigueur.
     const crossed = await readMerchantCrossings(trx, stored.config, inForce, now, activateAt);
     if (crossed.length > 0) {
       return {
