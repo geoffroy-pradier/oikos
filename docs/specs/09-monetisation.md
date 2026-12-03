@@ -38,8 +38,8 @@ Aucun droit ne touche le grand livre, le journal des stocks ni une valeur d'équ
 `shop.checkout` (offre, prix vu) ouvre une commande et rend l'adresse de la page de paiement du fournisseur.
 Elle refuse un compte qui n'est pas majeur au jour de la commande (`ADULTS_ONLY`), quelle que soit l'offre, un prix qui n'est plus celui que le joueur a vu (`PRICE_CHANGED`), une offre inconnue (`OFFER_NOT_FOUND`) et une boutique sans fournisseur (`SHOP_CLOSED`).
 Elle refuse aussi une offre sans durée dont chaque droit sans fin court déjà pour le compte (`ALREADY_OWNED`, #1317), et une offre à durée tant qu'un abonnement payé, non résilié, d'un même droit court encore (`ALREADY_SUBSCRIBED`).
-Un compte sans déclaration de naissance, créé avant #750, reçoit aussi `ADULTS_ONLY` ; l'écran (#755) lit alors `public.my_birth`, vide, ferme l'achat et dit d'écrire au support.
-Décision : tant que la déclaration d'un compte d'avant #750 n'a pas d'écran de saisie (#1319), les Réglages ne peuvent pas l'ajouter, et l'écran ne renvoie donc pas aux Réglages pour déclarer.
+Un compte sans déclaration de naissance, créé avant #750, reçoit aussi `ADULTS_ONLY` ; l'écran (#755) lit alors `public.my_birth`, vide, ferme l'achat et renvoie aux Réglages.
+Il y déclare sa naissance, une seule fois (`account.declareBirth`, #1319) ; le support ne peut pas la poser pour lui, car `admin.correctBirth` ne corrige qu'une déclaration existante.
 La commande fige le prix, les droits et la durée de l'offre ; l'avis du fournisseur, signé, accorde ces droits une seule fois, même rejoué (ADR 0015).
 Décision (#1317) : une commande encore ouverte de la même offre, aux mêmes conditions et chez le même fournisseur, est rendue au lieu d'en ouvrir une autre, quelle que soit la clé d'idempotence.
 Deux onglets ouverts sur la même offre au même prix ne font donc payer qu'une fois, et une page de paiement abandonnée se reprend par un nouvel achat.
