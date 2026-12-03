@@ -1208,7 +1208,17 @@
     "open": "Préparer un départ",
     "summary": "Vers {{city}}, {{hours}} h de mer ; cargaison : {{cargo}}.",
     "summaryBallast": "Vers {{city}}, {{hours}} h de mer, sur lest.",
-    "sending": "Départ en cours : la feuille reste ouverte jusqu'à la réponse."
+    "sending": "Départ en cours : la feuille reste ouverte jusqu'à la réponse.",
+    "escort": {
+      "legend": "Escorte (facultative)",
+      "hint": "Des galères de votre maison, à quai ici, peuvent partir avec le navire. Chacune paie ses provisions et son droit de port, le convoi va à la vitesse du plus lent, et seule la meilleure réduit le risque de perdre la cargaison.",
+      "option": "{{ship}} — retire {{reduction}} du risque"
+    },
+    "stepCargoEscort": "Cargaison et escorte",
+    "summaryEscorts": "Escorte : {{ships}}.",
+    "lossRiskEscorted": "Risque de perdre la cargaison en mer : {{risk}} avec l'escorte ({{bare}} sans elle). Le navire, lui, arrive toujours.",
+    "sailedEscorts_one": "{{count}} galère l'escorte.",
+    "sailedEscorts_other": "{{count}} galères l'escortent."
   },
   "staff": {
     "title": "Personnel",

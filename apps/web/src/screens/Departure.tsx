@@ -16,7 +16,7 @@ import { OFFER_COLUMNS, parseLoanOffers } from '../banks';
 import { formatList } from '../lists';
 import { useMoney } from '../money';
 import { countedIntent, countedIntentBelow, pendingKeys, sendUnderKey } from '../pending-keys';
-import { destinationsFrom, quoteDeparture, type ShipRules } from '../ship-rules';
+import { destinationsFrom, escortCandidates, quoteConvoy, type ShipRules } from '../ship-rules';
 import { describeWorldEvent, stormOn, useWorldEvents } from '../world-events';
 import { LoadProblem } from './LoadProblem';
 import { SummaryLine } from './SummaryLine';
@@ -42,6 +42,8 @@ const GRACE_COLUMNS =
  * Départ d'un navire à quai (4.6) : une destination, une cargaison prise dans le stock libre de la cité
  * (facultative : sans cargaison, le navire part sur lest), le coût annoncé avant l'envoi. Par étapes, dans la
  * feuille de la fiche : la destination, la cargaison, puis le récapitulatif au coût vu et « Partir ».
+ * Escorte (#740, #1152) : les galères de la maison à quai et armées dans la cité se choisissent avec la cargaison ;
+ * durée, coût et risque annoncés sont ceux du convoi, comme l'API les comptera.
  */
 export function Departure(props: {
   ship: ShipRow & { docked_city_id: string };
@@ -53,6 +55,10 @@ export function Departure(props: {
   onDone: (notice: DepartureNotice) => Promise<unknown>;
   /** Requête en vol : la feuille ne se ferme pas, pour que son issue y soit dite. */
   onBusyChange?: (busy: boolean) => void;
+  /** Navires de la maison (`my_ships`), parmi lesquels les galères qui peuvent l'escorter ; absents, aucune escorte. */
+  fleet?: readonly ShipRow[];
+  /** Nom d'un navire de la maison, comme sur la carte. */
+  nameOf?: (ship: ShipRow) => string;
 }) {
   const { ship, rules, slugs, voyageCounts } = props;
   const { t, i18n } = useTranslation();
@@ -84,6 +90,19 @@ export function Departure(props: {
     .filter((line) => line.free > 0);
   const idOf = new Map([...slugs].map(([id, slug]) => [slug, id]));
   const fromSlug = slugs.get(ship.docked_city_id) ?? '';
+  // Galères d'escorte choisies (#1152) : celles qui ne sont plus à quai ici, armées, sortent du choix.
+  const candidates = escortCandidates(rules, ship, props.fleet ?? []);
+  const [escortIds, setEscortIds] = useState<string[]>([]);
+  const escorts = candidates.filter((galley) => escortIds.includes(galley.id));
+  const convoyClasses: [string, ...string[]] = [
+    ship.class_id,
+    ...escorts.map((galley) => galley.class_id),
+  ];
+  const reductionOf = (classId: string) =>
+    rules.classes.find((row) => row.id === classId)?.lossRiskReductionBps ?? 0;
+  const nameOf = (galley: ShipRow) =>
+    props.nameOf?.(galley) ??
+    t(`shipClasses.${galley.class_id}`, { defaultValue: galley.class_id });
   // Tempêtes en cours dans le monde de la maison, à l'heure du serveur (7.4, #417) : un départ sur leur route
   // dure plus longtemps, comme l'API le comptera. Tant qu'elles ne sont pas lues, la durée est celle du calme.
   const storms = useWorldEvents({ model: 'storm', city_id: [...slugs.keys()].sort() });
@@ -98,7 +117,7 @@ export function Departure(props: {
   const windsFailed = graces.failed || (graces.rows !== null && uses === null);
   const destinations = destinationsFrom(rules, fromSlug).flatMap(({ slug }) => {
     const cityId = idOf.get(slug);
-    const quote = cityId && quoteDeparture(rules, ship.class_id, fromSlug, slug);
+    const quote = cityId && quoteConvoy(rules, convoyClasses, fromSlug, slug);
     if (!cityId || !quote) return [];
     const storm = stormOn(storms.events ?? [], ship.docked_city_id, cityId);
     const stormy = storm
@@ -113,13 +132,24 @@ export function Departure(props: {
     // Allongée (ou raccourcie), mais égale une fois arrondie : la durée n'est pas annoncée comme changée.
     const longer = hours(stormy) !== hours(quote.durationSeconds);
     const shorter = hours(seconds) !== hours(stormy);
-    // Risque de perte fixé au départ (#730), comme l'API : celui de la route, majoré par la tempête en cours.
-    const lossRiskBps = voyageLossRiskBps({
-      routeRiskBps: quote.lossRiskBps,
-      stormRiskBps: quote.stormLossRiskBps,
-      storm: !!storm,
-    });
-    return [{ cityId, quote, storm, stormy, wind, seconds, longer, shorter, lossRiskBps }];
+    // Risque de perte fixé au départ (#730), comme l'API : celui de la route, majoré par la tempête en cours, réduit
+    // par le meilleur navire du convoi, le navire lui-même compris (#740, #1152). Sans escorte : la réduction du navire.
+    const risk = (storming: boolean, escortReductionBps: number) =>
+      voyageLossRiskBps({
+        routeRiskBps: quote.lossRiskBps,
+        stormRiskBps: quote.stormLossRiskBps,
+        storm: storming,
+        escortReductionBps,
+      });
+    const lossRiskBps = risk(!!storm, quote.lossRiskReductionBps);
+    const calmRiskBps = risk(false, quote.lossRiskReductionBps);
+    const bareRiskBps = risk(!!storm, reductionOf(ship.class_id));
+    return [
+      {
+        ...{ cityId, quote, storm, stormy, wind, seconds, longer, shorter },
+        ...{ lossRiskBps, calmRiskBps, bareRiskBps },
+      },
+    ];
   });
   const capacity = rules.classes.find((row) => row.id === ship.class_id)?.capacityUnits ?? 0;
   const [to, setTo] = useState('');
@@ -179,6 +209,7 @@ export function Departure(props: {
         fromCityId: ship.docked_city_id,
         toCityId: chosen.cityId,
         cargo: cargo.map(({ goodId, quantity }) => ({ goodId, quantity })),
+        ...(escorts.length > 0 ? { escortShipIds: escorts.map((galley) => galley.id) } : {}),
         expectedCostOboles: chosen.quote.totalOboles,
         ...(loan
           ? {
@@ -206,8 +237,10 @@ export function Departure(props: {
         (key, sent) => departVoyage(sent ?? input, house.accessToken, key),
         true,
       );
-      if (result.ok) setQuantities({});
-      else setFailure(t([`errors.${result.error.code}`, 'errors.INTERNAL']));
+      if (result.ok) {
+        setQuantities({});
+        setEscortIds([]);
+      } else setFailure(t([`errors.${result.error.code}`, 'errors.INTERNAL']));
       // Relu après toute issue : un refus (stock insuffisant) a pu venir d'un stock changé entre-temps, un
       // départ sans réponse a pu consommer le vent favorable.
       const [, , offers] = await Promise.all([stock.reload(), graces.reload(), loanRows.reload()]);
@@ -226,6 +259,9 @@ export function Departure(props: {
                   time: time.format(new Date(result.data.arrivesAt)),
                   cost: money(result.data.costOboles),
                 }),
+                ...(result.data.escorts?.length
+                  ? [t('departure.sailedEscorts', { count: result.data.escorts.length })]
+                  : []),
                 ...(wind ? [saved(wind.savedSeconds, 'sailedWind')] : []),
                 ...(result.data.bottomryLoan
                   ? [
@@ -352,6 +388,33 @@ export function Departure(props: {
           {t('departure.overStock')}
         </p>
       )}
+      {candidates.length > 0 && (
+        <fieldset className="flex min-w-0 flex-col gap-1.5">
+          <legend className="mb-1 font-semibold">{t('departure.escort.legend')}</legend>
+          <p className="text-sm text-muted-foreground">{t('departure.escort.hint')}</p>
+          {candidates.map((galley) => (
+            <label key={galley.id} className={cn(ROW, 'flex-nowrap py-2.5')}>
+              <input
+                type="checkbox"
+                className="size-4 shrink-0 accent-primary"
+                checked={escortIds.includes(galley.id)}
+                onChange={(event) => {
+                  const { checked } = event.target;
+                  setEscortIds((before) =>
+                    checked ? [...before, galley.id] : before.filter((id) => id !== galley.id),
+                  );
+                }}
+              />
+              <span className="min-w-0">
+                {t('departure.escort.option', {
+                  ship: nameOf(galley),
+                  reduction: percent(reductionOf(galley.class_id)),
+                })}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
     </div>
   );
   const recapStep = (
@@ -373,22 +436,40 @@ export function Departure(props: {
           })}
         </p>
       )}
+      {chosen && escorts.length > 0 && (
+        <p>
+          {t('departure.summaryEscorts', {
+            ships: formatList(i18n.language, escorts.map(nameOf)),
+          })}
+        </p>
+      )}
       {chosen?.storm && (
         <p>{describeWorldEvent(chosen.storm, t, i18n.language, house.cityNames)}</p>
       )}
       {chosen?.wind && (
         <p>{saved(chosen.stormy - chosen.seconds, 'fairWind', chosen.wind.godId)}</p>
       )}
-      {/* Risque nul (configuration initiale) : rien n'est annoncé, l'écran reste celui d'avant #730. */}
-      {chosen && chosen.lossRiskBps > 0 && (
+      {/* Risque nul (configuration initiale) : rien n'est annoncé, l'écran reste celui d'avant #730. Une escorte qui
+          le réduit dit aussi le risque sans elle (#1152). */}
+      {chosen && escorts.length > 0 && chosen.bareRiskBps > chosen.lossRiskBps ? (
         <p>
-          {t(
-            chosen.lossRiskBps > chosen.quote.lossRiskBps
-              ? 'departure.lossRiskStorm'
-              : 'departure.lossRisk',
-            { risk: percent(chosen.lossRiskBps), calm: percent(chosen.quote.lossRiskBps) },
-          )}
+          {t('departure.lossRiskEscorted', {
+            risk: percent(chosen.lossRiskBps),
+            bare: percent(chosen.bareRiskBps),
+          })}
         </p>
+      ) : (
+        chosen &&
+        chosen.lossRiskBps > 0 && (
+          <p>
+            {t(
+              chosen.lossRiskBps > chosen.calmRiskBps
+                ? 'departure.lossRiskStorm'
+                : 'departure.lossRisk',
+              { risk: percent(chosen.lossRiskBps), calm: percent(chosen.calmRiskBps) },
+            )}
+          </p>
+        )
       )}
       {chosen && (
         <p className="rounded-lg bg-aegean-subtle p-3">
@@ -487,7 +568,12 @@ export function Departure(props: {
             content: destinationStep,
             valid: !!chosen,
           },
-          { id: 'cargo', title: t('departure.stepCargo'), content: cargoStep, valid: !blocked },
+          {
+            id: 'cargo',
+            title: t(candidates.length > 0 ? 'departure.stepCargoEscort' : 'departure.stepCargo'),
+            content: cargoStep,
+            valid: !blocked,
+          },
           {
             id: 'recap',
             title: t('departure.stepRecap'),

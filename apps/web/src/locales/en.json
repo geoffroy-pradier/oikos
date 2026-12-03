@@ -1208,7 +1208,17 @@
     "open": "Prepare a departure",
     "summary": "To {{city}}, {{hours}} h at sea; cargo: {{cargo}}.",
     "summaryBallast": "To {{city}}, {{hours}} h at sea, in ballast.",
-    "sending": "Departure in progress: the sheet stays open until the answer."
+    "sending": "Departure in progress: the sheet stays open until the answer.",
+    "escort": {
+      "legend": "Escort (optional)",
+      "hint": "Galleys of your house docked here can sail with the ship. Each one pays its own provisions and port dues, the convoy sails at the speed of the slowest, and only the best one reduces the risk of losing the cargo.",
+      "option": "{{ship}} — takes {{reduction}} off the risk"
+    },
+    "stepCargoEscort": "Cargo and escort",
+    "summaryEscorts": "Escort: {{ships}}.",
+    "lossRiskEscorted": "Risk of losing the cargo at sea: {{risk}} with the escort ({{bare}} without it). The ship itself always arrives.",
+    "sailedEscorts_one": "{{count}} galley escorts it.",
+    "sailedEscorts_other": "{{count}} galleys escort it."
   },
   "staff": {
     "title": "Staff",

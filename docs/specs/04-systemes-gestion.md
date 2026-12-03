@@ -643,7 +643,10 @@ Galère d'escorte et escorte, dans la phase 3 (#740) :
   La réduction d'une galère ne porte que sur le risque en mer (route et tempête) ; la sanction, annoncée par un présage, s'évite par une offrande, non par une escorte.
   Une galère d'escorte, qui ne porte rien, n'est jamais le voyage condamné.
 - Hors périmètre de #740 : l'escorte vendue à une autre maison (fret d'escorte) et le combat.
-  Décision : la feuille de départ ne propose pas encore d'escorte ; sans classe de galère dans la configuration initiale, aucune maison n'en possède avant « P62 », qui l'ajoutera avec elle.
+  Avant #1152, la feuille de départ ne proposait pas d'escorte.
+  Depuis #1152, elle propose avec la cargaison les galères de la maison à quai et armées dans la cité, à un navire qui porte une cargaison ; durée, coût et risque annoncés sont ceux du convoi, calculés comme l'API (10).
+  Le risque qu'elle annonce compte, comme l'API, la réduction de la classe du navire lui-même, avec ou sans escorte (#1152).
+  Le joueur lit dans `my_voyages` le voyage qu'escorte chacun des siens (`escorted_voyage_id`, #1152), et la fiche d'une galère dit ses voyages d'escorte.
 
 ## 4.7 Le savoir
 

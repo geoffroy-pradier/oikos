@@ -211,6 +211,8 @@ export function ShipScreen() {
             rules={fleet.departureRules}
             slugs={fleet.slugs}
             voyageCounts={voyageCounts}
+            fleet={ships ?? []}
+            nameOf={shipName}
             onBusyChange={setSending}
             onDone={(next) => {
               if (next.kind === 'status') {

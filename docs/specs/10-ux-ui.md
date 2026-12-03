@@ -198,7 +198,11 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    Le départ fait dit ce que le vent a retiré au trajet, d'après la réponse de l'API (`fairWind`).
    L'arrivée annoncée après le départ est celle que rend l'API.
    La cargaison est facultative, prise dans le stock libre de la cité, et bornée par la cale et par ce stock ; le coût est annoncé avant l'envoi, et « le prix a changé » rend la main à une demande neuve au coût relu.
-   La même saisie restée sans réponse repart sous la même clé ; une autre saisie (destination, cargaison ou coût) est une autre demande, sous une clé neuve : si l'essai précédent avait abouti, le navire est en mer et la demande est refusée, sans second départ.
+   Escorte (#1152) : à l'étape de la cargaison, la feuille d'un navire qui porte une cargaison propose, cases à cocher, les galères de la maison à quai et armées dans la cité, chacune avec la part du risque qu'elle retire ; elle n'en propose aucune à une galère.
+   Les destinations, le récapitulatif et « Partir » disent alors la durée et le coût du convoi ; le récapitulatif nomme l'escorte et dit le risque avec elle et sans elle.
+   Le risque annoncé compte la réduction de la classe du navire lui-même, comme l'API ; le départ fait dit combien de galères l'escortent, d'après la réponse de l'API (`escorts`).
+   La liste des voyages d'une galère dit « en escorte » pour un voyage qui en escorte un autre (`my_voyages.escorted_voyage_id`).
+   La même saisie restée sans réponse repart sous la même clé ; une autre saisie (destination, cargaison, escorte ou coût) est une autre demande, sous une clé neuve : si l'essai précédent avait abouti, le navire est en mer et la demande est refusée, sans second départ.
    L'entrepôt de l'onglet Maison montre aussi les cargaisons en mer, sous leur cité d'arrivée.
 5. Séance de l'assemblée : décrets en cours, vote, débats.
    Première version (#264), dans l'onglet Cité : la vie politique (statut de la maison relu dans sa ligne de la vue `houses`, archonte en charge, élection en cours avec sa phase, son calendrier et ses candidats, résultats de la dernière élection dépouillée), l'assemblée et le trésor public ; les débats attendent la discussion de la cité (#274).
