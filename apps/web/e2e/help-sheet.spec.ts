@@ -50,6 +50,8 @@ test('Maison et Agora, feuille ouverte ou non, ne débordent pas à 360 px ni av
     await page.goto(path);
     await page.addStyleTag({ content: 'html { font-size: 260% !important; }' });
     await expect(page.getByRole('button', { name: HELP })).toBeVisible();
+    // Maison : la courbe de trésorerie n'arrive qu'avec la lecture des chiffres ; on mesure donc aussi après elle.
+    if (path === '/') await expect(page.getByText('sur 7 jours')).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page.getByRole('button', { name: HELP }).press('Enter');
     await expect(page.getByRole('dialog', { name: 'Aide' })).toBeVisible();
