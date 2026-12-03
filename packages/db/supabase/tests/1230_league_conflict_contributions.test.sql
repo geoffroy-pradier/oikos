@@ -1,12 +1,11 @@
 begin;
-select plan(23);
+select plan(30);
 
 -- Contributions du trésor d'une ligue à un conflit (6.5, 5.5, #1230), migration 5010. La ligue L (hégémon f1, membres
 -- f1 et f4, trésor de 1 000) et la ligue M (hégémon f3). e1 : f1 et sa ligue L déclarent contre f2 ; e3 : f3 et M contre
 -- f2, sans L ; e4 : L y est entrée, mais f1 n'est dans aucun camp ; e5 : comme e1, un score de camp au bord des entiers
 -- sûrs. Décrets `k*` adoptés de f1 : (ligue, conflit, montant). Tout posé gardes levées ; chaque contribution est écrite
--- sous le rôle de service, son décret appliqué gardes levées (la garde des décrets l'admet à la migration 5020, avec la
--- résolution qui la compte).
+-- et son décret appliqué sous le rôle de service (migration 5020, avec la résolution qui la compte).
 insert into game.worlds (id, slug, name) values ('01900000-0000-7000-8000-000001230000', 'ligues-conflits', 'Ligues');
 insert into game.cities (id, world_id, slug, name)
 select ('01900000-0000-7000-8000-00000123000' || n)::uuid, '01900000-0000-7000-8000-000001230000', 'c' || n, 'C' || n
@@ -80,8 +79,8 @@ create function pg_temp.balance(holder text) returns bigint language sql as $$
   select balance from game.accounts where id = pg_temp.account(holder)
 $$;
 -- Contribution du décret `k` de L (ou `league`) au conflit `conflict`, camp `side`, de `oboles`, payée par les lignes
--- `lines` (compte, montant ; par défaut, du trésor de la ligue au puits), sous le rôle de service ; puis le décret appliqué
--- gardes levées (sauf `apply` faux) et les contrôles différés joués.
+-- `lines` (compte, montant ; par défaut, du trésor de la ligue au puits), et son décret appliqué (sauf `apply` faux), sous
+-- le rôle de service ; puis les contrôles différés joués.
 create function pg_temp.engage(k text, conflict text, oboles bigint, side text default 'declarer', league text default '1',
   lines text default null, apply boolean default true, meta_league text default null) returns text language sql as $$
   select format($s$do $d$ declare e uuid; begin
@@ -91,14 +90,11 @@ create function pg_temp.engage(k text, conflict text, oboles bigint, side text d
       insert into game.league_conflict_contributions (world_id, conflict_id, league_id, decree_id, city_id, side, oboles, ledger_entry_id)
       values ('01900000-0000-7000-8000-000001230000', %L, %L, %L, '01900000-0000-7000-8000-000001230001', %L, %s, e);
       insert into game.ledger_lines (entry_id, account_id, amount) select e, a, m from (values %s) l (a, m);
-      perform set_config('role', 'none', true);
       if %L then
-        alter table game.decrees disable trigger decrees_guard;
         update game.decrees set status = 'applied', applied_at = now() where id = %L;
       end if;
-      set constraints all immediate;
-      alter table game.decrees enable trigger decrees_guard;
-      set constraints all deferred;
+      perform set_config('role', 'none', true);
+      set constraints all immediate; set constraints all deferred;
     end $d$;$s$,
     coalesce(meta_league, '00000000-0000-7000-8000-0000012300b' || league), md5('decree-1230-' || k)::uuid,
     ('00000000-0000-7000-8000-0000012300e' || conflict)::uuid, ('00000000-0000-7000-8000-0000012300b' || league)::uuid,
@@ -130,9 +126,28 @@ select throws_ok(pg_temp.engage('k8', '1', 100, lines => pg_temp.line('league1',
 select throws_ok(pg_temp.engage('k8', '1', 100, lines => pg_temp.line('league1', -100) || ',' || pg_temp.line('sink_conflict_contributions', 99)
   || ',' || pg_temp.line('city1', 1)), '23001', null, 'en deux lignes exactement');
 select throws_ok(pg_temp.engage('k8', '1', 100, apply => false), '23001', null, 'une contribution est l''effet de son décret appliqué');
+-- La garde des décrets : appliqué avec sa contribution, caduc sans elle, sans jour de règlement.
+create function pg_temp.as_service(statement text) returns void language plpgsql as $$
+begin
+  perform set_config('role', 'oikos_service', true);
+  execute statement;
+  perform set_config('role', 'none', true);
+end $$;
+create function pg_temp.settle(k text, status text, settled_day text default 'null') returns text language sql as $$
+  select format('select pg_temp.as_service(%L)', format('update game.decrees set status = %L, settled_day = %s,
+    applied_at = case when %L = ''applied'' then now() end where id = %L', status, settled_day, status, md5('decree-1230-' || k)::uuid))
+$$;
+select throws_ok(pg_temp.settle('k8', 'applied'), '23001', 'a league contribution to a conflict is applied with its payment, and lapses without one',
+  'un décret ne s''applique pas sans sa contribution');
+select throws_ok(pg_temp.settle('k8', 'lapsed', '200'), '23001', 'a league decree is settled once, now',
+  'ni ne devient caduc avec un jour de règlement');
+select throws_ok(replace(pg_temp.engage('k8', '1', 100, apply => false), 'perform set_config(''role'', ''none'', true);',
+  'update game.decrees set status = ''lapsed'' where id = md5(''decree-1230-k8'')::uuid; perform set_config(''role'', ''none'', true);'),
+  '23001', 'a league contribution to a conflict is applied with its payment, and lapses without one', 'ni caduc avec sa contribution');
 select throws_ok(pg_temp.engage('k7', '5', 1), '23514', null, 'le score d''un camp reste un entier sûr');
 -- Le versement : du trésor au puits, sans création de monnaie.
 select lives_ok(pg_temp.engage('k1', '1', 600), 'l''hégémon engage 600 oboles du trésor de sa ligue');
+select lives_ok(pg_temp.settle('k4', 'lapsed'), 'un décret que la ligue ne permet plus devient caduc, sans écriture');
 select is(array[pg_temp.balance('league1'), pg_temp.balance('sink_conflict_contributions'),
   (select sum(balance)::bigint from game.accounts where world_id = '01900000-0000-7000-8000-000001230000')],
   array[400, 600, 0]::bigint[], 'le trésor verse au puits : ni création ni perte de monnaie');
@@ -145,10 +160,31 @@ select throws_ok($t$do $d$ begin
       (values (pg_temp.account('league1'), -10), (pg_temp.account('sink_conflict_contributions'), 10)) l (a, m);
     set constraints all immediate;
   end $d$$t$, '23001', null, 'une écriture du trésor de ligue sans contribution est refusée');
--- Un conflit fini ne reçoit plus rien.
+-- Le score d'un camp compte la ligue : une contribution de maison qui le ferait sortir des entiers sûrs est refusée.
+select throws_ok($t$do $d$ begin
+    alter table game.conflict_contributions disable trigger conflict_contributions_guard;
+    insert into game.conflict_contributions (world_id, conflict_id, house_id, city_id, side, oboles, supplies_oboles)
+    values ('01900000-0000-7000-8000-000001230000', '00000000-0000-7000-8000-0000012300e1', '00000000-0000-7000-8000-0000012300a1',
+      '01900000-0000-7000-8000-000001230001', 'declarer', 0, 9007199254740991 - 599);
+    set constraints all immediate;
+  end $d$$t$, '23514', 'the score of a camp stays a safe integer', 'avec les 600 oboles de la ligue, un camp reste un entier sûr');
+-- La résolution compte la ligue ; un conflit fini ne reçoit plus rien.
+alter table game.conflict_contributions disable trigger user;
+insert into game.conflict_contributions (world_id, conflict_id, house_id, city_id, side, oboles, supplies_oboles)
+values ('01900000-0000-7000-8000-000001230000', '00000000-0000-7000-8000-0000012300e1', '00000000-0000-7000-8000-0000012300a1',
+  '01900000-0000-7000-8000-000001230002', 'target', 0, 500);
+alter table game.conflict_contributions enable trigger user;
 alter table game.conflicts disable trigger conflicts_end_guard;
 update game.conflicts set ended_at = now(), ended_day = 200, outcome = 'expired' where id = '00000000-0000-7000-8000-0000012300e1';
 alter table game.conflicts enable trigger conflicts_end_guard;
+create function pg_temp.resolve(declarer integer, winner text) returns text language sql as $$
+  select format('select pg_temp.as_service(%L)', format('insert into game.conflict_resolutions (conflict_id, world_id,
+    outcome, resolved_day, declarer_score, target_score, winner_side, tribute_share_bps, tribute_oboles) values
+    (%L, %L, %L, 200, %s, 500, %L, 0, 0)', '00000000-0000-7000-8000-0000012300e1', '01900000-0000-7000-8000-000001230000',
+    'expired', declarer, winner))
+$$;
+select throws_ok(pg_temp.resolve(0, 'target'), '23514', null, 'la résolution n''ignore pas la contribution de la ligue');
+select lives_ok(pg_temp.resolve(600, 'declarer'), 'le camp de la ligue l''emporte, 600 contre 500');
 select throws_ok(pg_temp.engage('k8', '1', 100), '23514', null, 'un conflit fini ne reçoit plus de contribution de ligue');
 -- Aucun joueur ne lit ni n'écrit ces contributions ; le service ne les change plus.
 set local role authenticated;
