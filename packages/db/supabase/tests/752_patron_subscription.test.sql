@@ -105,7 +105,8 @@ select throws_ok($$select pg_temp.settle(pg_temp.id('b'), 'failed')$$, '23001', 
 
 -- Lecture et écriture : chaque compte lit la résiliation de ses commandes, aucun ne résilie ni ne renouvelle lui-même.
 select is((select string_agg(x, ' ') from pg_temp.as_user(pg_temp.uid('a')::text,
-  'select (cancelled_at is not null)::text from public.my_shop_orders order by created_at, id') x), 'true false',
+  format('select (cancelled_at is not null)::text from public.my_shop_orders order by id <> %L', pg_temp.id('a1'))) x),
+  'true false',
   'Alice lit la résiliation de son premier abonnement');
 select is((select count(*) from pg_temp.as_user(pg_temp.uid('b')::text, format(
   'select id::text from public.my_shop_orders where id = %L', pg_temp.id('a1')))), 0::bigint, 'Bob ne la lit pas');
