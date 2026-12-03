@@ -20,6 +20,8 @@ describe('compte des liturgies du banc (#721)', () => {
       // Le séquestre repris par le prélèvement (#1029) ; une clôture d'avant ne le dit pas et ne compte rien.
       drawnOboles: 750,
       hiddenOboles: 0,
+      covered: 0,
+      coveredOboles: 0,
       leftHidden: 0,
       stockedOboles: 0,
       vaultedOboles: 0,

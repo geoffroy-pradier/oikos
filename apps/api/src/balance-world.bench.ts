@@ -68,6 +68,7 @@ it(
       housing,
       politics,
       liturgies,
+      reinvest,
       finance,
       sea,
       games,
@@ -260,11 +261,29 @@ it(
     // Esquive par le séquestre (#1029) : des maisons ont caché leur dû en ordres d'achat, et le prélèvement l'a repris.
     expect(liturgies.hiddenOboles, 'dû caché en séquestre').toBeGreaterThan(0);
     expect(liturgies.drawnOboles, 'séquestre repris').toBeGreaterThan(0);
-    expect(liturgies.drawnOboles, 'séquestre repris en entier').toBeGreaterThanOrEqual(
-      liturgies.hiddenOboles,
-    );
-    // Aucun achat caché ne survit à la clôture de son échéance : chaque maison a vu le sien annulé et repris.
+    // Hors le capital repris au coffre (#1150) : ce que la clôture ramène du séquestre et des dépôts.
+    expect(
+      liturgies.drawnOboles - liturgies.vaultDrawnOboles,
+      'séquestre repris en entier',
+    ).toBeGreaterThanOrEqual(liturgies.hiddenOboles);
+    // Aucun achat caché ne survit à la clôture de son échéance, sauf si la trésorerie a couvert tout le dû : le prélèvement
+    // ne reprend le séquestre que pour ce qu'elle ne couvre pas (6.4), et ce séquestre n'a rien caché (`coveredOboles`,
+    // hors de `hiddenOboles`).
     expect(liturgies.leftHidden, 'achats cachés encore ouverts après leur échéance').toBe(0);
+    // Esquives par les stocks et par le coffre (#1150) : des maisons ont acheté de la marchandise avant l'échéance, d'autres
+    // ont versé leur trésorerie au capital de la banque qu'elles ont fondée, et le prélèvement en a repris le capital au-dessus
+    // de la réserve exigée. Au moins un prélèvement est partiel ou repris sur le coffre.
+    expect(liturgies.stockedOboles, 'dû dépensé en marchandise').toBeGreaterThan(0);
+    expect(finance.vaults.length, 'banques fondées pour esquiver').toBeGreaterThan(0);
+    expect(liturgies.vaultedOboles, 'dû versé au coffre').toBeGreaterThan(0);
+    expect(liturgies.vaultDrawnOboles, 'capital repris au coffre').toBeGreaterThan(0);
+    expect(
+      liturgies.partial + liturgies.vaultLevies,
+      'prélèvements partiels ou repris sur le coffre',
+    ).toBeGreaterThan(0);
+    // Réinvestissement (#1150) : des maisons ont dépensé leur surplus en biens et en navires achetés à la cité.
+    expect(reinvest.properties, 'biens achetés du surplus').toBeGreaterThan(0);
+    expect(reinvest.ships, 'navires achetés du surplus').toBeGreaterThan(0);
     expect(shares['sink_liturgies'] ?? 0, 'part de sink_liturgies').toBeGreaterThan(0);
     const halted = await sql<{ n: string }>`select
       (select count(*) from game.sites where world_id = ${world.worldId} and halted_at is not null)
@@ -371,10 +390,13 @@ it(
       ],
       minutes: Math.round(minutes * 10) / 10,
       liturgies: { ...liturgies, shareBps: shares['sink_liturgies'] ?? 0 },
+      // Réinvestissement du surplus (#1150) : biens et navires achetés à la cité ; la flotte n'est pas publiée, seul son nombre.
+      reinvest: { ...reinvest, fleet: reinvest.fleet.length },
       // Net, sur les jours mesurés, du robinet des prêts du temple (principal encore dû) et du puits de leurs intérêts (5.5).
       finance: {
         ...finance,
         banks: finance.banks.length,
+        vaults: finance.vaults.length,
         sea,
         temple: templeNet(days),
         policyRateBps: worldConfig.templeTreasury?.policyRateBps,

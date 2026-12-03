@@ -35,14 +35,7 @@ import {
   tradeStockValue,
   type Carrier,
 } from './carrier';
-import {
-  countLevy,
-  EVADE_EVERY,
-  hideFromLevy,
-  liturgyMorning,
-  newLiturgies,
-  openHidden,
-} from './liturgy';
+import { countLevy, hideFromLevy, liturgyMorning, newLiturgies, openHidden } from './liturgy';
 import {
   FINANCE_FROM,
   financeMorning,
@@ -52,11 +45,20 @@ import {
   seaBalance,
   templeBalance,
 } from './finance';
+import {
+  evasionOf,
+  foundVault,
+  hideInVault,
+  recoverVault,
+  stockFromLevy,
+  vaultLevies,
+} from './evasion';
 import { gamesBalance } from './games';
 import { merchantMorning, newMerchants, planMerchants } from './merchants';
 import { answerOmen, dateTrades, hubrisBalance, newHubris } from './hubris';
 import { planEvents } from './events';
 import { newNpcBench, npcAfterClose, npcAfterTick } from './npc';
+import { newReinvest, reinvestMorning, reinvests, reinvestUpkeepDue } from './reinvest';
 import { newTrace, withDiagnostic, type BenchTrace } from './diagnostic';
 import { measureDay, netInputs, npcDailyDemand, type DayMeasure } from './measures';
 import {
@@ -185,6 +187,14 @@ async function play(bench: Bench, options: PlayOptions, trace: BenchTrace) {
   // Liturgies (#721) : ce que les maisons ont payé, accomplies ou prélevées d'office, et celles que la stratégie a déjà vues.
   const liturgies = newLiturgies();
   const seenLiturgies = new Set<string>();
+  // Esquives (#1029, #1150) : une maison des cités sur `EVADE_EVERY` se dérobe toujours, par le séquestre, les stocks ou
+  // le coffre de sa banque ; un armateur, dont la trésorerie est son fonds de roulement (sa dotation de départ), non.
+  const evasion = (rank: number) => {
+    const resident = residents[rank];
+    return resident && evasionOf(rank, housesCount, resident.house.role);
+  };
+  // Réinvestissement (#1150) : d'autres maisons des cités dépensent leur surplus en biens et en navires.
+  const reinvest = newReinvest();
   // Hybris (#765) : présages vus et offrandes faites pour les éviter.
   const hubris = newHubris();
   // Marchands (#765) : escales planifiées par le banc, et ce que ses maisons leur ont vendu et acheté.
@@ -217,6 +227,7 @@ async function play(bench: Bench, options: PlayOptions, trace: BenchTrace) {
     upkeep += upkeepDue(world, houses, day);
     estateUpkeep += propertyUpkeepDue(world, housing, day);
     for (const carrier of carriers) shipUpkeep += shipUpkeepDue(carrier, closeOf(world, day));
+    shipUpkeep += reinvestUpkeepDue(world, reinvest, day);
     // Salaires de la clôture : les travailleurs des sites, et les intendants embauchés avant elle (payés d'avance).
     for (const { city, house } of residents) wages += wagesDue(world, [house], day, wageOf(city));
     wages += stewards.filter((steward) => steward.hiredDay < day).length * stewardWageOf(world);
@@ -224,7 +235,11 @@ async function play(bench: Bench, options: PlayOptions, trace: BenchTrace) {
     const closed = await closeDay(world, day);
     trace.close = closed.summary;
     countLevy(liturgies, closed.summary);
-    liturgies.leftHidden += await openHidden(world);
+    const hidden = await openHidden(world, closeOf(world, day - 1), closeOf(world, day));
+    liturgies.leftHidden += hidden.left;
+    liturgies.covered += hidden.covered;
+    liturgies.coveredOboles += hidden.coveredOboles;
+    liturgies.hiddenOboles -= hidden.coveredOboles;
     // Les maisons PNJ après la clôture, qui les fonde et les retire avant le marché du travail et l'entretien : ce
     // qu'elle leur a fait payer est ce que leurs sites ouverts doivent. L'hébergement, dont le prix compte leurs
     // travailleurs, se compte donc après elle, sur les logements tels qu'elle les a laissés (usure du jour faite).
@@ -243,11 +258,15 @@ async function play(bench: Bench, options: PlayOptions, trace: BenchTrace) {
     const now = new Date(closeOf(world, day).getTime() + MINUTE);
     for (const house of npc.houses.values()) await harvest(house.city, house, now);
     // Liturgies que cette clôture a désignées : accomplies ou éludées selon la stratégie.
-    // Une maison scriptée sur `EVADE_EVERY` se dérobe toujours ; un armateur, dont la trésorerie est son fonds de roulement (sa dotation de départ), non.
-    const evades = (rank: number) => rank < housesCount && rank % EVADE_EVERY === 0;
     for (const [rank, { city, house }] of residents.entries())
-      await liturgyMorning(city, house, now, liturgies, seenLiturgies, evades(rank));
+      await liturgyMorning(city, house, now, liturgies, seenLiturgies, !!evasion(rank));
     for (const { city, house } of residents) await answerOmen(city, house, now, hubris);
+    // Esquive par le coffre (#1150) : la banque de l'esquive se fonde, et rend chaque matin ce que le prélèvement y a laissé.
+    for (const [rank, { city, house }] of residents.entries())
+      if (evasion(rank) === 'vault') {
+        await recoverVault(city, house, closeOf(world, day + 1), finance);
+        await foundVault(city, house, day, finance);
+      }
     if (day >= FINANCE_FROM) await foundBanks(settlements, finance);
     for (const { city, houses: own } of settlements)
       for (const house of own)
@@ -271,6 +290,8 @@ async function play(bench: Bench, options: PlayOptions, trace: BenchTrace) {
     // Logement : un armateur loue pour ses travailleurs, il n'achète pas ; sa trésorerie sert à ses cargaisons.
     for (const { city, house } of residents)
       await housingMorning(city, house, now, housing, !carriers.includes(house as Carrier));
+    for (const [rank, { city, house }] of residents.entries())
+      if (reinvests(rank, housesCount)) await reinvestMorning(city, house, now, reinvest, housing);
     for (const { city, houses: own } of settlements)
       await politicsMorning(
         city,
@@ -278,10 +299,13 @@ async function play(bench: Bench, options: PlayOptions, trace: BenchTrace) {
         now,
         politics,
       );
-    // Esquive (#1029) : la veille de l'échéance, après ses achats du matin, une maison qui élude cache le dû en séquestre.
+    // Esquive (#1029, #1150) : la veille de l'échéance, après ses achats du matin, une maison qui élude cache le dû en
+    // séquestre ou au coffre de sa banque.
     for (const [rank, { city, house }] of residents.entries())
-      if (evades(rank))
+      if (evasion(rank) === 'escrow')
         liturgies.hiddenOboles += await hideFromLevy(city, house, closeOf(world, day + 1));
+      else if (evasion(rank) === 'vault')
+        liturgies.vaultedOboles += await hideInVault(city, house, closeOf(world, day + 1), finance);
     for (const carrier of carriers) {
       await merchantMorning(carrier.home, carrier, now, merchants, resaleOf(carrier));
       ships += await carrierMorning(carrier, now, demandOf);
@@ -299,6 +323,11 @@ async function play(bench: Bench, options: PlayOptions, trace: BenchTrace) {
       for (const carrier of carriers) await carrierStep(carrier, at, demandOf);
     });
     if (ticks !== hours) throw new Error(`Day ${day}: ${ticks} ticks played, ${hours} expected`);
+    // Esquive par les stocks (#1150) : le soir de la veille de l'échéance, une maison qui élude achète ce qui reste en vente
+    // dans sa cité.
+    for (const [rank, { city, house }] of residents.entries())
+      if (evasion(rank) === 'stock')
+        liturgies.stockedOboles += await stockFromLevy(city, house, closeOf(world, day + 1), seq);
     // Échanges du jour ramenés à leur jour de jeu, que la jauge d'Hybris des clôtures suivantes lit (#765).
     await dateTrades(world, seq, now);
     // Mesures du jour ; la mise en route n'est pas publiée, mais le rang et l'instant avancent.
@@ -351,6 +380,9 @@ async function play(bench: Bench, options: PlayOptions, trace: BenchTrace) {
   const sea = await seaBalance(world);
   const games = await gamesBalance(world);
   const lostAt = await lostArrivals(world);
+  const drawnFromVaults = await vaultLevies(world);
+  liturgies.vaultLevies = drawnFromVaults.levies;
+  liturgies.vaultDrawnOboles = drawnFromVaults.oboles;
   const nemesis = await hubrisBalance(world);
   const ledger = await reconcile(
     world,
@@ -358,11 +390,11 @@ async function play(bench: Bench, options: PlayOptions, trace: BenchTrace) {
     {
       sink_upkeep: upkeep,
       sink_site_acquisition: acquisitions,
-      sink_ship_purchase: ships,
+      sink_ship_purchase: ships + reinvest.shipOboles,
       sink_ship_upkeep: shipUpkeep,
       sink_voyage_provisions: voyages.provisions,
       sink_port_dues: voyages.portDuesBurned,
-      sink_property_purchase: housing.purchased,
+      sink_property_purchase: housing.purchased + reinvest.propertyOboles,
       sink_property_works: housing.works,
       sink_property_upkeep: estateUpkeep,
       sink_public_works: paidFor('public_works'),
@@ -403,6 +435,7 @@ async function play(bench: Bench, options: PlayOptions, trace: BenchTrace) {
     housing,
     politics,
     liturgies,
+    reinvest,
     finance,
     /** Principal du temple encore dû à la fin de la partie, et intérêts détruits : l'exposition à un défaut (#1244). */
     temple,
