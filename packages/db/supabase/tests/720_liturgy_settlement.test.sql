@@ -88,11 +88,13 @@ end $$;
 create function pg_temp.lit(house text) returns uuid language sql as $$
   select id from game.liturgies where house_id = ('00000000-0000-7000-8000-0000000720' || house || '1')::uuid
 $$;
-create function pg_temp.honor(house text, reason text, amount int, of_house text = null, day int = 103) returns text language sql as $$
+-- Jour de la ligne : par défaut 103, ou le jour du règlement pour un accomplissement (#1437).
+create function pg_temp.honor(house text, reason text, amount int, of_house text = null, day int = null) returns text language sql as $$
   select format('select pg_temp.as_service(%L)', format(
     'insert into game.honor_ledger (world_id, house_id, amount, reason, reference, game_day) values (%L, %L, %s, %L, %L, %s)',
     '01900000-0000-7000-8000-0000000720f0', '00000000-0000-7000-8000-0000000720' || house || '1', amount, reason,
-    pg_temp.lit(coalesce(of_house, house)), day))
+    pg_temp.lit(coalesce(of_house, house)),
+    coalesce(day, case when reason = 'liturgy_performed' then game.game_day_at(now()) else 103 end)))
 $$;
 create function pg_temp.charis(house text, god text, amount int, kind text = 'liturgy', of_house text = null) returns text language sql as $$
   select format('select pg_temp.as_service(%L)', format(
