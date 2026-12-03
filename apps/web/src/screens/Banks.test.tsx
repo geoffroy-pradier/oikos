@@ -71,7 +71,7 @@ beforeEach(() => {
       bank({ id: 'b3', city_id: 'c2', name: 'Autre', deposit_rate_bps: 150 }),
       bank({ id: 'b9', house_id: 'h1', name: 'Mienne' }),
     ],
-    my_deposits: [{ id: 'd1', bank_id: 'b1', balance: 600 }],
+    my_deposits: [{ id: 'd1', bank_id: 'b1', balance: 600, coverage_bps: 6_663 }],
     my_balance_sheet: [{ treasury: 1200, escrow: 0, stock_value: 0, unpriced_stocks: 0 }],
   };
 });
@@ -89,6 +89,12 @@ describe('écran Banques (#733)', () => {
     expect(plain(first.getByText('Votre dépôt', { selector: 'dt' }).closest('div'))).toContain(
       '100 drachmes',
     );
+    // La couverture de la banque où je dépose (#1402), et d'aucune autre.
+    expect(
+      plain(first.getByText('Couverture des dépôts', { selector: 'dt' }).closest('div')),
+    ).toContain('66,63 %');
+    const other = within(document.querySelector('[data-bank="b3"]') as HTMLElement);
+    expect(other.queryByText('Couverture des dépôts')).toBeNull();
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Kallistè',
       'Théra',

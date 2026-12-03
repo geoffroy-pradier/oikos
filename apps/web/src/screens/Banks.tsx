@@ -4,6 +4,7 @@ import {
   Card,
   Coins,
   EmptyState,
+  Gauge,
   HandCoins,
   Landmark,
   Percent,
@@ -74,7 +75,8 @@ export function BanksScreen() {
     done.current?.focus();
   };
   const card = (bank: Bank) => {
-    const balance = deposits?.get(bank.id) ?? 0;
+    const balance = deposits?.get(bank.id)?.balance ?? 0;
+    const coverage = deposits?.get(bank.id)?.coverageBps ?? null;
     const own = bank.houseId === house.id;
     return (
       <li
@@ -108,6 +110,15 @@ export function BanksScreen() {
               label={t('banks.list.balance')}
               value={money(balance)}
               icon={<Coins />}
+            />
+          )}
+          {!own && coverage !== null && (
+            <StatCard
+              definition
+              label={t('banks.list.coverage')}
+              value={percent.format(coverage / 10_000)}
+              icon={<Gauge />}
+              hint={t('banks.list.coverageHint')}
             />
           )}
         </dl>
@@ -175,7 +186,7 @@ export function BanksScreen() {
           bank={moved}
           mode={moving.mode}
           treasury={treasury}
-          balance={deposits?.get(moved.id) ?? 0}
+          balance={deposits?.get(moved.id)?.balance ?? 0}
           onClose={() => setMoving(null)}
           onDone={announce}
           onRefused={reload}
