@@ -2,7 +2,7 @@
 
 Point d'étape au 3 décembre 2026 (heure de Paris).
 Les phases 1, 2 et 3 sont terminées par le code, la refonte graphique aussi ; la phase 4 s'ouvre.
-La phase 3 compte plus de 130 tickets (#703 à #769 et leurs suivis) ; il en reste 30 ouverts au 3 décembre, dont six `needs-human`.
+La phase 3 compte plus de 130 tickets (#703 à #769 et leurs suivis) ; il en reste 26 ouverts au 3 décembre au soir, dont six `needs-human`.
 Les tickets `needs-human` ouverts sont au nombre de neuf, sans compter les quatre de la phase 4 (#1494 à #1497) :
 - #33 demande un serveur de préproduction, un nom de domaine et des secrets, et reste reporté ;
 - #269 demande un fournisseur d'IA réel (clé d'API) ;
@@ -13,7 +13,7 @@ Les tickets `needs-human` ouverts sont au nombre de neuf, sans compter les quatr
 - #1507 demande de mettre en service en production les limites de débit d'Auth par adresse (#1135) ;
 - #1228 demande la relecture par un juriste du cas d'un compte déclaré sous 15 ans après la fondation de sa maison.
 Plusieurs fusions sensibles ont été faites sans le modèle le plus fort : elles portent le label `a-relire-fable`.
-Fable les relit plus tard ; la seule suite de ces relectures encore ouverte est #1152 (galère d'escorte).
+Fable les relit plus tard ; les suites de ces relectures encore ouvertes sont #1540 (conflits), #1542 (galère d'escorte) et #1551 (marchands).
 Ce fichier décrit ce qui tourne réellement sur `main` ; les spécifications (`docs/specs/`) décrivent la cible.
 
 ## Où en est la feuille de route
@@ -41,19 +41,19 @@ Ce fichier décrit ce qui tourne réellement sur `main` ; les spécifications (`
   - Ligues et conflits : ligues (#737 à #739), conflits (#741, #742), écran Cité (#743, #1297).
   - Marchands PNJ : escales, contre-offres et dialogue (#744 à #746), écran (#747).
   - Jeux : Olympiade, palmarès et titres (#748), écran (#749, #1253).
-  - Compte : âge déclaré (#750), anglais (#756, #757).
-  - Boutique : commandes et paiement factice (#751), Mécène (#752), cosmétiques et don (#753).
+  - Compte : âge déclaré (#750), déclaration depuis Réglages d'un compte qui n'en a pas (#1319), anglais (#756, #757).
+  - Boutique : commandes et paiement factice (#751), Mécène (#752), cosmétiques et don (#753), refus d'un droit déjà possédé et d'une double souscription (#1317).
   - Notifications : abonnements et préférences (#758), envoi par le moteur (#759).
   - Olympe : lancement des simulations par l'API (#761).
   - Calibrage : liturgies (#721), prêts, banques et risques en mer (#764), Timè, Hybris, marchands, Jeux et politique (#765).
   Derniers tickets : remboursements (#754), module Simulateur d'Olympe (#762), notifications (#760), écran Boutique (#755) et parcours de la bêta (#766, `beta-journey`, demandes de fusion #1471 et suites, avec le test du tableau de bord d'Olympe).
-  Tickets de suivi encore ouverts (liste du 3 décembre 2026, label `phase-3`) :
-  - relectures Fable et suites : #1152 (galère d'escorte), #1506 (limites de débit d'Auth), #1515 (prêt maritime), #1518 (marchands) ;
-  - parcours et écrans : #1227 (naissance déclarée, Réglages), #1319 (`account.declareBirth`), #1173 et #1534 (prêt garanti par un logement), #1327 et #1230 (conflits), #1233 (marchands), #1270 et #1531 (Jeux) ;
-  - argent et sécurité : #1317 (droit déjà possédé), #1384 (garde des robinets), #1402 (protection des déposants), #1437 (Timè d'une liturgie), #1444 (Némésis), #1414 (quorum), #1455 et #1456 (Olympe), #1467 (version de configuration d'un prix) ;
+  Tickets de suivi encore ouverts (liste du 3 décembre 2026 au soir, label `phase-3`) :
+  - relectures et suites : #1506 (limites de débit d'Auth), #1515 (prêt maritime), #1518 (marchands), #1540 (conflits), #1542 (galère d'escorte), #1551 (marchands) ;
+  - parcours et écrans : #1534 (prêt garanti par un logement), #1327 (conflits), #1270 et #1531 (Jeux) ;
+  - argent et sécurité : #1384 (garde des robinets), #1402 (protection des déposants), #1437 (Timè d'une liturgie), #1444 (Némésis), #1414 (quorum), #1455 et #1456 (Olympe), #1467 (version de configuration d'un prix) ;
   - banc et tests : #1150 (liturgies), #1520 (essais « tous les mondes ») ;
   - `needs-human` : #767, #768, #769, #1420, #1401, #1507.
-  Fermés depuis le 2 décembre : #1111, #1113, #1130, #1135, #1147, #1151, #1187, #1295, #1419, #1421, #1429, #1430, #1465, #1468, #1470, #1472.
+  Fermés depuis le 2 décembre : #1111, #1113, #1130, #1135, #1147, #1151, #1152, #1173, #1187, #1227, #1230, #1233, #1295, #1317, #1319, #1419, #1421, #1429, #1430, #1465, #1468, #1470, #1472, #1548, #1554.
 - **Phase 4 (lancement 1.0)** : s'ouvre ; tickets #1473 à #1498 dans `docs/tickets/phase-4.md`, dont #1494 à #1497 `needs-human`.
   Elle couvre l'accueil des nouveaux joueurs, les finitions, les tests de charge, le support, les versions pour les magasins d'applications et la communication ; ce qui demande un serveur, un domaine, un secret ou un compte tiers est `needs-human`.
 
@@ -176,7 +176,9 @@ Ajouts de la phase 3 (les écrans sont dans l'onglet Cité, sauf mention) :
   L'écran est la pastille Marchands de l'agora.
 - **Jeux de l'Olympiade** (#748, #749, #1253) : la clôture de fin de cycle conclut les Jeux ; le palmarès, les titres (affichés sur la fiche d'une maison) et le rang provisoire de sa maison se lisent dans l'onglet Cité.
 - **Âge et langue** (#750, #756, #757) : la fondation exige une naissance déclarée (15 ans au moins) ; la langue du compte (`account.setLocale`) règle l'interface, les courriels de connexion et les textes du moteur.
+  Un compte sans déclaration la pose une seule fois depuis Réglages (`account.declareBirth`, #1319) ; la fondation garde alors cette déclaration.
 - **Boutique** (#751 à #753, 9) : par l'API seule, sans écran avant #755, un majeur achète une offre (`shop.checkout`), s'abonne au Mécène (export CSV des comptes, quotas d'IA relevés, blason animé), choisit un cosmétique (`profile.setCosmetic`) ou fait un don à la cité (`shop.donate`) ; le fournisseur de paiement est factice, aucun paiement réel (#767).
+  Depuis #1317, `shop.checkout` refuse un droit déjà possédé (`ALREADY_OWNED`) et un abonnement qui court (`ALREADY_SUBSCRIBED`), et reprend une commande encore ouverte au même prix.
   Aucun achat ne touche le grand livre ni l'équilibre du jeu.
 - **Notifications** (#758, #759) : une maison enregistre ses appareils et ses préférences par l'API (`notifications.subscribe`, `notifications.setPreferences`) ; le moteur envoie, par lots bornés, les notifications d'ordres exécutés, de liturgies, de prêts, de présages et de votes ouverts ; le service push est factice en local, sans clés de production (#769).
   Aucun écran de réglages ni service worker avant #760.
