@@ -798,6 +798,13 @@ it('bien retiré encore détenu : le super-administrateur seul le rachète, apr�
   await waitFor(() =>
     expect(screen.getByRole('alert').textContent).toMatch(/^Ce bien n'est retiré ni/),
   );
+  // Refus : la version est de ce compte, et aucun autre ne l'a revue (#1455).
+  api.adminCommand.mockResolvedValueOnce({ ok: false, code: 'BUYBACK_REVIEW_REQUIRED' });
+  fireEvent.click(button(name));
+  fireEvent.click(button('Confirmer le rachat'));
+  await waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toMatch(/^Vous avez publié la version/),
+  );
 
   // Rachat fait : la lecture ne nomme plus le bien, le foyer va au titre.
   api.adminCommand.mockResolvedValueOnce({

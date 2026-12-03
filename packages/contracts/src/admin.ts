@@ -165,7 +165,8 @@ export type BuybackPreview = z.infer<typeof buybackPreviewSchema>;
  * Commande `admin.buyBackGood` (#229) : annule les ordres ouverts du bien, puis rachète tout son stock au
  * prix de référence en vigueur. `expected` porte les totaux qu'Olympe a montrés ; s'ils ne sont plus
  * ceux de l'état du monde, rien n'est fait (`BUYBACK_CHANGED`). `versionId` : la version qui retire le bien,
- * sous laquelle Olympe montre le rachat ; programmée ou publiée après la version en vigueur (#1110).
+ * sous laquelle Olympe montre le rachat ; programmée ou publiée après la version en vigueur (#1110), et revue par un
+ * second compte (#1455).
  */
 export const adminBuyBackGoodInputSchema = z.strictObject({
   goodId: z.string().regex(/^[a-z][a-z0-9_]{1,31}$/),
@@ -194,8 +195,13 @@ export const ADMIN_BUY_BACK_GOOD_ERROR_CODES = [
   'FORBIDDEN',
   /** La configuration en vigueur ne connaît pas le bien : pas de prix de référence. */
   'GOOD_NOT_FOUND',
-  /** La version désignée ne retire pas le bien, ou n'est ni programmée ni publiée après celle en vigueur (#1110). */
+  /**
+   * La version désignée ne retire pas le bien, ou n'est ni programmée ni publiée après celle en vigueur (#1110),
+   * ou elle l'a été il y a plus de `OLYMPE_RULES.buybackVersionDays` jours sans être programmée (#1455).
+   */
   'GOOD_NOT_RETIRED',
+  /** La version qui retire le bien est de ce compte, et aucun autre ne l'a programmée (#1455). */
+  'BUYBACK_REVIEW_REQUIRED',
   /** Les totaux ne sont plus ceux qu'Olympe a montrés (ordre, récolte, rachat déjà fait) : rien n'est fait. */
   'BUYBACK_CHANGED',
   /** Du stock du bien garantit un prêt de banque non remboursé (#728) : rien n'est racheté avant le solde. */

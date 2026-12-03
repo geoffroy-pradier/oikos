@@ -1,4 +1,4 @@
-import { validateConfig } from '@oikos/config';
+import { OLYMPE_RULES, validateConfig } from '@oikos/config';
 import {
   ADMIN_BUY_BACK_GOOD_ERROR_CODES,
   adminBuyBackGoodInputSchema,
@@ -22,7 +22,8 @@ const KIND = 'admin.good_buyback';
  * de son monde, et ce stock passe à l'extrémité système `good_buyback`. Rien n'est fait si l'état n'est
  * plus celui qu'Olympe a montré (`BUYBACK_CHANGED`), ni tant que du stock du bien est gagé par un prêt de banque non
  * remboursé (`GOOD_PLEDGED`, #728), ni tant que du bien est en mer (`GOOD_AT_SEA`, #1093), ni si la version
- * désignée ne retire pas le bien ou n'est pas à venir (`GOOD_NOT_RETIRED`, #1110).
+ * désignée ne retire pas le bien ou n'est pas à venir (`GOOD_NOT_RETIRED`, #1110), ni si elle n'a pas été revue
+ * par un second compte (`BUYBACK_REVIEW_REQUIRED`, #1455).
  */
 export const adminBuyBackGood = defineCommand({
   name: 'admin.buyBackGood',
@@ -30,7 +31,7 @@ export const adminBuyBackGood = defineCommand({
   input: adminBuyBackGoodInputSchema,
   output: adminBuyBackGoodOutputSchema,
   errors: ADMIN_BUY_BACK_GOOD_ERROR_CODES,
-  async handler({ trx, userId, emit, configAt, now }, { goodId, versionId, expected }) {
+  async handler({ trx, userId, emit, configAt, now, settings }, { goodId, versionId, expected }) {
     // Chaque instruction est bornée, comme la programmation et l'annulation (#1110) : un rachat qui attend
     // une ligne au-delà est abandonné, sans rien écrire, et rend les verrous d'agora qu'il tient.
     await sql`set local statement_timeout = '10s'`.execute(trx);
@@ -40,14 +41,24 @@ export const adminBuyBackGood = defineCommand({
     if (!good) return { ok: false, error: { code: 'GOOD_NOT_FOUND', message: 'Unknown good.' } };
     const unitPrice = good.referencePriceOboles;
     // Le bien est retiré par la version désignée, et elle est à venir (#1110) : programmée pour une clôture
-    // future, ou publiée après la version en vigueur. Une programmation compte si elle l'emporte pour sa clôture :
-    // ni annulée, ni suivie d'une autre non annulée pour la même échéance (comme l'écran, 15.4). Un bien courant ne
-    // se rachète pas sans version qui le retire.
-    const upcoming = await sql<{ payload: unknown }>`
-      select v.payload from config.versions v
+    // future, ou publiée après la version en vigueur depuis `buybackVersionDays` jours au plus (#1455) : une version
+    // jamais programmée ne rouvre pas le rachat indéfiniment. Une programmation compte si elle l'emporte pour sa
+    // clôture : ni annulée, ni suivie d'une autre non annulée pour la même échéance (comme l'écran, 15.4). Un bien
+    // courant ne se rachète pas sans version qui le retire.
+    // `own` : la version est de ce compte et aucun autre ne l'a programmée, comme la revue de la programmation (15.2) ;
+    // comparé par la base, en `uuid`. `latest` : aucune version publiée après elle.
+    const upcoming = await sql<{ payload: unknown; own: boolean; latest: boolean }>`
+      select v.payload,
+        coalesce(v.created_by = ${userId}::uuid, false)
+          and not exists (select 1 from config.activations r
+                          where r.version_id = v.id and r.created_by <> ${userId}::uuid) as own,
+        not exists (select 1 from config.versions x where x.number > v.number) as latest
+      from config.versions v
       where v.id = ${versionId}::uuid
-        and (v.number > coalesce((select w.number from config.versions w
-                                  where w.id = config.active_version_at(${now})), 0)
+        and ((v.number > coalesce((select w.number from config.versions w
+                                   where w.id = config.active_version_at(${now})), 0)
+              and v.created_at >= ${now}::timestamptz
+                                  - make_interval(days => ${OLYMPE_RULES.buybackVersionDays}::int))
              or exists (select 1 from config.activations a
                         where a.version_id = v.id and a.activate_at > ${now}
                           and not exists (select 1 from config.activation_cancellations c
@@ -62,8 +73,17 @@ export const adminBuyBackGood = defineCommand({
     const [row] = upcoming.rows;
     const retiring = row && validateConfig(row.payload);
     if (!retiring?.ok || retiring.config.goods.some((known) => known.id === goodId)) {
-      const message = 'No scheduled version, nor any published after the one in force, retires it.';
+      const message =
+        'No scheduled version, nor any recently published after the one in force, retires it.';
       return { ok: false, error: { code: 'GOOD_NOT_RETIRED', message } };
+    }
+    // Double validation (#1455) : un super-administrateur seul ne publie pas la version qui retire un bien courant pour
+    // le racheter aussitôt. Un autre compte l'a publiée ou programmée. Dans un monde de test tenu par une seule
+    // personne (`allowSelfReview`, 15.2), la sienne ne compte que si c'est la dernière publiée.
+    if (row?.own && !(settings.allowSelfReview && row.latest)) {
+      const message =
+        'The version retiring the good is yours: another account publishes or schedules it.';
+      return { ok: false, error: { code: 'BUYBACK_REVIEW_REQUIRED', message } };
     }
 
     // Verrou d'agora de chaque monde concerné, dans l'ordre des identifiants, avant toute ligne : comme un
