@@ -54,6 +54,8 @@ export interface BenchBank {
 /** Ce que le banc a emprunté, fondé, déposé, et armé en mer. */
 export interface Finance {
   banks: BenchBank[];
+  /** Banques que fondent les maisons qui esquivent leurs liturgies par le coffre (#1150) : elles n'offrent rien aux autres. */
+  vaults: BenchBank[];
   /** Droits de fondation payés, en oboles (puits `sink_bank_charter`). */
   charterOboles: number;
   templeLoans: number;
@@ -71,6 +73,7 @@ export interface Finance {
 }
 export const newFinance = (): Finance => ({
   banks: [],
+  vaults: [],
   charterOboles: 0,
   templeLoans: 0,
   templePrincipal: 0,
@@ -124,16 +127,15 @@ export async function syncLoans(city: City, house: Seller) {
     house.houseId,
     loans.rows.reduce((sum, row) => sum + Number(row.outstanding), 0),
   );
+  // Le stock gagé, la base le retient comme une vente en attente (`reserved`, 5.4) : `morning` ne le met déjà pas en
+  // vente ; le décompter une seconde fois gardait hors du marché, le jour du gage, autant de stock libre (#1150).
   const held = await sql<{
     good_id: string;
-    quantity: string;
-  }>`select o.collateral_good_id as good_id,
-      o.collateral_quantity as quantity
+  }>`select o.collateral_good_id as good_id
     from game.loans l join game.bank_loan_offers o on o.id = l.offer_id
     where l.borrower_house_id = ${house.houseId} and l.status <> 'repaid' and o.collateral_kind = 'stock'`.execute(
     city.db,
   );
-  house.pledged = new Map(held.rows.map((row) => [row.good_id, Number(row.quantity)]));
   return { temple: loans.rows.some((row) => row.lender === 'temple'), bank: held.rows.length > 0 };
 }
 
@@ -165,10 +167,25 @@ export async function lendableOf(city: City, bank: BenchBank, rules: BankRules) 
   return Number(bankLendable(vault, bankRequiredReserve(owed, rules)));
 }
 
+/**
+ * Banquier d'une cité : la maison la plus riche qui paie `required`. Jamais une maison qui esquive par le coffre (#1150),
+ * même avant qu'elle ait fondé sa banque : `bank.found` lui refuserait ensuite la sienne (`BANK_EXISTS`).
+ */
+export function bankerOf<T extends { house: { houseId: string }; spendable: number }>(
+  funded: readonly T[],
+  required: number,
+  vaulter: (houseId: string) => boolean,
+) {
+  return funded
+    .filter((each) => each.spendable >= required && !vaulter(each.house.houseId))
+    .sort((a, b) => b.spendable - a.spendable)[0];
+}
+
 /** Fonde, ce matin, la banque de chaque cité de `BANK_CITIES` du scénario qui n'en a pas : la maison la plus riche qui peut payer. */
 export async function foundBanks(
   settlements: readonly { city: City; houses: Seller[] }[],
   finance: Finance,
+  vaulter: (houseId: string) => boolean,
 ) {
   const rules = config.banks;
   if (!rules) return;
@@ -179,9 +196,7 @@ export async function foundBanks(
     const funded = [];
     for (const house of houses)
       funded.push({ house, spendable: (await cash(city, house.houseId)) - reserveOf(city, house) });
-    const [banker] = funded
-      .filter(({ spendable }) => spendable >= capital + rules.charterFeeOboles)
-      .sort((a, b) => b.spendable - a.spendable);
+    const banker = bankerOf(funded, capital + rules.charterFeeOboles, vaulter);
     if (!banker) continue;
     const found = await city.send(banker.house.user, 'bank.found', {
       name: `Trapeza ${city.slug}`,

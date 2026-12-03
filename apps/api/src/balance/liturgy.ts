@@ -32,8 +32,14 @@ export interface Liturgies {
   partial: number;
   /** Oboles que le prélèvement d'office a ramenées à la trésorerie, depuis le séquestre des ordres annulés (#1029). */
   drawnOboles: number;
-  /** Oboles que les maisons qui se dérobent ont mises en séquestre la veille de l'échéance (#1029). */
+  /**
+   * Oboles que les maisons qui se dérobent ont mises en séquestre la veille de l'échéance (#1029), hors celles que la
+   * clôture n'a pas eu à reprendre, la trésorerie couvrant le dû (`coveredOboles`).
+   */
   hiddenOboles: number;
+  /** Séquestres que la clôture n'a pas eu à reprendre, la trésorerie couvrant le dû, et leurs oboles (#1150). */
+  covered: number;
+  coveredOboles: number;
   /** Achats cachés encore ouverts après la clôture de leur échéance, que le prélèvement aurait dû annuler (#1029). */
   leftHidden: number;
   /** Oboles que les maisons qui esquivent par les stocks ont dépensées en marchandise avant l'échéance (#1150). */
@@ -52,6 +58,8 @@ export const newLiturgies = (): Liturgies => ({
   partial: 0,
   drawnOboles: 0,
   hiddenOboles: 0,
+  covered: 0,
+  coveredOboles: 0,
   leftHidden: 0,
   stockedOboles: 0,
   vaultedOboles: 0,
@@ -173,12 +181,26 @@ export async function hideFromLevy(city: City, house: House, nextClose: Date) {
 }
 
 /**
- * Achats cachés (`hideFromLevy`) encore ouverts dans le monde, lus juste après une clôture : chacun a été posé la veille
- * de cette clôture, l'échéance de sa maison, et le prélèvement d'office aurait dû l'annuler. Le matin suivant les annule.
+ * Achats cachés (`hideFromLevy`) encore ouverts dans le monde, lus juste après la clôture `close` (la précédente à
+ * `since`) : chacun a été posé la veille, pour des liturgies de sa maison échues à cette clôture. Le prélèvement d'office
+ * ne reprend le séquestre que pour ce que la trésorerie ne couvre pas (6.4) : un achat qui reste alors que la trésorerie
+ * a couvert tous ces dus n'a rien caché (`covered`, ses oboles dans `coveredOboles`) ; tout autre achat qui reste est
+ * une faute (`left`). Le matin suivant les annule.
  */
-export async function openHidden(city: City) {
-  const { rows } = await sql<{ n: number }>`select count(*)::int as n from game.orders
-    where world_id = ${city.worldId} and good_id = ${HIDING_GOOD ?? ''} and side = 'buy' and price = 1
-      and status = 'open'`.execute(city.db);
-  return rows[0]?.n ?? 0;
+export async function openHidden(city: City, since: Date, close: Date) {
+  const { rows } = await sql<{ covered: boolean; remaining: string }>`select
+      exists (select 1 from game.liturgies l where l.house_id = o.house_id and l.due_at > ${since}
+          and l.due_at <= ${close} and l.status = 'levied')
+        and not exists (select 1 from game.liturgies l where l.house_id = o.house_id and l.due_at > ${since}
+          and l.due_at <= ${close} and (l.status <> 'levied' or l.paid < l.due)) as covered,
+      o.remaining::text as remaining
+    from game.orders o
+    where o.world_id = ${city.worldId} and o.good_id = ${HIDING_GOOD ?? ''} and o.side = 'buy' and o.price = 1
+      and o.status = 'open'`.execute(city.db);
+  const covered = rows.filter((row) => row.covered);
+  return {
+    left: rows.length - covered.length,
+    covered: covered.length,
+    coveredOboles: covered.reduce((sum, row) => sum + Number(row.remaining), 0),
+  };
 }

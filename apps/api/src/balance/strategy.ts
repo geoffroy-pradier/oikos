@@ -119,8 +119,6 @@ export interface Seller extends House {
   delegated?: ReadonlySet<string>;
   /** Biens gardés en stock, hors vente, pour une rénovation en préparation (`balance/housing.ts`). */
   kept?: ReadonlyMap<string, number>;
-  /** Stock gagé à une banque (#764), par bien : retenu par la base, la maison ne le met pas en vente. */
-  pledged?: ReadonlyMap<string, number>;
   /** Entretien quotidien des navires qu'elle a achetés de son surplus (`balance/reinvest.ts`, #1150), en oboles. */
   fleetUpkeep?: number;
   /**
@@ -323,8 +321,7 @@ export async function morning(
       Number(stock.quantity) -
       Number(stock.reserved) -
       INPUT_DAYS_KEPT * (needs.get(stock.good_id) ?? 0) -
-      (house.kept?.get(stock.good_id) ?? 0) -
-      (house.pledged?.get(stock.good_id) ?? 0);
+      (house.kept?.get(stock.good_id) ?? 0);
     const floor = house.resaleFloor?.get(stock.good_id) ?? 0;
     if (await place(city, house, stock.good_id, 'sell', Math.max(price, floor), quantity))
       house.listed.set(stock.good_id, quantity);

@@ -168,6 +168,7 @@ Au prix observé, un seul échange d'une unité entre deux maisons complices fix
 La fortune liquide est aussi ce que le banc mesurait quand #721 a calibré la configuration : ses désignations et ses dus ne changent pas.
 Au prix de référence, des maisons riches de stocks invendables devaient plus que leur trésorerie, et le prélèvement d'office arrêtait leurs sites (banc à quatre cités).
 Limite connue : une maison peut convertir sa monnaie en stock, en navires ou en biens pour échapper aux liturgies.
+Le banc la joue depuis #1150 : des maisons dépensent leur surplus en biens et en navires, d'autres achètent de la marchandise la veille de l'échéance (5.5).
 Acheter à une autre maison de joueur rend celle-ci plus riche en monnaie ; acheter aux PNJ, à une maison PNJ ou à la cité sort la monnaie de l'assiette sans la donner à un autre candidat, et seules les dix maisons les plus riches de chaque cité sont désignées.
 Limite connue : un emprunt compte dans la fortune liquide sans sa dette ; une maison qui emprunte la veille de la désignation paie un dû sur l'argent emprunté, à revoir à l'ouverture des prêts.
 Mettre son stock en mer ne change rien à la désignation : stocks et cargaisons n'y comptent pas.
@@ -203,7 +204,9 @@ Raison : un dû compté sur le séquestre, les dépôts et le coffre mais préle
 La perte de Timè d'une dérobade ne change pas : elle frappe le refus, le prélèvement reprend la monnaie.
 Ce qui reste hors d'atteinte : la réserve exigée d'une banque (le capital minimal, et la part des dépôts si elle dépasse leur total), le capital d'une banque quand la configuration n'a pas de section `banks` (son propriétaire ne pourrait pas le retirer), un dépôt dont le coffre est vide, et la monnaie dépensée.
 Limite connue (#1029), avec une section `banks` : deux esquives restent sans coût en monnaie.
-Déposer chez un complice dont le banquier vide le coffre (le dépôt reste dû, mais le coffre ne le couvre pas à l'échéance), et prêter le capital de sa propre banque à un complice (le capital prêté quitte le coffre, donc l'assiette et le prélèvement, et revient après l'échéance) ; à jouer au banc et à traiter dans #1150.
+Déposer chez un complice dont le banquier vide le coffre (le dépôt reste dû, mais le coffre ne le couvre pas à l'échéance), et prêter le capital de sa propre banque à un complice (le capital prêté quitte le coffre, donc l'assiette et le prélèvement, et revient après l'échéance).
+Le banc ne les joue pas : elles demandent une maison complice, et #1150 n'a joué que les esquives d'une maison seule, par les stocks et par le coffre de sa propre banque (5.5).
+Restent à traiter par #1596.
 Décision (#1029) : les stocks, navires et biens n'entrent ni dans le dû ni dans le prélèvement.
 Acheter du stock pour échapper au prélèvement, c'est payer un vendeur, qui reste à portée de ses propres liturgies s'il est riche, puis revendre avec l'écart de prix et la taxe de marché à chaque fois.
 Plusieurs liturgies échues d'une maison se prélèvent dans l'ordre de leurs échéances.

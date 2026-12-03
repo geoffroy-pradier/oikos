@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { config, setOwedToLoans, type City } from './city';
-import { hasRole, pledgeOffer, templeAsk, TEMPLE_EVERY } from './finance';
+import { bankerOf, hasRole, pledgeOffer, templeAsk, TEMPLE_EVERY } from './finance';
 
 /*
  * Choix de la finance du banc (#764) : ce que le banc demande au temple et ce qu'une banque prête sur gage.
@@ -102,5 +102,20 @@ describe('reste dû des prêts (#1244)', () => {
     expect(other.owed.has('maison')).toBe(false);
     setOwedToLoans(elaia, 'maison', 0);
     expect(kalliste.owed.get('maison')).toBe(0);
+  });
+});
+
+describe('bankerOf', () => {
+  const funded = [
+    { house: { houseId: 'coffre' }, spendable: 9_000 },
+    { house: { houseId: 'riche' }, spendable: 7_000 },
+    { house: { houseId: 'pauvre' }, spendable: 4_000 },
+  ];
+
+  it('prend la plus riche qui paie, jamais une maison qui esquive par le coffre, même sans banque encore (#1150)', () => {
+    const vaulter = (houseId: string) => houseId === 'coffre';
+    expect(bankerOf(funded, 5_000, vaulter)?.house.houseId).toBe('riche');
+    expect(bankerOf(funded, 8_000, vaulter)).toBeUndefined();
+    expect(bankerOf(funded, 8_000, () => false)?.house.houseId).toBe('coffre');
   });
 });
