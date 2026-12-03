@@ -27,6 +27,8 @@ export interface VoyageRow {
    * perdue en mer (le navire est arrivé à vide), fausse si elle a été déchargée.
    */
   cargo_lost: boolean | null;
+  /** Voyage qu'escorte celui d'une galère (#740, #1152) ; nul pour un voyage qui n'escorte rien. */
+  escorted_voyage_id?: string | null;
 }
 
 /**
@@ -41,7 +43,7 @@ export function useFleet() {
   const ships = useRows<ShipRow>('my_ships', 'id, class_id, docked_city_id, laid_up_at', 'id');
   const voyages = useRows<VoyageRow>(
     'my_voyages',
-    'id, ship_id, from_city_id, to_city_id, departed_at, arrives_at, arrived_at, cargo, cargo_lost',
+    'id, ship_id, from_city_id, to_city_id, departed_at, arrives_at, arrived_at, cargo, cargo_lost, escorted_voyage_id',
     'departed_at',
   );
   const [now, setNow] = useState(() => serverClock.now());

@@ -83,18 +83,21 @@ export function ShipScreen() {
   const place = ship?.docked_city_id
     ? t('map.docked', { city: cityName(ship.docked_city_id) })
     : t('map.atSeaUnknown');
+  // Une galère en escorte (#1152) ne porte rien : son voyage le dit, plutôt que « sur lest ».
   const cargoText = (voyage: VoyageRow) =>
-    voyage.cargo.length === 0
-      ? t('ship.ballast')
-      : formatList(
-          i18n.language,
-          voyage.cargo.map((line) =>
-            t('home.stack', {
-              quantity: number.format(line.quantity),
-              good: t(`goods.${line.goodId}`, { defaultValue: line.goodId }),
-            }),
-          ),
-        );
+    voyage.escorted_voyage_id
+      ? t('ship.escorting')
+      : voyage.cargo.length === 0
+        ? t('ship.ballast')
+        : formatList(
+            i18n.language,
+            voyage.cargo.map((line) =>
+              t('home.stack', {
+                quantity: number.format(line.quantity),
+                good: t(`goods.${line.goodId}`, { defaultValue: line.goodId }),
+              }),
+            ),
+          );
 
   return (
     <div className="flex flex-col gap-4 [overflow-wrap:anywhere]">
