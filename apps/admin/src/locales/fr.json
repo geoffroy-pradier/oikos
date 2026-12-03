@@ -60,6 +60,7 @@
   "tabs": {
     "vigie": "Vigie",
     "economy": "Économie",
+    "indicators": "Indicateurs",
     "config": "Paramètres",
     "simulator": "Simulateur",
     "audit": "Journal d'audit",

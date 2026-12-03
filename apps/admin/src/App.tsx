@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   Sparkles,
   Store,
+  Target,
   type Icon,
   useScrollRow,
 } from '@oikos/ui';
@@ -46,6 +47,7 @@ import { applyTheme, shownTheme } from './theme';
 const ICONS: Record<AdminModule, Icon> = {
   vigie: Eye,
   economy: Coins,
+  indicators: Target,
   config: Settings,
   simulator: FlaskConical,
   audit: ScrollText,

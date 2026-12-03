@@ -60,6 +60,7 @@
   "tabs": {
     "vigie": "Watch",
     "economy": "Economy",
+    "indicators": "Indicators",
     "config": "Parameters",
     "simulator": "Simulator",
     "audit": "Audit log",

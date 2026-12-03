@@ -11,6 +11,7 @@ import type { Hono } from 'hono';
 import { sql } from 'kysely';
 import { readAiUsage } from './admin-ai';
 import { readEconomy } from './admin-economy';
+import { readIndicators } from './admin-indicators';
 import { readShop } from './admin-shop';
 import { readSimulation, readSimulations } from './admin-simulations';
 import {
@@ -89,6 +90,7 @@ export function registerAdminReads(
   for (const [path, module] of [
     ['/api/admin/vigie', 'vigie'],
     ['/api/admin/economy', 'economy'],
+    ['/api/admin/indicators', 'indicators'],
     ['/api/admin/config/*', 'config'],
     // Simulateur (#761, #762) : `/*` couvre aussi la liste, sans suffixe.
     ['/api/admin/simulations/*', 'simulator'],
@@ -105,9 +107,16 @@ export function registerAdminReads(
     });
   }
   // Tout autre chemin que ceux déclarés ici et `/me` est refusé, quel que soit le rôle.
-  const OPEN_PATHS = ['me', 'vigie', 'economy', 'audit', 'roles', 'events', 'reports'].map(
-    (name) => `/api/admin/${name}`,
-  );
+  const OPEN_PATHS = [
+    'me',
+    'vigie',
+    'economy',
+    'indicators',
+    'audit',
+    'roles',
+    'events',
+    'reports',
+  ].map((name) => `/api/admin/${name}`);
   app.use('/api/admin/*', async (c, next) => {
     const known =
       OPEN_PATHS.includes(c.req.path) ||
@@ -431,6 +440,12 @@ export function registerAdminReads(
     const days = Math.min(Number(rawDays ?? DEFAULT_ECONOMY_DAYS), MAX_ECONOMY_DAYS);
     const { config } = await loadConfig(new Date());
     return c.json({ ok: true, data: await readEconomy(db, config, days) });
+  });
+
+  // Indicateurs de réussite (spécification 18, #1488) : agrégats et cibles de la configuration en vigueur.
+  app.get('/api/admin/indicators', async (c) => {
+    const { config } = await loadConfig(new Date());
+    return c.json({ ok: true, data: await readIndicators(db, config) });
   });
 
   // Paramètres : versions de configuration, activations programmées, version en vigueur.
