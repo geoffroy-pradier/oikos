@@ -8,6 +8,7 @@
     "test": "vitest run",
     "dev": "vite",
     "build": "vite build",
+    "check:budgets": "node scripts/check-budgets.mjs",
     "test:e2e": "playwright test",
     "local": "vite --host 127.0.0.1"
   },
