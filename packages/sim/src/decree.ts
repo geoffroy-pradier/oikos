@@ -77,3 +77,25 @@ export function decreeSpendingDecision(input: {
     return { applied: false, reason: 'uncovered', capOboles: Number(cap) };
   return { applied: true, spentOboles, bounded: spentOboles !== amountOboles };
 }
+
+/**
+ * Règlement d'une contribution du trésor d'une ligue à un conflit (#1230), décidé sous le verrou de ce trésor : le
+ * montant voté, ramené au plus au maximum du modèle en vigueur (jamais relevé au minimum), est payé s'il ne dépasse pas
+ * le trésor du moment, engageable tout entier ; le trésor n'est donc jamais débiteur, et peut finir vide. Sinon le
+ * décret est caduc et dit ce que le trésor permettait. Sans bornes du modèle (configuration qui ne l'ouvre plus), caduc.
+ */
+export function leagueConflictContributionDecision(input: {
+  treasury: bigint;
+  amountOboles: number;
+  maxOboles: number | undefined;
+}): DecreeSpendingDecision {
+  const { treasury, amountOboles, maxOboles } = input;
+  if (!Number.isSafeInteger(amountOboles) || amountOboles < 1)
+    throw new RangeError(`Invalid amount ${amountOboles}`);
+  if (maxOboles === undefined) return { applied: false, reason: 'model_closed' };
+  const spentOboles = Math.min(amountOboles, maxOboles);
+  const cap = treasury <= 0n ? 0n : treasury;
+  if (BigInt(spentOboles) > cap)
+    return { applied: false, reason: 'uncovered', capOboles: Number(cap) };
+  return { applied: true, spentOboles, bounded: spentOboles !== amountOboles };
+}
