@@ -37,10 +37,18 @@ Une offre est en vente tant que la version en vigueur de la configuration la por
 Aucun droit ne touche le grand livre, le journal des stocks ni une valeur d'équilibrage : un achat ne change ni solde, ni stock, ni Timè, ni Charis.
 `shop.checkout` (offre, prix vu) ouvre une commande et rend l'adresse de la page de paiement du fournisseur.
 Elle refuse un compte qui n'est pas majeur au jour de la commande (`ADULTS_ONLY`), quelle que soit l'offre, un prix qui n'est plus celui que le joueur a vu (`PRICE_CHANGED`), une offre inconnue (`OFFER_NOT_FOUND`) et une boutique sans fournisseur (`SHOP_CLOSED`).
+Elle refuse aussi une offre sans durée dont chaque droit sans fin court déjà pour le compte (`ALREADY_OWNED`, #1317), et une offre à durée tant qu'un abonnement payé, non résilié, d'un même droit court encore (`ALREADY_SUBSCRIBED`).
 Un compte sans déclaration de naissance, créé avant #750, reçoit aussi `ADULTS_ONLY` ; l'écran (#755) lit alors `public.my_birth`, vide, ferme l'achat et dit d'écrire au support.
 Décision : tant que la déclaration d'un compte d'avant #750 n'a pas d'écran de saisie (#1319), les Réglages ne peuvent pas l'ajouter, et l'écran ne renvoie donc pas aux Réglages pour déclarer.
 La commande fige le prix, les droits et la durée de l'offre ; l'avis du fournisseur, signé, accorde ces droits une seule fois, même rejoué (ADR 0015).
-Chaque clé d'idempotence ouvre une commande ; deux clés en ouvrent deux, payables chacune.
+Décision (#1317) : une commande encore ouverte de la même offre, aux mêmes conditions et chez le même fournisseur, est rendue au lieu d'en ouvrir une autre, quelle que soit la clé d'idempotence.
+Deux onglets ouverts sur la même offre au même prix ne font donc payer qu'une fois, et une page de paiement abandonnée se reprend par un nouvel achat.
+Un double paiement reste possible dans quatre cas : une commande en échec que le fournisseur encaisse après un achat nouveau, une commande ouverte à l'ancien prix payée à côté de celle ouverte au nouveau, un abonnement fini ou en nouvel essai (ci-dessous), et les commandes d'avant #1317.
+Le support rembourse alors la commande en trop (#754).
+Une commande en échec n'est pas reprise : un nouvel achat en ouvre une autre ; une commande ouverte à un prix changé depuis ne l'est pas non plus, le joueur payant le prix vu.
+Ces refus et cette reprise ont lieu sous le verrou du compte : deux achats simultanés du même compte s'ordonnent, et le second voit la commande ou le droit laissé par le premier.
+Les commandes ouvertes ou en échec du compte sont verrouillées avant la lecture de ses droits : un avis qui en paie une en même temps passe d'abord, et le droit qu'il accorde est vu.
+Le fournisseur rend, pour une commande reprise, la même page de paiement ou une page qui remplace la précédente, jamais deux pages payables (#767).
 
 ## Abonnement Mécène (#752)
 
@@ -51,6 +59,11 @@ Un renouvellement n'est appliqué qu'à un abonnement payé et non résilié, au
 Un renouvellement en échec (`renewal.failed`) n'accorde rien : le droit finit à la fin de la période payée ; si le fournisseur réussit ensuite un nouvel essai, son avis accorde la période suivante.
 Les périodes d'un même droit d'un compte se suivent sans se recouvrir : la base place chacune après la fin de celle qui court, même vendue par une autre commande, et même sous des avis simultanés.
 Décision : deux commandes payées pour la même offre cumulent donc leurs durées, au lieu de n'admettre qu'une commande ouverte par compte.
+Décision (#1317) : un abonnement court, pour la souscription, tant que sa commande est payée, non résiliée et qu'une de ses périodes n'est pas finie ; `shop.checkout` refuse alors une autre souscription du même droit (`ALREADY_SUBSCRIBED`), qui ferait payer deux fois chez le fournisseur.
+Résilié, l'abonnement laisse souscrire de nouveau, et la période nouvelle suit la dernière payée ; remboursé, ou fini sans renouvellement, il ne ferme plus la souscription.
+Deux abonnements payés et non résiliés du même droit peuvent donc encore coexister, et faire payer deux fois : une commande en échec que le fournisseur encaisse après une souscription nouvelle, une commande ouverte à l'ancien prix, des commandes d'avant #1317.
+C'est aussi le cas d'un abonnement fini sans renouvellement, ou en nouvel essai après `renewal.failed`, dont la période est passée : une souscription nouvelle passe, et si le fournisseur réussit ensuite un nouvel essai sur l'ancien, le joueur paie deux fois.
+Le support rembourse la commande en trop (#754) ; le fournisseur réel (#767) devra trancher la politique d'abonnement face à son calendrier de nouveaux essais.
 Décision : une commande en échec que le fournisseur encaisse ensuite (`payment.failed` puis `payment.succeeded`) devient payée et accorde ses droits ; une commande payée ne change plus.
 `shop.cancelSubscription` résilie tous les abonnements payés et non résiliés du compte, en base puis chez le fournisseur, dans la même transaction : un refus du fournisseur annule tout.
 La résiliation est effective en fin de période : le droit court jusqu'à la fin de sa dernière période payée, que la commande rend, et aucun renouvellement ne le prolonge plus.
@@ -74,7 +87,8 @@ Un droit en cours a commencé et n'a pas fini ; un droit expiré ou pas encore c
 Elle refuse un cosmétique dont le compte n'a pas le droit (`NOT_OWNED`), un nom hors du catalogue ou d'un autre emplacement (`UNKNOWN_COSMETIC`) et un compte sans maison (`HOUSE_NOT_FOUND`) ; la base vérifie aussi le droit, sous un droit retiré entre-temps.
 Le blason d'apparat remplace le blason de la fondation, le cadre l'entoure, sur la fiche publique de la maison (#705) et dans l'en-tête ; tout joueur du monde les voit par `public.house_cosmetics`.
 Un cosmétique n'a aucun effet de jeu : ni solde, ni stock, ni Timè, ni Charis, ni Hybris (pgTAP 753_house_cosmetics, test d'intégration de `profile.setCosmetic`).
-Décision : rien n'empêche d'acheter deux fois le même cosmétique ; l'écran Boutique (#755) n'offre pas l'achat d'un cosmétique déjà possédé.
+L'écran Boutique (#755) n'offre pas l'achat d'un cosmétique déjà possédé, et `shop.checkout` le refuse (`ALREADY_OWNED`, #1317), même depuis un second onglet.
+Un cosmétique peut encore être payé deux fois par une commande en échec que le fournisseur encaisse après un achat nouveau, par une commande ouverte à l'ancien prix payée à côté de celle ouverte au nouveau, ou par des commandes d'avant #1317 ; le support rembourse la commande en trop (#754).
 
 ## Don à la cité (#753)
 

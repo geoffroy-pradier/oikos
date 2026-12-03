@@ -155,9 +155,10 @@ describe('admin.refundOrder (#754)', () => {
       'REFUND_REQUESTED',
       'ok',
     ]);
+    // Un autre cosmétique : celui de la commande payée court encore, son achat serait refusé (#1317).
     const open = await send<{ orderId: string }>(user, 'shop.checkout', {
-      offerId: 'frame_laurel',
-      priceCents: 200,
+      offerId: 'blazon_star',
+      priceCents: 300,
     });
     const openId = open.body.data?.orderId ?? '';
     expect(

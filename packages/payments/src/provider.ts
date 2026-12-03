@@ -42,7 +42,11 @@ export type NoticeVerification =
  */
 export interface PaymentProvider {
   readonly name: PaymentProviderName;
-  /** Adresse de la page de paiement de la commande. */
+  /**
+   * Adresse de la page de paiement de la commande. Redemandée pour une commande encore ouverte (`shop.checkout` reprend
+   * la commande ouverte de la même offre, #1317) : le fournisseur rend la même page, ou une page qui remplace la
+   * précédente, jamais deux pages payables pour une commande.
+   */
   checkoutUrl(request: CheckoutRequest): Promise<string>;
   /** Vérifie un avis reçu (corps brut, en-tête de signature) à l'instant donné. Ne lève jamais. */
   verifyNotice(body: string, signature: string | undefined, now: Date): NoticeVerification;

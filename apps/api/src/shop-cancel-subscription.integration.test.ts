@@ -122,8 +122,11 @@ describe('shop.cancelSubscription (#752)', () => {
   });
 
   it('résilie tous les abonnements du compte, et ceux-là seuls', async () => {
-    const { user } = await subscribe('payment.succeeded');
+    // Deux abonnements payés et non résiliés : le premier, en échec, est encaissé après la souscription du second, qu'un
+    // abonnement en cours aurait refusée (#1317).
+    const { user, orderId: late } = await subscribe('payment.failed');
     await subscribe('payment.succeeded', user);
+    expect(await send(late, 'payment.succeeded')).toBe('applied');
     const other = await subscribe('payment.succeeded');
     const done = await cancel(user);
     expect(done.json.data?.endsAt).toBe(await rightEnd(user));
