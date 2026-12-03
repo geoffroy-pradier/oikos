@@ -1,5 +1,5 @@
 import type { DecreeProposal } from '@oikos/contracts';
-import type { Db } from '@oikos/db';
+import { leagueConflictCamp, leagueTreasuryBalance, type Db } from '@oikos/db';
 import { sql } from 'kysely';
 import { type CommandResult } from '../registry';
 import { refuse } from './city-election';
@@ -10,11 +10,23 @@ const OBSTACLES: Record<string, [string, string]> = {
   same_camp: ['SAME_CAMP', 'The city cannot declare a conflict on itself or on its own league.'],
   in_conflict: ['ALREADY_IN_CONFLICT', 'These camps are already opposed in a conflict under way.'],
 };
+/** Refus à la proposition pour chaque obstacle d'une contribution de ligue (#1230). */
+const LEAGUE_OBSTACLES: Record<string, [string, string]> = {
+  league_inactive: ['LEAGUE_NOT_FOUND', 'No such league.'],
+  not_hegemon: ['NOT_HEGEMON', 'Only the hegemon city commits the treasury of its league.'],
+  conflict_inactive: ['CONFLICT_NOT_FOUND', 'No conflict under way under this identifier.'],
+  not_in_conflict: [
+    'NOT_IN_CONFLICT',
+    'The league is in neither camp of this conflict, or the hegemon city is not in its camp.',
+  ],
+};
 
 /**
  * Contrôles d'un décret de conflit à sa proposition (6.5, #741), lus sans verrou : la clôture refait chacun au règlement et
  * rend caduc le décret que les conflits du moment ne permettent plus. Une déclaration vise une cité du monde ou une ligue
  * en activité, hors du camp de la cité, sans camps déjà opposés ; une paix vise un conflit en cours dont la cité est.
+ * Une contribution de ligue (#1230) vient de la cité hégémon d'une ligue entrée au conflit, dans le camp de sa ligue, et
+ * ne dépasse pas le trésor de la ligue, lu sans verrou : rien n'en sort ici.
  */
 export async function conflictRefusal(
   trx: Db,
@@ -48,6 +60,21 @@ export async function conflictRefusal(
       return side.side
         ? null
         : refuse('NOT_IN_CONFLICT', 'The city is in neither camp of this conflict.');
+    }
+    case 'league_conflict_contribution': {
+      const { leagueId, conflictId, amountOboles } = decree.params;
+      const camp = await leagueConflictCamp(trx, {
+        worldId: house.world_id,
+        cityId: house.city_id,
+        leagueId,
+        conflictId,
+      });
+      const refusal = 'obstacle' in camp ? LEAGUE_OBSTACLES[camp.obstacle] : undefined;
+      if (refusal) return refuse(...refusal);
+      const balance = (await leagueTreasuryBalance(trx, leagueId)) ?? 0n;
+      return BigInt(amountOboles) > balance
+        ? refuse('LEAGUE_TREASURY_SHORT', `At most ${balance} oboles from the league treasury.`)
+        : null;
     }
     default:
       return null;
