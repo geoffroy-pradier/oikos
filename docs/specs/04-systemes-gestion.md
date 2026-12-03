@@ -620,16 +620,28 @@ Galère d'escorte et escorte, dans la phase 3 (#740) :
 - `voyage.depart` accepte des galères d'escorte (`escortShipIds`) : des navires de la maison, à quai et armés dans la cité de départ, d'une classe en vigueur de capacité nulle.
   Sinon le départ est refusé sans rien payer ni faire partir : `ESCORT_NOT_FOUND` (inconnue ou d'une autre maison, indiscernables), `ESCORT_NOT_READY` (en mer, à quai ailleurs, désarmée), `ESCORT_NOT_GALLEY` (classe qui porte une cargaison, ou retirée).
   Les galères sont verrouillées après le navire escorté, par identifiant ; deux départs qui veulent la même galère : un seul l'emmène.
+  Ce n'est pas le verrou des galères qui les sépare : chaque départ prend d'abord le verrou d'agora du monde, si bien que deux départs du même monde passent l'un après l'autre, et le second lit la galère en mer (`ESCORT_NOT_READY`) (#1152).
+  Le verrou des galères ne sert que contre un écrivain qui ne prendrait pas ce verrou d'agora ; aucun ne le fait (clôture, arrivée et engagement dans un conflit le prennent aussi), et l'index `voyages_one_at_sea_idx` refuse en dernier lieu un second voyage en mer.
+  Le contrat rend en minuscules les identifiants du départ, navire, galères, cités et offre de prêt (#1152) : un même navire, en tête et en escorte ou deux fois en escorte, est refusé même écrit sous deux casses.
   Chaque galère a son voyage, sans cargaison ni risque, qui désigne le voyage escorté (`escorted_voyage_id`), à la même arrivée prévue ; le convoi part à la vitesse du plus lent, et la tempête retarde chacun de ses voyages.
   Le risque du voyage escorté est réduit par la meilleure réduction des navires du convoi, le sien compris : une galère seule, sur lest, n'a rien à protéger.
   Chaque navire paie les provisions et le droit de port de sa classe, arrondis pour lui seul ; le coût vu et l'écriture `voyage.departure` du voyage escorté sont ceux de tout le convoi.
   Décision : une seule écriture et un seul `VoyageDeparted` par départ, comme avant ; ils nomment les escortes (`escorts`), et la réponse aussi.
   Décision : un convoi a un seul navire de commerce, le navire escorté ; deux navires de commerce qui partent ensemble ont chacun leurs galères.
+  Décision (#1152) : confirmé, un seul navire de commerce par convoi, l'option la plus simple.
+  Un départ reste celui d'un navire, de sa cargaison, de son coût vu et de son prêt maritime ; la réduction d'une galère protège une seule cargaison, et c'est à elle que se mesure son prix (#764, 5.5).
+  Escorter plusieurs navires de commerce ensemble demanderait une commande de plusieurs navires et des galères partagées entre plusieurs cargaisons, sans rien que le joueur ne puisse obtenir en achetant une galère de plus.
 - Une cargaison sur un navire de capacité nulle est refusée par la commande (`CARGO_OVER_CAPACITY`, comme toute cargaison au-delà de la capacité).
   Décision : la base, qui ne lit pas la configuration, ne la refuse que pour une escorte (`an escort carries no cargo`) ; une galère seule, sur lest, n'est tenue que par la commande.
 - À l'arrivée, chaque galère accoste avec le navire escorté, au même tick, comme un navire sur lest, que sa cargaison soit déchargée ou perdue : `VoyageArrived` est émis pour chaque voyage du convoi.
   La base refuse un convoi arrivé en partie : un voyage du convoi verrouillé ailleurs ferait échouer le tick, repris au passage suivant.
+  La chronique de la cité d'arrivée (6.6) compte le convoi pour une seule arrivée, celle du navire escorté ; une galère partie seule, sur lest, compte comme tout navire (#1152).
+  `VoyageArrived` ne dit pas qu'un voyage en escorte un autre : la chronique le lit dans la base (`escorted_voyage_id`), pour les arrivées écrites avant comme après #1152.
 - Une galère s'achète par `ship.acquire` et s'entretient à la clôture comme les autres navires : au tarif de sa classe, désarmée faute de trésorerie, réarmée par une clôture qui la paie.
+- Décision (#1152) : Némésis ignore l'escorte.
+  Un voyage escorté peut être condamné comme un autre (`ship_lost`, 7.2) ; à l'arrivée, toute sa cargaison passe à l'extrémité `nemesis`, même quand l'escorte a annulé son risque en mer, et ses galères accostent avec lui.
+  La réduction d'une galère ne porte que sur le risque en mer (route et tempête) ; la sanction, annoncée par un présage, s'évite par une offrande, non par une escorte.
+  Une galère d'escorte, qui ne porte rien, n'est jamais le voyage condamné.
 - Hors périmètre de #740 : l'escorte vendue à une autre maison (fret d'escorte) et le combat.
   Décision : la feuille de départ ne propose pas encore d'escorte ; sans classe de galère dans la configuration initiale, aucune maison n'en possède avant « P62 », qui l'ajoutera avec elle.
 

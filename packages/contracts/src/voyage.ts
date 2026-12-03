@@ -2,6 +2,11 @@ import { z } from 'zod';
 
 const goodId = z.string().regex(/^[a-z][a-z0-9_]{1,31}$/);
 const oboles = z.number().int().nonnegative();
+/**
+ * Identifiant d'une commande de départ, rendu en minuscules (#1152) : la commande compare les navires du convoi en
+ * texte, et une majuscule y ferait d'un même navire un autre, que seule la base arrêterait.
+ */
+const id = z.uuid().toLowerCase();
 
 /** Une ligne de cargaison : un bien et sa quantité, en unités entières positives. */
 export const cargoLineSchema = z.strictObject({
@@ -23,16 +28,17 @@ export const cargoSchema = z
  * dans la cité de départ.
  */
 const voyageDepartFields = z.strictObject({
-  shipId: z.uuid(),
+  shipId: id,
   /** Cité où le joueur voit le navire à quai : un navire ailleurs est refusé (`SHIP_NOT_IN_CITY`). */
-  fromCityId: z.uuid(),
-  toCityId: z.uuid(),
+  fromCityId: id,
+  toCityId: id,
   cargo: cargoSchema,
   /**
    * Galères d'escorte de la maison (#740), à quai dans la même cité, chacune une fois, sans le navire escorté :
    * elles partent et arrivent avec lui, sans cargaison. Absent (clients antérieurs) ou vide : aucune escorte.
+   * Comparées au navire escorté et entre elles après passage en minuscules (#1152).
    */
-  escortShipIds: z.array(z.uuid()).max(20).optional(),
+  escortShipIds: z.array(id).max(20).optional(),
   /**
    * Coût que le joueur a vu, en oboles : provisions plus droit de port, de tout le convoi. Un autre coût en vigueur est
    * refusé (`PRICE_CHANGED`), pas prélevé. Obligatoire : aucun client antérieur ne l'omet.
@@ -45,7 +51,7 @@ const voyageDepartFields = z.strictObject({
    */
   bottomryLoan: z
     .strictObject({
-      offerId: z.uuid(),
+      offerId: id,
       principal: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
       rateBps: z.number().int().min(0).max(1_000_000),
       termDays: z.number().int().min(1).max(366),

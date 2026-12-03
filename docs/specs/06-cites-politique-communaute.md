@@ -462,6 +462,7 @@ Une nouvelle version de configuration est annoncée quand la clôture a lu une a
 Un archonte élu dont la maison est introuvable est annoncé sans nom.
 Depuis #748, la chronique de chaque cité du monde annonce aussi la fin des Jeux de l'Olympiade (6.6) : pour chaque épreuve, la maison ou la cité classée première, sans score ni récompense ; un premier dont la maison est introuvable n'est pas annoncé.
 Depuis #730, la chronique de la cité d'arrivée compte aussi les cargaisons perdues en mer dans la journée, par cité de départ, sans nommer de maison (4.6).
+Depuis #1152, un convoi y compte pour un seul navire arrivé, le navire escorté : ses galères d'escorte n'y sont pas comptées, une galère partie seule l'est (4.6).
 Depuis #737, elle annonce les ligues que la cité fonde, rejoint ou quitte, et la dissolution de sa ligue (6.5) ; depuis #741, les conflits de la cité, déclarés ou finis, face à la cité ou à la ligue adverse.
 La chronique n'est écrite que `chronicle.settleSeconds` secondes après la fin de la clôture (60), pour qu'une commande commencée avant cette fin soit validée.
 Seule la dernière clôture d'un monde a sa chronique : comme une clôture manquée (3), une chronique manquée n'est pas rattrapée.
