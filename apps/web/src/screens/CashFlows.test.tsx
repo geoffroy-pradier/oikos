@@ -15,6 +15,11 @@ vi.mock('../data', () => ({
     return { rows: state.rows, failed: state.rows === null, reload: () => Promise.resolve(null) };
   },
 }));
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to }: { children: React.ReactNode; to?: string }) => (
+    <a href={to}>{children}</a>
+  ),
+}));
 const { CashFlows } = await import('./CashFlows');
 
 async function show(lng = 'fr') {
@@ -79,6 +84,11 @@ describe('flux de trésorerie (#272)', () => {
   it('aucun mouvement ; une nature inconnue dite par son nom ; une lecture en échec annoncée', async () => {
     await show();
     expect(screen.getByText(fr.accounts.flows.none)).toBeTruthy();
+    // Le geste qui remplit la liste (#1475) : la raison puis un lien vers l'agora.
+    expect(screen.getByText(fr.accounts.flows.noneNext)).toBeTruthy();
+    expect(screen.getByRole('link', { name: fr.onboarding.go.agora }).getAttribute('href')).toBe(
+      '/agora',
+    );
     cleanup();
     state.rows = [flow('future_nature', 6)];
     await show();

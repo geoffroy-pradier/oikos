@@ -9,6 +9,7 @@ import {
   Sheet,
   StatusRegion,
 } from '@oikos/ui';
+import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { acceptLoanOffer } from '../api';
@@ -201,7 +202,20 @@ export function LoanOffers(props: { onDone: (message: string) => Promise<unknown
       {rows.rows === null && !failed && <Loading />}
       {failed && <LoadProblem heading={title} onRetry={rows.reload} />}
       {offers?.length === 0 && (
-        <EmptyState compact illustration="noEvent" title={t('banks.offers.empty')} />
+        <EmptyState
+          compact
+          illustration="noEvent"
+          title={t('banks.offers.empty')}
+          description={t('banks.offers.emptyNext')}
+          action={
+            <Link
+              to="/finances"
+              className="font-semibold text-primary underline underline-offset-4"
+            >
+              {t('banks.offers.goFinances')}
+            </Link>
+          }
+        />
       )}
       {offers && offers.length > 0 && (
         <ul className="flex flex-col gap-3">

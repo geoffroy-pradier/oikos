@@ -228,7 +228,12 @@ export function ShipScreen() {
         <Card>
           <h2 className="mb-3 text-xl">{t('ship.voyages')}</h2>
           {voyages.length === 0 && (
-            <EmptyState compact illustration="noShip" title={t('ship.noVoyages')} />
+            <EmptyState
+              compact
+              illustration="noShip"
+              title={t('ship.noVoyages')}
+              description={t('ship.noVoyagesNext')}
+            />
           )}
           {voyages.length > 0 && (
             <DataTable

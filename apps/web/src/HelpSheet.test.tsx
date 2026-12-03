@@ -43,7 +43,7 @@ describe('HelpSheet', () => {
     await show('en');
     fireEvent.click(screen.getByRole('button', { name: 'Help on this screen' }));
     const dialog = screen.getByRole('dialog', { name: 'Help' });
-    expect(within(dialog).getByText('Hybris')).toBeTruthy();
+    expect(within(dialog).getByText('Hubris')).toBeTruthy();
     expect(within(dialog).getByText(/hidden gauge/).textContent).not.toMatch(/\d/);
   });
 });

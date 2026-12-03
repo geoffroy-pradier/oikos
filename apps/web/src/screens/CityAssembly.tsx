@@ -236,7 +236,12 @@ export function CityAssembly() {
             </p>
           )}
           {groups.open.length === 0 && (
-            <EmptyState compact illustration="noEvent" title={t('assembly.noOpen')} />
+            <EmptyState
+              compact
+              illustration="noEvent"
+              title={t('assembly.noOpen')}
+              description={t('assembly.noOpenNext')}
+            />
           )}
           <ul className={GRID}>
             {groups.open.map((decree) => {

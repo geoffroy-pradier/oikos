@@ -214,6 +214,7 @@ export function CityPolitics() {
                     compact
                     illustration="noEvent"
                     title={t('cityPolitics.noCandidate')}
+                    description={t('cityPolitics.noCandidateNext')}
                   />
                 )}
                 <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">

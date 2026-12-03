@@ -35,11 +35,23 @@ describe('aide contextuelle (#1475)', () => {
     }
   });
 
-  it('un terme ne donne aucun chiffre : ni pourcentage ni seuil', () => {
+  it('aucun texte ne donne de chiffre, hors la conversion des oboles du glossaire', () => {
+    // « 6 oboles font une drachme » est une conversion d'unité du glossaire, pas un réglage d'équilibrage.
+    const CONVERSION = /6 oboles (font une drachme|make one drachma)/;
     for (const lang of [fr, en]) {
-      for (const [term, entry] of Object.entries(lang.help.terms)) {
-        expect(entry.text, term).not.toMatch(/%|\b\d{3,}\b/);
+      const texts = [
+        ...Object.entries(lang.help.screens),
+        ...Object.entries(lang.help.terms).map(([term, entry]) => [term, entry.text] as const),
+      ];
+      for (const [key, text] of texts) {
+        expect(text.replace(CONVERSION, ''), key).not.toMatch(/%|\d/);
       }
     }
+  });
+
+  it('les noms anglais suivent la graphie du jeu (Hubris, pas Hybris)', () => {
+    expect(en.help.terms.hybris.name).toBe('Hubris');
+    expect(JSON.stringify(en.help)).not.toContain('Hybris');
+    expect(en.help.terms.honor.name).toBe('Timè (honor)');
   });
 });

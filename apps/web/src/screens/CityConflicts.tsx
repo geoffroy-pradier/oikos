@@ -216,7 +216,12 @@ export function CityConflicts() {
         />
       )}
       {!failed && conflicts && ongoing.length === 0 && (
-        <EmptyState compact illustration="noEvent" title={t('conflicts.none')} />
+        <EmptyState
+          compact
+          illustration="noEvent"
+          title={t('conflicts.none')}
+          description={t('conflicts.noneNext')}
+        />
       )}
       <p
         ref={done}

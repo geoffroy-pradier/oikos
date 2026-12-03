@@ -28,7 +28,12 @@ export function AtSea(props: {
     <Card className="flex flex-col gap-3">
       <SectionTitle icon={<Ship />}>{t('map.atSeaTitle')}</SectionTitle>
       {props.voyages.length === 0 && (
-        <EmptyState compact illustration="noShip" title={t('map.noneAtSea')} />
+        <EmptyState
+          compact
+          illustration="noShip"
+          title={t('map.noneAtSea')}
+          description={t('map.noneAtSeaNext')}
+        />
       )}
       <ul className="flex flex-col divide-y divide-border-subtle">
         {props.voyages.map((voyage) => {

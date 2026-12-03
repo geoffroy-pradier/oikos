@@ -165,7 +165,12 @@ export function BanksScreen() {
         {loading && <Loading />}
         {failed && <LoadProblem heading={title} onRetry={reload} />}
         {!loading && !failed && banks?.length === 0 && (
-          <EmptyState compact illustration="noEvent" title={t('banks.list.empty')} />
+          <EmptyState
+            compact
+            illustration="noEvent"
+            title={t('banks.list.empty')}
+            description={t('banks.list.emptyNext')}
+          />
         )}
         {!failed &&
           banks &&

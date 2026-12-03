@@ -134,7 +134,12 @@ export function TemplePythia(props: {
         <LoadProblem heading={title} onRetry={() => read.reload()} />
       )}
       {oracles?.length === 0 && (
-        <EmptyState compact illustration="noEvent" title={t('temple.pythia.none')} />
+        <EmptyState
+          compact
+          illustration="noEvent"
+          title={t('temple.pythia.none')}
+          description={t('temple.pythia.noneNext')}
+        />
       )}
       {oracles && oracles.length > 0 && (
         // Fil des oracles : un trait relie les consultations, la plus récente en haut.

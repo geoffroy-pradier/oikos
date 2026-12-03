@@ -9,6 +9,11 @@ import fr from '../locales/fr.json';
 // Offres de prêt reçues (#733) : lectures simulées vue par vue, acceptation espionnée.
 const state = vi.hoisted(() => ({ views: {} as Record<string, unknown[] | null> }));
 const api = vi.hoisted(() => ({ acceptLoanOffer: vi.fn() }));
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to }: { children: React.ReactNode; to?: string }) => (
+    <a href={to}>{children}</a>
+  ),
+}));
 vi.mock('../api', () => api);
 vi.mock('../data', async () => {
   const { useReducer } = await import('react');
