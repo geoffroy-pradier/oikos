@@ -3,14 +3,15 @@
 Point d'étape au 3 décembre 2026 (heure de Paris).
 Les phases 1, 2 et 3 sont terminées par le code, la refonte graphique aussi ; la phase 4 s'ouvre.
 La phase 3 compte plus de 130 tickets (#703 à #769 et leurs suivis) ; il en reste 30 ouverts au 3 décembre, dont six `needs-human`.
-Les tickets `needs-human` ouverts sont au nombre de huit :
+Les tickets `needs-human` ouverts sont au nombre de neuf, sans compter les quatre de la phase 4 (#1494 à #1497) :
 - #33 demande un serveur de préproduction, un nom de domaine et des secrets, et reste reporté ;
 - #269 demande un fournisseur d'IA réel (clé d'API) ;
 - #767 demande un fournisseur de paiement réel (compte et clés) ;
 - #768 demande la relecture par un juriste des conditions d'utilisation et de vente avant la bêta ouverte ;
 - #769 demande les clés de production des notifications push, avec le serveur ;
 - #1420 demande de confirmer qu'une seule personne peut accueillir l'appel d'une exclusion validée, et #1401 de publier la version de configuration qui porte le plafond de loyer ;
-- #1507 demande de mettre en service en production les limites de débit d'Auth par adresse (#1135).
+- #1507 demande de mettre en service en production les limites de débit d'Auth par adresse (#1135) ;
+- #1228 demande la relecture par un juriste du cas d'un compte déclaré sous 15 ans après la fondation de sa maison.
 Plusieurs fusions sensibles ont été faites sans le modèle le plus fort : elles portent le label `a-relire-fable`.
 Fable les relit plus tard ; la seule suite de ces relectures encore ouverte est #1152 (galère d'escorte).
 Ce fichier décrit ce qui tourne réellement sur `main` ; les spécifications (`docs/specs/`) décrivent la cible.
