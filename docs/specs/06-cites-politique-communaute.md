@@ -411,7 +411,10 @@ Hors de la phase : la plus belle fête jugée par les joueurs et les concours de
 Limite connue : une commande dont la transaction commence avant la clôture qui conclut et valide après la lecture des scores n'y est pas comptée.
 Dans la phase 3 (ticket 1253), tout joueur connecté lit les règles des Jeux en vigueur par la vue `games_rules` : la durée d'une Olympiade et les épreuves ouvertes, dans l'ordre de la configuration, avec la récompense et le titre de chaque rang ; aucune ligne sans section `games`.
 Depuis #1270, la vue ne rend de chaque épreuve que son identifiant et ses rangs, et de chaque rang que sa récompense et son titre : un champ ajouté plus tard à la configuration ne devient pas lisible par tout joueur.
-Une maison lit son classement provisoire par la vue `my_games_standing`, calculé à la lecture : pour chaque épreuve ouverte de l'Olympiade en cours (celle du jour de jeu présent), son rang et le nombre de concurrents classables.
+Une maison lit son classement provisoire par la vue `my_games_standing` : pour chaque épreuve ouverte de l'Olympiade en cours (celle du jour de jeu présent), son rang et le nombre de concurrents classables.
+Depuis #1270, ce classement n'est plus calculé à la lecture : chaque clôture quotidienne l'écrit pour son monde, et la lecture ne relit que ce qu'a écrit la dernière clôture pour l'Olympiade en cours.
+Décision (#1270) : tant que la clôture du jour présent n'est pas jouée, la lecture rend le classement écrit par la précédente, qui compte un jour de moins, s'il est de la même Olympiade ; un classement d'une autre Olympiade, ou d'autres jours après un changement de `games.olympiadDays`, n'est pas lu.
+Une vente comptée, ou une exclusion validée, après la clôture ne change le classement qu'à la clôture suivante.
 Décision (ambiguïté du ticket, « jours déjà écoulés ») : les scores sont ceux des jours de l'Olympiade du premier à la veille du jour présent, comme les comptera la clôture ; le premier jour, rien n'est classé, et le classement ne bouge qu'une fois par jour.
 Le classement est celui de `rankGamesEvent`, égalités comprises : ni maison PNJ, ni compte exclu, ni score nul ou négatif, puis score décroissant, ancienneté et identifiant.
 Décision : le rang provisoire est la place parmi tous les concurrents classables, même au-delà des rangs récompensés ; une maison non classable a un rang nul et voit le nombre de concurrents.
@@ -424,7 +427,7 @@ La lecture est bornée à 120 rangs : si elle atteint cette borne, l'Olympiade l
 Au-dessus du palmarès, une carte montre l'Olympiade en cours : son numéro, les jours qui restent avant les Jeux (le jour présent compris) et chaque épreuve ouverte.
 Les règles viennent de la vue `public.games_rules`, l'Olympiade du jour de jeu présent de `olympiadOfGameDay` ; sans section `games` dans la configuration, la carte n'est pas montrée.
 Pour chaque épreuve, la carte dit le rang provisoire de la maison et le nombre de concurrents classables, lus dans `public.my_games_standing`, sans score.
-Ce classement est calculé à la lecture sur les jours écoulés de l'Olympiade et l'écran l'annonce comme provisoire : il peut changer jusqu'aux Jeux.
+Ce classement est écrit à chaque clôture sur les jours écoulés de l'Olympiade et l'écran l'annonce comme provisoire : il peut changer jusqu'aux Jeux.
 Une maison sans rang (aucun score positif, maison PNJ ou exclue) se lit « Pas encore classée » ; le premier jour de l'Olympiade, rien n'est classé et l'écran le dit.
 
 Dans la phase 3 (ticket 705), la fiche publique d'une maison est l'écran `/maison/<identifiant>`.

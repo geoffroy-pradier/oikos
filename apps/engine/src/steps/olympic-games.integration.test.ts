@@ -12,6 +12,7 @@ import { dailyCloseAt, gameDayAt, olympiadGameDays, olympiadOfGameDay } from '@o
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runDailyClose, type CloseStep } from '../close';
+import { gamesStanding } from './games-standing';
 import { olympicGames } from './olympic-games';
 
 // Jeux de l'Olympiade (#748), contre Supabase local. Chaque test a son monde. L'Olympiade conclue (`OLYMPIAD`) est
@@ -321,6 +322,64 @@ describe('Jeux de l’Olympiade (#748)', () => {
       OLYMPIAD - 1,
       OLYMPIAD,
     ]);
+  });
+
+  it('chaque clôture écrit le classement provisoire de l’Olympiade en cours, sans score (#1270)', async () => {
+    // Ventes du jour FIRST, premier de l'Olympiade suivante : a devant b ; la maison PNJ et l'exclue ne sont pas classées.
+    const { worldId, ids } = await newWorld([
+      { age: 9, sales: 0, late: 300 },
+      { age: 5, sales: 0, late: 500 },
+      { age: 9, sales: 0, late: 900, npc: true },
+      { age: 9, sales: 0, late: 800, banned: true },
+    ]);
+    const [a, b] = ids;
+    const standingOf = async () =>
+      (
+        await sql<{
+          day: number;
+          olympiad: number;
+          first_day: number;
+          last_day: number;
+          event: string;
+          house_id: string;
+          rank: number;
+          competitors: number;
+        }>`select day, olympiad, first_day, last_day, event, house_id, rank, competitors from game.games_standings
+          where world_id = ${worldId} order by event, rank`.execute(db)
+      ).rows.map((row) => Object.values(row));
+    const next = olympiadGameDays(OLYMPIAD + 1, DAYS);
+    // Dans l'ordre de la clôture : le classement provisoire bien avant la conclusion des Jeux.
+    const steps = [gamesStanding, olympicGames];
+    // Le premier jour de l'Olympiade, aucun jour n'est écoulé : rien n'est classé.
+    expect(await close(worldId, FIRST, RULES, steps)).toMatchObject({
+      summary: { gamesStanding: { standing: 0 } },
+    });
+    expect(await standingOf()).toEqual([]);
+    // Le lendemain, le jour FIRST compte ; le classement de la veille est remplacé, celui de la conclusion n'y est pas.
+    expect(await close(worldId, FIRST + 1, RULES, steps)).toMatchObject({
+      summary: { gamesStanding: { standing: 2 }, olympicGames: { olympiads: [] } },
+    });
+    expect(await standingOf()).toEqual([
+      [FIRST + 1, OLYMPIAD + 1, next.first, next.last, 'operating_result', b, 1, 2],
+      [FIRST + 1, OLYMPIAD + 1, next.first, next.last, 'operating_result', a, 2, 2],
+    ]);
+    // Rejouée, la clôture ne réécrit rien.
+    expect((await close(worldId, FIRST + 1, RULES, steps)).status).toBe('skipped');
+    expect(await standingOf()).toHaveLength(2);
+    // Sans section des Jeux, la clôture n'écrit pas de classement.
+    const other = await newWorld([{ age: 1, sales: 0, late: 10 }], FIRST);
+    expect(await close(other.worldId, FIRST + 1, null, steps)).toMatchObject({
+      summary: { gamesStanding: { standing: null } },
+    });
+    expect(
+      (
+        await sql<{
+          n: string;
+        }>`select count(*)::text as n from game.games_standings where world_id = ${other.worldId}`.execute(
+          db,
+        )
+      ).rows[0]?.n,
+    ).toBe('0');
   });
 
   it('sans section, sans épreuve ouverte ou sans Olympiade finie, rien', async () => {
