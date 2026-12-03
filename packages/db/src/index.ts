@@ -1194,6 +1194,23 @@ export interface GameDatabase {
     created_at: ColumnType<Date, never, never>;
   };
   /**
+   * Contributions des trésors de ligue aux conflits (6.5, #1230) : l'effet d'un décret `league_conflict_contribution`
+   * appliqué de la cité hégémon, au camp où la ligue est entrée, payé par son écriture `conflict.contribution` ; datées
+   * par la base, immuables, lues du seul service.
+   */
+  'game.league_conflict_contributions': {
+    id: ColumnType<string, never, never>;
+    world_id: ColumnType<string, string, never>;
+    conflict_id: ColumnType<string, string, never>;
+    league_id: ColumnType<string, string, never>;
+    decree_id: ColumnType<string, string, never>;
+    city_id: ColumnType<string, string, never>;
+    side: ColumnType<ConflictSide, ConflictSide, never>;
+    oboles: ColumnType<string, number, never>;
+    ledger_entry_id: ColumnType<string, string, never>;
+    created_at: ColumnType<Date, never, never>;
+  };
+  /**
    * Résolution d'un conflit fini (#742), une fois, par la clôture qui y met fin : scores (sommes des contributions),
    * vainqueur, part et tribut, payé par son écriture `conflict.tribute`. Immuable.
    */
