@@ -2828,7 +2828,16 @@
     "screens": {
       "home": "Your house at a glance: what is ready, what is pressing, and your figures.",
       "sites": "Your sites produce goods: acquire some, start a production, harvest, and hand one to a steward.",
-      "agora": "Your city's market: place buy or sell orders for a good, and a buyer or seller fills them."
+      "agora": "Your city's market: place buy or sell orders for a good, and a buyer or seller fills them.",
+      "city": "Your city: its people, treasury, decrees, elections and its relations with other cities.",
+      "temple": "Your city's temple: make offerings to the gods, invoke their graces, consult the Pythia and read omens.",
+      "liturgy": "The public spending asked of you if your house is among the richest of its city.",
+      "map": "The archipelago: cities, routes, your ships and their departures.",
+      "banks": "Houses' banks: deposit, borrow, or found your own.",
+      "property": "The city's housing: buy, renovate, rent out and resell.",
+      "finances": "Your debts and the temple's loans, with what is left to repay.",
+      "staff": "Your stewards: who runs which site, under which rules.",
+      "merchants": "Foreign merchants passing through your city: their offers and your counter-offers."
     },
     "terms": {
       "oikos": {
@@ -2862,6 +2871,142 @@
       "escrow": {
         "name": "Escrow",
         "text": "The money a pending purchase holds out of your treasury. It returns to you if you cancel the order."
+      },
+      "polis": {
+        "name": "Polis",
+        "text": "A city: a community of players that votes its decrees and elects its archon."
+      },
+      "metic": {
+        "name": "Metic",
+        "text": "A house welcomed in a city without being a citizen: it works and trades there, but does not vote."
+      },
+      "citizen": {
+        "name": "Citizen",
+        "text": "A house that is a citizen of its city after a few days of play as a metic: it votes and can be elected."
+      },
+      "archon": {
+        "name": "Archon",
+        "text": "The magistrate that citizens elect for one game year."
+      },
+      "league": {
+        "name": "League",
+        "text": "An alliance of cities, founded, joined and left by decree; a city is in one league at most."
+      },
+      "conflict": {
+        "name": "Conflict",
+        "text": "An embargo, blockade or privateering war that a city declares by decree, for a set duration."
+      },
+      "charis": {
+        "name": "Charis",
+        "text": "A god's favor toward your house. Offerings raise it, it declines at every close and cannot be transferred."
+      },
+      "offering": {
+        "name": "Offering",
+        "text": "A gift of oboles and goods to a god to earn Charis. What is given leaves circulation."
+      },
+      "grace": {
+        "name": "Grace",
+        "text": "A power of a god that you invoke by spending Charis: it applies to your next action, then recharges."
+      },
+      "nemesis": {
+        "name": "Nemesis",
+        "text": "Divine punishment of excess: an omen announces it a few days ahead, and it strikes if Hybris has not come down."
+      },
+      "pythia": {
+        "name": "Pythia",
+        "text": "Apollo's priestess: in return for an offering, she gives the oracles of coming events in your city."
+      },
+      "liturgy": {
+        "name": "Liturgy",
+        "text": "Public spending imposed on the richest of the city, a source of prestige. Done in time, it honors you."
+      },
+      "splendor": {
+        "name": "Splendor",
+        "text": "What you pay beyond the due of your liturgy, within a limit, for more Timè and Charis."
+      },
+      "evasion": {
+        "name": "Evasion",
+        "text": "A liturgy not done by its due date: it is taken from your assets automatically, with a loss of Timè."
+      },
+      "liquidWealth": {
+        "name": "Liquid wealth",
+        "text": "The money your house has on hand, without stock or ships. It picks the houses that owe a liturgy."
+      },
+      "coaster": {
+        "name": "Coaster",
+        "text": "A small, fast trading ship that hugs the coast from one city to another."
+      },
+      "roundShip": {
+        "name": "Round ship",
+        "text": "A large trading ship, slower than the coaster, that carries more freight."
+      },
+      "escort": {
+        "name": "Escort galley",
+        "text": "A warship with no cargo: sent with a trading ship of your house, it lowers the risk of losing its cargo."
+      },
+      "convoy": {
+        "name": "Convoy",
+        "text": "A trading ship and the escort galleys that leave and arrive with it, at the speed of the slowest."
+      },
+      "portDues": {
+        "name": "Port dues",
+        "text": "The flat fee the arrival city collects for a voyage, paid at departure."
+      },
+      "laidUp": {
+        "name": "Laid up",
+        "text": "Said of a ship whose upkeep was not paid at the close: it does not sail until a close pays it."
+      },
+      "bank": {
+        "name": "Trapeza",
+        "text": "A house's bank, one per house at most: it keeps a vault, collects deposits and lends against collateral."
+      },
+      "vault": {
+        "name": "Vault",
+        "text": "A bank's account: it is never in debit, and a withdrawal it cannot cover is refused."
+      },
+      "deposit": {
+        "name": "Deposit",
+        "text": "What you leave in another house's bank: it grows daily with its interest, but it is not money."
+      },
+      "bottomry": {
+        "name": "Bottomry loan",
+        "text": "A loan secured by a ship's voyage: repaid on arrival, written off if the cargo is lost at sea. It is the game's insurance."
+      },
+      "bankRun": {
+        "name": "Bank run",
+        "text": "Depositors withdrawing until the vault is empty: a withdrawal the vault cannot cover is refused."
+      },
+      "property": {
+        "name": "Property",
+        "text": "A dwelling of the city, first held by it, that a house buys, renovates and maintains."
+      },
+      "lease": {
+        "name": "Lease, rent",
+        "text": "Renting a property to another house, with no set term: the tenant pays a daily rent at each close."
+      },
+      "condition": {
+        "name": "Condition, wear",
+        "text": "A property's condition: wear takes some away each day, and renovation makes it new."
+      },
+      "resale": {
+        "name": "Resale",
+        "text": "Buying a property that another house put up for sale, taxed like an agora trade."
+      },
+      "merchant": {
+        "name": "NPC merchant",
+        "text": "A foreign, non-player merchant who calls at a city to buy or sell at the posted price."
+      },
+      "visit": {
+        "name": "Visit",
+        "text": "A merchant's stay in a city, a few days long, with its offers: a good, a direction, a quantity and a posted price."
+      },
+      "counterOffer": {
+        "name": "Counter-offer",
+        "text": "The price you propose to a merchant for a quantity of an offer: it settles at that price, or answers with its next price."
+      },
+      "dialogue": {
+        "name": "Dialogue",
+        "text": "A free message to a merchant: the AI reads a proposal in it and writes the reply, but settles nothing. The counter-offer form remains the way to play."
       }
     },
     "open": "Help on this screen",

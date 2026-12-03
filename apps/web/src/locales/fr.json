@@ -2828,7 +2828,16 @@
     "screens": {
       "home": "Votre maison d'un coup d'œil : ce qui est prêt, ce qui presse et vos chiffres.",
       "sites": "Vos sites produisent des biens : acquérez-en, lancez une production, récoltez, confiez-en un à un intendant.",
-      "agora": "Le marché de votre cité : déposez des ordres d'achat ou de vente pour un bien, un acheteur ou un vendeur les sert."
+      "agora": "Le marché de votre cité : déposez des ordres d'achat ou de vente pour un bien, un acheteur ou un vendeur les sert.",
+      "city": "Votre cité : ses habitants, son trésor, ses décrets, ses élections et ses relations avec les autres cités.",
+      "temple": "Le temple de votre cité : offrez aux dieux, invoquez leurs grâces, consultez la Pythie et lisez les présages.",
+      "liturgy": "La dépense publique qui vous est demandée si votre maison est parmi les plus riches de sa cité.",
+      "map": "L'archipel : les cités, les routes, vos navires et leurs départs.",
+      "banks": "Les banques des maisons : déposez, empruntez, ou fondez la vôtre.",
+      "property": "Les logements de la cité : achetez, rénovez, louez et revendez.",
+      "finances": "Vos dettes et les prêts du temple, avec ce qu'il reste à rembourser.",
+      "staff": "Vos intendants : qui tient quel site, selon quelles règles.",
+      "merchants": "Les marchands étrangers de passage dans votre cité : leurs offres et vos contre-offres."
     },
     "terms": {
       "oikos": {
@@ -2862,6 +2871,142 @@
       "escrow": {
         "name": "Séquestre",
         "text": "La monnaie qu'un achat en attente retient hors de votre trésorerie. Elle vous revient si vous annulez l'ordre."
+      },
+      "polis": {
+        "name": "Polis",
+        "text": "Une cité : une communauté de joueurs qui vote ses décrets et élit son archonte."
+      },
+      "metic": {
+        "name": "Métèque",
+        "text": "Maison accueillie dans une cité sans en être citoyenne : elle y travaille et commerce, mais n'y vote pas."
+      },
+      "citizen": {
+        "name": "Citoyen",
+        "text": "Maison citoyenne de sa cité après quelques jours de jeu comme métèque : elle vote et peut être élue."
+      },
+      "archon": {
+        "name": "Archonte",
+        "text": "Le magistrat que les citoyens élisent pour une année de jeu."
+      },
+      "league": {
+        "name": "Ligue",
+        "text": "Une alliance de cités, fondée, rejointe et quittée par décret ; une cité est dans une ligue au plus."
+      },
+      "conflict": {
+        "name": "Conflit",
+        "text": "Embargo, blocus ou guerre de course qu'une cité déclare par décret, pour une durée donnée."
+      },
+      "charis": {
+        "name": "Charis",
+        "text": "La faveur d'un dieu envers votre maison. Les offrandes la font monter, elle décline à chaque clôture et ne se transfère pas."
+      },
+      "offering": {
+        "name": "Offrande",
+        "text": "Un don d'oboles et de biens à un dieu pour gagner de la Charis. Ce qui est donné sort de la circulation."
+      },
+      "grace": {
+        "name": "Grâce",
+        "text": "Un pouvoir d'un dieu que vous invoquez en dépensant de la Charis : il s'applique à votre prochaine action, puis se recharge."
+      },
+      "nemesis": {
+        "name": "Némésis",
+        "text": "La sanction divine de la démesure : un présage l'annonce quelques jours avant, et elle frappe si l'Hybris n'est pas redescendue."
+      },
+      "pythia": {
+        "name": "Pythie",
+        "text": "La prêtresse d'Apollon : contre une offrande, elle rend les oracles des événements à venir de votre cité."
+      },
+      "liturgy": {
+        "name": "Liturgie",
+        "text": "Une dépense publique imposée aux plus riches de la cité, source de prestige. Accomplie à temps, elle vous honore."
+      },
+      "splendor": {
+        "name": "Faste",
+        "text": "Ce que vous payez au-delà du dû de votre liturgie, dans une borne, pour plus de Timè et de Charis."
+      },
+      "evasion": {
+        "name": "Dérobade",
+        "text": "Une liturgie non accomplie à son échéance : elle est prélevée d'office sur vos avoirs, avec une perte de Timè."
+      },
+      "liquidWealth": {
+        "name": "Fortune liquide",
+        "text": "La monnaie dont votre maison dispose, sans stocks ni navires. Elle désigne les maisons qui doivent une liturgie."
+      },
+      "coaster": {
+        "name": "Caboteur",
+        "text": "Un petit navire de commerce, rapide, qui longe les côtes d'une cité à l'autre."
+      },
+      "roundShip": {
+        "name": "Navire rond",
+        "text": "Un grand navire de commerce, plus lent que le caboteur, qui porte plus de fret."
+      },
+      "escort": {
+        "name": "Galère d'escorte",
+        "text": "Un navire de guerre sans cargaison : parti avec un navire de commerce de votre maison, il réduit le risque de perte de sa cargaison."
+      },
+      "convoy": {
+        "name": "Convoi",
+        "text": "Un navire de commerce et les galères d'escorte qui partent et arrivent avec lui, à la vitesse du plus lent."
+      },
+      "portDues": {
+        "name": "Droit de port",
+        "text": "Le forfait que la cité d'arrivée perçoit d'un voyage, payé au départ."
+      },
+      "laidUp": {
+        "name": "Désarmé",
+        "text": "Se dit d'un navire dont l'entretien n'a pas été payé à la clôture : il ne part plus tant qu'une clôture ne le paie pas."
+      },
+      "bank": {
+        "name": "Trapeza",
+        "text": "La banque d'une maison, une au plus par maison : elle tient un coffre, collecte des dépôts et prête sur garantie."
+      },
+      "vault": {
+        "name": "Coffre",
+        "text": "Le compte d'une banque : il n'est jamais débiteur, et un retrait qu'il ne couvre pas est refusé."
+      },
+      "deposit": {
+        "name": "Dépôt",
+        "text": "Ce que vous laissez dans la banque d'une autre maison : il grossit chaque jour de son intérêt, mais ce n'est pas de la monnaie."
+      },
+      "bottomry": {
+        "name": "Prêt maritime",
+        "text": "Un prêt garanti par le voyage d'un navire : remboursé à l'arrivée, éteint sans paiement si la cargaison est perdue en mer. C'est l'assurance du jeu."
+      },
+      "bankRun": {
+        "name": "Ruée",
+        "text": "Les retraits des déposants jusqu'au coffre vide : un retrait que le coffre ne couvre pas est refusé."
+      },
+      "property": {
+        "name": "Bien immobilier",
+        "text": "Un logement de la cité, d'abord détenu par elle, qu'une maison achète, rénove et entretient."
+      },
+      "lease": {
+        "name": "Bail, loyer",
+        "text": "La location d'un bien à une autre maison, sans durée : le locataire paie un loyer chaque jour, à la clôture."
+      },
+      "condition": {
+        "name": "État, vétusté",
+        "text": "L'état d'un bien : la vétusté lui en retire chaque jour, et la rénovation le rend neuf."
+      },
+      "resale": {
+        "name": "Revente",
+        "text": "L'achat d'un bien mis en vente par une autre maison, taxé comme un échange de l'agora."
+      },
+      "merchant": {
+        "name": "Marchand PNJ",
+        "text": "Un marchand étranger, non joueur, qui fait escale dans une cité pour acheter ou vendre au prix affiché."
+      },
+      "visit": {
+        "name": "Escale",
+        "text": "Le séjour d'un marchand dans une cité, de quelques jours, avec ses offres : un bien, un sens, une quantité et un prix affiché."
+      },
+      "counterOffer": {
+        "name": "Contre-offre",
+        "text": "Le prix que vous proposez à un marchand pour une quantité d'une offre : il conclut à ce prix, ou répond par son prix suivant."
+      },
+      "dialogue": {
+        "name": "Dialogue",
+        "text": "Un message libre à un marchand : l'IA y lit une proposition et écrit sa réplique, mais ne conclut rien. Le formulaire de contre-offre reste la voie du jeu."
       }
     },
     "open": "Aide sur cet écran",

@@ -158,7 +158,7 @@ export function MerchantsScreen() {
 
   return (
     <div className="flex flex-col gap-4 [overflow-wrap:anywhere]">
-      <ScreenHeader title={t('merchants.title')} />
+      <ScreenHeader help="merchants" title={t('merchants.title')} />
       <AgoraNav />
       <p className="text-muted-foreground">{t('merchants.intro')}</p>
       {/* Région présente avant son texte : un marché conclu s'annonce ici, la feuille fermée. */}

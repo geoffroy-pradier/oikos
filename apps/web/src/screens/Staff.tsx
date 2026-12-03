@@ -83,7 +83,7 @@ export function StaffScreen() {
 
   return (
     <div className="flex flex-col gap-4 [overflow-wrap:anywhere]">
-      <ScreenHeader title={t('staff.title')} titleRef={title} />
+      <ScreenHeader help="staff" title={t('staff.title')} titleRef={title} />
       <HouseNav />
       <Help>{t('staff.intro')}</Help>
       {loading && <Loading />}

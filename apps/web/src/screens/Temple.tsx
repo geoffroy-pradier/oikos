@@ -70,7 +70,7 @@ export function TempleScreen() {
 
   return (
     <div className="flex flex-col gap-4 [overflow-wrap:anywhere]">
-      <ScreenHeader title={t('temple.title', { city: house.cityName })}>
+      <ScreenHeader help="temple" title={t('temple.title', { city: house.cityName })}>
         <Help>{t('temple.intro')}</Help>
       </ScreenHeader>
       <Card className="flex flex-col gap-4">

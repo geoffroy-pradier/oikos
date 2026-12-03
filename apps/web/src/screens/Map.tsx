@@ -144,6 +144,7 @@ export function MapScreen() {
   return (
     <div className="flex flex-col gap-4 [overflow-wrap:anywhere]">
       <ScreenHeader
+        help="map"
         title={t('map.title')}
         action={
           <>

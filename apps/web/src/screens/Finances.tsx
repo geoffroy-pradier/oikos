@@ -130,7 +130,7 @@ export function FinancesScreen() {
 
   return (
     <div className="flex flex-col gap-4 [overflow-wrap:anywhere]">
-      <ScreenHeader title={t('finances.title')} />
+      <ScreenHeader help="finances" title={t('finances.title')} />
       <HouseNav />
       <p className="text-muted-foreground">{t('finances.intro')}</p>
       {/* Région présente avant son texte : le remboursement s'annonce ici, la feuille fermée. */}
