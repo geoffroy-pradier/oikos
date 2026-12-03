@@ -47,6 +47,8 @@ const done = (counts: Partial<Record<'declared' | 'peace' | 'expired' | 'lapsed'
   expired: 0,
   lapsed: 0,
   unreadable: 0,
+  contributed: 0,
+  contributedOboles: 0,
   ...counts,
 });
 
