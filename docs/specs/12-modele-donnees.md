@@ -23,7 +23,7 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
 | Logistique | `ships`, `voyages`, `voyage_cargo`, `freight_offers` |
 | Immobilier | `properties`, `leases`, `renovations` |
 | Finance | `banks`, `deposits`, `loans`, `collaterals`, `companies`, `shares` |
-| Cité | `citizenships`, `offices`, `elections`, `ballots`, `decrees`, `ostracisms`, `ostraca`, `liturgies`, `city_budget`, `public_works`, `leagues`, `league_members`, `conflicts`, `conflict_sides`, `conflict_contributions`, `conflict_galleys`, `conflict_resolutions`, `games_results`, `titles` |
+| Cité | `citizenships`, `offices`, `elections`, `ballots`, `decrees`, `ostracisms`, `ostraca`, `liturgies`, `city_budget`, `public_works`, `leagues`, `league_members`, `conflicts`, `conflict_sides`, `conflict_contributions`, `conflict_galleys`, `conflict_resolutions`, `games_results`, `games_standings`, `titles` |
 | Sacré | `favor`, `offerings`, `graces_used`, `hubris`, `hubris_ledger`, `nemesis_omens`, `oracles`, `festivals` |
 | Événements | `world_events`, `event_effects`, `quests`, `domain_events` |
 | IA | `npcs`, `npc_memories`, `ai_calls`, `prompts` |
@@ -224,6 +224,11 @@ La base est découpée en cinq schémas Postgres, et seuls des vues et des canau
   Règles et classement provisoire (#1253, migration 20261201001600) : `public.games_rules` rend la section `games` en vigueur (`olympiad_days`, `events`) à tout joueur connecté, par `game.games_rules()`.
   `public.my_games_standing` rend, pour chaque maison du compte connecté et chaque épreuve ouverte de l'Olympiade en cours, l'Olympiade, ses premier et dernier jours, la cité classée pour une épreuve de cités, le rang provisoire (nul si non classable) et le nombre de concurrents, jamais de score.
   Elle lit `game.my_games_standing()`, au nom du propriétaire, sans paramètre, qui appelle `game.games_scores` sur les jours écoulés de l'Olympiade ; ni `anon` ni le service n'exécutent ces deux fonctions, et aucune des deux vues ne s'écrit (pgTAP 1253_games_standing).
+  Classement écrit à la clôture (#1270, migration 20261201006000) : `games_standings` porte, par monde, le classement écrit par la dernière clôture : le jour de cette clôture, l'Olympiade et ses jours, l'épreuve, la maison ou la cité, son rang (1 : le premier) et le nombre de concurrents classables, jamais de score.
+  Un rang et un concurrent une fois par épreuve et par monde (`games_standings_rank_once`, `games_standings_house_once`, `games_standings_city_once`) ; le jour de la clôture tombe après le premier jour de l'Olympiade, au plus son dernier.
+  Seule `game.write_games_standing(p_world, p_day, p_olympiad_days)` l'écrit, au nom du propriétaire, exécutable par le seul service : sous le verrou de clôture du monde, elle remplace le classement du monde par celui de `games_scores` sur les jours écoulés, et refuse un jour à venir (tout jour sans horloge en vigueur), ou antérieur à la dernière clôture enregistrée ou au classement déjà écrit (pgTAP 1270_games_standing_guards).
+  Aucun client ne lit ni n'écrit la table ; le service la lit (pgTAP 1270_games_standing_written).
+  `game.games_rules()` ne rend plus la section `events` telle quelle : seulement l'identifiant de chaque épreuve et, pour chaque rang, sa récompense et son titre.
 - Charis (7.1, #265) : `favor` porte la Charis entière d'une maison envers un dieu, de 0 au plus grand entier sûr des clients ; elle n'est que le cumul d'un journal en ajout seul, `favor_ledger`, appliqué par un déclencheur du propriétaire.
   Une ligne d'offrande (`offering`) porte la Charis d'une offrande de la même transaction, de la même maison et du même dieu, une fois par offrande.
   Une ligne de déclin (`decay`) est négative, datée d'un jour de jeu, écrite dans la transaction qui enregistre la clôture de ce jour (même garde que la population), une fois par maison, dieu et jour.
