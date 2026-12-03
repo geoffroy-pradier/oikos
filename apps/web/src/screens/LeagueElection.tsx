@@ -2,6 +2,7 @@ import { Button, Card, Check, Vote } from '@oikos/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cityCommand } from '../api';
+import { outcomeKnown } from '../pending-keys';
 import { useRows } from '../data';
 import { useGameTime } from '../game-time';
 import { useHouse } from '../house';
@@ -81,7 +82,7 @@ export function LeagueElection(props: { leagueId: string; cityIds: readonly stri
     try {
       const input = { electionId, cityId };
       const result = await cityCommand('league.voteHegemon', input, house.accessToken, key);
-      if (result.ok || result.error.code !== 'INTERNAL') keys.current.delete(intent);
+      if (outcomeKnown(result)) keys.current.delete(intent);
       setNotice(
         result.ok
           ? { kind: 'status', text: t('league.done') }

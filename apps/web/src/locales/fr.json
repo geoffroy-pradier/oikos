@@ -452,7 +452,12 @@
       "ship": "Navire"
     }
   },
+  "offline": {
+    "title": "Vous êtes hors ligne.",
+    "body": "Les écrans montrent les dernières données lues sur cet appareil. Les actions sont coupées jusqu'au retour de la connexion."
+  },
   "errors": {
+    "OFFLINE": "Vous êtes hors ligne : cette action est coupée. Réessayez au retour de la connexion.",
     "UNAUTHENTICATED": "Votre session doit être renouvelée : réessayez dans un instant.",
     "VALIDATION_FAILED": "Certaines valeurs ne sont pas valides. Vérifiez votre saisie.",
     "CITY_NOT_FOUND": "Cette cité n'existe plus. Choisissez-en une autre.",

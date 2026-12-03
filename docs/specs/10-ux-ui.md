@@ -478,6 +478,11 @@ Les maquettes de référence sont dans l'artefact « OIKOS — nouvelle interfac
 ## Exigences
 
 - Premier affichage en moins de 2,5 s sur réseau mobile 4G ; application installable, consultation hors ligne des dernières données.
+- Hors ligne (#1479) : un bandeau (`OfflineNotice`) dit, tant que l'appareil est hors ligne (`navigator.onLine`), que les actions sont coupées.
+  C'est une région vivante montée une seule fois, hors du bloc de chaque écran, et présente avant son contenu.
+  Une commande n'est pas envoyée hors ligne : `sendCommand` rend l'erreur `OFFLINE`, traduite (`errors.OFFLINE`).
+  `OFFLINE` ne dit rien de l'issue d'un essai précédent resté sans réponse : comme `INTERNAL`, il garde la clé d'idempotence en attente (`outcomeKnown` de `pending-keys.ts`, fondé sur `keepsKey`, seul prédicat des écrans), et la même saisie repart sous la même clé au retour de la connexion.
+  Un essai `OFFLINE` sans essai précédent en attente ne garde rien : ni clé, ni prix, ni avertissement de demande restée sans réponse.
 - Budgets de performance (#1479) : `PERFORMANCE_BUDGET` de `@oikos/config/client` fixe, par adresse du routeur, le poids maximal en gzip des morceaux JS et CSS chargés au premier affichage (document, script d'entrée, imports statiques, feuilles de style, écran à la demande de la route), et le premier affichage maximal de 2,5 s.
   Le premier affichage est calculé sans navigateur, pour qu'il soit le même à chaque exécution de `ci` : allers-retours (connexion, document, script d'entrée, un de plus pour un écran à la demande) fois le délai du profil, plus les octets au débit du profil.
   Le profil 4G est celui de WebPageTest (9 Mbit/s, 170 ms aller-retour) ; le temps de calcul du navigateur et les mesures sur appareil réel n'en font pas partie.

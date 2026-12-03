@@ -3,6 +3,7 @@ import { templeLoanInterest } from '@oikos/sim';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { borrowFromTemple } from '../api';
+import { outcomeKnown } from '../pending-keys';
 import { useHouse } from '../house';
 import type { TempleRules } from '../loans';
 import { useMoney } from '../money';
@@ -58,7 +59,7 @@ export function TempleLoanSheet(props: {
     try {
       const result = await borrowFromTemple(input, house.accessToken, key);
       // Sans réponse (réseau), la même clé repart ; toute autre issue est connue.
-      if (result.ok || result.error.code !== 'INTERNAL') keys.current.delete(intent);
+      if (outcomeKnown(result)) keys.current.delete(intent);
       if (result.ok) {
         setTyped(null);
         props.onClose();

@@ -452,7 +452,12 @@
       "ship": "Ship"
     }
   },
+  "offline": {
+    "title": "You are offline.",
+    "body": "Screens show the last data read on this device. Actions are turned off until the connection returns."
+  },
   "errors": {
+    "OFFLINE": "You are offline: this action is turned off. Try again when the connection returns.",
     "UNAUTHENTICATED": "Your session needs to be renewed. Please try again in a moment.",
     "VALIDATION_FAILED": "Some values are not valid. Check your input.",
     "CITY_NOT_FOUND": "This city no longer exists. Pick another one.",

@@ -15,6 +15,7 @@ import {
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cityCommand } from '../api';
+import { outcomeKnown } from '../pending-keys';
 import { useRows } from '../data';
 import { leagueParams } from '../decree-leagues';
 import {
@@ -184,7 +185,7 @@ export function DecreeForm(props: { onDone: () => Promise<unknown> }) {
     keys.current.set(intent, key);
     try {
       const result = await cityCommand('city.proposeDecree', proposal, house.accessToken, key);
-      if (result.ok || result.error.code !== 'INTERNAL') keys.current.delete(intent);
+      if (outcomeKnown(result)) keys.current.delete(intent);
       await props.onDone();
       if (result.ok) {
         setFields({});

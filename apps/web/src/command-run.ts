@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CommandResponse } from './api';
+import { outcomeKnown } from './pending-keys';
 
 /**
- * Envoi d'une commande depuis une feuille : une seule à la fois, sous une clé d'idempotence liée à la saisie. Sans
- * réponse (réseau), la même saisie repart sous la même clé ; toute autre issue la rend. Un refus est traduit dans
+ * Envoi d'une commande depuis une feuille : une seule à la fois, sous une clé d'idempotence liée à la saisie. Issue
+ * inconnue (`outcomeKnown` : sans réponse, hors ligne), la même saisie repart sous la même clé ; toute autre issue la rend. Un refus est traduit dans
  * `errorScope.<code>` puis `errors.<code>`, jamais montré brut.
  */
 export function useCommandRun(errorScope: string) {
@@ -27,7 +28,7 @@ export function useCommandRun(errorScope: string) {
     keys.current.set(intent, key);
     try {
       const result = await send(key);
-      if (result.ok || result.error.code !== 'INTERNAL') keys.current.delete(intent);
+      if (outcomeKnown(result)) keys.current.delete(intent);
       if (!result.ok) {
         const { code } = result.error;
         setRefusal(t([`${errorScope}.${code}`, `errors.${code}`, 'errors.INTERNAL']));

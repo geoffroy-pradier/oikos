@@ -101,5 +101,6 @@ export {
   Warehouse,
   Waves,
   Wheat,
+  WifiOff,
   X,
 } from 'lucide-react';

@@ -99,7 +99,10 @@ test('acheter un navire, le faire partir chargé vers Elaia, le voir arriver', a
     .getByRole('dialog')
     .getByRole('button', { name: "Confirmer l'achat — 400 drachmes" })
     .click();
-  await expect(page.getByRole('status')).toHaveText('Caboteur acheté pour 400 drachmes.');
+  // Le bandeau hors ligne est une région `status` toujours montée, vide en ligne : on lit la région qui parle.
+  await expect(page.getByRole('status').filter({ hasText: /\S/ })).toHaveText(
+    'Caboteur acheté pour 400 drachmes.',
+  );
   await expect(page.getByRole('listitem').filter({ hasText: 'à quai à Kallistè' })).toBeVisible();
   await expectNoHorizontalScroll(page);
   // Action principale de l'en-tête : un seul navire à quai, elle mène à sa fiche.

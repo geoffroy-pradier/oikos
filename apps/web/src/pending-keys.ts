@@ -139,14 +139,17 @@ export function pendingKeys(scope: string, storage: () => KeyStorage | undefined
 }
 
 /**
- * Refus qui ne disent rien de l'issue d'une commande : restée sans réponse (`INTERNAL`), ou écartée par
- * l'API avant son registre d'idempotence. La clé reste en attente ; tout autre refus est attaché à la
+ * Refus qui ne disent rien de l'issue d'une commande : restée sans réponse (`INTERNAL`), écartée par
+ * l'API avant son registre d'idempotence, ou pas envoyée, l'appareil hors ligne (`OFFLINE`) : un essai
+ * précédent resté sans réponse a pu aboutir. La clé reste en attente ; tout autre refus est attaché à la
  * sienne, et l'essai suivant en prend une neuve. Une clé absente ou mal formée
- * (`IDEMPOTENCY_KEY_REQUIRED`) n'a jamais pu être consommée : la rendre ne paie rien deux fois.
+ * (`IDEMPOTENCY_KEY_REQUIRED`) n'a jamais pu être consommée : la rendre ne paie rien deux fois. Tout écran
+ * qui garde des clés passe par `outcomeKnown`, fondé sur `keepsKey`, jamais par un code écrit à la main.
  */
-const UNKNOWN = ['INTERNAL', 'UNAUTHENTICATED', 'RATE_LIMITED'];
+const UNKNOWN = ['INTERNAL', 'UNAUTHENTICATED', 'RATE_LIMITED', 'OFFLINE'];
+export const keepsKey = (code: string) => UNKNOWN.includes(code);
 export const outcomeKnown = (result: { ok: true } | { ok: false; error: { code: string } }) =>
-  result.ok || !UNKNOWN.includes(result.error.code);
+  result.ok || !keepsKey(result.error.code);
 
 /**
  * Envoie une commande sous la clé de son intention, avec l'entrée de l'essai resté sans réponse s'il y
@@ -155,7 +158,7 @@ export const outcomeKnown = (result: { ok: true } | { ok: false; error: { code: 
  * différent entre-temps : si le premier envoi a abouti, l'API rejoue sa réponse ; sinon, elle refuse
  * le prix (« le prix a changé »), l'intention est réglée, et le joueur confirme le nouveau prix d'un
  * nouvel essai. Dès que l'issue est connue (succès ou refus), l'essai suivant prend une clé neuve ;
- * sans réponse (`INTERNAL`, refus d'avant le registre), la clé et l'entrée restent en attente.
+ * sans réponse (`INTERNAL`, refus d'avant le registre, `OFFLINE` après un tel essai), la clé et l'entrée restent en attente.
  * `untilRead` : un succès ne rend pas la clé, il la marque `answered` ; elle est rendue à la relecture
  * qui montre son effet (`settleWhere`), car un autre écran, qui ne l'a pas encore vu, renverrait sinon
  * la même intention sous une clé neuve.
@@ -171,10 +174,21 @@ export async function sendUnderKey<
   send: (key: string, input: T | undefined) => Promise<R>,
   untilRead = false,
 ): Promise<R> {
-  const entry = keys.entryFor(intent, fresh, input);
+  let created = false;
+  const entry = keys.entryFor(
+    intent,
+    () => {
+      created = true;
+      return fresh();
+    },
+    input,
+  );
   const result = await send(entry.key, entry.input);
+  // Hors ligne, rien n'est parti : une entrée que cet essai vient de créer n'attend aucune réponse (ni avertissement
+  // « restée sans réponse », ni prix figé). Une entrée déjà en attente le reste : son essai a pu aboutir.
+  const unsent = created && !result.ok && result.error.code === 'OFFLINE';
   if (result.ok && untilRead) keys.answered(intent);
-  else if (outcomeKnown(result)) keys.settle(intent);
+  else if (outcomeKnown(result) || unsent) keys.settle(intent);
   return result;
 }
 

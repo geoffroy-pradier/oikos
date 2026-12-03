@@ -2,6 +2,7 @@ import { Coins, NumberField, Ship, Sheet, StatusRegion, Stepper, Wheat } from '@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { contributeToConflict } from '../api';
+import { outcomeKnown } from '../pending-keys';
 import {
   contributionInput,
   eligibleGalleys,
@@ -121,7 +122,7 @@ export function ContributionSheet(props: {
     try {
       const result = await contributeToConflict(input, house.accessToken, key);
       // Sans réponse (réseau), la même clé repart ; toute autre issue est connue.
-      if (result.ok || result.error.code !== 'INTERNAL') keys.current.delete(intent);
+      if (outcomeKnown(result)) keys.current.delete(intent);
       if (result.ok) {
         setCoins(null);
         setTyped({});

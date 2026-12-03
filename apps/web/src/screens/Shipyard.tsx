@@ -16,7 +16,13 @@ import { acquireShip } from '../api';
 import type { ShipRow } from '../fleet';
 import { useHouse } from '../house';
 import { shortfall, useMoney } from '../money';
-import { countedIntent, countedIntentBelow, pendingKeys, sendUnderKey } from '../pending-keys';
+import {
+  countedIntent,
+  countedIntentBelow,
+  outcomeKnown,
+  pendingKeys,
+  sendUnderKey,
+} from '../pending-keys';
 import type { ShipClassRule, ShipRules } from '../ship-rules';
 
 type Notice = { kind: 'status' | 'alert'; text: string; unanswered?: true } | null;
@@ -97,7 +103,7 @@ export function Shipyard(props: {
       let result = await send();
       // Sans réponse, mais un navire de plus qu'à l'envoi : l'achat a sans doute abouti. La même clé
       // repart une fois, pour connaître l'issue.
-      if (!result.ok && result.error.code === 'INTERNAL') {
+      if (!outcomeKnown(result)) {
         const read = await props.reloadShips();
         if (read !== null && read.length > before) result = await send();
       }

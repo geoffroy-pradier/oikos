@@ -1,10 +1,12 @@
 // @vitest-environment node
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   acquireIntent,
   acquireIntentBelow,
   countedIntent,
   countedIntentBelow,
+  keepsKey,
   outcomeKnown,
   pendingKeys,
   restartIntent,
@@ -73,13 +75,42 @@ describe('clés des commandes restées sans réponse', () => {
 
   it('sans réponse ou écartée avant le registre de l’API, l’issue reste inconnue : la clé est gardée', () => {
     const refused = (code: string) => outcomeKnown({ ok: false, error: { code } });
-    for (const code of ['INTERNAL', 'UNAUTHENTICATED', 'RATE_LIMITED'])
+    // Hors ligne (#1479), rien n'est parti : un essai précédent resté sans réponse a pu aboutir.
+    for (const code of ['INTERNAL', 'UNAUTHENTICATED', 'RATE_LIMITED', 'OFFLINE']) {
       expect(refused(code)).toBe(false);
+      expect(keepsKey(code)).toBe(true);
+    }
     // Un refus du registre ou de la commande est attaché à sa clé, comme un succès. Une clé absente ou
     // mal formée n'a jamais pu être consommée : la rendre ne paie rien deux fois.
     const known = ['INSUFFICIENT_FUNDS', 'SITE_LIMIT_REACHED', 'IDEMPOTENCY_KEY_REUSED'];
-    for (const code of [...known, 'IDEMPOTENCY_KEY_REQUIRED']) expect(refused(code)).toBe(true);
+    for (const code of [...known, 'IDEMPOTENCY_KEY_REQUIRED']) {
+      expect(refused(code)).toBe(true);
+      expect(keepsKey(code)).toBe(false);
+    }
     expect(outcomeKnown({ ok: true })).toBe(true);
+  });
+
+  it('aucun écran ne décide seul quel refus garde une clé : tous passent par `outcomeKnown`', () => {
+    const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+    const sources = readdirSync(new URL('.', import.meta.url), {
+      recursive: true,
+      encoding: 'utf8',
+    })
+      .filter((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$|^pending-keys\.ts$/.test(path))
+      .map((path) => [path, read(path)] as const);
+    // Le test ne passe pas à vide : les écrans connus sont bien lus.
+    expect(sources.map(([path]) => path)).toEqual(
+      expect.arrayContaining(['command-run.ts', 'screens/Agora.tsx', 'screens/Sites.tsx']),
+    );
+    // Aucun code qui garde une clé n'est écrit à la main, en comparaison, en `case` ou dans une liste.
+    const handWritten =
+      /code [!=]== '(INTERNAL|OFFLINE)'|case '(INTERNAL|OFFLINE)'|\[[^\]]*'(INTERNAL|OFFLINE)'[^\]]*\]\.includes/;
+    expect(sources.filter(([, text]) => handWritten.test(text)).map(([path]) => path)).toEqual([]);
+    // Toute suppression d'une clé en mémoire passe par `outcomeKnown`, importé de `pending-keys`.
+    const deletes = sources.filter(([, text]) => /(keys|pending)\.current\.delete\(/.test(text));
+    expect(deletes.length).toBeGreaterThan(10);
+    const imports = /import \{[^}]*\boutcomeKnown\b[^}]*\} from '\.\.?\/pending-keys'/;
+    expect(deletes.filter(([, text]) => !imports.test(text)).map(([path]) => path)).toEqual([]);
   });
 
   it('sites non encore lus : pas d’intention, donc pas de clé ; aucun site lu en est une', () => {
@@ -166,6 +197,33 @@ describe('clés des commandes restées sans réponse', () => {
     // Lire le prix retenu ne crée aucune clé.
     expect(keys.inputOf(restartIntent('site-2', '2026-11-15T03:00:00Z'))).toBeUndefined();
     expect(storage.store.size).toBe(1);
+  });
+
+  it('hors ligne sans essai en attente, rien n’est gardé : ni clé, ni prix, ni avertissement (#1479)', async () => {
+    const storage = memoryStorage();
+    const keys = pendingKeys('house-n', () => storage);
+    const fresh = counter();
+    const intent = acquireIntent('grow_wheat', 1) ?? '';
+    const { sent, send } = recorder({ ok: false, error: { code: 'OFFLINE' } }, LOST);
+    await sendUnderKey(keys, intent, fresh, 30, send, true);
+    expect(storage.store.size).toBe(0);
+    expect(keys.settleWhere(acquireIntentBelow(2))).toBe(0);
+    // Au retour du réseau, le prix relu part, sous une clé neuve : le premier essai n'était jamais parti.
+    await sendUnderKey(keys, intent, fresh, 35, send, true);
+    expect(sent).toEqual([
+      { key: 'key-1', price: 30 },
+      { key: 'key-2', price: 35 },
+    ]);
+  });
+
+  it('sans réponse puis hors ligne, la clé reste : au retour du réseau, le même achat repart sous elle (#1479)', async () => {
+    const keys = pendingKeys('house-o', () => memoryStorage());
+    const fresh = counter();
+    const intent = acquireIntent('grow_wheat', 1) ?? '';
+    const { sent, send } = recorder(LOST, { ok: false, error: { code: 'OFFLINE' } }, { ok: true });
+    for (let attempt = 0; attempt < 4; attempt++) await sendUnderKey(keys, intent, fresh, 30, send);
+    // Une clé neuve au troisième essai paierait une seconde fois l'achat peut-être abouti au premier.
+    expect(sent.map(({ key }) => key)).toEqual(['key-1', 'key-1', 'key-1', 'key-2']);
   });
 
   it('un succès règle l’intention ; un nouvel arrêt est une autre intention', async () => {

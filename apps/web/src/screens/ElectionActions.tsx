@@ -2,6 +2,7 @@ import { Button, Check, Flag, FlagOff, TriangleAlert, Vote } from '@oikos/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cityCommand, type CityCommandInputs } from '../api';
+import { outcomeKnown } from '../pending-keys';
 import { useRows } from '../data';
 import { useHouse } from '../house';
 import { parseVoted, type Candidate, type Election, type ElectionPhase } from '../politics';
@@ -49,7 +50,7 @@ export function ElectionActions(props: {
     keys.current.set(intent, key);
     try {
       const result = await cityCommand(name, input, house.accessToken, key);
-      if (result.ok || result.error.code !== 'INTERNAL') keys.current.delete(intent);
+      if (outcomeKnown(result)) keys.current.delete(intent);
       setNotice(
         result.ok
           ? { kind: 'status', text: t(`cityPolitics.done.${name.slice('city.'.length)}`) }

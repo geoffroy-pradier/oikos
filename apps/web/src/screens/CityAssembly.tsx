@@ -16,6 +16,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cityCommand } from '../api';
+import { outcomeKnown } from '../pending-keys';
 import { useCitedHouses } from '../cited-houses';
 import { useRows } from '../data';
 import { groupDecrees, parseDecrees, ratesInForce, type Decree } from '../decrees';
@@ -145,7 +146,7 @@ export function CityAssembly() {
         house.accessToken,
         key,
       );
-      if (result.ok || result.error.code !== 'INTERNAL') keys.current.delete(intent);
+      if (outcomeKnown(result)) keys.current.delete(intent);
       setNotice(
         result.ok
           ? { kind: 'status', text: t('assembly.voted') }
