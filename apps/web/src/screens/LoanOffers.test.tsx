@@ -136,6 +136,26 @@ describe('offres de prêt reçues (#733)', () => {
     expect(home.getByText(/n° 3, Kallistè/)).toBeTruthy();
   });
 
+  it('dit d’un logement qui n’est pas à la maison que l’offre ne peut être acceptée (#1173)', async () => {
+    state.views['my_loan_offers'] = [
+      offer({
+        collateral_kind: 'property',
+        collateral_city_id: null,
+        collateral_good_id: null,
+        collateral_quantity: null,
+        collateral_property_id: 'p9',
+      }),
+    ];
+    state.views['city_properties'] = [
+      { id: 'p9', city_id: 'c2', size_id: 'townhouse', lot: 9, for_sale: false },
+    ];
+    await show();
+    const card = within(document.querySelector('[data-offer="o1"]') as HTMLElement);
+    expect(
+      card.getByText(/Maison de ville n° 9, Théra, qui n'est pas à vous : cette offre ne peut/),
+    ).toBeTruthy();
+  });
+
   it('accepte au montant vu, avec les conditions et la garantie de l’offre', async () => {
     api.acceptLoanOffer.mockResolvedValue({
       ok: true,
