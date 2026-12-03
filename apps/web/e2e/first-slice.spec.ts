@@ -708,6 +708,9 @@ test('agora : choisir un bien, déposer une vente puis l’annuler au clavier', 
   await good.selectOption({ label: 'Olives' });
   await expect(page.getByRole('heading', { name: "Carnet d'ordres : Olives" })).toBeVisible();
   await fillOrder(page, 'Vendre', 30, 900);
+  // Le stock libre est relu à l'ouverture de la feuille : tant qu'il manque, l'écran ne juge pas et laisse
+  // l'API refuser au dépôt. Entrée n'est donc pressée qu'une fois la borne connue (sinon : récapitulatif, pas d'alerte).
+  await expect(page.getByText(/^Stock libre à .+ : 0 × Olives\./)).toBeVisible();
   await page.keyboard.press('Enter');
   // La maison n'a pas d'olives : la vente est refusée, rien n'est déposé.
   await expect(said(page, 'alert')).toContainText('Stock libre insuffisant');

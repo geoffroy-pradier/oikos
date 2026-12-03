@@ -205,3 +205,9 @@ it('ajout et retrait dans une liste imbriquée : une liste absente est créée e
   expect(JSON.stringify(emptied[0])).toBe(JSON.stringify({ id: 'bake', inputs: [], z: 2 }));
   expect(emptied[1]).toBe(next[1]);
 });
+
+it('« -0 » se lit 0 : JSON écrit 0, et la valeur relue est celle qui vient d’être saisie', () => {
+  for (const kind of ['integer', 'decimal'] as const)
+    expect(Object.is(typed(kind, '-0'), 0)).toBe(true);
+  expect(Object.is(typed('decimal', '-0.0'), 0)).toBe(true);
+});
