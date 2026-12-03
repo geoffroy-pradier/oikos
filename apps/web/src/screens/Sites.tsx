@@ -62,6 +62,7 @@ import { SiteProduction } from './SiteProduction';
 import { SiteRestart } from './SiteRestart';
 import { HouseNav } from '../HouseNav';
 import { ScreenHeader } from '../ScreenHeader';
+import { OnboardingBanner } from './OnboardingBanner';
 import { SiteSteward } from './SiteSteward';
 import {
   parseInstructions,
@@ -1260,6 +1261,7 @@ export function SitesScreen() {
     'good_id',
   );
   const balance = treasury.rows?.[0]?.balance;
+  const [changes, setChanges] = useState(0);
   return (
     <div className="[overflow-wrap:anywhere]">
       <SitesCard
@@ -1267,13 +1269,17 @@ export function SitesScreen() {
           <>
             <ScreenHeader title={t('home.sites')} titleRef={title} action={action} />
             <HouseNav />
+            <OnboardingBanner screen="sites" changes={changes} />
             {(treasury.failed || stock.failed) && (
               <LoadProblem onRetry={() => Promise.all([treasury.reload(), stock.reload()])} />
             )}
           </>
         )}
         stock={stock.rows}
-        onChanged={() => Promise.all([treasury.reload(), stock.reload()])}
+        onChanged={() => {
+          setChanges((count) => count + 1);
+          return Promise.all([treasury.reload(), stock.reload()]);
+        }}
         titleRef={title}
         balance={balance}
         figures={

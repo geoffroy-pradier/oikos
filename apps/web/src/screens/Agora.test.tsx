@@ -37,6 +37,7 @@ vi.mock('../data', () => ({
   },
 }));
 vi.mock('../AgoraNav', () => ({ AgoraNav: () => null }));
+vi.mock('./OnboardingBanner', () => ({ OnboardingBanner: () => null }));
 vi.mock('./PriceHistory', () => ({
   usePriceHistory: (cityId: string) => ({ cityId }),
   PriceQuote: () => null,

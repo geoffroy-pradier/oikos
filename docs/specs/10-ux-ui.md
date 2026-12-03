@@ -547,6 +547,17 @@ Les maquettes de référence sont dans l'artefact « OIKOS — nouvelle interfac
   La trésorerie de ces écrans se relit après chaque commande et chaque minute.
 - Un même geste garde la même hiérarchie sur tous les écrans : « Récolter » et « Tout récolter » sont des actions principales sur Maison comme sur Sites ; « Acheter » une offre (navire ou bien) est secondaire, sur la Carte comme sur Immobilier.
 - Accueil : 15 minutes guidées qui mènent à une première vente, puis objectifs quotidiens du mentor pendant 7 jours.
+  Décision (#1473) : la première moitié, les 15 minutes guidées, est un bandeau « Vos premiers pas » sur Maison, Sites et Agora.
+  Les étapes sont dans `ONBOARDING` (`packages/config`, réglage du client) : une par geste, acquérir un deuxième site, récolter, vendre à l'agora.
+  La maison reçoit un premier site à la fondation : l'acquisition compte donc au deuxième.
+  Chaque condition se lit dans les vues du joueur, sans vue ni commande nouvelle : `my_sites` (au moins deux sites), `my_inventories` (un bien est entré en stock), `my_orders` (un ordre de vente servi, en tout ou en partie).
+  La lecture est approchée : un bien acheté compte comme un bien en stock, la récolte n'étant pas lue elle-même.
+  Le bandeau montre les trois étapes, la première non faite en évidence (`aria-current="step"`), et un lien vers l'écran où agir, sauf sur cet écran.
+  Les « 15 minutes » sont une promesse de rythme affichée, pas un délai : le bandeau ne s'éteint pas avec le temps.
+  Il ne bloque aucune commande, se masque au clavier, et le masquage est mémorisé par maison sur l'appareil, sans effet sur le compte.
+  Il disparaît une fois la première vente faite, et se tait pendant une lecture ou après son échec plutôt que d'annoncer une étape sur une donnée douteuse.
+  Après une commande de l'écran (acquisition, récolte, ordre), il relit les étapes.
+  Les objectifs quotidiens du mentor et l'aide contextuelle relèvent de la seconde moitié (hors périmètre de #1473).
 
 ## Contrôle visuel
 
