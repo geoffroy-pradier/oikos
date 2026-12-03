@@ -49,14 +49,23 @@ export default tseslint.config(
     },
   },
   {
-    // L'outil de test ne s'importe que dans les tests et leurs jeux d'essai, jamais dans le code du jeu.
+    // L'outil de test, et la base restreinte ou en panne des essais « tous les mondes » (#1520), ne s'importent que
+    // dans les tests et leurs jeux d'essai, jamais dans le code du jeu.
     // Règle de typescript-eslint : celle d'ESLint garde les restrictions propres au client et à Olympe.
     files: ['apps/*/src/**', 'packages/*/src/**'],
     ignores: ['**/*.test.ts', '**/*.test.tsx', '**/*.integration-fixtures.ts', '**/*.bench.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { paths: [{ name: 'vitest', message: 'vitest ne sert que dans les tests.' }] },
+        {
+          paths: [{ name: 'vitest', message: 'vitest ne sert que dans les tests.' }],
+          patterns: [
+            {
+              group: ['**/worlds.integration-fixtures'],
+              message: 'Les mondes restreints ou en panne ne servent que dans les essais.',
+            },
+          ],
+        },
       ],
     },
   },

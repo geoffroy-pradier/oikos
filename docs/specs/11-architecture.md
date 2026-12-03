@@ -105,3 +105,6 @@ Les tests de bout en bout ne s'y heurtent donc pas, et `config.toml` ne porte pa
 La production auto-hébergée, elle, les applique : Caddy transmet l'adresse du client à GoTrue (14.3, #1135).
 Une connexion de test en échec dit sa cause : le message affiché et la réponse de Supabase Auth, à la demande du lien comme à son ouverture (`signIn`, `apps/web/e2e/helpers.ts`).
 Un job de bout en bout en échec affiche aussi les réponses en erreur et les avertissements du conteneur de Supabase Auth.
+Les essais d'intégration partagent une base : l'essai d'une boucle « tous les mondes » du moteur la restreint à ses mondes (`onlyWorlds`, `@oikos/engine/worlds.integration-fixtures`) ; ceux de `runAllStewards` y ajoutent un monde leurre hors de la restriction, avec un tick, qui prouve qu'elle tient sans dépendre du reste de la base (#1520).
+Un monde en échec y est simulé par `failingWorld`, qui refuse toute requête portant son identifiant : une panne du fournisseur d'IA ne ferait pas échouer le monde, la passerelle la change en repli.
+Ces aides ne s'importent que dans les essais et leurs jeux d'essai (règle ESLint `no-restricted-imports`).

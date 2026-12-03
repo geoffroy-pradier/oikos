@@ -14,7 +14,8 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runDailyClose } from '../close';
 import { worldEventPlanning } from '../steps/world-event-planning';
-import { rewriteOracles } from './task';
+import { failingWorld, onlyWorlds } from '../worlds.integration-fixtures';
+import { rewriteAllOracles, rewriteOracles } from './task';
 
 // Réécriture des oracles de la Pythie après la clôture (#270), contre Supabase local. Chaque test a son monde, dont
 // une clôture planifie, avec certitude, un événement de chaque modèle et son oracle de repli.
@@ -224,5 +225,26 @@ describe('réécriture des oracles après la clôture (#270)', () => {
     expect(results.reduce((sum, result) => sum + result.attempted, 0)).toBe(4);
     expect(engines.reduce((sum, engine) => sum + engine.provider.requests.length, 0)).toBe(4);
     expect((await oraclesOf(worldId)).every((oracle) => oracle.source === 'ai')).toBe(true);
+  });
+
+  it('tous les mondes : un monde en échec est rapporté sans retenir le suivant, IA en panne le repli reste (#1520)', async () => {
+    const [broken = '', sound = ''] = [await newWorld(), await newWorld()].sort();
+    const before = await oraclesOf(sound);
+    const provider = fakeProvider([new Error('provider down')]);
+    const config = { at: () => Promise.resolve({ ...active, config: withAi(true) }) };
+    // Ces deux mondes seuls ; le premier parcouru est en panne.
+    const ours = failingWorld(onlyWorlds(db, [broken, sound]), broken);
+    const request = { now: new Date(), config, provider, store: memoryStore() };
+    expect(await rewriteAllOracles(ours, request)).toEqual([
+      { worldId: broken, attempted: 0, rewritten: 0, error: 'panne simulée' },
+      { worldId: sound, attempted: 4, rewritten: 0 },
+    ]);
+    expect(provider.requests).toHaveLength(4);
+    expect(await oraclesOf(sound)).toEqual(
+      before.map((oracle) => ({ ...oracle, rewrite_outcome: 'error' })),
+    );
+    expect((await oraclesOf(broken)).map((oracle) => oracle.rewrite_outcome)).toEqual(
+      Array.from({ length: 4 }, () => null),
+    );
   });
 });

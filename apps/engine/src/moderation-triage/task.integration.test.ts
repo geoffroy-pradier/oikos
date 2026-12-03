@@ -11,7 +11,8 @@ import {
 import { createDb, serviceRoleUrl } from '@oikos/db';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { triageReports } from './task';
+import { failingWorld, onlyWorlds } from '../worlds.integration-fixtures';
+import { triageAllReports, triageReports } from './task';
 
 // Pré-tri des messages signalés (#763), contre Supabase local. Chaque test a son monde : une cité, une maison
 // qui écrit (Alcméonides), une qui signale (Philaïdes), et des messages signalés d'âges différents.
@@ -248,5 +249,24 @@ describe('pré-tri des signalements par le moteur (#763)', () => {
     expect(await rowsOf(ids)).toHaveLength(2);
     await sql`select game.purge_messages(now() - interval '300 days')`.execute(db);
     expect((await rowsOf(ids)).map((row) => row.summary)).toEqual(['Récent.']);
+  });
+
+  it('tous les mondes : un monde en échec est rapporté sans retenir le suivant, IA en panne le message est noté (#1520)', async () => {
+    const spec = { body: 'Achetez mes amphores !', reportedMinutesAgo: 5 };
+    const [first, second] = [await newWorld([spec]), await newWorld([spec])];
+    const [broken, sound] = first.worldId < second.worldId ? [first, second] : [second, first];
+    const provider = fakeProvider([new Error('provider down')]);
+    const config = { at: () => Promise.resolve({ ...active, config: withAi(true) }) };
+    // Ces deux mondes seuls ; le premier parcouru est en panne.
+    const ours = failingWorld(onlyWorlds(db, [broken.worldId, sound.worldId]), broken.worldId);
+    const request = { now: new Date(), config, provider, store: memoryStore() };
+    expect(await triageAllReports(ours, request)).toEqual([
+      { worldId: broken.worldId, attempted: 0, categorized: 0, error: 'panne simulée' },
+      { worldId: sound.worldId, attempted: 1, categorized: 0 },
+    ]);
+    expect(await rowsOf(sound.ids)).toEqual([
+      { message_id: sound.ids[0], category: null, summary: null, outcome: 'error' },
+    ]);
+    expect(await rowsOf(broken.ids)).toEqual([]);
   });
 });

@@ -9,7 +9,8 @@ import {
 import { createDb, serviceRoleUrl } from '@oikos/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chronicleWorld, DAY, FINISHED, initial } from './chronicle.integration-fixtures';
-import { writeChronicles } from './task';
+import { failingWorld, onlyWorlds } from '../worlds.integration-fixtures';
+import { writeAllChronicles, writeChronicles } from './task';
 
 // Chronique des cités après la clôture (#271), contre Supabase local. Chaque test a son monde.
 const DATABASE_URL =
@@ -155,5 +156,27 @@ describe('chronique des cités après la clôture (#271)', () => {
       ['elaia', 'Déjà.'],
       ['kalliste', 'Calme ; les Alcméonides élus.'],
     ]);
+  });
+
+  it('tous les mondes : un monde en échec est rapporté sans retenir le suivant, IA coupée le repli est écrit (#1520)', async () => {
+    const [broken = '', sound = ''] = [
+      (await chronicleWorld(owner, active.id)).worldId,
+      (await chronicleWorld(owner, active.id)).worldId,
+    ].sort();
+    const provider = fakeProvider([]);
+    const config = { at: () => Promise.resolve({ ...active, config: withAi(false) }) };
+    // Ces deux mondes seuls ; le premier parcouru est en panne.
+    const ours = failingWorld(onlyWorlds(db, [broken, sound]), broken);
+    const request = { now: new Date(), config, provider, store: memoryStore() };
+    expect(await writeAllChronicles(ours, request)).toEqual([
+      { worldId: broken, written: 0, error: 'panne simulée' },
+      { worldId: sound, written: 2 },
+    ]);
+    expect(provider.requests).toHaveLength(0);
+    expect((await articles(sound)).map((article) => article.source)).toEqual([
+      'fallback',
+      'fallback',
+    ]);
+    expect(await articles(broken)).toEqual([]);
   });
 });

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { fakeProvider, memoryStore, type ProviderRequest } from '@oikos/ai';
 import type { GameConfig } from '@oikos/config';
-import { answerStewardInstructions } from '@oikos/engine';
+import { answerAllStewardInstructions, answerStewardInstructions } from '@oikos/engine';
+import { failingWorld, onlyWorlds } from '@oikos/engine/worlds.integration-fixtures';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
@@ -199,5 +200,25 @@ describe('réponse aux consignes d’intendant', () => {
       .where('id', '=', gone.instructionId)
       .executeTakeFirstOrThrow();
     expect(left.status).toBe('pending');
+  });
+
+  it('tous les mondes : un monde en échec est rapporté sans retenir le suivant, IA coupée la consigne est refusée (#1520)', async () => {
+    const { stewardId } = await instructed('vends le blé à 2 drachmes');
+    // Un monde parcouru avant celui des essais, en panne.
+    const broken = `00${randomUUID().slice(2)}`;
+    await sql`insert into game.worlds (id, slug, name) values (${broken}, ${`si-${broken.slice(-12)}`}, 'Panne')`.execute(
+      owner,
+    );
+    const provider = scripted({});
+    const ours = failingWorld(onlyWorlds(db, [broken, WORLD]), broken);
+    const request = { now: new Date(), config: loader(false), provider, store: memoryStore() };
+    const results = await answerAllStewardInstructions(ours, request);
+    expect(results).toEqual([
+      { worldId: broken, answered: 0, proposed: 0, error: 'panne simulée' },
+      { worldId: WORLD, answered: expect.any(Number), proposed: 0 },
+    ]);
+    expect(results[1]?.answered).toBeGreaterThanOrEqual(1);
+    expect(provider.requests).toHaveLength(0);
+    expect((await answerOf(stewardId))?.refusal).toBe('AI_UNAVAILABLE');
   });
 });
