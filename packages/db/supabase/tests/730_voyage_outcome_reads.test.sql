@@ -45,9 +45,11 @@ begin
   return result;
 end $$;
 
-select is((select column_name::text from information_schema.columns
-           where table_schema = 'public' and table_name = 'my_voyages' order by ordinal_position desc limit 1),
-  'cargo_lost', 'l''issue est la dernière colonne de my_voyages : les colonnes précédentes ne changent pas (ADR 0006)');
+select is(array(select column_name::text from information_schema.columns
+                 where table_schema = 'public' and table_name = 'my_voyages' order by ordinal_position limit 10),
+  array['id', 'house_id', 'ship_id', 'from_city_id', 'to_city_id', 'departed_at', 'arrives_at', 'arrived_at', 'cargo',
+        'cargo_lost'],
+  'l''issue suit la cargaison dans my_voyages : les colonnes précédentes ne changent pas (ADR 0006), une suivante s''ajoute après (#1152)');
 
 select lives_ok($$select pg_temp.settled($s$select pg_temp.as_service($q$
   insert into game.voyages (world_id, house_id, ship_id, from_city_id, to_city_id, arrives_at, loss_risk_bps)
