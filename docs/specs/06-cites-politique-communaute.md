@@ -206,7 +206,7 @@ Ce qui reste hors d'atteinte : la réserve exigée d'une banque (le capital mini
 Limite connue (#1029), avec une section `banks` : deux esquives restent sans coût en monnaie.
 Déposer chez un complice dont le banquier vide le coffre (le dépôt reste dû, mais le coffre ne le couvre pas à l'échéance), et prêter le capital de sa propre banque à un complice (le capital prêté quitte le coffre, donc l'assiette et le prélèvement, et revient après l'échéance).
 Le banc ne les joue pas : elles demandent une maison complice, et #1150 n'a joué que les esquives d'une maison seule, par les stocks et par le coffre de sa propre banque (5.5).
-Restent à traiter.
+Restent à traiter par #1596.
 Décision (#1029) : les stocks, navires et biens n'entrent ni dans le dû ni dans le prélèvement.
 Acheter du stock pour échapper au prélèvement, c'est payer un vendeur, qui reste à portée de ses propres liturgies s'il est riche, puis revendre avec l'écart de prix et la taxe de marché à chaque fois.
 Plusieurs liturgies échues d'une maison se prélèvent dans l'ordre de leurs échéances.

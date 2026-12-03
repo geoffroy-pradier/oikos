@@ -1,7 +1,7 @@
 import { cityHasPort } from '@oikos/config';
 import { cash, closeOf, config, recipeOf, wageOf, worstLodging, type City } from './city';
 import { datePurchase, dateShip } from './dates';
-import type { Housing } from './housing';
+import { RESERVE_DAYS, type Housing } from './housing';
 import { assertAdmitted, upkeepOf, type Seller } from './strategy';
 import { worldConfig } from './world';
 
@@ -20,8 +20,6 @@ export const REINVEST_EVERY = 4;
 const REINVEST_RANK = 2;
 /** Navires marchands que la configuration vend : la galère d'escorte, sans soute, n'en est pas. */
 const MERCHANT_SHIPS = config.ships.classes.filter((each) => each.capacityUnits > 0);
-/** Jours de dépenses courantes (sites, travailleurs, biens, loyers, navires) qu'elle garde : ceux du logement. */
-const RESERVE_DAYS = 10;
 /**
  * Navires qu'elle achète au plus. Ils restent à quai, et chacun coûte son entretien chaque jour sans rien rapporter : sans
  * borne, une maison en a acheté trente, leur entretien a vidé sa trésorerie, et, à court, elle a vendu sa production au
@@ -162,8 +160,8 @@ async function outgoingsOf(city: City, house: Seller, reinvest: Reinvest) {
 
 /**
  * Matinée d'une maison qui réinvestit, après son logement, une fois son portefeuille de sites acquis : tant que sa
- * trésorerie au-delà de `RESERVE_DAYS` jours de
- * dépenses paie un bien de la cité ou un navire, elle l'achète, l'un puis l'autre (`chooseAsset`). Les commandes sont
+ * trésorerie au-delà de `RESERVE_DAYS` jours de dépenses (la réserve du logement, navires compris)
+ * paie un bien de la cité ou un navire, elle l'achète, l'un puis l'autre (`chooseAsset`). Les commandes sont
  * celles du jeu ; les dates de l'achat sont ramenées à `now`. Les biens rejoignent ceux du logement (`housing.estates`),
  * dont le banc compte l'entretien ; l'entretien des navires, `fleetUpkeepDue`.
  */

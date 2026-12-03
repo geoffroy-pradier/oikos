@@ -267,7 +267,8 @@ async function play(bench: Bench, options: PlayOptions, trace: BenchTrace) {
         await recoverVault(city, house, closeOf(world, day + 1), finance);
         await foundVault(city, house, day, finance);
       }
-    if (day >= FINANCE_FROM) await foundBanks(settlements, finance);
+    if (day >= FINANCE_FROM)
+      await foundBanks(settlements, finance, (id) => evasion(rankOf.get(id) ?? -1) === 'vault');
     for (const { city, houses: own } of settlements)
       for (const house of own)
         acquisitions += await morning(city, house, now, async () => {

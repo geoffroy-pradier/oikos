@@ -167,10 +167,25 @@ export async function lendableOf(city: City, bank: BenchBank, rules: BankRules) 
   return Number(bankLendable(vault, bankRequiredReserve(owed, rules)));
 }
 
+/**
+ * Banquier d'une cité : la maison la plus riche qui paie `required`. Jamais une maison qui esquive par le coffre (#1150),
+ * même avant qu'elle ait fondé sa banque : `bank.found` lui refuserait ensuite la sienne (`BANK_EXISTS`).
+ */
+export function bankerOf<T extends { house: { houseId: string }; spendable: number }>(
+  funded: readonly T[],
+  required: number,
+  vaulter: (houseId: string) => boolean,
+) {
+  return funded
+    .filter((each) => each.spendable >= required && !vaulter(each.house.houseId))
+    .sort((a, b) => b.spendable - a.spendable)[0];
+}
+
 /** Fonde, ce matin, la banque de chaque cité de `BANK_CITIES` du scénario qui n'en a pas : la maison la plus riche qui peut payer. */
 export async function foundBanks(
   settlements: readonly { city: City; houses: Seller[] }[],
   finance: Finance,
+  vaulter: (houseId: string) => boolean,
 ) {
   const rules = config.banks;
   if (!rules) return;
@@ -179,14 +194,9 @@ export async function foundBanks(
     if (finance.banks.some((bank) => bank.citySlug === city.slug)) continue;
     const capital = rules.minCapitalOboles * BANK_CAPITAL_MULTIPLE;
     const funded = [];
-    // Une maison qui a déjà fondé la banque de son esquive (#1150) n'en fonde pas d'autre (`BANK_EXISTS`).
-    for (const house of houses.filter(
-      (each) => !finance.vaults.some((vault) => vault.houseId === each.houseId),
-    ))
+    for (const house of houses)
       funded.push({ house, spendable: (await cash(city, house.houseId)) - reserveOf(city, house) });
-    const [banker] = funded
-      .filter(({ spendable }) => spendable >= capital + rules.charterFeeOboles)
-      .sort((a, b) => b.spendable - a.spendable);
+    const banker = bankerOf(funded, capital + rules.charterFeeOboles, vaulter);
     if (!banker) continue;
     const found = await city.send(banker.house.user, 'bank.found', {
       name: `Trapeza ${city.slug}`,

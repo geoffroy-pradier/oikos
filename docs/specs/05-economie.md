@@ -910,7 +910,7 @@ Ces trois chiffres du banc à une cité sont ceux de #721 (21 novembre 2026) : c
   Elle n'ajoute pas de site : un site de plus prendrait des travailleurs qu'un autre portefeuille attend.
   Le banc vérifie qu'au moins un prélèvement est partiel ou repris sur le coffre, et que le séquestre caché est repris (`drawnOboles` hors du capital repris au coffre, au moins `hiddenOboles`).
   Un achat caché que la clôture n'a pas eu à reprendre, la trésorerie couvrant tout le dû, ne compte ni comme caché ni comme une faute (`coveredOboles`) ; tout autre achat caché encore ouvert après la clôture fait échouer le banc.
-- **Choix de l'esquive par les stocks (#1150).** Cinq façons de faire ont cassé une borne du banc, chacune par un mécanisme du marché.
+- **Choix de l'esquive par les stocks (#1150).** Six façons de faire ont cassé une borne du banc, chacune par un mécanisme du marché.
   Bradée après un prélèvement partiel, la marchandise achetée a fait baisser le coût du panier d'Elaia de 31 points de base (banc des événements).
   Rachetée à un concurrent, elle a fait passer l'arriéré de la maison devant le sien : à prix égal, le carnet sert l'ordre le plus ancien, et un saunier d'Elaia n'a plus vendu un poisson du 15e jour au 38e, quand son site s'est arrêté faute d'entretien (banc à quatre cités).
   Gardée hors vente, elle a manqué aux PNJ le lendemain : les hippeis d'Elaia n'ont été couverts qu'à 91 % au jour 11 (banc à quatre cités).
@@ -950,7 +950,7 @@ Ces trois chiffres du banc à une cité sont ceux de #721 (21 novembre 2026) : c
   Deux pertes en mer, 8,3 % de jours-cités excusés, sous la borne de 10 % que le banc de nuit de main dépasse (11,95 %, #1568) ; cette part suit les tirages de perte, et d'autres runs de #1150 l'ont mesurée à 15,0 % (quatre pertes) et 21,7 % (cinq).
   Le banc a duré 48,1 minutes en local, joué en même temps que trois autres bancs.
   Décision (#1150) : la borne de masse tient à quatre et à douze cités ; le dû reste à 45 % de la fortune liquide.
-  Limites connues : le réinvestissement n'ajoute aucun site, et ses navires restent à quai, si bien qu'il ne joue que la dépense, pas le revenu qu'elle rapporterait ; les esquives entre complices de la 6.4 ne sont pas jouées.
+  Limites connues : le réinvestissement n'ajoute aucun site, et ses navires restent à quai, si bien qu'il ne joue que la dépense, pas le revenu qu'elle rapporterait ; les esquives entre complices de la 6.4 ne sont pas jouées : elles relèvent de #1596.
 - **Armateurs (#1026).** Le banc ne dote plus ses armateurs : le fonds de roulement de 2 000 oboles que #721 leur ajoutait (`CARRIER_TOP_UP`) est retiré, un armateur vit de sa dotation de départ (15 000 oboles dans le banc) et de ses ventes.
   Mesure à quatre cités sans fonds de roulement, avant : 1 419 départs pour 72 692 unités, soit 51 unités par départ pour un caboteur de 300 ; variation de la trésorerie des armateurs, sur les dix derniers jours mesurés, de +13 oboles par jour en moyenne (de −191 à +193) ; aucun site ni navire arrêté.
   À douze cités, sur 20 jours (10 de mise en route, 10 mesurés), avant : de −214 à +534 oboles par jour pour 26 armateurs, −2 en moyenne, et −84, +73, −171 et −151 pour les quatre du relais de Chalkeia, qui finissait les 40 jours à 404 oboles avant #721 et à 10 avec un revenu public à 70 %.

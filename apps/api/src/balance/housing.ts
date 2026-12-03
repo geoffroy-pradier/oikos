@@ -26,7 +26,7 @@ import { worldConfig } from './world';
  * de l'équilibrage du jeu.
  */
 /** Jours de dépenses courantes (sites, travailleurs, biens, loyers) qu'une maison garde en réserve : la durée d'une mise en route, où une maison perd de l'argent avant que ses prix s'ajustent. */
-const RESERVE_DAYS = 10;
+export const RESERVE_DAYS = 10;
 /** Horizon d'un investissement, en mandats d'archonte : quatre années de jeu (6.2). */
 const HORIZON_TERMS = 4;
 const termDays = worldConfig.politics?.archon.termDays;
