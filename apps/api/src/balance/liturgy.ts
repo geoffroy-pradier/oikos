@@ -36,6 +36,13 @@ export interface Liturgies {
   hiddenOboles: number;
   /** Achats cachés encore ouverts après la clôture de leur échéance, que le prélèvement aurait dû annuler (#1029). */
   leftHidden: number;
+  /** Oboles que les maisons qui esquivent par les stocks ont dépensées en marchandise avant l'échéance (#1150). */
+  stockedOboles: number;
+  /** Oboles que les maisons qui esquivent par le coffre ont versées au capital de leur banque la veille (#1150). */
+  vaultedOboles: number;
+  /** Prélèvements qui ont repris du capital au coffre de la banque de leur maison, et les oboles reprises (#1150). */
+  vaultLevies: number;
+  vaultDrawnOboles: number;
 }
 export const newLiturgies = (): Liturgies => ({
   performed: 0,
@@ -46,6 +53,10 @@ export const newLiturgies = (): Liturgies => ({
   drawnOboles: 0,
   hiddenOboles: 0,
   leftHidden: 0,
+  stockedOboles: 0,
+  vaultedOboles: 0,
+  vaultLevies: 0,
+  vaultDrawnOboles: 0,
 });
 
 /** Résumé de l'étape `liturgyLevy` d'une clôture jouée. */
@@ -128,6 +139,17 @@ export function reserveOf(city: City, house: House) {
   );
 }
 
+/** Dû des liturgies encore désignées de la maison, échues au plus tard à `by` (toutes, sans `by`). */
+export async function assignedDue(city: City, house: House, by?: Date) {
+  let query = city.db
+    .selectFrom('game.liturgies')
+    .select(sql<string>`coalesce(sum(due), 0)::text`.as('total'))
+    .where('house_id', '=', house.houseId)
+    .where('status', '=', 'assigned');
+  if (by) query = query.where('due_at', '<=', by);
+  return Number((await query.executeTakeFirstOrThrow()).total);
+}
+
 /** Le bien le plus cher du catalogue : un achat à une obole n'en trouve aucun vendeur. */
 const HIDING_GOOD = [...config.goods].sort(
   (a, b) => b.referencePriceOboles - a.referencePriceOboles || a.id.localeCompare(b.id),
@@ -140,14 +162,7 @@ const HIDING_GOOD = [...config.goods].sort(
  * reste est annulé le lendemain matin avec les autres (`cancelOpen`). Rend les oboles mises en séquestre.
  */
 export async function hideFromLevy(city: City, house: House, nextClose: Date) {
-  const due = await city.db
-    .selectFrom('game.liturgies')
-    .select(sql<string>`coalesce(sum(due), 0)::text`.as('total'))
-    .where('house_id', '=', house.houseId)
-    .where('status', '=', 'assigned')
-    .where('due_at', '<=', nextClose)
-    .executeTakeFirstOrThrow();
-  if (Number(due.total) === 0) return 0;
+  if ((await assignedDue(city, house, nextClose)) === 0) return 0;
   // Tout au-delà de sa réserve, même au-delà du dû : ce qui resterait en trésorerie serait prélevé d'abord.
   const hidden = Math.min(
     MAX_ORDER_QUANTITY,

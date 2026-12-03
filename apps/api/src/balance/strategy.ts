@@ -121,6 +121,11 @@ export interface Seller extends House {
   kept?: ReadonlyMap<string, number>;
   /** Stock gagé à une banque (#764), par bien : retenu par la base, la maison ne le met pas en vente. */
   pledged?: ReadonlyMap<string, number>;
+  /**
+   * Prix plancher de revente des biens achetés pour esquiver une liturgie (`balance/evasion.ts`, #1150), par bien : leur
+   * prix de référence. Elle ne les vend pas en dessous, même à court de trésorerie.
+   */
+  resaleFloor?: ReadonlyMap<string, number>;
 }
 export const seller = (house: House): Seller => ({ ...house, asks: new Map(), listed: new Map() });
 
@@ -318,7 +323,8 @@ export async function morning(
       INPUT_DAYS_KEPT * (needs.get(stock.good_id) ?? 0) -
       (house.kept?.get(stock.good_id) ?? 0) -
       (house.pledged?.get(stock.good_id) ?? 0);
-    if (await place(city, house, stock.good_id, 'sell', price, quantity))
+    const floor = house.resaleFloor?.get(stock.good_id) ?? 0;
+    if (await place(city, house, stock.good_id, 'sell', Math.max(price, floor), quantity))
       house.listed.set(stock.good_id, quantity);
   }
   return acquired;

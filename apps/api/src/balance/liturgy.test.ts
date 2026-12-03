@@ -21,6 +21,10 @@ describe('compte des liturgies du banc (#721)', () => {
       drawnOboles: 750,
       hiddenOboles: 0,
       leftHidden: 0,
+      stockedOboles: 0,
+      vaultedOboles: 0,
+      vaultLevies: 0,
+      vaultDrawnOboles: 0,
     });
   });
 
