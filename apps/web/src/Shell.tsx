@@ -183,8 +183,9 @@ export function Shell() {
       <div className="min-w-0 pb-20 lg:pb-0">
         {/* Clé sur le chemin : chaque écran paraît par une courte montée (coupée sous reduced-motion). */}
         <main id="main" tabIndex={-1} className="mx-auto max-w-5xl p-4 lg:p-8">
+          {/* Hors du bloc à clé : la région vivante du hors ligne reste montée d'un écran à l'autre. */}
+          <OfflineNotice />
           <div key={pathname} className="animate-rise">
-            <OfflineNotice />
             <SanctionNotice />
             <Outlet />
           </div>

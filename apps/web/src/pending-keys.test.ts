@@ -90,18 +90,27 @@ describe('clés des commandes restées sans réponse', () => {
     expect(outcomeKnown({ ok: true })).toBe(true);
   });
 
-  it('aucun écran ne décide seul quel refus garde une clé : tous passent par `keepsKey`', () => {
+  it('aucun écran ne décide seul quel refus garde une clé : tous passent par `outcomeKnown`', () => {
+    const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
     const sources = readdirSync(new URL('.', import.meta.url), {
       recursive: true,
       encoding: 'utf8',
     })
       .filter((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$|^pending-keys\.ts$/.test(path))
-      .filter((path) =>
-        /code [!=]== '(INTERNAL|OFFLINE)'|\['INTERNAL'/.test(
-          readFileSync(new URL(path, import.meta.url), 'utf8'),
-        ),
-      );
-    expect(sources).toEqual([]);
+      .map((path) => [path, read(path)] as const);
+    // Le test ne passe pas à vide : les écrans connus sont bien lus.
+    expect(sources.map(([path]) => path)).toEqual(
+      expect.arrayContaining(['command-run.ts', 'screens/Agora.tsx', 'screens/Sites.tsx']),
+    );
+    // Aucun code qui garde une clé n'est écrit à la main, en comparaison, en `case` ou dans une liste.
+    const handWritten =
+      /code [!=]== '(INTERNAL|OFFLINE)'|case '(INTERNAL|OFFLINE)'|\[[^\]]*'(INTERNAL|OFFLINE)'[^\]]*\]\.includes/;
+    expect(sources.filter(([, text]) => handWritten.test(text)).map(([path]) => path)).toEqual([]);
+    // Toute suppression d'une clé en mémoire passe par `outcomeKnown`, importé de `pending-keys`.
+    const deletes = sources.filter(([, text]) => /(keys|pending)\.current\.delete\(/.test(text));
+    expect(deletes.length).toBeGreaterThan(10);
+    const imports = /import \{[^}]*\boutcomeKnown\b[^}]*\} from '\.\.?\/pending-keys'/;
+    expect(deletes.filter(([, text]) => !imports.test(text)).map(([path]) => path)).toEqual([]);
   });
 
   it('sites non encore lus : pas d’intention, donc pas de clé ; aucun site lu en est une', () => {
@@ -188,6 +197,23 @@ describe('clés des commandes restées sans réponse', () => {
     // Lire le prix retenu ne crée aucune clé.
     expect(keys.inputOf(restartIntent('site-2', '2026-11-15T03:00:00Z'))).toBeUndefined();
     expect(storage.store.size).toBe(1);
+  });
+
+  it('hors ligne sans essai en attente, rien n’est gardé : ni clé, ni prix, ni avertissement (#1479)', async () => {
+    const storage = memoryStorage();
+    const keys = pendingKeys('house-n', () => storage);
+    const fresh = counter();
+    const intent = acquireIntent('grow_wheat', 1) ?? '';
+    const { sent, send } = recorder({ ok: false, error: { code: 'OFFLINE' } }, LOST);
+    await sendUnderKey(keys, intent, fresh, 30, send, true);
+    expect(storage.store.size).toBe(0);
+    expect(keys.settleWhere(acquireIntentBelow(2))).toBe(0);
+    // Au retour du réseau, le prix relu part, sous une clé neuve : le premier essai n'était jamais parti.
+    await sendUnderKey(keys, intent, fresh, 35, send, true);
+    expect(sent).toEqual([
+      { key: 'key-1', price: 30 },
+      { key: 'key-2', price: 35 },
+    ]);
   });
 
   it('sans réponse puis hors ligne, la clé reste : au retour du réseau, le même achat repart sous elle (#1479)', async () => {

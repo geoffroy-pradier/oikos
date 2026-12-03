@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
@@ -8,6 +9,19 @@ import fr from './locales/fr.json';
 import { sendCommand } from './api';
 import { useCommandRun } from './command-run';
 import { OfflineNotice } from './OfflineNotice';
+
+/** Traductions fr et en, dans une instance propre au test. */
+async function translations(lng: 'fr' | 'en') {
+  const instance = i18next.createInstance();
+  await instance.use(initReactI18next).init({
+    resources: { fr: { translation: fr }, en: { translation: en } },
+    lng,
+    interpolation: { escapeValue: false },
+  });
+  return ({ children }: { children: ReactNode }) => (
+    <I18nextProvider i18n={instance}>{children}</I18nextProvider>
+  );
+}
 
 function setOnline(online: boolean) {
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
@@ -33,7 +47,9 @@ describe('écriture coupée hors ligne (#1479)', () => {
       code ? { ok: false as const, error: { code, message: '' } } : null,
     );
     const keys: string[] = [];
-    const { result } = renderHook(() => useCommandRun('sites'));
+    const { result } = renderHook(() => useCommandRun('sites'), {
+      wrapper: await translations('fr'),
+    });
     for (const reply of replies)
       await act(() =>
         result.current.run({ recipe: 'grow_wheat' }, (key) => {
@@ -49,25 +65,17 @@ describe('écriture coupée hors ligne (#1479)', () => {
     ['fr', 'hors ligne', 'Vous êtes hors ligne'],
     ['en', 'offline', 'You are offline'],
   ] as const)(
-    'le bandeau paraît hors ligne (%s), disparaît au retour de la connexion',
+    'le bandeau, région vivante présente avant son contenu, se remplit hors ligne (%s) et se vide au retour',
     async (lng, word, title) => {
-      const instance = i18next.createInstance();
-      await instance.use(initReactI18next).init({
-        resources: { fr: { translation: fr }, en: { translation: en } },
-        lng,
-        interpolation: { escapeValue: false },
-      });
-      render(
-        <I18nextProvider i18n={instance}>
-          <OfflineNotice />
-        </I18nextProvider>,
-      );
-      expect(screen.queryByRole('status')).toBeNull();
+      render(<OfflineNotice />, { wrapper: await translations(lng) });
+      const region = screen.getByRole('status');
+      expect(region.textContent).toBe('');
       act(() => setOnline(false));
-      expect(screen.getByRole('status').textContent).toContain(title);
-      expect(screen.getByRole('status').textContent?.toLowerCase()).toContain(word);
+      expect(screen.getByRole('status')).toBe(region);
+      expect(region.textContent).toContain(title);
+      expect(region.textContent?.toLowerCase()).toContain(word);
       act(() => setOnline(true));
-      expect(screen.queryByRole('status')).toBeNull();
+      expect(region.textContent).toBe('');
     },
   );
 });
