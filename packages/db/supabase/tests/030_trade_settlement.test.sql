@@ -25,14 +25,23 @@ insert into game.inventories (id, world_id, house_id, city_id, good_id) values
 insert into game.stock_ledger (world_id, good_id, quantity, from_system, to_inventory_id, kind) values
   ('01900000-0000-7000-8000-000000000001', 'wheat', 100, 'production', '00000000-0000-7000-8000-0000000001b1', 'site.collect');
 
--- Compte système du monde par sa clé, ou trésor d'une cité par son numéro (`101`, `199`).
+-- Compte système du monde par sa clé, trésor d'une cité par son numéro (`101`, `199`), ou bourse des PNJ de Kallistè.
 create function pg_temp.sys(key text) returns uuid language plpgsql as $$
 begin
+  if key = 'purse' then
+    return (select account_id from game.npc_purses() where city_id = '01900000-0000-7000-8000-000000000101');
+  end if;
   if key ~ '^[0-9]{3}$' then
     return (select id from game.accounts where kind = 'treasury' and not npc_purse and city_id = ('01900000-0000-7000-8000-000000000' || key)::uuid);
   end if;
   return (select id from game.accounts where world_id = '01900000-0000-7000-8000-000000000001' and system_key = key);
 end $$;
+-- Les achats des PNJ sont payés par la bourse de Kallistè : le robinet d'avant n'est plus débité par le service
+-- (migration 6200, #1384). Son revenu public la remplit.
+insert into game.ledger_entries (id, world_id, kind, meta) values ('00000000-0000-7000-8000-0000000005ff',
+  '01900000-0000-7000-8000-000000000001', 'npc.public_income', '{"cityId": "01900000-0000-7000-8000-000000000101", "gameDay": 1}');
+insert into game.ledger_lines (entry_id, account_id, amount) values ('00000000-0000-7000-8000-0000000005ff', pg_temp.sys('faucet_npc_public_income'), -1000),
+  ('00000000-0000-7000-8000-0000000005ff', pg_temp.sys('purse'), 1000);
 -- Texte d'une écriture : identifiant `5NN`, nature, puis montant par compte.
 create function pg_temp.entry(n text, kind text, accounts uuid[], amounts bigint[]) returns text language sql as $$
   select format($f$insert into game.ledger_entries (id, world_id, kind) values (%L, '01900000-0000-7000-8000-000000000001', %L);
@@ -125,51 +134,51 @@ select throws_ok(format($$select pg_temp.as_service(%L)$$,
 -- Une écriture ne règle qu'un échange (index unique, migration 42) : deux échanges de 5 à 8 ne sont pas
 -- payés par une écriture de 40. Le refus vient de l'index, sans attendre la validation.
 select throws_ok(format($$select pg_temp.as_service(%L)$$,
-    pg_temp.entry('512', 'npc.purchase', array[pg_temp.sys('faucet_npc_purchases'), '00000000-0000-7000-8000-0000000000bb']::uuid[], array[-40, 40])
+    pg_temp.entry('512', 'npc.purchase', array[pg_temp.sys('purse'), '00000000-0000-7000-8000-0000000000bb']::uuid[], array[-40, 40])
     || pg_temp.trade('412', '303', null, 8, 5, '512') || pg_temp.trade('413', '303', null, 8, 5, '512')),
   '23505', 'duplicate key value violates unique constraint "trades_ledger_entry_unique"', 'une écriture ne règle qu''un échange');
 -- Règlement exact, taxe comprise : 36 au vendeur, 2 détruites, 2 au trésor de Kallistè.
 select lives_ok(pg_temp.arriving(array['00000000-0000-7000-8000-0000000000aa', '00000000-0000-7000-8000-0000000000bb', pg_temp.sys('sink_market_tax'), pg_temp.sys('101')]::uuid[], array[-40, 36, 2, 2]),
   'brut = net + part détruite + part du trésor : accepté');
 
--- Achat des PNJ (303, 2 à 8 : brut 16), payé par le robinet des achats des PNJ.
+-- Achat des PNJ (303, 2 à 8 : brut 16), payé par la bourse des PNJ de Kallistè, que son revenu public a remplie.
 select throws_ok(format($$select pg_temp.as_service(%L)$$,
     pg_temp.entry('513', 'npc.purchase', array[pg_temp.sys('faucet_starting_grant'), '00000000-0000-7000-8000-0000000000bb']::uuid[], array[-16, 16])
     || pg_temp.trade('414', '303', null, 8, 2, '513')),
-  '23514', 'trade 00000000-0000-7000-8000-000000000414 must be paid 16 oboles in a single debit of the NPC purse of its city or the NPC purchases faucet',
+  '23514', 'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not npc.purchase',
   'un achat des PNJ n''est payé par aucun autre robinet');
 select throws_ok(format($$select pg_temp.as_service(%L)$$,
-    pg_temp.entry('513', 'market.trade', array[pg_temp.sys('faucet_npc_purchases'), '00000000-0000-7000-8000-0000000000bb']::uuid[], array[-16, 16])
+    pg_temp.entry('513', 'market.trade', array[pg_temp.sys('purse'), '00000000-0000-7000-8000-0000000000bb']::uuid[], array[-16, 16])
     || pg_temp.trade('414', '303', null, 8, 2, '513')),
   '23514', 'trade 00000000-0000-7000-8000-000000000414 is settled by a market.trade entry, not npc.purchase',
   'l''écriture d''un achat des PNJ est de nature npc.purchase');
 select lives_ok(format($$select pg_temp.as_service(%L)$$,
-    pg_temp.entry('513', 'npc.purchase', array[pg_temp.sys('faucet_npc_purchases'), '00000000-0000-7000-8000-0000000000bb', pg_temp.sys('sink_market_tax'), pg_temp.sys('101')]::uuid[], array[-16, 14, 1, 1])
+    pg_temp.entry('513', 'npc.purchase', array[pg_temp.sys('purse'), '00000000-0000-7000-8000-0000000000bb', pg_temp.sys('sink_market_tax'), pg_temp.sys('101')]::uuid[], array[-16, 14, 1, 1])
     || pg_temp.trade('414', '303', null, 8, 2, '513')),
   'achat des PNJ réglé, taxe comprise');
 -- Une part nulle n'a pas de ligne : taxe nulle, taxe tout entière détruite ou versée au trésor, net nul
 -- (vente 307 d'une obole, que la taxe prend entière : le vendeur n'a pas de ligne).
 select lives_ok(format($$select pg_temp.as_service(%L)$$,
-    pg_temp.entry('514', 'npc.purchase', array[pg_temp.sys('faucet_npc_purchases'), '00000000-0000-7000-8000-0000000000bb']::uuid[], array[-8, 8])
+    pg_temp.entry('514', 'npc.purchase', array[pg_temp.sys('purse'), '00000000-0000-7000-8000-0000000000bb']::uuid[], array[-8, 8])
     || pg_temp.trade('417', '303', null, 8, 1, '514')),
   'taxe nulle : le brut va entier au vendeur');
 select lives_ok(format($$select pg_temp.as_service(%L)$$,
-    pg_temp.entry('515', 'npc.purchase', array[pg_temp.sys('faucet_npc_purchases'), '00000000-0000-7000-8000-0000000000bb', pg_temp.sys('sink_market_tax')]::uuid[], array[-16, 15, 1])
+    pg_temp.entry('515', 'npc.purchase', array[pg_temp.sys('purse'), '00000000-0000-7000-8000-0000000000bb', pg_temp.sys('sink_market_tax')]::uuid[], array[-16, 15, 1])
     || pg_temp.trade('418', '303', null, 8, 2, '515')),
   'une seule ligne de taxe : tout détruit');
 select lives_ok(format($$select pg_temp.as_service(%L)$$,
-    pg_temp.entry('516', 'npc.purchase', array[pg_temp.sys('faucet_npc_purchases'), '00000000-0000-7000-8000-0000000000bb', pg_temp.sys('101')]::uuid[], array[-16, 15, 1])
+    pg_temp.entry('516', 'npc.purchase', array[pg_temp.sys('purse'), '00000000-0000-7000-8000-0000000000bb', pg_temp.sys('101')]::uuid[], array[-16, 15, 1])
     || pg_temp.trade('419', '303', null, 8, 2, '516')),
   'une seule ligne de taxe : tout au trésor de la cité');
 select lives_ok(format($$select pg_temp.as_service(%L)$$,
     pg_temp.order_sql('307', 'b1', 'sell', 1, 1)
-    || pg_temp.entry('517', 'npc.purchase', array[pg_temp.sys('faucet_npc_purchases'), pg_temp.sys('sink_market_tax')]::uuid[], array[-1, 1])
+    || pg_temp.entry('517', 'npc.purchase', array[pg_temp.sys('purse'), pg_temp.sys('sink_market_tax')]::uuid[], array[-1, 1])
     || pg_temp.trade('420', '307', null, 1, 1, '517')),
   'net nul : le vendeur n''a pas de ligne');
 
 -- Contrôle forcé entre l'échange et une ligne ajoutée après lui : la ligne reste contrôlée.
 select throws_ok(format($$select pg_temp.as_service(%L)$$,
-    pg_temp.entry('526', 'npc.purchase', array[pg_temp.sys('faucet_npc_purchases'), '00000000-0000-7000-8000-0000000000bb']::uuid[], array[-8, 8])
+    pg_temp.entry('526', 'npc.purchase', array[pg_temp.sys('purse'), '00000000-0000-7000-8000-0000000000bb']::uuid[], array[-8, 8])
     || pg_temp.trade('423', '303', null, 8, 1, '526')
     || $s$set constraints all immediate; set constraints all deferred;
        insert into game.ledger_lines (entry_id, account_id, amount) values

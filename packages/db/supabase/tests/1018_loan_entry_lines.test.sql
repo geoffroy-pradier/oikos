@@ -133,18 +133,19 @@ select is(pg_temp.balances(), 'a1:300 b1:0 faucet_temple_loans:-302 sink_temple_
 -- Dans leur transaction, après leurs contrôles : refusées à la validation, pour les trois natures.
 select throws_ok(pg_temp.late(pg_temp.entry('disburse'), 'a', 777), '23001',
   'a temple loan entry keeps the lines of the loan or repayment it settles', 'le décaissement ne grossit plus');
-select throws_ok(pg_temp.late(pg_temp.entry('repay'), 'a', 99), '23001',
-  'a temple loan entry keeps the lines of the loan or repayment it settles',
+-- Reprendre au robinet est refusé dès l'insertion de la ligne : il n'est débité que par un décaissement (migration 6200).
+select throws_ok(pg_temp.late(pg_temp.entry('repay'), 'a', 99), '23514',
+  'faucet faucet_temple_loans is debited only by entries of kind loan.temple_disburse, not loan.repay',
   'un remboursement ne se reprend pas, même par le robinet qu''il a payé');
 select throws_ok(pg_temp.late(pg_temp.entry('repay_principal'), 'a', 1, 'sink_temple_interest'), '23001',
   'a temple loan entry keeps the lines of the loan or repayment it settles', 'ni par le puits des intérêts');
-select throws_ok(pg_temp.late(pg_temp.entry('collect'), 'b', 499), '23001',
-  'a temple loan entry keeps the lines of the loan or repayment it settles', 'un prélèvement ne se reprend pas');
+select throws_ok(pg_temp.late(pg_temp.entry('collect'), 'b', 499), '23514',
+  'faucet faucet_temple_loans is debited only by entries of kind loan.temple_disburse, not loan.collect', 'un prélèvement ne se reprend pas');
 select throws_ok(pg_temp.late(pg_temp.entry('collect'), 'b', 5, 'b'), '23001',
   'a temple loan entry keeps the lines of the loan or repayment it settles',
   'pas même par deux lignes inverses sur la trésorerie, qui laissent les sommes intactes');
 select throws_ok(format('select pg_temp.extend(%L, %L, 5, %L)', pg_temp.entry('repay'), 'a', 'faucet_starting_grant'),
-  '23001', 'a temple loan entry keeps the lines of the loan or repayment it settles',
+  '23514', 'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not loan.repay',
   'ni par un autre robinet');
 select throws_ok(format('select pg_temp.as_bob(%L)', format('insert into game.ledger_lines (entry_id, account_id, amount)
   values (%L, %L, 5), (%L, %L, -5)', pg_temp.entry('disburse'), pg_temp.acc('b'), pg_temp.entry('disburse'),

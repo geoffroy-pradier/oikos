@@ -87,8 +87,8 @@ select throws_ok(pg_temp.check($s$with e as (insert into game.ledger_entries (wo
     ('01900000-0000-7000-8000-000000000001', 'city.public_works', '{"decreeId": "00000000-0000-7000-8000-0000000140d1"}') returning id)
   insert into game.ledger_lines (entry_id, account_id, amount) select e.id, a.id, case when a.system_key = 'sink_public_works'
     then 600 else -600 end from e, game.accounts a where a.world_id = '01900000-0000-7000-8000-000000000001'
-    and a.system_key in ('sink_public_works', 'faucet_npc_purchases');$s$ || pg_temp.settle('1', 'applied', 40000)), '23001',
-  'a spending decree is applied with its payment, and lapses without one', 'ni avec une écriture qui ne débite pas le trésor de sa cité');
+    and a.system_key in ('sink_public_works', 'faucet_npc_purchases');$s$ || pg_temp.settle('1', 'applied', 40000)), '23514',
+  'faucet faucet_npc_purchases is debited only by entries of kind none, not city.public_works', 'ni avec une écriture qui ne débite pas le trésor de sa cité');
 select throws_ok(pg_temp.check(pg_temp.pay('1', 600)
   || 'update game.decrees set status = ''applied'', applied_at = now() where id = ''00000000-0000-7000-8000-0000000140d1'';'),
   '23001', 'a spending decree is settled once, now, on its close', 'ni sans jour de règlement');

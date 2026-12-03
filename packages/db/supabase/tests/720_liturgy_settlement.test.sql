@@ -133,8 +133,8 @@ select throws_ok(pg_temp.charis('a', 'athena', 30), '23001', 'a performed liturg
   'ni de Charis');
 -- Gardes de l'écriture et du jour, chacune seule à refuser (relecture D12, #1105) : la garde des lignes, à la validation,
 -- n'en lit ni la liturgie nommée ni le jour.
-select throws_ok($$select pg_temp.settle('a', 'performed', 700, 200, extra => 1)$$, '23001',
-  'a liturgy is paid by its own entry, from its house treasury to sink_liturgies', 'une écriture de deux lignes exactement');
+select throws_ok($$select pg_temp.settle('a', 'performed', 700, 200, extra => 1)$$, '23514',
+  'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not liturgy.perform', 'une écriture de deux lignes exactement');
 select throws_ok($$select pg_temp.settle('a', 'performed', 700, 200, named => 'b')$$, '23001',
   'a liturgy is paid by its own entry, from its house treasury to sink_liturgies', 'qui nomme sa propre liturgie');
 select throws_ok($$

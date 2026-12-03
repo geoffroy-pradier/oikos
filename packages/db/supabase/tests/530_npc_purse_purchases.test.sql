@@ -1,5 +1,5 @@
 begin;
-select plan(10);
+select plan(11);
 
 -- La bourse des PNJ paie les achats des PNJ de sa cité, et rien d'autre (migration 1110 ; ticket 632). Chaque essai
 -- est joué sous le rôle de service, comme le moteur, puis les contrôles différés sont validés : un refus annule
@@ -76,10 +76,12 @@ select throws_like($$select pg_temp.post('npc.purchase', array['purse:101', 'bob
   'the NPC purse of city % pays only NPC purchases', 'ni une écriture d''achat qui ne règle aucun échange');
 select throws_ok($$select pg_temp.post('npc.purchase', array['purse:101', 'bob'], array[-72, 72], 9)$$, '23514',
   'new row for relation "accounts" violates check constraint "accounts_no_overdraft"', 'aucun achat ne rend la bourse débitrice');
-select lives_ok($$select pg_temp.post('npc.purchase', array['purse:101', 'bob'], array[-64, 64], 8);
-  select pg_temp.post('npc.purchase', array['faucet_npc_purchases', 'bob'], array[-8, 8], 1)$$,
-  'un achat la vide jusqu''à zéro ; le robinet d''avant reste admis (code précédent)');
+select lives_ok($$select pg_temp.post('npc.purchase', array['purse:101', 'bob'], array[-64, 64], 8)$$,
+  'un achat la vide jusqu''à zéro');
 select is(pg_temp.balance('purse:101'), 0::bigint, 'solde nul, jamais négatif');
+-- Le robinet d'avant n'est plus admis au service, même la bourse vide (migration 6200, #1384).
+select throws_ok($$select pg_temp.post('npc.purchase', array['faucet_npc_purchases', 'bob'], array[-8, 8], 1)$$, '23514',
+  'faucet faucet_npc_purchases is debited only by entries of kind none, not npc.purchase', 'le robinet d''avant ne paie plus un achat');
 
 select * from finish();
 rollback;

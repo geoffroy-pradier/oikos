@@ -172,7 +172,7 @@ select throws_ok($$select pg_temp.lend((select id from offers where n = 'c'), p 
   'un prêt qui n''a pas les conditions de son offre est refusé');
 select throws_ok($$select pg_temp.lend((select id from offers where n = 'c'),
   src => (select id from game.accounts where world_id = '01900000-0000-7000-8000-0000000728f1' and system_key = 'faucet_temple_loans'))$$,
-  '23001', 'a bank entry moves money between its house treasury and its vault, or pays its charter fee', 'un prêt de banque ne vient pas du robinet du temple');
+  '23514', 'faucet faucet_temple_loans is debited only by entries of kind loan.temple_disburse, not bank.loan_disburse', 'un prêt de banque ne vient pas du robinet du temple');
 select throws_ok($$select pg_temp.lend((select id from offers where n = 'c'), dst => pg_temp.treasury('a'))$$, '23001',
   'a bank entry moves money between its house treasury and its vault, or pays its charter fee',
   'un prêt de banque va à son emprunteur');

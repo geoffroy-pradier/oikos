@@ -136,7 +136,7 @@ select throws_ok(pg_temp.check(pg_temp.dissolve_l() || pg_temp.lines_l(concat_ws
     pg_temp.line((select id from game.accounts where league_id = pg_temp.l('L')), -1001),
     pg_temp.line(pg_temp.treasury('101'), 1001),
     pg_temp.line(pg_temp.system('sink_public_works'), 5), pg_temp.line(pg_temp.system('faucet_npc_purchases'), -5)))),
-  '23514', pg_temp.refused(), 'aucune autre ligne que le trésor de la ligue et les parts des cités');
+  '23514', 'faucet faucet_npc_purchases is debited only by entries of kind none, not league.dissolution', 'aucune autre ligne que le trésor de la ligue et les parts des cités');
 select lives_ok(pg_temp.check(pg_temp.dissolve_l() || pg_temp.share('L', array['101:1001'])), 'L dissoute verse 1 001 oboles à Kallistè');
 select is(array[pg_temp.balance((select id from game.accounts where league_id = pg_temp.l('L'))), pg_temp.balance(pg_temp.treasury('101')),
   pg_temp.balance(pg_temp.treasury('103')), pg_temp.balance(pg_temp.treasury('104'))], array[0, 1001, 0, 0]::bigint[],

@@ -46,12 +46,12 @@ begin
 end $$;
 create table pg_temp.entries (name text primary key, id uuid);
 create function pg_temp.entry(name text) returns uuid language sql as $$ select id from pg_temp.entries e where e.name = $1 $$;
-insert into pg_temp.entries values ('grant', pg_temp.post('test.grant', 1000));
+insert into pg_temp.entries values ('grant', pg_temp.post('house.starting_grant', 1000));
 
 -- La base pose la transaction de chaque écriture : le service n'en choisit pas une autre.
 select is((select created_xact from game.ledger_entries where id = pg_temp.entry('grant')), pg_current_xact_id(),
   'une écriture porte la transaction qui la crée');
-insert into pg_temp.entries values ('forged', pg_temp.post('test.forged', 1, xact => '1'));
+insert into pg_temp.entries values ('forged', pg_temp.post('house.starting_grant', 1, xact => '1'));
 select is((select created_xact from game.ledger_entries where id = pg_temp.entry('forged')), pg_current_xact_id(),
   'le service n''en impose pas une autre à l''insertion');
 select ok(not has_column_privilege('oikos_service', 'game.ledger_entries', 'created_xact', 'update')
@@ -63,7 +63,7 @@ select lives_ok($$select pg_temp.extend(pg_temp.entry('grant'), 5)$$, 'une ligne
 do $$
 begin
   begin
-    insert into pg_temp.entries values ('nested', pg_temp.post('test.nested', 7));
+    insert into pg_temp.entries values ('nested', pg_temp.post('house.starting_grant', 7));
   exception when others then raise;
   end;
 end $$;

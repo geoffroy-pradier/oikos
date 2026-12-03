@@ -182,7 +182,7 @@ end $$;
 select throws_ok($$select pg_temp.after_check('a')$$, '23001', 'a sale entry debits only its buyer, of the price',
   'après le contrôle forcé de la vente, une ligne du vendeur le relance');
 set constraints all deferred;
-select throws_ok($$select pg_temp.after_check('faucet_starting_grant')$$, '23001', 'a sale entry debits only its buyer, of the price',
+select throws_ok($$select pg_temp.after_check('faucet_starting_grant')$$, '23514', 'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not property.sale',
   'comme celle d''un robinet');
 set constraints all deferred;
 select lives_ok($$select pg_temp.kickback('none'); set constraints all immediate; set constraints all deferred$$,

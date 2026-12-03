@@ -140,10 +140,10 @@ select throws_ok($$select pg_temp.borrow('a', 10000, p_interest => 999)$$, '2351
 select throws_ok($$select pg_temp.borrow('a', 10000, p_due_day => 300)$$, '23514', null, 'l''échéance suit la durée');
 select throws_ok($$select pg_temp.borrow('a', 10000, credit => 9999)$$, '23001',
   'a temple loan is disbursed by its own entry, from faucet_temple_loans to its borrower', 'le décaissement porte le principal');
-select throws_ok($$select pg_temp.borrow('a', 10000, faucet => 'faucet_starting_grant')$$, '23001',
-  'a temple loan is disbursed by its own entry, from faucet_temple_loans to its borrower', 'depuis le robinet des prêts du temple');
-select throws_ok($$select pg_temp.borrow('a', 10000, entry_kind => 'house.starting_grant')$$, '23001',
-  'a temple loan is disbursed by its own entry, from faucet_temple_loans to its borrower', 'par une écriture de sa nature');
+select throws_ok($$select pg_temp.borrow('a', 10000, faucet => 'faucet_starting_grant')$$, '23514',
+  'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not loan.temple_disburse', 'depuis le robinet des prêts du temple');
+select throws_ok($$select pg_temp.borrow('a', 10000, entry_kind => 'house.starting_grant')$$, '23514',
+  'faucet faucet_temple_loans is debited only by entries of kind loan.temple_disburse, not house.starting_grant', 'par une écriture de sa nature');
 select throws_ok($t$
   do $do$
   declare entry uuid;

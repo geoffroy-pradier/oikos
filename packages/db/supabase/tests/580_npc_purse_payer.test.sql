@@ -70,7 +70,7 @@ create function pg_temp.income(city text, day integer) returns jsonb language sq
   select jsonb_build_object('cityId', '01900000-0000-7000-8000-000000000' || city, 'gameDay', day)
 $$;
 
-select pg_temp.post('test.seed', '{}', array['faucet_starting_grant', 'bob', 'cleo'], array[-2000, 1000, 1000]);
+select pg_temp.post('house.starting_grant', '{}', array['faucet_starting_grant', 'bob', 'cleo'], array[-2000, 1000, 1000]);
 
 -- Formes légitimes, sous le service.
 select lives_ok($$select pg_temp.post('upkeep.daily', pg_temp.house('bob', 20771), array['purse:101', 'sink_upkeep', 'bob', 'bob'],
@@ -98,11 +98,11 @@ select throws_like($$select pg_temp.post('upkeep.daily', pg_temp.house('bob', 20
   'the NPC purse of city 01900000-0000-7000-8000-000000000103 is paid wages and lodging only by the treasury of a house with a site there',
   'ni à la bourse d''une autre cité dans la même écriture : la bourse refusée est nommée');
 select throws_like($$select pg_temp.post('lodging.daily', pg_temp.house('bob', 20790), array['faucet_npc_public_income', 'purse:101'], array[-5, 5])$$,
-  'the NPC purse of city 01900000-0000-7000-8000-000000000101 is paid wages and lodging only by the treasury of a house with a site there',
+  'faucet faucet_npc_public_income is debited only by entries of kind npc.public_income, not lodging.daily',
   'ni d''un robinet');
 select throws_like($$select pg_temp.post('upkeep.daily', pg_temp.house('bob', 20779), array['bob', 'faucet_starting_grant', 'purse:101'],
   array[-5, -5, 10])$$,
-  'the NPC purse of city 01900000-0000-7000-8000-000000000101 is paid wages and lodging only by the treasury of a house with a site there',
+  'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not upkeep.daily',
   'ni de la trésorerie d''une maison qui a un site, complétée par un robinet');
 select throws_like($$select pg_temp.post('upkeep.restart', pg_temp.house('bob', 20780), array['bob', 'cleo', 'purse:101'], array[-3, -3, 6])$$,
   'the NPC purse of city 01900000-0000-7000-8000-000000000101 is paid wages and lodging only by the treasury of a house with a site there',
@@ -112,7 +112,7 @@ select throws_like($$select pg_temp.post('upkeep.restart', pg_temp.house('bob', 
 insert into game.accounts (id, world_id, kind, house_id) values
   ('00000000-0000-7000-8000-0000000008be', '01900000-0000-7000-8000-000000000001', 'escrow', '00000000-0000-7000-8000-0000000008b1');
 alter table game.ledger_lines disable trigger ledger_lines_escrow_debit, disable trigger ledger_lines_escrow_matches;
-select pg_temp.post('test.seed', '{}', array['faucet_starting_grant', 'escrow:bob'], array[-10, 10]);
+select pg_temp.post('house.starting_grant', '{}', array['faucet_starting_grant', 'escrow:bob'], array[-10, 10]);
 select throws_like($$select pg_temp.post('upkeep.daily', pg_temp.house('bob', 20782), array['escrow:bob', 'purse:101'], array[-3, 3])$$,
   'the NPC purse of city 01900000-0000-7000-8000-000000000101 is paid wages and lodging only by the treasury of a house with a site there',
   'ni du séquestre d''une maison qui a un site');
@@ -134,12 +134,12 @@ begin
 end $$;
 grant select on pg_temp.late to oikos_service;
 select throws_like('select pg_temp.extend()',
-  'the NPC purse of city 01900000-0000-7000-8000-000000000101 is paid wages and lodging only by the treasury of a house with a site there',
+  'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not upkeep.daily',
   'ne reçoit pas après coup le débit d''un robinet');
 
 -- Revenu public : son seul robinet le paie, quoi qu'il crédite.
 select throws_like($$select pg_temp.post('npc.public_income', pg_temp.income('101', 20772), array['faucet_starting_grant', 'purse:101'],
-  array[-100, 100])$$, 'NPC public income entry % moves its amount from its faucet to the NPC purse of its city, in two lines', 'pas un autre robinet');
+  array[-100, 100])$$, 'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not npc.public_income', 'pas un autre robinet');
 select throws_like($$select pg_temp.post('npc.public_income', pg_temp.income('101', 20773), array['bob', 'purse:101'], array[-100, 100])$$,
   'NPC public income entry % moves its amount from its faucet to the NPC purse of its city, in two lines', 'ni la trésorerie d''une maison');
 select throws_like($$select pg_temp.post('npc.public_income', pg_temp.income('101', 20774),

@@ -55,13 +55,14 @@ begin
   perform set_config('role', 'none', true);
 end $$;
 -- Une écriture équilibrée à trois lignes : `gross` sort du robinet, `tax` va au trésor, le reste à la maison.
+-- Le service ne débite un robinet que par une nature de sa mécanique (migration 6200) : celle de la dotation de départ.
 create function pg_temp.pay(gross bigint, tax bigint) returns void language plpgsql as $$
 declare
   entry uuid;
 begin
-  insert into game.ledger_entries (world_id, kind) values ('00000000-0000-7000-8000-00000000e001', 'test') returning id into entry;
+  insert into game.ledger_entries (world_id, kind) values ('00000000-0000-7000-8000-00000000e001', 'house.starting_grant') returning id into entry;
   insert into game.ledger_lines (entry_id, account_id, amount) values
-    (entry, (select id from game.accounts where world_id = '00000000-0000-7000-8000-00000000e001' and system_key = 'faucet_npc_purchases'), -gross),
+    (entry, (select id from game.accounts where world_id = '00000000-0000-7000-8000-00000000e001' and system_key = 'faucet_starting_grant'), -gross),
     (entry, '00000000-0000-7000-8000-0000000000aa', gross - tax),
     (entry, '00000000-0000-7000-8000-0000000000cc', tax);
 end $$;

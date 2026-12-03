@@ -182,8 +182,8 @@ select throws_ok($$select pg_temp.post('bank.capital_in', 'a', 'a', 'vault:a', 1
 select throws_ok($$select pg_temp.post('bank.capital_out', 'a', 'a', 'vault:a', 100)$$, '23001',
   'a bank entry moves money between its house treasury and its vault, or pays its charter fee',
   'un retrait sort du coffre, il n''y entre pas');
-select throws_ok($$select pg_temp.post('bank.capital_in', 'a', 'faucet_starting_grant', 'a', 100)$$, '23001',
-  'a bank entry moves money between its house treasury and its vault, or pays its charter fee',
+select throws_ok($$select pg_temp.post('bank.capital_in', 'a', 'faucet_starting_grant', 'a', 100)$$, '23514',
+  'faucet faucet_starting_grant is debited only by entries of kind house.starting_grant, not bank.capital_in',
   'une écriture de capital ne crée pas de monnaie');
 select throws_ok($$select pg_temp.post('house.starting_grant', 'a', 'faucet_starting_grant', 'vault:a', 100)$$, '23514',
   'the vault of bank ' || pg_temp.bank('a') || ' moves only by its own bank entries', 'un robinet ne crédite pas un coffre');
