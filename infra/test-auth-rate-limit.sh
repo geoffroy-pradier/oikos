@@ -2,26 +2,42 @@
 # Limites de débit de Supabase Auth par adresse du client (#1135), sur une pile jetable : Postgres, GoTrue réglé
 # comme par `docker-compose.oikos.yml`, une passerelle, et Caddy avec le Caddyfile du dépôt.
 # Il montre que GoTrue ne limite rien par adresse sans l'en-tête de `GOTRUE_RATE_LIMIT_HEADER` ; qu'avec la
-# surcouche, une même adresse est refusée (429) au-delà de la limite sur /otp, /verify et /token, mais pas une
-# autre ; et qu'aucun en-tête forgé par le client ne contourne la limite.
+# surcouche, une même adresse publique est refusée (429) au-delà de la limite sur /otp, /recover, /verify et
+# /token, chacun avec son propre compteur, mais pas une autre ; qu'aucun en-tête forgé par le client ne contourne
+# la limite ; et qu'une adresse privée (passerelle Docker) ne reçoit aucune limite, plutôt qu'un compteur commun
+# (#1506).
 # Passerelle : Envoy, avec les fichiers du compose officiel, si SUPABASE_DOCKER_DIR désigne son dossier `docker` ;
 # sinon un Caddy qui retire `/auth/v1` comme elle. Images : GOTRUE_IMAGE, POSTGRES_IMAGE, CADDY_IMAGE.
 # Rien n'est publié sur l'hôte. Conteneurs, volumes et réseaux, nommés par OIKOS_TEST_PREFIX, sont supprimés à la fin.
+# Linux seulement : l'hôte joint les conteneurs par leur adresse sur les réseaux Docker, ce que Docker Desktop
+# (macOS, Windows) ne permet pas. Deux réseaux prennent des plages de documentation que Caddy ne tient pas pour
+# privées (198.51.100.0/24, 203.0.113.0/24) : le script s'arrête si l'hôte les route déjà ailleurs, et deux
+# exécutions simultanées sur un même hôte se gêneraient.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 prefix="${OIKOS_TEST_PREFIX:-oikos-auth-limit-$$}"
 gotrue_image="${GOTRUE_IMAGE:-supabase/gotrue:v2.198.0}"
-postgres_image="${POSTGRES_IMAGE:-postgres:17-alpine}"
+postgres_image="${POSTGRES_IMAGE:-postgres:17.12-alpine3.24}"
 caddy_image="${CADDY_IMAGE:-caddy:2.10-alpine}"
 work="$(mktemp -d)"
 cleanup() {
   docker rm -f -v "$prefix-db" "$prefix-auth" "$prefix-gw" "$prefix-caddy" > /dev/null 2>&1 || true
-  docker network rm "$prefix-a" "$prefix-b" > /dev/null 2>&1 || true
+  docker network rm "$prefix-a" "$prefix-b" "$prefix-c" > /dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap cleanup EXIT
 fail() { echo "$*" >&2; docker logs --tail 20 "$prefix-auth" >&2 || true; exit 1; }
+[ "$(uname -s)" = Linux ] || fail "Linux requis : l'hôte doit joindre les conteneurs par leur adresse"
+pull() { # trois essais : un registre qui hoquette ne fait pas échouer le contrôle ; une image présente est gardée
+  local attempt
+  docker image inspect "$1" > /dev/null 2>&1 && return 0
+  for attempt in 1 2 3; do
+    docker pull -q "$1" > /dev/null && return 0
+    [ "$attempt" = 3 ] || sleep $((attempt * 10))
+  done
+  fail "image $1 : trois essais de téléchargement ont échoué"
+}
 
 # Réglages du service `auth` de la surcouche ; `${VAR:-défaut}` lit VAR dans l'environnement. Les débits de
 # remplissage sont mis au plus bas : les 30 premières requêtes (rafale fixe de GoTrue) passent, aucune autre.
@@ -39,8 +55,18 @@ done < <(sed -n '/^  auth:$/,/^  [a-z]/s/^      \(GOTRUE_[A-Z_]*: .*\)$/\1/p' "$
 printf '%s\n' "${overlay_env[@]}" | grep -q '^GOTRUE_RATE_LIMIT_HEADER=.' \
   || fail "la surcouche ne règle pas GOTRUE_RATE_LIMIT_HEADER pour le service auth"
 
-docker network create "$prefix-a" > /dev/null
-docker network create "$prefix-b" > /dev/null
+if [ -n "${SUPABASE_DOCKER_DIR:-}" ]; then
+  gw_image="$(sed -n '/^  api-gw:$/,/^  [a-z]/s/^    image: *//p' "$SUPABASE_DOCKER_DIR/docker-compose.yml")"
+  [ -n "$gw_image" ] || fail "aucune image api-gw dans $SUPABASE_DOCKER_DIR/docker-compose.yml"
+  pull "$gw_image"
+fi
+for image in "$postgres_image" "$gotrue_image" "$caddy_image"; do pull "$image"; done
+
+# L'hôte se présente à Caddy par la passerelle de chaque réseau : deux adresses publiques et une privée.
+gw_a=203.0.113.1 gw_b=198.51.100.1
+docker network create --subnet 203.0.113.0/24 --gateway "$gw_a" "$prefix-a" > /dev/null
+docker network create --subnet 198.51.100.0/24 --gateway "$gw_b" "$prefix-b" > /dev/null
+docker network create "$prefix-c" > /dev/null
 docker run -d --name "$prefix-db" --network "$prefix-a" --network-alias db -e POSTGRES_PASSWORD=demo \
   "$postgres_image" > /dev/null
 # Rôle et schéma qu'attend GoTrue (comme `hack/init_postgres.sql` de son dépôt) ; mot de passe de démonstration.
@@ -68,8 +94,6 @@ start_auth() { # réglages de base d'une instance de démonstration, puis ceux d
 
 if [ -n "${SUPABASE_DOCKER_DIR:-}" ]; then
   envoy="$SUPABASE_DOCKER_DIR/volumes/api/envoy"
-  gw_image="$(sed -n '/^  api-gw:$/,/^  [a-z]/s/^    image: *//p' "$SUPABASE_DOCKER_DIR/docker-compose.yml")"
-  [ -n "$gw_image" ] || fail "aucune image api-gw dans $SUPABASE_DOCKER_DIR/docker-compose.yml"
   docker run -d --name "$prefix-gw" --network "$prefix-a" --network-alias api-gw --dns-option ndots:1 --dns-search . \
     -v "$envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro" -v "$envoy/cds.yaml:/etc/envoy/cds.yaml:ro" \
     -v "$envoy/lds.template.yaml:/etc/envoy/lds.template.yaml:ro" \
@@ -83,7 +107,7 @@ else
     -v "$work/gateway:/etc/caddy/Caddyfile:ro" "$caddy_image" > /dev/null
 fi
 
-# Caddy du dépôt en HTTP simple, joignable sur deux réseaux : l'hôte s'y présente sous deux adresses distinctes.
+# Caddy du dépôt en HTTP simple, joignable sur les trois réseaux.
 sed -e 's/^{\$OIKOS_DOMAIN} {/http:\/\/web.localhost:8080 {/' \
     -e 's/^olympe\.{\$OIKOS_DOMAIN} {/http:\/\/olympe.localhost:8080 {/' \
     -e 's/^supabase\.{\$OIKOS_DOMAIN} {/http:\/\/supabase.localhost:8080 {/' \
@@ -91,8 +115,9 @@ sed -e 's/^{\$OIKOS_DOMAIN} {/http:\/\/web.localhost:8080 {/' \
 docker run -d --name "$prefix-caddy" --network "$prefix-a" -e OIKOS_ACME_EMAIL=ci@example.test \
   -e OIKOS_DOMAIN=jeu.example.test -v "$work/Caddyfile:/etc/caddy/Caddyfile:ro" "$caddy_image" > /dev/null
 docker network connect "$prefix-b" "$prefix-caddy"
+docker network connect "$prefix-c" "$prefix-caddy"
 addr() { docker inspect -f "{{(index .NetworkSettings.Networks \"$prefix-$1\").IPAddress}}" "$prefix-caddy"; }
-client_a="$(addr a)" client_b="$(addr b)"
+client_a="$(addr a)" client_b="$(addr b)" client_c="$(addr c)"
 
 n=0
 call() { # adresse de Caddy, point d'entrée, options de curl ; affiche le code HTTP. Un compte neuf par requête,
@@ -101,28 +126,36 @@ call() { # adresse de Caddy, point d'entrée, options de curl ; affiche le code 
   shift 2
   case "$endpoint" in
     otp) path=/auth/v1/otp data="{\"email\":\"$mail\"}" ;;
+    recover) path=/auth/v1/recover data="{\"email\":\"$mail\"}" ;;
     verify) path=/auth/v1/verify data="{\"type\":\"email\",\"email\":\"$mail\",\"token\":\"000000\"}" ;;
     token) path='/auth/v1/token?grant_type=password' data="{\"email\":\"$mail\",\"password\":\"pas-le-bon\"}" ;;
   esac
-  curl -sS -o "$work/body" -w '%{http_code}' -H 'Host: supabase.localhost' -H 'apikey: demo-anon-key' \
+  curl -sS --noproxy '*' -o "$work/body" -w '%{http_code}' -H 'Host: supabase.localhost' -H 'apikey: demo-anon-key' \
     -H 'Content-Type: application/json' -X POST -d "$data" "$@" "http://$ip:8080$path"
 }
+health() {
+  curl -s --noproxy '*' --connect-timeout 5 -o /dev/null -w '%{http_code}' -H 'Host: supabase.localhost' \
+    -H 'apikey: demo-anon-key' "http://$1:8080/auth/v1/health" || true
+}
 wait_auth() {
+  local ip
   for _ in $(seq 1 60); do
-    [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: supabase.localhost' -H 'apikey: demo-anon-key' \
-      "http://$client_a:8080/auth/v1/health" || true)" = 200 ] && return 0
+    [ "$(health "$client_a")" = 200 ] && break
     sleep 1
   done
-  fail "Supabase Auth injoignable par Caddy"
-}
-expect_ok() { # une adresse, un point d'entrée, un nombre de requêtes, un libellé : aucune n'est limitée
-  local i code
-  for i in $(seq 1 "$3"); do
-    n=$((n + 1))
-    code="$(call "$1" "$2")"
-    [ "$code" != 429 ] && [ "${code:0:1}" != 5 ] || fail "$2 n° $i : $code $(cat "$work/body")"
+  for ip in "$client_a" "$client_b" "$client_c"; do
+    [ "$(health "$ip")" = 200 ] || fail "Supabase Auth injoignable par Caddy en $ip (plage routée par l'hôte ?)"
   done
-  echo "  $2, $4 : dernière en $code"
+}
+expect_ok() { # une adresse, un point d'entrée, un nombre de requêtes, un libellé, des options de curl : aucune
+  local ip="$1" endpoint="$2" count="$3" label="$4" i code # n'est limitée
+  shift 4
+  for i in $(seq 1 "$count"); do
+    n=$((n + 1))
+    code="$(call "$ip" "$endpoint" "$@")"
+    [ "$code" != 429 ] && [ "${code:0:1}" != 5 ] || fail "$endpoint, $label, n° $i : $code $(cat "$work/body")"
+  done
+  echo "  $endpoint, $label : dernière en $code"
 }
 expect_limited() { # une adresse, un point d'entrée, un libellé, des options de curl : refus de débit
   local ip="$1" endpoint="$2" label="$3" code
@@ -144,16 +177,25 @@ expect_ok "$client_a" token 40 '40 requêtes de la même adresse'
 echo "Avec les réglages de la surcouche :"
 start_auth "${overlay_env[@]}"
 wait_auth
-for endpoint in otp verify token; do
+# Chaque point d'accès a son propre compteur : la même adresse, déjà limitée ailleurs, y a encore sa rafale.
+for endpoint in otp recover verify token; do
   expect_ok "$client_a" "$endpoint" 30 '30 requêtes de la même adresse'
   expect_limited "$client_a" "$endpoint" 'même adresse, 31e requête'
-  expect_limited "$client_a" "$endpoint" 'X-Oikos-Client-Ip forgé' -H 'X-Oikos-Client-Ip: 198.51.100.1'
+  expect_limited "$client_a" "$endpoint" 'X-Oikos-Client-Ip forgé' -H 'X-Oikos-Client-Ip: 2001:db8::1'
   expect_limited "$client_a" "$endpoint" 'X-Oikos-Client-Ip forgé deux fois' \
-    -H 'x-oikos-client-ip: 198.51.100.2' -H 'X-Oikos-Client-Ip: 198.51.100.3'
-  expect_limited "$client_a" "$endpoint" 'X-Forwarded-For forgé' -H 'X-Forwarded-For: 198.51.100.4'
-  expect_limited "$client_a" "$endpoint" 'Sb-Forwarded-For forgé' -H 'Sb-Forwarded-For: 198.51.100.5'
+    -H 'x-oikos-client-ip: 2001:db8::2' -H 'X-Oikos-Client-Ip: 2001:db8::3'
+  expect_limited "$client_a" "$endpoint" 'X-Forwarded-For forgé' -H 'X-Forwarded-For: 2001:db8::4'
+  expect_limited "$client_a" "$endpoint" 'Sb-Forwarded-For forgé' -H 'Sb-Forwarded-For: 2001:db8::5'
   expect_limited "$client_a" "$endpoint" 'X-Real-Ip et Forwarded forgés' \
-    -H 'X-Real-Ip: 198.51.100.6' -H 'Forwarded: for=198.51.100.7'
+    -H 'X-Real-Ip: 2001:db8::6' -H 'Forwarded: for="[2001:db8::7]"'
   expect_ok "$client_b" "$endpoint" 1 'une autre adresse, ensuite'
+  # Si Caddy posait l'adresse privée, la 31e requête serait refusée ; s'il laissait passer l'en-tête forgé, la
+  # première le serait, puisqu'il désigne l'adresse déjà limitée.
+  expect_ok "$client_c" "$endpoint" 31 "adresse privée, en-têtes forgés à l'adresse limitée" \
+    -H "X-Oikos-Client-Ip: $gw_a" -H "Sb-Forwarded-For: $gw_a"
 done
+docker logs "$prefix-auth" > "$work/auth.log" 2>&1
+grep -q 'does not have a value for the rate limiting header' "$work/auth.log" \
+  || fail "GoTrue n'a pas signalé les requêtes sans adresse"
+echo "  adresse privée : GoTrue signale dans son journal les requêtes qu'il ne limite pas"
 echo "Limites de débit de Supabase Auth par adresse : vérifiées."
