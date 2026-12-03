@@ -27,7 +27,7 @@ export function BankOffers(props: { onDone: (message: string) => Promise<unknown
   const offers = rows.rows === null ? null : parseBankOffers(rows.rows);
   const failed = rows.failed || (rows.rows !== null && offers === null);
   const houses = useCitedHouses(offers?.map((offer) => offer.borrowerId) ?? null);
-  const collateralText = useCollateralText('borrower');
+  const collateralText = useCollateralText('borrower', offers);
   const { run, busy, refusal } = useCommandRun('banks.withdrawOffer.errors');
   const percent = new Intl.NumberFormat(i18n.language, {
     style: 'percent',

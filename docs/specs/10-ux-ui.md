@@ -384,6 +384,7 @@ Les clés d'idempotence, les régions vivantes et le foyer sont ceux des autres 
    Pour un logement (#1173), le banquier choisit une cité, puis l'un des logements qu'y détient une maison, dans le parc public (`city_properties`), dit par sa taille et son numéro ; ni les logements que la cité vend encore ni ceux de sa propre maison ne sont proposés.
    La feuille dit que le parc ne nomme aucun propriétaire, que l'emprunteur désigne son logement au banquier, et que l'acceptation vérifie qu'il est à lui et libre (5.4).
    Une autre cité efface le choix ; sans logement détenu dans la cité, la feuille le dit et ne continue pas.
+   Les offres ouvertes de la banque nomment de même leur logement par le parc public ; l'emprunteur lit, d'une offre qui nomme un logement qui n'est pas à lui, qu'elle ne peut être acceptée.
    La feuille de départ d'un navire (fiche du navire) propose, au récapitulatif, les offres de prêt maritime ouvertes pour ce navire et cette route ; « Partir sans prêt » est le choix de départ, et un prêt choisi envoie l'offre et les conditions vues (`bottomryLoan`).
    Un prêt choisi montre son principal, sa prime et son échéance, la clôture `termDays` jours de jeu après le départ ; le départ fait en dit la date, d'après la réponse de l'API (#1147).
 

@@ -2200,11 +2200,12 @@
       "collateral": {
         "stock": "{{quantity}} {{good}} from your stock in {{city}}, held until repaid",
         "property": "{{home}}, held until repaid",
-        "unknownProperty": "one of your homes, held until repaid",
+        "unknownProperty": "a home, held until repaid",
         "voyage": "a voyage from {{from}} to {{to}}, with the ship the banker named",
         "stockOf": "{{quantity}} {{good}} in {{city}}",
         "borrowerProperty": "a home of the borrower",
-        "voyageOf": "{{ship}}, voyage to {{to}}"
+        "voyageOf": "{{ship}}, voyage to {{to}}",
+        "notYours": "{{home}}, which is not yours: this offer cannot be accepted"
       },
       "atDeparture": "A maritime loan is accepted when the ship sets sail, from its page: it is paid out then, and only if the route and terms are those of the offer.",
       "open": "Accept the offer from {{bank}}",
@@ -2226,7 +2227,7 @@
       "TERMS_CHANGED": "The terms of this offer have changed since it was displayed: nothing was borrowed. Check the offer and try again.",
       "OFFER_CLOSED": "This offer is withdrawn or already accepted: nothing was borrowed.",
       "OFFER_NOT_FOUND": "This offer is not addressed to your house: nothing was borrowed.",
-      "COLLATERAL_NOT_FREE": "Your guarantee is no longer free (not enough stock, home offered or already pledged): nothing was borrowed.",
+      "COLLATERAL_NOT_FREE": "Your guarantee is no longer free (not enough stock, home not yours, offered or already pledged): nothing was borrowed.",
       "ACCEPTED_AT_DEPARTURE": "A maritime loan is accepted when the ship sets sail, not here."
     },
     "mine": {

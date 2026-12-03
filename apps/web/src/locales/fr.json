@@ -2200,11 +2200,12 @@
       "collateral": {
         "stock": "{{quantity}} {{good}} de votre stock à {{city}}, bloqués jusqu'au solde",
         "property": "{{home}}, bloqué jusqu'au solde",
-        "unknownProperty": "un de vos logements, bloqué jusqu'au solde",
+        "unknownProperty": "un logement, bloqué jusqu'au solde",
         "voyage": "un voyage de {{from}} à {{to}}, avec le navire que le banquier a désigné",
         "stockOf": "{{quantity}} {{good}} à {{city}}",
         "borrowerProperty": "un logement de l'emprunteur",
-        "voyageOf": "{{ship}}, voyage vers {{to}}"
+        "voyageOf": "{{ship}}, voyage vers {{to}}",
+        "notYours": "{{home}}, qui n'est pas à vous : cette offre ne peut être acceptée"
       },
       "atDeparture": "Un prêt maritime s'accepte au départ du navire concerné, depuis sa fiche : il est versé à ce moment, et seulement si la route et les conditions sont celles de l'offre.",
       "open": "Accepter l'offre de {{bank}}",
@@ -2226,7 +2227,7 @@
       "TERMS_CHANGED": "Les conditions de cette offre ont changé depuis l'affichage : rien n'a été emprunté. Vérifiez l'offre puis réessayez.",
       "OFFER_CLOSED": "Cette offre est retirée ou déjà acceptée : rien n'a été emprunté.",
       "OFFER_NOT_FOUND": "Cette offre n'est pas adressée à votre maison : rien n'a été emprunté.",
-      "COLLATERAL_NOT_FREE": "Votre garantie n'est plus libre (stock insuffisant, logement offert ou déjà gagé) : rien n'a été emprunté.",
+      "COLLATERAL_NOT_FREE": "Votre garantie n'est plus libre (stock insuffisant, logement qui n'est pas à vous, offert ou déjà gagé) : rien n'a été emprunté.",
       "ACCEPTED_AT_DEPARTURE": "Un prêt maritime s'accepte au départ du navire, pas ici."
     },
     "mine": {

@@ -93,6 +93,28 @@ describe('offres ouvertes de la banque (#733)', () => {
     expect(card.getByText(/40 Blé de votre stock à Kallistè/)).toBeTruthy();
   });
 
+  it('nomme un logement gagé par le parc public, sans lire les logements de l’emprunteur (#1173)', async () => {
+    const home = {
+      collateral_kind: 'property',
+      collateral_city_id: null,
+      collateral_good_id: null,
+      collateral_quantity: null,
+    };
+    state.views['my_bank_loan_offers'] = [
+      offer({ ...home, collateral_property_id: 'p7' }),
+      offer({ ...home, id: 'o3', collateral_property_id: 'p8', created_at: '2998-01-01' }),
+    ];
+    state.views['city_properties'] = [
+      { id: 'p7', city_id: 'c1', size_id: 'townhouse', lot: 7, for_sale: false },
+    ];
+    await show();
+    const named = within(document.querySelector('[data-bank-offer="o1"]') as HTMLElement);
+    expect(named.getByText(/Maison de ville n° 7, Kallistè/)).toBeTruthy();
+    // Un logement que le parc ne rend pas reste « un logement de l'emprunteur ».
+    const unnamed = within(document.querySelector('[data-bank-offer="o3"]') as HTMLElement);
+    expect(unnamed.getByText(/un logement de l'emprunteur/)).toBeTruthy();
+  });
+
   it('retire une offre ouverte et l’annonce', async () => {
     api.withdrawLoanOffer.mockResolvedValue({ ok: true, replayed: false, data: {} });
     await show();

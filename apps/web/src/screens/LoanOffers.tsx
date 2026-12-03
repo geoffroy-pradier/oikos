@@ -17,15 +17,23 @@ import { useCommandRun } from '../command-run';
 import { useRows } from '../data';
 import { useHouse } from '../house';
 import { useMoney } from '../money';
-import { parseMyProperties } from '../property';
+import { PARK_HOME_COLUMNS, parseMyProperties, parseParkHomes } from '../property';
 import { LoadProblem, Loading } from './LoadProblem';
+import { useHomeName } from './PropertyCollateral';
 import { SectionTitle } from './SectionTitle';
 import { SummaryLine } from './SummaryLine';
 
-/** Garantie d'une offre, en une phrase : le stock bloqué, le logement, ou le navire d'un prêt maritime sur sa route. */
-export function useCollateralText(owner: 'me' | 'borrower' = 'me') {
+/**
+ * Garantie d'une offre, en une phrase : le stock bloqué, le logement, ou le navire d'un prêt maritime sur sa route. Le
+ * logement se nomme par le parc public (`city_properties`, #1173) : l'emprunteur lit s'il est à lui, le banquier non.
+ */
+export function useCollateralText(
+  owner: 'me' | 'borrower',
+  offers: readonly { collateral: OfferCollateral }[] | null,
+) {
   const { t, i18n } = useTranslation();
   const house = useHouse();
+  const homeName = useHomeName();
   const properties = useRows<unknown>(
     'my_properties',
     'id, city_id, size_id, lot, condition, upkeep_unpaid_since',
@@ -33,7 +41,17 @@ export function useCollateralText(owner: 'me' | 'borrower' = 'me') {
     // Le banquier ne lit pas les logements de l'emprunteur : rien à lire pour lui.
     owner === 'me' ? { house_id: house.id } : null,
   );
-  const owned = properties.rows === null ? [] : (parseMyProperties(properties.rows) ?? []);
+  const owned = properties.rows === null ? null : (parseMyProperties(properties.rows) ?? []);
+  const ids = (offers ?? []).flatMap(({ collateral: c }) =>
+    c.kind === 'property' ? [c.propertyId] : [],
+  );
+  const park = useRows<unknown>(
+    'city_properties',
+    PARK_HOME_COLUMNS,
+    'lot',
+    ids.length > 0 ? { id: [...new Set(ids)].sort() } : null,
+  );
+  const homes = park.rows === null ? [] : (parseParkHomes(park.rows) ?? []);
   const city = (id: string) => house.cityNames[id] ?? id;
   return (offer: { collateral: OfferCollateral }) => {
     const c = offer.collateral;
@@ -48,16 +66,14 @@ export function useCollateralText(owner: 'me' | 'borrower' = 'me') {
         from: city(c.fromCityId),
         to: city(c.toCityId),
       });
-    if (owner === 'borrower') return t('banks.offers.collateral.borrowerProperty');
-    const property = owned.find((row) => row.id === c.propertyId);
-    return property
-      ? t('banks.offers.collateral.property', {
-          home: t('property.describe', {
-            size: t(`propertySizes.${property.sizeId}`, { defaultValue: property.sizeId }),
-            lot: new Intl.NumberFormat(i18n.language).format(property.lot),
-            city: city(property.cityId),
-          }),
-        })
+    const home = homes.find((row) => row.id === c.propertyId);
+    if (owner === 'borrower')
+      return home ? homeName(home) : t('banks.offers.collateral.borrowerProperty');
+    const mine = owned?.find((row) => row.id === c.propertyId);
+    if (mine) return t('banks.offers.collateral.property', { home: homeName(mine) });
+    // Un logement qui n'est pas à la maison : l'acceptation sera refusée (`COLLATERAL_NOT_FREE`).
+    return home && owned
+      ? t('banks.offers.collateral.notYours', { home: homeName(home) })
       : t('banks.offers.collateral.unknownProperty');
   };
 }
@@ -167,8 +183,8 @@ export function LoanOffers(props: { onDone: (message: string) => Promise<unknown
     house_id: house.id,
     status: 'open',
   });
-  const collateralText = useCollateralText();
   const offers = rows.rows === null ? null : parseLoanOffers(rows.rows);
+  const collateralText = useCollateralText('me', offers);
   const failed = rows.failed || (rows.rows !== null && offers === null);
   // L'offre est gardée telle qu'elle a été vue : relue sans elle (retirée, déjà acceptée), la feuille reste ouverte et
   // dit le refus au lieu de disparaître.
