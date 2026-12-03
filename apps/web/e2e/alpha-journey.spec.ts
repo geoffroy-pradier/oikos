@@ -196,7 +196,10 @@ test('parcours de l’alpha : deux joueurs, deux cités, IA coupée', async ({
       .getByRole('dialog')
       .getByRole('button', { name: "Confirmer l'achat — 400 drachmes" })
       .click();
-    await expect(page.getByRole('status')).toHaveText('Caboteur acheté pour 400 drachmes.');
+    // Le bandeau hors ligne est une région `status` toujours montée, vide en ligne : on lit la région qui parle.
+    await expect(page.getByRole('status').filter({ hasText: /\S/ })).toHaveText(
+      'Caboteur acheté pour 400 drachmes.',
+    );
     await page.getByRole('link', { name: 'Caboteur', exact: true }).click();
     await page.getByRole('button', { name: 'Préparer un départ' }).click();
     await page.getByRole('radio', { name: /^Elaia — 4 h de mer/ }).check();
